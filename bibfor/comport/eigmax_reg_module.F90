@@ -52,7 +52,7 @@ module eigmax_reg_module
 
 contains
 
-    subroutine Init(self, p, tns, prec) 
+    subroutine Init(self, p, tns, prec)
 
         implicit none
         class(EIGMAX_REG), intent(out):: self
@@ -77,7 +77,6 @@ contains
     end subroutine Init
 ! --------------------------------------------------------------------------------------------------
 
-
     subroutine ComputeChi(self)
         implicit none
         class(EIGMAX_REG):: self
@@ -100,7 +99,6 @@ contains
 
     end subroutine ComputeChi
 
-
     function Derivative(self) result(dtns_chi)
         implicit none
         class(EIGMAX_REG):: self
@@ -113,18 +111,19 @@ contains
         real(kind=8):: para(1), fct_6(6), drv_66(6, 6)
 ! --------------------------------------------------------------------------------------------------
 
-        ! Probleme potentiel dans le cas non local ?
-        ASSERT(self%chi .gt. 0.d0)
-
-        ! Tensorial derivative (with control to avoid overflow)
-        para(1) = self%p
-        call lcesme(rs(6, self%tns/self%chi), self%eig/self%chi, para, power_pm1, &
-                    self%prec*safe, fct_6, drv_66)
-        dtns_chi = fct_6(1:self%ndimsi)
+        if (self%chi .le. 0.d0) then
+            ! Zero : derivative undefined
+            dtns_chi = 0.d0
+        else
+            ! Tensorial derivative (with control to avoid overflow)
+            para(1) = self%p
+            call lcesme(rs(6, self%tns/self%chi), self%eig/self%chi, para, power_pm1, &
+                        self%prec*safe, fct_6, drv_66)
+            dtns_chi = fct_6(1:self%ndimsi)
+        end if
 
     end function Derivative
 ! --------------------------------------------------------------------------------------------------
-
 
     subroutine power_pm1(x, para, fct, der)
         implicit none

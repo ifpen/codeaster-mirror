@@ -32,7 +32,15 @@ DEFI_MATER_GC = MACRO(
     fr=tr("Définir des lois matériaux spécifique au Génie Civil"),
     #
     regles=(
-        UN_PARMI("MAZARS", "ACIER", "ENDO_FISS_EXP", "ENDO_LOCA_EXP", "ENDO_LOCA_TC", "BETON_GLRC"),
+        UN_PARMI(
+            "MAZARS",
+            "ACIER",
+            "ENDO_FISS_EXP",
+            "ENDO_LOCA_EXP",
+            "ENDO_LOCA_TC",
+            "ENDO_FISS_TC",
+            "BETON_GLRC",
+        ),
     ),
     #
     # ============================================================================
@@ -378,6 +386,51 @@ DEFI_MATER_GC = MACRO(
             typ="R",
             val_min=0.0,
             defaut=0.0,
+            fr=tr("Temps caractéristique de la régularisation visqueuse"),
+        ),
+        TAU_VISC_ELAS=SIMP(
+            statut="f",
+            typ="R",
+            val_min=0.0,
+            fr=tr("Temps caractéristique de la régularisation viscoélastique"),
+        ),
+        RIGI_VISC_ELAS=SIMP(
+            statut="f", typ="R", val_min=0.0, fr=tr("Rigidité de la régularisation viscoélastique")
+        ),
+    ),
+    # ============================================================================
+    ENDO_FISS_TC=FACT(
+        regles=(PRESENT_PRESENT("TAU_VISC_ELAS", "RIGI_VISC_ELAS"),),
+        statut="f",
+        max=1,
+        fr=tr("Définir les paramètres matériaux du béton pour la loi ENDO_FISS_TC"),
+        FC=SIMP(
+            statut="o", typ="R", val_min=0.0e0, fr=tr("Résistance moyenne en compression (fcm)  ")
+        ),
+        LARG_BANDE=SIMP(statut="o", typ="R", val_min=0.0e0, fr=tr("Epaisseur fictive de fissure")),
+        UNITE_CONTRAINTE=SIMP(
+            statut="o", typ="TXM", into=("MPa", "Pa"), fr=tr("Unité des contraintes du problème")
+        ),
+        UNITE_LONGUEUR=SIMP(
+            statut="o", typ="TXM", into=("m", "mm"), fr=tr("Unité des longueurs du problème")
+        ),
+        E=SIMP(statut="f", typ="R", val_min=0.0e0, fr=tr("Module d'Young")),
+        NU=SIMP(statut="f", typ="R", val_min=0.0e0, val_max=0.5e0, fr=tr("Coefficient de poisson")),
+        GF=SIMP(statut="f", typ="R", val_min=0.0e0, fr=tr("Energie de fissuration")),
+        FT=SIMP(statut="f", typ="R", val_min=0.0e0, fr=tr("Résistance en traction")),
+        SIGM_COMP_SEUIL=SIMP(
+            statut="f", typ="R", val_min=0.0e0, fr=tr("Limite de linéarité en compression simple")
+        ),
+        COEF_ECRO_TRAC=SIMP(
+            statut="f",
+            typ="R",
+            val_min=(4 / (3 * pi)) ** (-2.0 / 3.0) - 2,
+            fr=tr("Coefficient d'écrouissage en traction"),
+        ),
+        TAU_VISC_ENDO=SIMP(
+            statut="f",
+            typ="R",
+            val_min=0.0,
             fr=tr("Temps caractéristique de la régularisation visqueuse"),
         ),
         TAU_VISC_ELAS=SIMP(

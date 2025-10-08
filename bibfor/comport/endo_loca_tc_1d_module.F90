@@ -18,7 +18,7 @@
 
 module endo_loca_tc_1d_module
 
-    use endo_loca_tc_nu0_module, only: ENDO_LOCA_TC_NU0
+    use endo_loca_tc_module, only: ENDO_LOCA_TC_NU0
 
     implicit none
     private

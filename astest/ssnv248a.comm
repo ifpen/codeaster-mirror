@@ -1,0 +1,294 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# ENDO_FISS_TC + viscoélasticité
+#   Etat homogène
+#   Etat de déformation triaxial (-eps, -eps, eps)
+
+
+DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
+
+from math import *
+import numpy as np
+from code_aster.Behaviours import endo_fiss_tc
+
+
+def Get_Vari_By_Name(bhv, vi_name):
+    """
+    Return the Vxx name of an internal variable vi_name with respect to the constituive relation bhv
+    """
+    pos = bhv.loi.get_nom_vari().index(vi_name)
+    num = pos + 1
+    num_name = "V" + repr(num)
+    return num_name
+
+
+# Solution analytique
+
+
+class TRIAX:
+    def __init__(self, yng, nu, ft, gf, d, p, fc, sig0):
+        self.yng = yng
+        self.nu = nu
+        self.lbd = yng * nu / (1 + nu) / (1 - 2 * nu)
+        self.dmu = yng / (1 + nu)
+        self.ec = self.lbd + self.dmu
+
+        self.ft = ft
+        self.gf = gf
+        self.p = p
+        self.fc = fc
+        self.sig0 = sig0
+        self.d = d
+
+        self.wc = 0.5 * ft**2 / (self.lbd + self.dmu)
+        self.m = 0.75 * self.gf / self.d / self.wc
+        self.k = self.wc * self.m
+
+    def FA(self, a):
+        return (1 - a) ** 2 / ((1 - a) ** 2 + self.m * a * (1 + self.p * a))
+
+    def Da_FA(self, a):
+        return (
+            self.m
+            * (a - 1)
+            * (a + 1 + 2 * self.p * a)
+            / ((1 - a) ** 2 + self.m * a * (1 + self.p * a)) ** 2
+        )
+
+    def FC(self, c):
+        c = max(c, 1.0)
+        b = self.fc / self.sig0
+        return (1 + (b - 1) * tanh((c - 1) / (b - 1))) / c
+
+    def Fxi(self, a):
+        return 1 / self.FA(a) - 1
+
+    def Eps(self, a):
+        c1 = (-self.m / self.Da_FA(a)) ** 0.5
+        c2 = self.dmu - self.lbd / self.FA(a)
+        assert c2 > 0
+        return self.ft * c1 / c2
+
+    def Chi_c(self, a):
+        eps = self.Eps(a)
+        return self.ec / self.sig0 * eps
+
+    def Sig(self, a):
+        eps = self.Eps(a)
+        chi_c = self.Chi_c(a)
+        f_C = self.FC(chi_c)
+        f_A = self.FA(a)
+        sig_r = -f_C * self.ec * eps
+        sig_z = f_C * (self.dmu * f_A - self.lbd) * eps
+        return (sig_r, sig_z)
+
+    def Calc_amax(self):
+        for a in np.linspace(0, 1, 10001):
+            coef = test.dmu - test.lbd / test.FA(a)
+            if coef < 0:
+                break
+            a_old = a
+        return a_old
+
+
+test = TRIAX(yng=30000.0, nu=0.2, ft=3.0, gf=0.1, d=50.0, p=1.5, fc=30.0, sig0=12.0)
+
+a = 0.1
+endo_trac = 1 - test.FA(a)
+assert a < test.Calc_amax()
+
+chi_c = test.Chi_c(a)
+assert chi_c > 1
+endo_comp = 1 - test.FC(chi_c)
+
+eps = test.Eps(a)
+sig_r, sig_z = test.Sig(a)
+
+
+# Contribution viscoélastique
+tfin = 1.0
+tau_ve = 2.0
+k_ve = 5000.0
+eps_dot = eps / tfin
+sig_v = k_ve * tau_ve * eps_dot * (1 - exp(-tfin / tau_ve))
+
+
+# -----------------------------------------------------
+#                 MAILLAGE ET MODELE
+# -----------------------------------------------------
+
+MA = LIRE_MAILLAGE(FORMAT="ASTER")
+
+MO = AFFE_MODELE(
+    MAILLAGE=MA, AFFE=_F(GROUP_MA="MATIERE", PHENOMENE="MECANIQUE", MODELISATION="AXIS_GRAD_VARI")
+)
+
+
+# -----------------------------------------------------
+#                     MATERIAU
+# -----------------------------------------------------
+
+BETON = DEFI_MATER_GC(
+    ENDO_FISS_TC=_F(
+        UNITE_CONTRAINTE="MPa",
+        UNITE_LONGUEUR="mm",
+        E=test.yng,
+        NU=test.nu,
+        FT=test.ft,
+        GF=test.gf,
+        FC=test.fc,
+        SIGM_COMP_SEUIL=test.sig0,
+        COEF_ECRO_TRAC=test.p,
+        LARG_BANDE=2 * test.d,
+        TAU_VISC_ELAS=tau_ve,
+        RIGI_VISC_ELAS=k_ve,
+    )
+)
+
+CHMAT = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(GROUP_MA="MATIERE", MATER=BETON))
+
+
+# -----------------------------------------------------
+#                CHARGEMENT ET INSTANTS
+# -----------------------------------------------------
+
+dx = {}
+dy = {}
+for i in [0, 1, 2]:
+    for j in [0, 1, 2]:
+        dx[i * 10 + j] = -eps * i
+        dy[i * 10 + j] = eps * j
+
+
+TRACTION = AFFE_CHAR_MECA(
+    MODELE=MO,
+    DDL_IMPO=(
+        _F(GROUP_NO="G00", DX=dx[0], DY=dy[0]),
+        _F(GROUP_NO="G20", DX=dx[20], DY=dy[20]),
+        _F(GROUP_NO="G22", DX=dx[22], DY=dy[22]),
+        _F(GROUP_NO="G02", DX=dx[2], DY=dy[2]),
+        _F(GROUP_NO="G10", DX=dx[10], DY=dy[10]),
+        _F(GROUP_NO="G21", DX=dx[21], DY=dy[21]),
+        _F(GROUP_NO="G12", DX=dx[12], DY=dy[12]),
+        _F(GROUP_NO="G01", DX=dx[1], DY=dy[1]),
+    ),
+)
+
+
+INSTANTS = DEFI_LIST_REEL(DEBUT=0, INTERVALLE=(_F(JUSQU_A=tfin, NOMBRE=100)))
+
+rampe = DEFI_FONCTION(NOM_PARA="INST", VALE=(0, 0, tfin, 1))
+
+
+EVOL = STAT_NON_LINE(
+    MODELE=MO,
+    CHAM_MATER=CHMAT,
+    EXCIT=_F(CHARGE=TRACTION, FONC_MULT=rampe),
+    COMPORTEMENT=_F(RELATION="ENDO_FISS_TC"),
+    INCREMENT=_F(LIST_INST=INSTANTS),
+    NEWTON=_F(MATRICE="TANGENTE", REAC_ITER=1),
+    CONVERGENCE=_F(
+        SIGM_REFE=test.ft,
+        VARI_REFE=1.0,
+        LAGR_REFE=test.gf / test.d,
+        RESI_REFE_RELA=1.0e-5,
+        ITER_GLOB_MAXI=15,
+    ),
+    SOLVEUR=_F(METHODE="MUMPS"),
+)
+
+
+# -----------------------------------------------------
+#    EXTRAPOLATION DES VARIABLES INTERNES AUX NOEUDS
+# -----------------------------------------------------
+
+EVOL = CALC_CHAMP(reuse=EVOL, RESULTAT=EVOL, VARI_INTERNE="VARI_NOEU", CONTRAINTE="SIEF_NOEU")
+
+# -----------------------------------------------------
+#     EXTRACTION SUR LA FACE DROITE DU QUADGRANGLE
+# -----------------------------------------------------
+
+name_endo_trac = Get_Vari_By_Name(endo_fiss_tc, "ENDOTRAC")
+name_endo_comp = Get_Vari_By_Name(endo_fiss_tc, "ENDOCOMP")
+
+endo = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE="RESULTAT",
+        OPERATION="EXTRACTION",
+        RESULTAT=EVOL,
+        NOM_CHAM="VARI_NOEU",
+        NOM_CMP=(name_endo_trac, name_endo_comp),
+        GROUP_NO="G22",
+    )
+)
+
+sief = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE="RESULTAT",
+        OPERATION="EXTRACTION",
+        RESULTAT=EVOL,
+        NOM_CHAM="SIEF_NOEU",
+        NOM_CMP=("SIXX", "SIYY"),
+        GROUP_NO="G22",
+    )
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    PRECISION=1.0e-3,
+    VALE_CALC=0.612027680322766,
+    VALE_REFE=endo_trac,
+    NOM_PARA=name_endo_trac,
+    TABLE=endo,
+    FILTRE=_F(NOM_PARA="INST", VALE=tfin),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    PRECISION=1.0e-3,
+    VALE_CALC=0.4393328548842946,
+    VALE_REFE=endo_comp,
+    NOM_PARA=name_endo_comp,
+    TABLE=endo,
+    FILTRE=_F(NOM_PARA="INST", VALE=tfin),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    PRECISION=1.0e-3,
+    VALE_CALC=-35.85419567060069,
+    VALE_REFE=sig_r - sig_v,
+    NOM_PARA="SIXX",
+    TABLE=sief,
+    FILTRE=_F(NOM_PARA="INST", VALE=tfin),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    PRECISION=1.0e-3,
+    VALE_CALC=7.449498595690899,
+    VALE_REFE=sig_z + sig_v,
+    NOM_PARA="SIYY",
+    TABLE=sief,
+    FILTRE=_F(NOM_PARA="INST", VALE=tfin),
+)
+
+
+FIN()

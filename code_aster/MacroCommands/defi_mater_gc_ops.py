@@ -646,6 +646,78 @@ def Endo_Loca_TC(DMATER, args):
     return mclef
 
 
+def Endo_Fiss_TC(eftc, args):
+    """
+    ENDO_FISS_TC = Paramètres utilisateurs de la loi ENDO_FISS_TC
+      E              = Module de Young
+      NU             = Coefficient de Poisson
+      FT             = Résistance en traction
+      FC             = Résistance moyenne en compression (f_cm)
+      SIGM_COMP_SEUIL= Limite de linearité compression simple
+      GF             = Energie de fissuration
+      COEF_ECRO_TRAC = Parametre dominant de la loi cohésive asymptotique
+      LARG_BANDE     = Epaisseur fictive de fissure
+      TAU_VISC_ENDO  = Temps caractéristique de la régularisation visqueuse
+      TAU_VISC_ELAS  = Temps caractéristique de la régularisation viscoélastique
+      RIGI_VISC_ELAS = Rigidité de la régularisation viscoélastique
+    """
+
+    # Lecture et interprétation des paramètres utilisateurs
+    fc = float(eftc["FC"])
+    lb = float(eftc["LARG_BANDE"])
+
+    unit_Pa = dict(Pa=1.0, MPa=1.0e-6)[eftc["UNITE_CONTRAINTE"]]
+    unit_MPa = 1.0e6 * unit_Pa
+
+    unit_m = dict(m=1.0, mm=1.0e3)[eftc["UNITE_LONGUEUR"]]
+    unit_mm = 1.0e-3 * unit_m
+
+    fc_MPa = fc / unit_MPa
+
+    if eftc["E"] is not None:
+        young = float(eftc["E"])
+    else:
+        young = 21500 * unit_MPa * (fc_MPa / 10.0) ** (1.0 / 3.0)
+
+    if eftc["NU"] is not None:
+        nu = float(eftc["NU"])
+    else:
+        nu = 0.2
+
+    if eftc["GF"] is not None:
+        gf = float(eftc["GF"])
+    else:
+        gf = 73 * (unit_Pa * unit_m) * fc_MPa**0.18
+
+    if eftc["FT"] is not None:
+        ft = float(eftc["FT"])
+    else:
+        ft = 0.3 * unit_MPa * (fc_MPa - 8) ** (2.0 / 3.0)
+
+    if eftc["SIGM_COMP_SEUIL"] is not None:
+        sig0 = float(eftc["SIGM_COMP_SEUIL"])
+    else:
+        sig0 = 0.4 * fc
+
+    if eftc["COEF_ECRO_TRAC"] is not None:
+        p = float(eftc["COEF_ECRO_TRAC"])
+    else:
+        p = 1.5
+
+    prms_eftc = _F(FT=ft, GF=gf, COEF_ECRO_TRAC=p, SIGM_COMP_SEUIL=sig0, FC=fc, LARG_BANDE=lb)
+
+    if eftc["TAU_VISC_ENDO"] is not None:
+        prms_eftc["TAU_VISC_ENDO"] = float(eftc["TAU_VISC_ENDO"])
+
+    if eftc["TAU_VISC_ELAS"] is not None:
+        prms_eftc["TAU_VISC_ELAS"] = float(eftc["TAU_VISC_ELAS"])
+        prms_eftc["RIGI_VISC_ELAS"] = float(eftc["RIGI_VISC_ELAS"])
+
+    mclef = elastic_properties(young, nu, args)
+    mclef["ENDO_FISS_TC"] = prms_eftc
+    return mclef
+
+
 def elastic_properties(E, NU, args):
     """Returns the properties for elasticity.
 
@@ -672,6 +744,7 @@ def defi_mater_gc_ops(
     ENDO_FISS_EXP=None,
     ENDO_LOCA_EXP=None,
     ENDO_LOCA_TC=None,
+    ENDO_FISS_TC=None,
     BETON_GLRC=None,
     **args,
 ):
@@ -690,6 +763,8 @@ def defi_mater_gc_ops(
         mclef = Endo_Loca_Exp(ENDO_LOCA_EXP[0], args)
     if ENDO_LOCA_TC is not None:
         mclef = Endo_Loca_TC(ENDO_LOCA_TC[0], args)
+    if ENDO_FISS_TC is not None:
+        mclef = Endo_Fiss_TC(ENDO_FISS_TC[0], args)
     if BETON_GLRC is not None:
         mclef = Beton_GLRC(BETON_GLRC[0], args)
 

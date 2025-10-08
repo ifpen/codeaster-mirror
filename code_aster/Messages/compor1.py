@@ -482,8 +482,9 @@ La donnée de l'énergie de fissuration initiale G_INIT est trop élevée. Elle 
     ),
     94: _(
         """
-La largeur de bande est trop grande par rapport à la longueur de la zone cohésive si bien que
-m=%(r1)f et p=%(r2)f ne respectent pas la contrainte m>p+2.
+La largeur de bande est trop grande par rapport à la longueur de la zone cohésive
+(techniquement, m=%(r1)f et p=%(r2)f ne respectent pas la contrainte m>p+2) :
+=> augmenter LARG_BANDE ou diminuer COEF_ECRO_TRAC.
 """
     ),
     95: _(

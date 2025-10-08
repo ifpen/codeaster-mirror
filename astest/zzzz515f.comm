@@ -707,7 +707,7 @@ TEST_RESU(
             NOM_CMP="SIYY",
             GROUP_MA="massif",
             POINT=1,
-            VALE_CALC=0.843691572415064,
+            VALE_CALC=0.8436879266746613,
             CRITERE="RELATIF",
         ),
         ##Coque
