@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-module endo_tc_module
+module endo_loca_tc_module
 
     use scalar_newton_module, only: &
         newton_state, &
@@ -25,10 +25,8 @@ module endo_tc_module
     use tenseur_dime_module, only: &
         kron, proten
 
-    use endo_crit_tc_module, only: &
-        CRITERION, &
-        InitCrit => Init, &
-        DerivativeCrit => Derivative
+    use eigmax_reg_module, only: &
+        EIGMAX_REG
 
     use endo_rigi_unil_module, only: &
         UNILATERAL, &
@@ -41,12 +39,13 @@ module endo_tc_module
 
     implicit none
     private
-    public:: CONSTITUTIVE_LAW, Init, Integrate
+    public:: ENDO_LOCA_TC
 
 #include "asterf_types.h"
 #include "asterfort/assert.h"
 #include "asterfort/rcvalb.h"
 #include "asterfort/utmess.h"
+#include "asterc/r8gaem.h"
 #include "asterc/r8pi.h"
 #include "asterc/r8prem.h"
 #include "asterc/r8vide.h"
@@ -64,6 +63,11 @@ module endo_tc_module
     integer(kind=8), parameter:: SIGMVISC = 8
     integer(kind=8), parameter:: ENDOTOT = 9
 
+    ! Damage states
+    integer(kind=8), parameter:: ELASTIC = 0
+    integer(kind=8), parameter:: DAMAGED = 1
+    integer(kind=8), parameter:: SATURATED = 2
+
     ! Material parameters
     type MATERIAL
         real(kind=8)   :: lambda
@@ -72,9 +76,12 @@ module endo_tc_module
         real(kind=8)   :: m0
         real(kind=8)   :: d1
         real(kind=8)   :: r
+        real(kind=8)   :: c1
+        real(kind=8)   :: cr
         real(kind=8)   :: ft
         real(kind=8)   :: sig0
         real(kind=8)   :: fc
+        real(kind=8)   :: xi_0
         real(kind=8)   :: beta
         real(kind=8)   :: crit_p
         real(kind=8)   :: coef_v
@@ -89,17 +96,27 @@ module endo_tc_module
         real(kind=8):: cvdam
     end type PRECISION
 
+    type CORR_POISSON
+        real(kind=8):: chi1
+        real(kind=8):: dtreps_chi1
+    end type CORR_POISSON
+
     ! Shared attibutes through the global variable self
-    type CONSTITUTIVE_LAW
-        integer(kind=8)         :: exception = 0
-        aster_logical   :: elas, rigi, vari, pilo, pred, visc
-        integer(kind=8)         :: ndimsi, itemax
-        real(kind=8)    :: deltat
-        type(PRECISION) :: prec
-        type(MATERIAL)  :: mat
-        type(UNILATERAL):: unil
-        type(CRITERION) :: critTens, critComp
-    end type CONSTITUTIVE_LAW
+    type ENDO_LOCA_TC
+        aster_logical     :: elas, rigi, vari, pilo, pred, visc
+        aster_logical     :: corr_poisson = ASTER_TRUE
+        integer(kind=8)   :: ndimsi, itemax
+        real(kind=8)      :: deltat
+        type(PRECISION)   :: prec
+        type(MATERIAL)    :: mat
+        type(UNILATERAL)  :: unil
+        type(EIGMAX_REG)  :: critTens, critComp
+        type(CORR_POISSON):: critPoisson
+
+    contains
+        procedure, pass, public:: Init
+        procedure, pass, public:: Integrate
+    end type ENDO_LOCA_TC
 
     ! Post-treatment results
     type POST_TREATMENT
@@ -117,15 +134,14 @@ contains
 !  OBJECT CREATION AND INITIALISATION
 ! ==================================================================================================
 
-    function Init(ndimsi, option, fami, kpg, ksp, imate, deltat, itemax, precvg) result(self)
+    subroutine Init(self, ndimsi, option, fami, kpg, ksp, imate, deltat, itemax, precvg)
 
         implicit none
-
-        integer(kind=8), intent(in)          :: kpg, ksp, imate, itemax, ndimsi
-        real(kind=8), intent(in)    :: deltat, precvg
-        character(len=16), intent(in):: option
-        character(len=*), intent(in) :: fami
-        type(CONSTITUTIVE_LAW)      :: self
+        integer(kind=8), intent(in)             :: kpg, ksp, imate, itemax, ndimsi
+        real(kind=8), intent(in)                :: deltat, precvg
+        character(len=16), intent(in)           :: option
+        character(len=*), intent(in)            :: fami
+        class(ENDO_LOCA_TC), intent(out)    :: self
 ! --------------------------------------------------------------------------------------------------
 ! ndimsi    symmetric tensor dimension (2*ndim)
 ! option    computation option
@@ -160,19 +176,20 @@ contains
         self%prec%cveps = self%prec%cvsig/(self%mat%unil%lambda+self%mat%unil%deuxmu)
         self%prec%cvdam = precvg
 
-    end function Init
+    end subroutine Init
 
 ! ==================================================================================================
 !  INTEGRATION OF ENDO_LOCA_TC (MAIN ROUTINE)
 ! ==================================================================================================
 
-    subroutine Integrate(self, eps, vim, sig, vip, dsde)
+    function Integrate(self, eps, vim, sig, vip, dsde) result(codret)
 
         implicit none
 
-        type(CONSTITUTIVE_LAW), intent(inout):: self
+        class(ENDO_LOCA_TC), intent(inout):: self
         real(kind=8), intent(in)    :: eps(:), vim(:)
         real(kind=8), intent(out)    :: sig(:), vip(:), dsde(:, :)
+        integer(kind=8):: codret
 ! ----------------------------------------------------------------------
 ! eps   current strain
 ! vim   internal variables at the beginning of the time step
@@ -180,39 +197,45 @@ contains
 ! vip   internal variables at the end of the time step
 ! dsde  tangent matrix (ndimsi,ndimsi)
 ! --------------------------------------------------------------------------------------------------
-        real(kind=8)        :: bem, cmaxm, be, cmax
+        real(kind=8)        :: am, cmaxm, a, cmax
         type(POST_TREATMENT):: post
 ! --------------------------------------------------------------------------------------------------
 
+! Initialisation
+        codret = 0
+
 ! unpack internal variables
-        bem = vim(HISTTRAC)
+        am = vim(HISTTRAC)
         cmaxm = vim(HISTCOMP)
 
 ! Strain split tension/compression and strain measures in tension and compression
         call ComputeStrainQuantities(self, eps)
 
 ! damage behaviour integration
-        call ComputeLaw(self, bem, cmaxm, be, cmax, sig, dsde)
-        if (self%exception .ne. 0) goto 999
+        codret = ComputeLaw(self, am, cmaxm, a, cmax, sig, dsde)
+        if (codret .ne. 0) goto 999
 
 ! Post-treatments
-        if (self%vari) post = PostTreatment(self, be, cmax)
+        if (self%vari) then
+            codret = PostTreatment(self, a, cmax, post)
+            if (codret .ne. 0) goto 999
+        end if
 
 ! pack internal variables
         if (self%vari) then
             vip(ENDO) = merge(post%deq, vim(1), post%deq .ne. r8vide())
-            vip(ENDOTRAC) = 1.d0-post%tens_stf
-            vip(HISTTRAC) = be
+            vip(ENDOTRAC) = min(1.d0, max(0.d0, 1.d0-post%tens_stf))
+            vip(HISTTRAC) = a
             vip(ENERTRAC) = post%wpos
-            vip(ENDOCOMP) = 1.d0-post%comp_stf
+            vip(ENDOCOMP) = min(1.d0, max(0.d0, 1.d0-post%comp_stf))
             vip(HISTCOMP) = cmax
             vip(ENERCOMP) = post%wneg
             vip(SIGMVISC) = post%sigmvisc
-            vip(ENDOTOT) = 1.d0-post%tens_stf*post%comp_stf
+            vip(ENDOTOT) = min(1.d0, max(0.d0, 1.d0-post%tens_stf*post%comp_stf))
         end if
 
 999     continue
-    end subroutine Integrate
+    end function Integrate
 
 ! ==================================================================================================
 !  MATERIAL CHARACTERISTICS
@@ -222,7 +245,7 @@ contains
 
         implicit none
 
-        type(CONSTITUTIVE_LAW), intent(inout):: self
+        type(ENDO_LOCA_TC), intent(inout):: self
         integer(kind=8), intent(in)                   :: kpg, ksp, imate
         character(len=*), intent(in)          :: fami
         real(kind=8), intent(in)              :: precvg
@@ -269,10 +292,16 @@ contains
         mat%d1 = 0.75d0*pi*sqrt(1+valen(2))
         mat%r = (2*(mat%d1-1)-mat%m0)/(2-mat%m0)
 
+        mat%c1 = 0.5d0*mat%omega_bar*mat%m0-1
+        mat%cr = 0.5d0*mat%omega_bar*(mat%d1-mat%m0)
+
         mat%ft = valen(3)
         mat%sig0 = valen(4)
         mat%fc = valen(5)
         mat%beta = mat%fc/mat%sig0
+
+        ! Correction de Poisson
+        mat%xi_0 = merge(1.d0, 0.d0, self%corr_poisson)
 
         mat%coef_v = 0.d0
         self%visc = valrg(1) .gt. 0.d0
@@ -315,8 +344,8 @@ contains
 
         implicit none
 
-        type(CONSTITUTIVE_LAW), intent(inout):: self
-        real(kind=8), intent(in)             :: eps(:)
+        type(ENDO_LOCA_TC), intent(inout):: self
+        real(kind=8), intent(in)         :: eps(:)
 
 ! --------------------------------------------------------------------------------------------------
 ! self  -> Compute self.unil (unilateral object), self.critTens and self.critComp (strain measures)
@@ -335,11 +364,15 @@ contains
 
         ! tensile damage measure
         tnsTens = (self%mat%lambda*sum(eps(1:3))*kr+self%mat%deuxmu*eps)/self%mat%ft
-        self%critTens = InitCrit(self%mat%crit_p, tnsTens, self%prec%cvuser)
+        call self%critTens%Init(self%mat%crit_p, tnsTens, self%prec%cvuser)
 
         ! Compressive strain measure
         tnsComp = -signeg/self%mat%sig0
-        self%critComp = InitCrit(self%mat%crit_p, tnsComp, self%prec%cvuser)
+        call self%critComp%Init(self%mat%crit_p, tnsComp, self%prec%cvuser)
+
+        ! Poisson correction
+        self%critPoisson%chi1 = self%mat%lambda/self%mat%ft*self%unil%unitr
+        self%critPoisson%dtreps_chi1 = self%mat%xi_0*self%mat%lambda/self%mat%ft*self%unil%dertr
 
     end subroutine ComputeStrainQuantities
 
@@ -347,40 +380,38 @@ contains
 !  DAMAGE AND STRESS COMPUTATION AND TANGENT OPERATOR (ACCORDING TO RIGI AND RESI)
 ! ==================================================================================================
 
-    subroutine ComputeLaw(self, bem, cmaxm, be, cmax, sig, dsde)
+    function ComputeLaw(self, am, cmaxm, a, cmax, sig, dsde) result(codret)
 
         implicit none
 
-        type(CONSTITUTIVE_LAW), intent(inout):: self
-        real(kind=8), intent(in)              :: bem, cmaxm
-        real(kind=8), intent(out)             :: be, cmax
+        type(ENDO_LOCA_TC), intent(inout):: self
+        real(kind=8), intent(in)              :: am, cmaxm
+        real(kind=8), intent(out)             :: a, cmax
         real(kind=8), intent(out)             :: sig(:), dsde(:, :)
+        integer:: codret
 ! --------------------------------------------------------------------------------------------------
-! be    damage at the beginning (in) of the time-step then its end (out)
+! a     damage at the beginning (in) of the time-step then its end (out)
 ! cmax  maximal compressive driving variable
 ! sig   stress at the end of the time step
 ! dsde  tangent matrix (ndimsi,ndimsi)
 ! --------------------------------------------------------------------------------------------------
         integer(kind=8)     :: tens_state, comp_state
-        real(kind=8), dimension(self%ndimsi):: kr
-        real(kind=8), dimension(self%ndimsi):: sigpos, signeg
+        real(kind=8), dimension(self%ndimsi):: kr, sigpos, signeg, deps_a, deps_cmax
         real(kind=8), dimension(self%ndimsi, self%ndimsi):: deps_sigpos, deps_signeg
-        real(kind=8):: quad, tens_stf, comp_stf, be_pert
-        real(kind=8):: db_B, db_phi, dtns_chit(self%ndimsi), db_visc, dq_visc
-        real(kind=8):: deps_chit(self%ndimsi), deps_b(self%ndimsi)
-        real(kind=8):: deps_C(self%ndimsi), dtns_chic(self%ndimsi), deps_chic(self%ndimsi)
+        real(kind=8):: tens_stf, comp_stf, a_pert
 ! --------------------------------------------------------------------------------------------------
 
         ! Initialiation
         kr = kron(self%ndimsi)
+        codret = 0
 
 ! --------------------------------------------------------------------------------------------------
 !  Damage computation
 ! --------------------------------------------------------------------------------------------------
 
         ! Tensile damage
-        call ComputeTensileDamage(self, bem, be, tens_state)
-        if (self%exception .ne. 0) goto 999
+        codret = ComputeTensileDamage(self, am, a, tens_state)
+        if (codret .ne. 0) goto 999
 
         ! Compressive damage
         call ComputeCompressionDamage(self, cmaxm, cmax, comp_state)
@@ -390,7 +421,7 @@ contains
 ! --------------------------------------------------------------------------------------------------
 
         call ComputeStress(self%unil, sigpos, signeg)
-        tens_stf = FB(self, be)
+        tens_stf = FA(self, a)
         comp_stf = FC(self, cmax)
         sig = comp_stf*(tens_stf*sigpos+signeg)
 
@@ -400,194 +431,256 @@ contains
 
         if (self%rigi) then
 
-            quad = self%critTens%chi**2
-
             ! Contribution elastique (non lineaire) a endommagement fixe
             call ComputeStiffness(self%unil, deps_sigpos, deps_signeg)
             dsde = comp_stf*(tens_stf*deps_sigpos+deps_signeg)
 
             ! Actualisation des regimes en phase de prediction (si valeurs proches des seuils)
             if (self%pred .and. .not. self%elas) then
-                if (tens_state .eq. 0) then
-                    be_pert = max(0.d0, be-self%prec%cvdam)
-                    if (quad .ge. Fphi(self, be_pert)+Fvisc(self, be_pert-bem, quad)) tens_state = 1
+                a_pert = max(0.d0, a-self%prec%cvdam)
+                if (tens_state .eq. ELASTIC) then
+            if (self%critTens%chi .ge. Fe(self, a_pert)*Fvisc(self, a_pert-am)) tens_state = DAMAGED
                 end if
-                comp_state = merge(1, 0, self%critComp%chi .gt. max(1.d0, (cmaxm-self%prec%cvuser)))
+     comp_state = merge(DAMAGED, ELASTIC, self%critComp%chi .gt. max(1.d0, (cmaxm-self%prec%cvdam)))
             end if
 
             ! Contribution liee a la variation d'endommagement de traction
-            if ((.not. self%elas) .and. (tens_state .eq. 1)) then
-                dtns_chit = DerivativeCrit(self%critTens)
-                deps_chit = (self%mat%lambda*sum(dtns_chit(1:3))*kr+self%mat%deuxmu*dtns_chit) &
-                            /self%mat%ft
-                db_phi = db_Fphi(self, be)
-                db_visc = db_Fvisc(self, be-bem, quad)
-                dq_visc = dquad_Fvisc(self, be-bem, quad)
-                deps_b = (1-dq_visc)*2*self%critTens%chi*deps_chit/(db_phi+db_visc)
-                db_B = db_FB(self, be)
-                dsde = dsde+comp_stf*db_B*proten(sigpos, deps_b)
+            if ((.not. self%elas) .and. (tens_state .eq. DAMAGED)) then
+                deps_a = DerivativeTensileDamage(self, am, a)
+                dsde = dsde+comp_stf*Da_FA(self, a)*proten(sigpos, deps_a)
             end if
 
             ! Contribution liee a la variation d'endommagement de compression
-            if ((.not. self%elas) .and. (comp_state .eq. 1)) then
-                dtns_chic = DerivativeCrit(self%critComp)
-                deps_chic = -matmul(deps_signeg, dtns_chic)/self%mat%sig0
-                deps_C = Dx_FC(self, self%critComp%chi)*deps_chic
-                dsde = dsde+proten(tens_stf*sigpos+signeg, deps_C)
+            if ((.not. self%elas) .and. (comp_state .eq. DAMAGED)) then
+                deps_cmax = DerivativeCompressiveDamage(self, deps_signeg, cmax)
+                dsde = dsde+proten(tens_stf*sigpos+signeg, Dcmax_FC(self, cmax)*deps_cmax)
             end if
 
         end if
 
 999     continue
-    end subroutine ComputeLaw
+    end function ComputeLaw
 
 ! ==================================================================================================
-!  TENSILE DAMAGE COMPUTATION
+!  TENSILE DAMAGE COMPUTATION AND DERIVATIVE
 ! ==================================================================================================
 
-    subroutine ComputeTensileDamage(self, bem, be, tens_state)
+    function ComputeTensileDamage(self, am, a, tens_state) result(codret)
 
         implicit none
 
-        type(CONSTITUTIVE_LAW), intent(inout):: self
-        real(kind=8), intent(in)              :: bem
-        real(kind=8), intent(out)             :: be
-        integer(kind=8), intent(out)                  :: tens_state
+        type(ENDO_LOCA_TC), intent(inout):: self
+        real(kind=8), intent(in)              :: am
+        real(kind=8), intent(out)             :: a
+        integer(kind=8), intent(out)          :: tens_state
+        integer(kind=8):: codret
 ! --------------------------------------------------------------------------------------------------
 ! self
-! bem   tensile damage at the beginning of the time step
-! be    tensile damage at the end of the time step
-! tens_state  state of damage
-!               0 = elastic
-!               1 = damage
-!               2 = saturated
+! am   tensile damage at the beginning of the time step
+! a    tensile damage at the end of the time step
+! tens_state  state of damage (ELASTIC, DAMAGED or SATURATED)
 ! --------------------------------------------------------------------------------------------------
+        aster_logical:: small_chi
         integer(kind=8)     :: iter
         real(kind=8), dimension(self%ndimsi):: sigpos, signeg
-        real(kind=8):: quad, equ, db_equ, phi, visc
-        real(kind=8):: bemin, equmin, bemax, equmax, signrm, dsig, dbemax, becpt, equcpt
+        real(kind=8):: chi0, chi1, chim, chi, equ, da_equ, e_a, e_am, visc, xi_max
+        real(kind=8):: amin, equmin, amax, equmax, signrm, dsig, damax, acpt, equcpt
         type(newton_state):: mem
 ! --------------------------------------------------------------------------------------------------
+
+        ! initialisation
+        codret = 0
+        xi_max = 0
+
+        ! Already saturated point
+        if (am .ge. 1.d0) then
+            tens_state = SATURATED
+            a = 1.d0
+            goto 999
+        end if
 
         ! Nonlinear elastic stresses and tangent (or secant) matrices
         call ComputeStress(self%unil, sigpos, signeg)
 
-        ! tensile damage measure
-        quad = self%critTens%chi**2
+        ! Strain measure
+        chi0 = self%critTens%chi
+        small_chi = self%critPoisson%chi1 .ge. -1.d0/r8gaem()
+        chi1 = merge(0.d0, self%critPoisson%chi1, small_chi)
 
-        ! Already saturated point
-        if (bem .ge. 1.d0) then
-            tens_state = 2
-            be = 1.d0
+        ! Elastic regime
+        amin = am
+        e_am = Fe(self, am)
+        chim = chi0+Fxi(self, am)*chi1
+        equmin = e_am-chim
+        if (equmin .ge. 0.d0) then
+            tens_state = ELASTIC
+            a = am
             goto 999
         end if
 
-        ! Elastic regime
-        bemin = bem
-        equmin = Fphi(self, bemin)+Fvisc(self, bemin-bem, quad)-quad
-        if (equmin .ge. 0.d0) then
-            tens_state = 0
-            be = bem
-            goto 999
+        ! Upper bound
+        amax = 1.d0
+
+        if (self%visc) then
+            if (self%mat%coef_v*(1-am) .ge. 1) then
+                amax = min(amax, am+(1-(e_am/chim)**2)/self%mat%coef_v)
+            end if
+        end if
+
+        if (self%corr_poisson .and. .not. small_chi) then
+            amax = min(amax, 1-e_am/(1-(chi0-e_am)/chi1))
+            xi_max = Fe(self, 1.d0)/e_am*(chi0-e_am)/(-chi1)
         end if
 
         ! Saturated point
-        bemax = 1.d0
-        equmax = Fphi(self, bemax)+Fvisc(self, bemax-bem, quad)-quad
+        equmax = Fe(self, amax)*Fvisc(self, amax-am)-(chi0+Fxi(self, amax, xi_max)*chi1)
         if (equmax .le. 0.d0) then
-            tens_state = 2
-            be = 1.d0
+            tens_state = SATURATED
+            a = 1.d0
             goto 999
         end if
 
         ! Damage regime
-        tens_state = 1
+        tens_state = DAMAGED
         signrm = sqrt(dot_product(sigpos, sigpos))
 
-        ! Secant estimation (lower bound thanks to the convexity of phi)
-        be = (bemin*equmax-bemax*equmin)/(equmax-equmin)
+        ! Secant estimation
+        a = (amin*equmax-amax*equmin)/(equmax-equmin)
 
         do iter = 1, self%itemax
-            phi = Fphi(self, be)
-            visc = Fvisc(self, be-bem, quad)
-            equ = phi+visc-quad
+            e_a = Fe(self, a)
+            visc = Fvisc(self, a-am)
+            chi = chi0+Fxi(self, a, xi_max)*chi1
+            equ = e_a*visc-chi
 
             ! Convergence check: interval smaller than the accuracy with change of equation sign
 
             ! Required accuracy
-            dsig = abs(db_FB(self, be))*signrm
+            dsig = abs(Da_FA(self, a))*signrm
             if (self%prec%cvdam*dsig .le. self%prec%cvsig) then
-                dbemax = self%prec%cvdam
+                damax = self%prec%cvdam
             else
-                dbemax = self%prec%cvsig/dsig
+                damax = self%prec%cvsig/dsig
             end if
 
             ! Search interval
-            becpt = merge(min(bemax, be+dbemax), max(bemin, be-dbemax), equ .le. 0.d0)
-            equcpt = Fphi(self, becpt)+Fvisc(self, becpt-bem, quad)-quad
+            acpt = merge(min(amax, a+damax), max(amin, a-damax), equ .le. 0.d0)
+            equcpt = Fe(self, acpt)*Fvisc(self, acpt-am)-(chi0+Fxi(self, acpt, xi_max)*chi1)
 
             ! Sign change
             if (equ*equcpt .le. 0.d0) exit
 
             ! New iterate
-            db_equ = Db_Fphi(self, be)+Db_Fvisc(self, be-bem, quad)
-            be = utnewt(be, equ, db_equ, iter, mem, xmin=bemin, xmax=bemax)
+            da_equ = Da_Fe(self, a)*visc+e_a*Da_Fvisc(self, a-am)-chi1*Da_Fxi(self, a, xi_max)
+            a = utnewt(a, equ, da_equ, iter, mem, xmin=amin, xmax=amax)
         end do
         if (iter .gt. self%itemax) then
-            self%exception = 1
+            codret = 1
             goto 999
         end if
 
 999     continue
-    end subroutine ComputeTensileDamage
+    end function ComputeTensileDamage
+! --------------------------------------------------------------------------------------------------
+
+    function DerivativeTensileDamage(self, am, a) result(deps_a)
+
+        implicit none
+
+        type(ENDO_LOCA_TC), intent(inout):: self
+        real(kind=8), intent(in)              :: am, a
+        real(kind=8), dimension(self%ndimsi)  :: deps_a
+! --------------------------------------------------------------------------------------------------
+! Assumption: tens_state = DAMAGED (active damage)
+! am   tensile damage at the beginning of the time step
+! a    tensile damage at the end of the time step
+! --------------------------------------------------------------------------------------------------
+        real(kind=8), dimension(self%ndimsi):: kr, dtns_chi0, deps_chi0, deps_chi1
+        real(kind=8):: da_ev, chi1
+! --------------------------------------------------------------------------------------------------
+
+        kr = kron(self%ndimsi)
+
+        dtns_chi0 = self%critTens%Derivative()
+        deps_chi0 = (self%mat%lambda*sum(dtns_chi0(1:3))*kr+self%mat%deuxmu*dtns_chi0)/self%mat%ft
+        deps_chi1 = self%critPoisson%dtreps_chi1*kr
+
+        da_ev = Da_Fe(self, a)*Fvisc(self, a-am)+Fe(self, a)*Da_Fvisc(self, a-am)
+        deps_a = (deps_chi0+Fxi(self, a)*deps_chi1)/(da_ev-self%critPoisson%chi1*Da_Fxi(self, a))
+
+    end function DerivativeTensileDamage
 
 ! ==================================================================================================
-!  COMPRESSION DAMAGE COMPUTATION
+!  COMPRESSION DAMAGE COMPUTATION AND DERIVATIVE
 ! ==================================================================================================
 
     subroutine ComputeCompressionDamage(self, cmaxm, cmax, comp_state)
 
         implicit none
 
-        type(CONSTITUTIVE_LAW), intent(inout):: self
+        type(ENDO_LOCA_TC), intent(inout) :: self
         real(kind=8), intent(in)              :: cmaxm
         real(kind=8), intent(out)             :: cmax
-        integer(kind=8), intent(out)                  :: comp_state
+        integer(kind=8), intent(out)          :: comp_state
 ! --------------------------------------------------------------------------------------------------
 ! self
-! bem   tensile damage at the beginning of the time step
-! be    tensile damage at the end of the time step
-! tens_state  state of damage
-!               0 = elastic
-!               1 = damage
+! cmaxm   compressive damage at the beginning of the time step
+! cmax    compressive damage at the end of the time step
+! comp_state  state of damage (ELASTIC or DAMAGED)
 ! --------------------------------------------------------------------------------------------------
 
         comp_state = merge(1, 0, self%critComp%chi .gt. max(1.d0, cmaxm))
         cmax = max(cmaxm, self%critComp%chi)
 
     end subroutine ComputeCompressionDamage
+! --------------------------------------------------------------------------------------------------
+
+    function DerivativeCompressiveDamage(self, deps_signeg, cmax) result(deps_cmax)
+
+        implicit none
+
+        type(ENDO_LOCA_TC), intent(inout):: self
+        real(kind=8), intent(in)              :: deps_signeg(1:self%ndimsi, 1:self%ndimsi), cmax
+        real(kind=8), dimension(self%ndimsi)  :: deps_cmax
+! --------------------------------------------------------------------------------------------------
+! Assumption: comp_state = DAMAGED (active damage)
+! deps_signeg   derivative of negative part of the elastic stress with respect to the strain
+! cmax    compressive damage at the end of the time step
+! --------------------------------------------------------------------------------------------------
+        real(kind=8), dimension(self%ndimsi):: dtns_chic
+! --------------------------------------------------------------------------------------------------
+
+        dtns_chic = self%critComp%Derivative()
+        deps_cmax = -matmul(deps_signeg, dtns_chic)/self%mat%sig0
+
+    end function DerivativeCompressiveDamage
 
 ! ==================================================================================================
 !  POST-TREATMENTS
 ! ==================================================================================================
 
-    function PostTreatment(self, be, cmax) result(post)
+    function PostTreatment(self, a, cmax, post) result(codret)
 
         implicit none
-        type(CONSTITUTIVE_LAW)    :: self
-        real(kind=8), intent(in)  :: be
+        type(ENDO_LOCA_TC)    :: self
+        real(kind=8), intent(in)  :: a
         real(kind=8), intent(in)  :: cmax
-        type(POST_TREATMENT)      :: post
+        type(POST_TREATMENT), intent(out):: post
+        integer(kind=8):: codret
 ! --------------------------------------------------------------------------------------------------
-! be    damage at the end of the time-step
+! a    damage at the end of the time-step
 ! cmax  maximal compressive driving variable
+! post  post-treatment result
 ! --------------------------------------------------------------------------------------------------
         integer(kind=8):: state_free
-        real(kind=8):: we, be_free, tens_stf_free, sigpos_eig(3), signeg_eig(3)
+        real(kind=8):: we, a_free, tens_stf_free, sigpos_eig(3), signeg_eig(3)
 ! --------------------------------------------------------------------------------------------------
 
+        ! initialisation
+        codret = 0
+
         ! stiffness damage
-        post%tens_stf = FB(self, be)
+        post%tens_stf = FA(self, a)
         post%comp_stf = FC(self, cmax)
 
         ! elastic energy
@@ -607,186 +700,206 @@ contains
         if (self%visc) then
             self%visc = .FALSE.
             call ComputeStress_eig(self%unil, sigpos_eig, signeg_eig)
-            call ComputeTensileDamage(self, be, be_free, state_free)
-            tens_stf_free = FB(self, be_free)
+            codret = ComputeTensileDamage(self, a, a_free, state_free)
+            if (codret .ne. 0) goto 999
+            tens_stf_free = FA(self, a_free)
             post%sigmvisc = post%comp_stf*(post%tens_stf-tens_stf_free)*sigpos_eig(1)
             self%visc = .TRUE.
         end if
+
+999     continue
     end function PostTreatment
 
 ! ==================================================================================================
-!  Intermediate function h(b)
+!  Intermediate function e(a)
 ! ==================================================================================================
 
-    function Fh(self, b) result(res)
+    function Fe(self, a) result(res)
 
         implicit none
-        type(CONSTITUTIVE_LAW), intent(in):: self
+        type(ENDO_LOCA_TC), intent(in):: self
         real(kind=8):: res
-        real(kind=8):: b
+        real(kind=8):: a
 ! ---------------------------------------------------------------------
-        real(kind=8):: c1, cr
-! ---------------------------------------------------------------------
+        res = 1+self%mat%c1*a+self%mat%cr*a**self%mat%r
 
-        c1 = 0.5d0*self%mat%omega_bar*self%mat%m0-1
-        cr = 0.5d0*self%mat%omega_bar*(self%mat%d1-self%mat%m0)
-        res = 1+c1*b+cr*b**self%mat%r
-
-    end function Fh
+    end function Fe
 ! --------------------------------------------------------------------------------------------------
 
-    function Db_Fh(self, b) result(res)
+    function Da_Fe(self, a) result(res)
 
         implicit none
-        type(CONSTITUTIVE_LAW), intent(in):: self
+        type(ENDO_LOCA_TC), intent(in):: self
         real(kind=8):: res
-        real(kind=8):: b
+        real(kind=8):: a
 ! --------------------------------------------------------------------------------------------------
-        real(kind=8):: c1, cr
-! --------------------------------------------------------------------------------------------------
+        res = self%mat%c1+self%mat%cr*self%mat%r*a**(self%mat%r-1)
 
-        c1 = 0.5d0*self%mat%omega_bar*self%mat%m0-1
-        cr = 0.5d0*self%mat%omega_bar*(self%mat%d1-self%mat%m0)
-        res = c1+cr*self%mat%r*b**(self%mat%r-1)
-
-    end function Db_Fh
+    end function Da_Fe
 
 ! ==================================================================================================
-!  Stiffness function FB(b)
+!  Stiffness function FA(a)
 ! ==================================================================================================
 
-    function FB(self, b) result(res)
+    function FA(self, a) result(res)
 
         implicit none
-        type(CONSTITUTIVE_LAW), intent(in):: self
+        type(ENDO_LOCA_TC), intent(in):: self
         real(kind=8):: res
-        real(kind=8):: b
+        real(kind=8):: a
 ! --------------------------------------------------------------------------------------------------
-        res = (1-b)/Fh(self, b)
-    end function FB
+        res = (1-a)/Fe(self, a)
+    end function FA
 ! --------------------------------------------------------------------------------------------------
 
-    function Db_FB(self, b) result(res)
+    function Da_FA(self, a) result(res)
 
         implicit none
-        type(CONSTITUTIVE_LAW), intent(in):: self
+        type(ENDO_LOCA_TC), intent(in):: self
         real(kind=8):: res
-        real(kind=8):: b
+        real(kind=8):: a
 ! --------------------------------------------------------------------------------------------------
-        real(kind=8):: h, db_h
+        real(kind=8):: e_a, da_e
 ! --------------------------------------------------------------------------------------------------
-        h = Fh(self, b)
-        db_h = Db_Fh(self, b)
-        res = -(h+(1-b)*db_h)/h**2
+        e_a = Fe(self, a)
+        da_e = Da_Fe(self, a)
+        res = -(e_a+(1-a)*da_e)/e_a**2
 
-    end function Db_FB
+    end function Da_FA
 
 ! ==================================================================================================
-!  Threshold function Phi(b)
+!  Poisson correction function Xi(a)
 ! ==================================================================================================
 
-    function Fphi(self, b) result(res)
+    function Fxi(self, a, xi_max) result(res)
 
         implicit none
-        type(CONSTITUTIVE_LAW), intent(in):: self
+        type(ENDO_LOCA_TC), intent(in):: self
         real(kind=8):: res
-        real(kind=8):: b
+        real(kind=8):: a, f_A
+        real(kind=8), optional:: xi_max
 ! --------------------------------------------------------------------------------------------------
-        res = Fh(self, b)**2
+        if (self%corr_poisson) then
+            if (1.d0-a .le. 0.d0) then
+                ASSERT(present(xi_max))
+                res = xi_max
+            else
+                f_A = FA(self, a)
+                ASSERT(f_A .gt. 0.d0)
+                res = 1/f_A-1
+            end if
+        else
+            res = 0
+        end if
 
-    end function Fphi
+    end function Fxi
 ! --------------------------------------------------------------------------------------------------
 
-    function Db_Fphi(self, b) result(res)
+    function Da_Fxi(self, a, xi_max) result(res)
 
         implicit none
-        type(CONSTITUTIVE_LAW), intent(in):: self
+        type(ENDO_LOCA_TC), intent(in):: self
         real(kind=8):: res
-        real(kind=8):: b
+        real(kind=8):: a, f_A
+        real(kind=8), optional:: xi_max
 ! --------------------------------------------------------------------------------------------------
-        res = 2*Db_Fh(self, b)*Fh(self, b)
+        if (self%corr_poisson) then
+            if (1.d0-a .le. 0.d0) then
+                ASSERT(present(xi_max))
+                res = 0.d0
+            else
+                f_A = FA(self, a)
+                ASSERT(f_A .gt. 0.d0)
+                res = -Da_FA(self, a)/f_A**2
+            end if
+        else
+            res = 0
+        end if
 
-    end function Db_Fphi
+    end function Da_Fxi
 
 ! ==================================================================================================
-!  Viscous function Fvisc(b)
+!  Viscous function Fvisc(delta_a)
 ! ==================================================================================================
 
-    function Fvisc(self, delta_b, quad) result(res)
+    function Fvisc(self, delta_a) result(res)
 
         implicit none
-        type(CONSTITUTIVE_LAW), intent(in):: self
+        type(ENDO_LOCA_TC), intent(in):: self
         real(kind=8):: res
-        real(kind=8):: delta_b, quad
+        real(kind=8):: delta_a
 ! --------------------------------------------------------------------------------------------------
-        res = merge(self%mat%coef_v*quad*delta_b, 0.d0, self%visc)
+        real(kind=8):: x
+! --------------------------------------------------------------------------------------------------
+        res = 1
+        if (self%visc) then
+            x = 1-self%mat%coef_v*delta_a
+            ASSERT(x .ge. 0)
+            res = 1/sqrt(x)
+        end if
 
     end function Fvisc
 ! --------------------------------------------------------------------------------------------------
 
-    function Db_Fvisc(self, delta_b, quad) result(res)
+    function Da_Fvisc(self, delta_a) result(res)
 
         implicit none
-        type(CONSTITUTIVE_LAW), intent(in):: self
+        type(ENDO_LOCA_TC), intent(in):: self
         real(kind=8):: res
-        real(kind=8):: delta_b, quad
+        real(kind=8):: delta_a
 ! --------------------------------------------------------------------------------------------------
-        res = merge(self%mat%coef_v*quad, 0.d0, self%visc)
-
-    end function Db_Fvisc
-! --------------------------------------------------------------------------------------------------
-
-    function Dquad_Fvisc(self, delta_b, quad) result(res)
-
-        implicit none
-        type(CONSTITUTIVE_LAW), intent(in):: self
-        real(kind=8):: res
-        real(kind=8):: delta_b, quad
-! --------------------------------------------------------------------------------------------------
-        res = merge(self%mat%coef_v*delta_b, 0.d0, self%visc)
-
-    end function Dquad_Fvisc
-! --------------------------------------------------------------------------------------------------
-
-! ==================================================================================================
-!  Compression function C(x)
-! ==================================================================================================
-
-    function FC(self, x) result(res)
-
-        implicit none
-        type(CONSTITUTIVE_LAW), intent(in):: self
-        real(kind=8):: res
         real(kind=8):: x
 ! --------------------------------------------------------------------------------------------------
-        if (x .le. 1.d0) then
+        res = 0
+        if (self%visc) then
+            x = 1-self%mat%coef_v*delta_a
+            ASSERT(x .ge. 0)
+            res = 0.5d0*self%mat%coef_v*x**(-1.5d0)
+        end if
+
+    end function Da_Fvisc
+! --------------------------------------------------------------------------------------------------
+
+! ==================================================================================================
+!  Compression function C(cmax)
+! ==================================================================================================
+
+    function FC(self, cmax) result(res)
+
+        implicit none
+        type(ENDO_LOCA_TC), intent(in):: self
+        real(kind=8), intent(in):: cmax
+        real(kind=8):: res
+! --------------------------------------------------------------------------------------------------
+        if (cmax .le. 1.d0) then
             res = 1.d0
         else
-            res = (1.d0+(self%mat%beta-1.d0)*tanh((x-1.d0)/(self%mat%beta-1.d0)))/x
+            res = (1.d0+(self%mat%beta-1.d0)*tanh((cmax-1.d0)/(self%mat%beta-1.d0)))/cmax
         end if
 
     end function FC
 ! --------------------------------------------------------------------------------------------------
 
-    function Dx_FC(self, x) result(res)
+    function Dcmax_FC(self, cmax) result(res)
 
         implicit none
-        type(CONSTITUTIVE_LAW), intent(in):: self
+        type(ENDO_LOCA_TC), intent(in):: self
+        real(kind=8), intent(in):: cmax
         real(kind=8):: res
 ! --------------------------------------------------------------------------------------------------
-        real(kind=8):: x, th, num, dx_num
+        real(kind=8):: th, num, dcmax_num
 ! --------------------------------------------------------------------------------------------------
 
-        if (x .le. 1.d0) then
+        if (cmax .le. 1.d0) then
             res = 0.d0
         else
-            th = tanh((x-1.d0)/(self%mat%beta-1.d0))
+            th = tanh((cmax-1.d0)/(self%mat%beta-1.d0))
             num = 1.d0+(self%mat%beta-1.d0)*th
-            dx_num = 1-th**2
-            res = (dx_num*x-num)/x**2
+            dcmax_num = 1-th**2
+            res = (dcmax_num*cmax-num)/cmax**2
         end if
 
-    end function Dx_FC
+    end function Dcmax_FC
 ! --------------------------------------------------------------------------------------------------
 
-end module endo_tc_module
+end module endo_loca_tc_module

@@ -40,14 +40,14 @@ module endo_rigi_unil_module
 
     ! Unilateral treatment
     type UNILATERAL
-        type(MATERIAL)                           :: mat
-        integer(kind=8)                                  :: ndimsi
-        real(kind=8), dimension(3)             :: eps_eig, sigall_eig, sigpos_eig, signeg_eig
-        real(kind=8)                             :: treps
-        real(kind=8)                             :: unitr
-        real(kind=8)                             :: dertr
-        real(kind=8), dimension(:), allocatable    :: eps, unieps, sigall, sigpos, signeg
-        real(kind=8), dimension(:, :), allocatable  :: dereps
+        type(MATERIAL)                            :: mat
+        integer(kind=8)                           :: ndimsi
+        real(kind=8), dimension(3)                :: eps_eig, sigall_eig, sigpos_eig, signeg_eig
+        real(kind=8), public                      :: treps
+        real(kind=8), public                      :: unitr
+        real(kind=8), public                      :: dertr
+        real(kind=8), dimension(:), allocatable   :: eps, unieps, sigall, sigpos, signeg
+        real(kind=8), dimension(:, :), allocatable:: dereps
     end type UNILATERAL
 
 contains

@@ -21,13 +21,13 @@
 !  chi = < eigmax(tns) >
 ! --------------------------------------------------------------------------------------------------
 
-module endo_crit_tc_module
+module eigmax_reg_module
 
     use tenseur_dime_module, only: rs
 
     implicit none
     private
-    public:: CRITERION, Init, Derivative
+    public:: EIGMAX_REG
 
 #include "asterf_types.h"
 #include "asterfort/assert.h"
@@ -37,24 +37,28 @@ module endo_crit_tc_module
 ! --------------------------------------------------------------------
 
     ! Damage criterion
-    type CRITERION
-        integer(kind=8)                 :: ndimsi
-        real(kind=8)            :: p
-        real(kind=8)            :: prec
+    type EIGMAX_REG
+        integer(kind=8)          :: ndimsi
+        real(kind=8)             :: p
+        real(kind=8)             :: prec
         real(kind=8), allocatable:: tns(:)
-        real(kind=8)            :: eig(3)
-        real(kind=8)            :: chi
-    end type CRITERION
+        real(kind=8)             :: eig(3)
+        real(kind=8), public     :: chi
+    contains
+        procedure, pass, public  :: Init
+        procedure, pass, public  :: Derivative
+        procedure, pass          :: ComputeChi
+    end type EIGMAX_REG
 
 contains
 
-    function Init(p, tns, prec) result(self)
+    subroutine Init(self, p, tns, prec) 
 
         implicit none
-        real(kind=8), intent(in)    :: p
-        real(kind=8), intent(in)    :: tns(:)
-        real(kind=8), intent(in)    :: prec
-        type(CRITERION)             :: self
+        class(EIGMAX_REG), intent(out):: self
+        real(kind=8), intent(in)      :: p
+        real(kind=8), intent(in)      :: tns(:)
+        real(kind=8), intent(in)      :: prec
 ! --------------------------------------------------------------------------------------------------
 !  OBJECT CREATION AND INITIALISATION
 ! p         Material characterics of the damage surface -> regularisation parameter
@@ -68,13 +72,15 @@ contains
         self%ndimsi = size(tns)
         self%prec = prec
         self%tns = tns
-        call ComputeChi(self)
+        call self%ComputeChi()
 
-    end function Init
+    end subroutine Init
+! --------------------------------------------------------------------------------------------------
+
 
     subroutine ComputeChi(self)
         implicit none
-        type(CRITERION)        :: self
+        class(EIGMAX_REG):: self
 ! --------------------------------------------------------------------------------------------------
 ! Compute the damage measure
 ! --------------------------------------------------------------------------------------------------
@@ -94,10 +100,11 @@ contains
 
     end subroutine ComputeChi
 
+
     function Derivative(self) result(dtns_chi)
         implicit none
-        type(CRITERION)        :: self
-        real(kind=8)           :: dtns_chi(1:self%ndimsi)
+        class(EIGMAX_REG):: self
+        real(kind=8)     :: dtns_chi(1:self%ndimsi)
 ! --------------------------------------------------------------------------------------------------
 ! Compute the derivative of chi with respect to the driving tensor
 ! --------------------------------------------------------------------------------------------------
@@ -116,6 +123,8 @@ contains
         dtns_chi = fct_6(1:self%ndimsi)
 
     end function Derivative
+! --------------------------------------------------------------------------------------------------
+
 
     subroutine power_pm1(x, para, fct, der)
         implicit none
@@ -148,4 +157,4 @@ contains
 
     end subroutine power_pm1
 
-end module endo_crit_tc_module
+end module eigmax_reg_module

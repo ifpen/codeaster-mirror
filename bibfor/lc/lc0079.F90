@@ -25,7 +25,7 @@ subroutine lc0079(BEHInteg, &
                   dsidep, codret)
 !
     use Behaviour_type
-    use endo_tc_module, only: CONSTITUTIVE_LAW, Init, Integrate
+    use endo_loca_tc_module, only: ENDO_LOCA_TC
     implicit none
 !
 #include "asterf_types.h"
@@ -59,10 +59,10 @@ subroutine lc0079(BEHInteg, &
 ! --------------------------------------------------------------------------------------------------
 !   RELATION ENDO_LOCA_TC
 ! --------------------------------------------------------------------------------------------------
-    aster_logical         :: lMatr, lSigm, lVari
-    integer(kind=8)               :: ndimsi
-    real(kind=8)          :: eps(2*ndim), sig(2*ndim), dsde(2*ndim, 2*ndim), vi(nvi), deltat
-    type(CONSTITUTIVE_LAW):: cl
+    aster_logical     :: lMatr, lSigm, lVari
+    integer(kind=8)   :: ndimsi
+    real(kind=8)      :: eps(2*ndim), sig(2*ndim), dsde(2*ndim, 2*ndim), vi(nvi), deltat
+    type(ENDO_LOCA_TC):: eltc
 ! --------------------------------------------------------------------------------------------------
 
     ASSERT(nsig .ge. 2*ndim)
@@ -80,12 +80,9 @@ subroutine lc0079(BEHInteg, &
     eps = epsm(1:ndimsi)+deps(1:ndimsi)
     deltat = instap-instam
 
-    cl = Init(ndimsi, option, fami, kpg, ksp, imate, deltat, &
-              nint(carcri(ITER_INTE_MAXI)), carcri(RESI_INTE))
-
-    call Integrate(cl, eps, vim(1:nvi), sig, vi, dsde)
-
-    codret = cl%exception
+    call eltc%Init(ndimsi, option, fami, kpg, ksp, imate, deltat, &
+                   nint(carcri(ITER_INTE_MAXI)), carcri(RESI_INTE))
+    codret = eltc%Integrate(eps, vim(1:nvi), sig, vi, dsde)
 
     if (codret .eq. 0) then
         if (lSigm) sigp(1:ndimsi) = sig

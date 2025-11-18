@@ -576,7 +576,6 @@ def Endo_Loca_TC(DMATER, args):
     fc = float(MATER["FC"])
     lf = float(MATER["DIST_FISSURE"])
     tauv = float(MATER["TAU_REGU_VISC"])
-
     code = MATER["CODIFICATION"]
     assert code in ("FIB_MODEL_CODE", "ESSAI")
 
@@ -652,7 +651,6 @@ def Endo_Loca_TC(DMATER, args):
 
     mclef = elastic_properties(young, nu, args)
     mclef["ENDO_LOCA_TC"] = prms
-
     return mclef
 
 
