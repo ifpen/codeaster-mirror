@@ -47,18 +47,18 @@ CALC_MECA_MULT = MACRO(
         max="**",
         regles=(AU_MOINS_UN("CHARGE", "EVOL_THER")),
         CHARGE=SIMP(statut="f", typ=(char_meca, char_cine_meca), max="**"),
-        b_charge=BLOC(
-            condition="""exists("CHARGE")""",
-            FONC_MULT=SIMP(statut="f", typ=(fonction_sdaster, nappe_sdaster, formule)),
-        ),
         EVOL_THER=SIMP(statut="f", typ=(evol_ther, evol_ther_dict)),
         b_evol_ther=BLOC(
             condition="""is_type("EVOL_THER") != evol_ther_dict""",
             NOM_CAS=SIMP(statut="o", typ="TXM"),
         ),
-        b_vale_ref=BLOC(
-            condition="""exists("EVOL_THER")""",  # or exists("EVOL_THER_GLOBAL")""",
+        b_vale_ref_o=BLOC(
+            condition="""not exists("VALE_REF_GLOBAL") and exists("EVOL_THER")""",
             VALE_REF=SIMP(statut="o", typ="R"),  # , max="**"),
+        ),
+        b_vale_ref_f=BLOC(
+            condition="""exists("VALE_REF_GLOBAL")""",
+            VALE_REF=SIMP(statut="f", typ="R"),  # , max="**"),
         ),
         b_list_inst_f=BLOC(
             condition="""not exists("EVOL_THER") and not exists("EVOL_THER_GLOBAL")""",

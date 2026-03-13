@@ -110,10 +110,16 @@ def calc_meca_mult_ops(self, **args):
         varc_kw = {"VALE_REF": VALE_REF_GLOBAL, "EVOL": EVOL_THER_GLOBAL, "NOM_VARC": "TEMP"}
         cham_mater_glob = AFFE_MATERIAU(MODELE=MODELE, CHAM_MATER=CHAM_MATER, AFFE_VARC=varc_kw)
         times_glob = DEFI_LIST_INST(DEFI_LIST=_F(VALE=get_list_inst(EVOL_THER_GLOBAL)))
+    else:
+        cham_mater_glob = CHAM_MATER
 
     for cas in CAS_CHARGE:
-        char_meca = [char for char in cas["CHARGE"] if char.getType() == "CHAR_MECA"]
-        char_cine = [char for char in cas["CHARGE"] if char.getType() == "CHAR_CINE_MECA"]
+        if cas["CHARGE"]:
+            char_meca = [char for char in cas["CHARGE"] if char.getType() == "CHAR_MECA"]
+            char_cine = [char for char in cas["CHARGE"] if char.getType() == "CHAR_CINE_MECA"]
+        else:
+            char_meca = []
+            char_cine = []
 
         # char_cine cas
         if char_cine:
@@ -123,9 +129,8 @@ def calc_meca_mult_ops(self, **args):
         if cas["EVOL_THER"]:
             varc_kw = {"VALE_REF": cas["VALE_REF"], "EVOL": cas["EVOL_THER"], "NOM_VARC": "TEMP"}
             cham_mater_cas = AFFE_MATERIAU(MODELE=MODELE, CHAM_MATER=CHAM_MATER, AFFE_VARC=varc_kw)
-            CHAM_MATER = cham_mater_cas
-        elif EVOL_THER_GLOBAL:
-            CHAM_MATER = cham_mater_glob
+        else:
+            cham_mater_cas = cham_mater_glob
 
         # Liste d'instants du cas
         if not cas["LIST_INST"]:
@@ -159,13 +164,13 @@ def calc_meca_mult_ops(self, **args):
             if cas["EVOL_THER"]:
                 # thermo
                 VARC_EL = CALC_VECT_ELEM(
-                    OPTION="FORC_VARC", MODELE=MODELE, CHAM_MATER=CHAM_MATER, INST=time
+                    OPTION="FORC_VARC", MODELE=MODELE, CHAM_MATER=cham_mater_cas, INST=time
                 )
                 CHAM["VARC_CAS"] = ASSE_VECTEUR(VECT_ELEM=VARC_EL, NUME_DDL=NU)
             # thermo globale
             elif EVOL_THER_GLOBAL:
                 VARC_GLOB_EL = CALC_VECT_ELEM(
-                    OPTION="FORC_VARC", MODELE=MODELE, CHAM_MATER=CHAM_MATER, INST=time
+                    OPTION="FORC_VARC", MODELE=MODELE, CHAM_MATER=cham_mater_cas, INST=time
                 )
                 CHAM["VARC_GLOB"] = ASSE_VECTEUR(VECT_ELEM=VARC_GLOB_EL, NUME_DDL=NU)
 
