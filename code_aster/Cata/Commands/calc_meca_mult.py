@@ -33,23 +33,44 @@ CALC_MECA_MULT = MACRO(
     MODELE=SIMP(statut="o", typ=modele_sdaster),
     CHAM_MATER=SIMP(statut="o", typ=cham_mater),
     CARA_ELEM=SIMP(statut="f", typ=cara_elem),
-    CHAR_MECA_GLOBAL=SIMP(statut="o", typ=(char_meca, char_cine_meca)),
-    # liste d'instants:
+    #  Chargement global:
     #  ----------------------------------------------
-    LIST_INST=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
-    #  affectation des variables de commande :
-    #  --------------------------------------------------
-    #
+    CHAR_MECA_GLOBAL=SIMP(statut="f", typ=(char_meca, char_cine_meca), max="**"),
+    EVOL_THER_GLOBAL=SIMP(statut="f", typ=(evol_ther)),
+    b_vale_ref_glob=BLOC(
+        condition="""exists("EVOL_THER_GLOBAL")""", VALE_REF_GLOBAL=SIMP(statut="o", typ="R")
+    ),
+    #  Cas de charge:
+    #  ----------------------------------------------
     CAS_CHARGE=FACT(
         statut="o",
         max="**",
-        EVOL_THER=SIMP(statut="o", typ=(evol_ther, evol_ther_dict)),
-        b_evol_ther=BLOC(
-            condition="""is_type("EVOL_THER") == evol_ther""", NOM_CAS=SIMP(statut="o", typ="TXM")
+        regles=(AU_MOINS_UN("CHARGE", "EVOL_THER")),
+        CHARGE=SIMP(statut="f", typ=(char_meca, char_cine_meca), max="**"),
+        b_charge=BLOC(
+            condition="""exists("CHARGE")""",
+            FONC_MULT=SIMP(statut="f", typ=(fonction_sdaster, nappe_sdaster, formule)),
         ),
-        VALE_REF=SIMP(statut="f", typ="R", defaut=0.0),
+        EVOL_THER=SIMP(statut="f", typ=(evol_ther, evol_ther_dict)),
+        b_evol_ther=BLOC(
+            condition="""is_type("EVOL_THER") != evol_ther_dict""",
+            NOM_CAS=SIMP(statut="o", typ="TXM"),
+        ),
+        b_vale_ref=BLOC(
+            condition="""exists("EVOL_THER")""",  # or exists("EVOL_THER_GLOBAL")""",
+            VALE_REF=SIMP(statut="o", typ="R"),  # , max="**"),
+        ),
+        b_list_inst_f=BLOC(
+            condition="""not exists("EVOL_THER") and not exists("EVOL_THER_GLOBAL")""",
+            LIST_INST=SIMP(statut="o", typ=(listr8_sdaster, list_inst)),
+        ),
+        b_list_inst_o=BLOC(
+            condition="""exists("EVOL_THER") or exists("EVOL_THER_GLOBAL")""",
+            LIST_INST=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
+        ),
+        # LIST_INST=SIMP(
+        #    statut="f", typ=(listr8_sdaster, list_inst)
+        # ),  # A RENDRE OBLIGATOIRE SI PAS DE EVOL_THER
     ),
-    CONVERGENCE=C_CONVERGENCE("MECA_NON_LINE"),
-    SOLVEUR=C_SOLVEUR("STAT_NON_LINE"),
-    NEWTON=C_NEWTON("STAT_NON_LINE"),
+    SOLVEUR=C_SOLVEUR("MECA_STATIQUE"),
 )

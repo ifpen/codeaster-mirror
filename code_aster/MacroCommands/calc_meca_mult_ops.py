@@ -17,9 +17,25 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-from ..CodeCommands import STAT_NON_LINE, DEFI_LIST_INST, AFFE_MATERIAU
+from ..CodeCommands import (
+    DEFI_LIST_INST,
+    AFFE_MATERIAU,
+    ASSE_MATRICE,
+    ASSE_VECTEUR,
+    CALC_CHAMP,
+    CALC_MATR_ELEM,
+    CALC_VECT_ELEM,
+    CREA_RESU,
+    FACTORISER,
+    NUME_DDL,
+    CALC_CHAR_CINE,
+    RESOUDRE,
+)
 from ..Cata.Syntax import _F
-from ..Objects import NonLinearResultDict
+from ..Objects import NonLinearResultDict, ElasticResultDict
+
+
+import pdb
 
 
 def get_list_inst(champ):
@@ -34,6 +50,23 @@ def get_list_inst(champ):
     return liste_instant
 
 
+def somme_in_dict(dic, keys):
+    """
+    Somme les concepts associés aux clés données
+    en ignorant celles qui n'ont pas été définies.
+    """
+    somme = None
+
+    for key in keys:
+        if key in dic:
+            if somme is None:
+                somme = dic[key]
+            else:
+                somme = somme + dic[key]
+
+    return somme
+
+
 def calc_meca_mult_ops(self, **args):
     """
     macro CALC_MECA_MULT
@@ -41,68 +74,129 @@ def calc_meca_mult_ops(self, **args):
 
     args = _F(args)
 
-    # Définition modèle mécanique
     MODELE = args.get("MODELE")
     CARA_ELEM = args.get("CARA_ELEM")
     CHAM_MATER = args.get("CHAM_MATER")
+    EVOL_THER_GLOBAL = args.get("EVOL_THER_GLOBAL")
+    VALE_REF_GLOBAL = args.get("VALE_REF_GLOBAL")
     CHAR_MECA_GLOBAL = args.get("CHAR_MECA_GLOBAL")
-    # Récupération champs thermiques pour modification du champ mater meca
     CAS_CHARGE = args.get("CAS_CHARGE")
-    # Calcul thermomecanique
-    LIST_INST = args.get("LIST_INST")
-    CONVERGENCE = args.get("CONVERGENCE")
-    NEWTON = args.get("NEWTON")
     SOLVEUR = args.get("SOLVEUR")
 
-    # ------------------------------------------------
-    #        PREPARATION OF MATERIALFIELDS
-    # ------------------------------------------------
+    calc_meca_dict = ElasticResultDict("calc_meca_dict")
 
-    # Creation of a new MaterialField for each case by overloading the intial MaterialField
+    CHAM = {}
 
-    dict_mater_cas = {}
-    dict_evol = {}
+    # Séparer les chargements char_cine et char_meca
+    char_cine_glob = [char for char in CHAR_MECA_GLOBAL if char.getType() == "CHAR_CINE_MECA"]
+    char_meca_glob = [char for char in CHAR_MECA_GLOBAL if char.getType() == "CHAR_MECA"]
+
+    dfkw = {"CHARGE": char_meca_glob, "CARA_ELEM": CARA_ELEM}
+
+    NU = NUME_DDL(MODELE=MODELE, **dfkw)
+
+    M_EL = CALC_MATR_ELEM(OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHAM_MATER, **dfkw)
+
+    MATAS = ASSE_MATRICE(MATR_ELEM=M_EL, NUME_DDL=NU, CHAR_CINE=char_cine_glob)
+
+    MATAS = FACTORISER(reuse=MATAS, MATR_ASSE=MATAS)
+
+    # char_cine global
+    if char_cine_glob:
+        CHAM["CINE_GLOB"] = CALC_CHAR_CINE(NUME_DDL=NU, CHAR_CINE=char_cine_glob)
+
+    # AFFE_VARC global et instants
+    if EVOL_THER_GLOBAL:
+        varc_kw = {"VALE_REF": VALE_REF_GLOBAL, "EVOL": EVOL_THER_GLOBAL, "NOM_VARC": "TEMP"}
+        cham_mater_glob = AFFE_MATERIAU(MODELE=MODELE, CHAM_MATER=CHAM_MATER, AFFE_VARC=varc_kw)
+        times_glob = DEFI_LIST_INST(DEFI_LIST=_F(VALE=get_list_inst(EVOL_THER_GLOBAL)))
 
     for cas in CAS_CHARGE:
-        dfkw = {}
-        dfkw["VALE_REF"] = cas["VALE_REF"]
-        dfkw["EVOL"] = cas["EVOL_THER"]
-        dfkw["NOM_VARC"] = "TEMP"
+        char_meca = [char for char in cas["CHARGE"] if char.getType() == "CHAR_MECA"]
+        char_cine = [char for char in cas["CHARGE"] if char.getType() == "CHAR_CINE_MECA"]
 
-        if cas["EVOL_THER"].getType() == "EVOL_THER":
-            new_mat = AFFE_MATERIAU(MODELE=MODELE, CHAM_MATER=CHAM_MATER, AFFE_VARC=dfkw)
-            dict_mater_cas[cas["NOM_CAS"]] = new_mat
+        # char_cine cas
+        if char_cine:
+            CHAM["CINE_CAS"] = CALC_CHAR_CINE(NUME_DDL=NU, CHAR_CINE=char_cine)
 
-            dict_evol[cas["NOM_CAS"]] = cas["EVOL_THER"]
+        # AFFE_VARC du cas
+        if cas["EVOL_THER"]:
+            varc_kw = {"VALE_REF": cas["VALE_REF"], "EVOL": cas["EVOL_THER"], "NOM_VARC": "TEMP"}
+            cham_mater_cas = AFFE_MATERIAU(MODELE=MODELE, CHAM_MATER=CHAM_MATER, AFFE_VARC=varc_kw)
+            CHAM_MATER = cham_mater_cas
+        elif EVOL_THER_GLOBAL:
+            CHAM_MATER = cham_mater_glob
 
-        if cas["EVOL_THER"].getType() == "EVOL_THER_DICT":
-            for nom_cas in cas["EVOL_THER"].keys():
-                dfkw["EVOL"] = cas["EVOL_THER"][nom_cas]
-                new_mat = AFFE_MATERIAU(MODELE=MODELE, CHAM_MATER=CHAM_MATER, AFFE_VARC=dfkw)
+        # Liste d'instants du cas
+        if not cas["LIST_INST"]:
+            if cas["EVOL_THER"]:
+                cas["LIST_INST"] = DEFI_LIST_INST(
+                    DEFI_LIST=_F(VALE=get_list_inst(cas["EVOL_THER"]))
+                )
+            elif EVOL_THER_GLOBAL:
+                cas["LIST_INST"] = times_glob
 
-                dict_mater_cas[nom_cas] = new_mat
-                dict_evol[nom_cas] = cas["EVOL_THER"][nom_cas]
+        # if not LIST_INST => ERROR
 
-    # ------------------------------------------------
-    #        CALCULS
-    # ------------------------------------------------
+        crea_resu_kw = {"AFFE": []}
 
-    calc_meca_dict = NonLinearResultDict("calc_meca_dict")
+        # Boucle sur chaque instant de la liste du cas
+        for time in cas["LIST_INST"].getValues():
 
-    for nom_cas in dict_mater_cas.keys():
-        if LIST_INST is None:
-            LIST_INST2 = DEFI_LIST_INST(DEFI_LIST=_F(VALE=get_list_inst(dict_evol[nom_cas])))
-        else:
-            LIST_INST2 = LIST_INST
+            # méca globale
+            if char_meca_glob:
+                CHMECA_GLOB_EL = CALC_VECT_ELEM(
+                    OPTION="CHAR_MECA", CHARGE=char_meca_glob, INST=time
+                )
+                CHAM["MECA_GLOB"] = ASSE_VECTEUR(VECT_ELEM=CHMECA_GLOB_EL, NUME_DDL=NU)
 
-        calc_meca_dict[nom_cas] = STAT_NON_LINE(
+            # méca cas charge
+            if char_meca:
+                CHMECA_EL = CALC_VECT_ELEM(OPTION="CHAR_MECA", CHARGE=char_meca, INST=time)
+                CHAM["MECA_CAS"] = ASSE_VECTEUR(VECT_ELEM=CHMECA_EL, NUME_DDL=NU)
+
+            # thermo cas charge
+            if cas["EVOL_THER"]:
+                # thermo
+                VARC_EL = CALC_VECT_ELEM(
+                    OPTION="FORC_VARC", MODELE=MODELE, CHAM_MATER=CHAM_MATER, INST=time
+                )
+                CHAM["VARC_CAS"] = ASSE_VECTEUR(VECT_ELEM=VARC_EL, NUME_DDL=NU)
+            # thermo globale
+            elif EVOL_THER_GLOBAL:
+                VARC_GLOB_EL = CALC_VECT_ELEM(
+                    OPTION="FORC_VARC", MODELE=MODELE, CHAM_MATER=CHAM_MATER, INST=time
+                )
+                CHAM["VARC_GLOB"] = ASSE_VECTEUR(VECT_ELEM=VARC_GLOB_EL, NUME_DDL=NU)
+
+            cham_tot = somme_in_dict(CHAM, ["MECA_GLOB", "MECA_CAS", "VARC_GLOB", "VARC_CAS"])
+            cine_tot = somme_in_dict(CHAM, ["CINE_GLOB", "CINE_CAS"])
+
+            dfkw_res = {"CHAM_NO": cham_tot, "CHAM_CINE": cine_tot}
+
+            DU = RESOUDRE(MATR=MATAS, **dfkw_res)
+
+            crea_resu_kw["AFFE"].append(_F(CHAM_GD=DU, INST=time, NOM_CHAM="DEPL"))
+
+        # Création du résultats avec chaque instant
+        resu = CREA_RESU(OPERATION="AFFE", TYPE_RESU="EVOL_ELAS", **crea_resu_kw)
+
+        # Calcul des SIEF_ELGA
+        resu = CALC_CHAMP(
+            reuse=resu,
             MODELE=MODELE,
-            CHAM_MATER=dict_mater_cas[nom_cas],
+            CHAM_MATER=CHAM_MATER,
             CARA_ELEM=CARA_ELEM,
-            EXCIT=(_F(CHARGE=CHAR_MECA_GLOBAL),),
-            INCREMENT=_F(LIST_INST=LIST_INST2),
-            CONVERGENCE=CONVERGENCE,
-            NEWTON=NEWTON,
-            SOLVEUR=SOLVEUR,
+            CONTRAINTE=("SIEF_ELGA",),
+            RESULTAT=resu,
         )
+
+        # On ajoute le résultat dans la structure résultat
+        calc_meca_dict[cas["NOM_CAS"]] = resu
+        # Err si plusieurs nom cas identiques ?
+
+        # On réinitialise les valeurs cas-dépentantes pour le cas suivant
+        for key in ["MECA_CAS", "VARC_CAS", "CINE_CAS"]:
+            CHAM.pop(key, None)
+
     return calc_meca_dict
