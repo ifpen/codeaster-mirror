@@ -25,7 +25,7 @@ from ..Language.Syntax import *
 CALC_MECA_MULT = MACRO(
     nom="CALC_MECA_MULT",
     op=OPS("code_aster.MacroCommands.calc_meca_mult_ops.calc_meca_mult_ops"),
-    sd_prod=evol_noli_dict,
+    sd_prod=evol_elas_dict,
     fr=tr("Obtenir les résultats thermo-mécaniques à partir de champs thermiques"),
     reentrant="n",
     #  Modèle mécanique:
@@ -48,29 +48,27 @@ CALC_MECA_MULT = MACRO(
         regles=(AU_MOINS_UN("CHARGE", "EVOL_THER")),
         CHARGE=SIMP(statut="f", typ=(char_meca, char_cine_meca), max="**"),
         EVOL_THER=SIMP(statut="f", typ=(evol_ther, evol_ther_dict)),
-        b_evol_ther=BLOC(
+        VALE_REF=SIMP(statut="f", typ="R"),
+        b_NOM_CAS=BLOC(
             condition="""is_type("EVOL_THER") != evol_ther_dict""",
             NOM_CAS=SIMP(statut="o", typ="TXM"),
         ),
-        b_vale_ref_o=BLOC(
-            condition="""not exists("VALE_REF_GLOBAL") and exists("EVOL_THER")""",
-            VALE_REF=SIMP(statut="o", typ="R"),  # , max="**"),
-        ),
-        b_vale_ref_f=BLOC(
-            condition="""exists("VALE_REF_GLOBAL")""",
-            VALE_REF=SIMP(statut="f", typ="R"),  # , max="**"),
-        ),
-        b_list_inst_f=BLOC(
-            condition="""not exists("EVOL_THER") and not exists("EVOL_THER_GLOBAL")""",
-            LIST_INST=SIMP(statut="o", typ=(listr8_sdaster, list_inst)),
-        ),
-        b_list_inst_o=BLOC(
-            condition="""exists("EVOL_THER") or exists("EVOL_THER_GLOBAL")""",
-            LIST_INST=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
-        ),
-        # LIST_INST=SIMP(
-        #    statut="f", typ=(listr8_sdaster, list_inst)
-        # ),  # A RENDRE OBLIGATOIRE SI PAS DE EVOL_THER
+        LIST_INST=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
+        # b_vale_ref_o=BLOC(
+        #    condition="""not exists("EVOL_THER_GLOBAL") and exists("EVOL_THER")""",
+        #    VALE_REF=SIMP(statut="o", typ="R"),  # , max="**"),
+        # ),
+        # b_vale_ref_f=BLOC(
+        #    condition="""exists("EVOL_THER_GLOBAL")""", VALE_REF=SIMP(statut="o", typ="R")  # , max="**"),
+        # ),
+        # b_list_inst_o=BLOC(
+        #    condition="""not exists("EVOL_THER") and not exists("EVOL_THER_GLOBAL")""",
+        #    LIST_INST=SIMP(statut="o", typ=(listr8_sdaster, list_inst)),
+        # ),
+        # b_list_inst_f=BLOC(
+        #    condition="""exists("EVOL_THER") or exists("EVOL_THER_GLOBAL")""",
+        #    LIST_INST=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
+        # ),
     ),
     SOLVEUR=C_SOLVEUR("MECA_STATIQUE"),
 )

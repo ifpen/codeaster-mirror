@@ -32,10 +32,36 @@ from ..CodeCommands import (
     RESOUDRE,
 )
 from ..Cata.Syntax import _F
-from ..Objects import NonLinearResultDict, ElasticResultDict
+from ..Objects import ElasticResultDict, ThermalResultDict
 
 
 import pdb
+
+
+def adapt_syntax(keywords):
+
+    new_cas_charge = list()
+
+    for cas in keywords["CAS_CHARGE"]:
+        if isinstance(cas["EVOL_THER"], ThermalResultDict):
+            for key in cas["EVOL_THER"].keys():
+                dfkw = {
+                    "EVOL_THER": cas["EVOL_THER"][key],
+                    "VALE_REF": cas["VALE_REF"],
+                    "NOM_CAS": key,
+                    "CHARGE": cas["CHARGE"],
+                    "LIST_INST": cas["LIST_INST"],
+                }
+                new_cas_charge.append(dfkw)
+
+            # test nom cas
+        else:
+            new_cas_charge.append(cas)
+            # test nom cas
+
+    keywords["CAS_CHARGE"] = new_cas_charge
+
+    return keywords
 
 
 def get_list_inst(champ):
@@ -71,8 +97,7 @@ def calc_meca_mult_ops(self, **args):
     """
     macro CALC_MECA_MULT
     """
-
-    args = _F(args)
+    args = adapt_syntax(_F(args))
 
     MODELE = args.get("MODELE")
     CARA_ELEM = args.get("CARA_ELEM")
@@ -83,7 +108,7 @@ def calc_meca_mult_ops(self, **args):
     CAS_CHARGE = args.get("CAS_CHARGE")
     SOLVEUR = args.get("SOLVEUR")
 
-    calc_meca_dict = ElasticResultDict("calc_meca_dict")
+    calc_meca_dict = ElasticResultDict()
 
     CHAM = {}
 
@@ -99,7 +124,9 @@ def calc_meca_mult_ops(self, **args):
 
     MATAS = ASSE_MATRICE(MATR_ELEM=M_EL, NUME_DDL=NU, CHAR_CINE=char_cine_glob)
 
-    MATAS = FACTORISER(reuse=MATAS, MATR_ASSE=MATAS)
+    MATAS = FACTORISER(
+        reuse=MATAS, MATR_ASSE=MATAS, METHODE="MUMPS", PCENT_PIVOT=35, GESTION_MEMOIRE="IN_CORE"
+    )
 
     # char_cine global
     if char_cine_glob:
@@ -127,7 +154,13 @@ def calc_meca_mult_ops(self, **args):
 
         # AFFE_VARC du cas
         if cas["EVOL_THER"]:
-            varc_kw = {"VALE_REF": cas["VALE_REF"], "EVOL": cas["EVOL_THER"], "NOM_VARC": "TEMP"}
+            if cas["VALE_REF"] is not None:
+                vale_ref = cas["VALE_REF"]
+            else:
+                vale_ref = VALE_REF_GLOBAL
+            print(vale_ref)
+            varc_kw = {"VALE_REF": vale_ref, "EVOL": cas["EVOL_THER"], "NOM_VARC": "TEMP"}
+            print(varc_kw)
             cham_mater_cas = AFFE_MATERIAU(MODELE=MODELE, CHAM_MATER=CHAM_MATER, AFFE_VARC=varc_kw)
         else:
             cham_mater_cas = cham_mater_glob
@@ -172,9 +205,9 @@ def calc_meca_mult_ops(self, **args):
                 VARC_GLOB_EL = CALC_VECT_ELEM(
                     OPTION="FORC_VARC", MODELE=MODELE, CHAM_MATER=cham_mater_cas, INST=time
                 )
-                CHAM["VARC_GLOB"] = ASSE_VECTEUR(VECT_ELEM=VARC_GLOB_EL, NUME_DDL=NU)
+                CHAM["VARC_CAS"] = ASSE_VECTEUR(VECT_ELEM=VARC_GLOB_EL, NUME_DDL=NU)
 
-            cham_tot = somme_in_dict(CHAM, ["MECA_GLOB", "MECA_CAS", "VARC_GLOB", "VARC_CAS"])
+            cham_tot = somme_in_dict(CHAM, ["MECA_GLOB", "MECA_CAS", "VARC_CAS"])
             cine_tot = somme_in_dict(CHAM, ["CINE_GLOB", "CINE_CAS"])
 
             dfkw_res = {"CHAM_NO": cham_tot, "CHAM_CINE": cine_tot}
@@ -190,7 +223,7 @@ def calc_meca_mult_ops(self, **args):
         resu = CALC_CHAMP(
             reuse=resu,
             MODELE=MODELE,
-            CHAM_MATER=CHAM_MATER,
+            CHAM_MATER=cham_mater_cas,
             CARA_ELEM=CARA_ELEM,
             CONTRAINTE=("SIEF_ELGA",),
             RESULTAT=resu,
