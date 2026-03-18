@@ -166,7 +166,7 @@ Contactez le support technique.
     ),
     45: _(
         """Erreur lors de l'assemblage.
-Si vous utilisez la commande MACRO_ELAS_MULT :
+Si vous utilisez les commandes MACRO_ELAS_MULT ou CALC_MECA_MULT :
    S'il y a une charge contenant des conditions aux limites dualisées (DDL_IMPO, ...),
    Êtes-vous sur d'avoir indiqué cette charge derrière le mot clé CHAR_MECA_GLOBAL ?
    En effet, il faut indiquer TOUTES les charges dualisées derrière CHAR_MECA_GLOBAL.
