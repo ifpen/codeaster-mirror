@@ -37,6 +37,12 @@ from ..Messages import UTMESS
 
 
 def adapt_syntax(keywords):
+    """
+    Fonction récupérant les informations contenues dans les evol_ther_dict (evol_ther et nom_cas)
+    pour en faire des cas de charge séparés dans le dictionnaire.
+    argument : dictionnaire des mots-clés
+    sortie : dictionnaire modifié
+    """
 
     new_cas_charge = list()
 
@@ -59,6 +65,25 @@ def adapt_syntax(keywords):
     keywords["CAS_CHARGE"] = new_cas_charge
 
     return keywords
+
+
+def verif_syntax(kw):
+    """
+    Fonction permettant de traiter les erreurs de syntaxe qui ne sont pas gérées automatiquement
+    et d'émettre les messages d'erreur correspondants.
+    argument : dictionnaire des mots-clés
+    """
+
+    nom_commande = "CALC_MECA_MULT"
+    err_vale_ref = "Le mot-clé VALE_REF est obligatoire en présence du mot-clé EVOL_THER et en l'absence des mot-clés VALE_REF_GLOBAL."
+    err_list_inst = "Le mot-clé LIST_INST est obligatoire en l'absence de champ thermique (EVOL_THER_GLOBAL ou EVOL_THER)."
+
+    for cas in kw["CAS_CHARGE"]:
+        if kw["EVOL_THER_GLOBAL"] is None:
+            if kw["LIST_INST"] is None and cas["EVOL_THER"] is None and cas["LIST_INST"] is None:
+                UTMESS("F", "SUPERVIS_4", valk=(nom_commande, err_list_inst))
+            if cas["EVOL_THER"] is not None and cas["VALE_REF"] is None:
+                UTMESS("F", "SUPERVIS_4", valk=(nom_commande, err_vale_ref))
 
 
 def check_redundancy(list_cas, nom_cas):
@@ -109,6 +134,7 @@ def calc_meca_mult_ops(self, **args):
     macro CALC_MECA_MULT
     """
     args = adapt_syntax(_F(args))
+    verif_syntax(args)
 
     MODELE = args.get("MODELE")
     CARA_ELEM = args.get("CARA_ELEM")

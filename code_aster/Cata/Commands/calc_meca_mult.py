@@ -54,21 +54,6 @@ CALC_MECA_MULT = MACRO(
             NOM_CAS=SIMP(statut="o", typ="TXM"),
         ),
         LIST_INST=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
-        # b_vale_ref_o=BLOC(
-        #    condition="""not exists("EVOL_THER_GLOBAL") and exists("EVOL_THER")""",
-        #    VALE_REF=SIMP(statut="o", typ="R"),  # , max="**"),
-        # ),
-        # b_vale_ref_f=BLOC(
-        #    condition="""exists("EVOL_THER_GLOBAL")""", VALE_REF=SIMP(statut="o", typ="R")  # , max="**"),
-        # ),
-        # b_list_inst_o=BLOC(
-        #    condition="""not exists("EVOL_THER") and not exists("EVOL_THER_GLOBAL")""",
-        #    LIST_INST=SIMP(statut="o", typ=(listr8_sdaster, list_inst)),
-        # ),
-        # b_list_inst_f=BLOC(
-        #    condition="""exists("EVOL_THER") or exists("EVOL_THER_GLOBAL")""",
-        #    LIST_INST=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
-        # ),
     ),
     SOLVEUR=C_SOLVEUR("MECA_STATIQUE"),
 )
