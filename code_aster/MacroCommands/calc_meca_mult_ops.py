@@ -33,9 +33,7 @@ from ..CodeCommands import (
 )
 from ..Cata.Syntax import _F
 from ..Objects import ElasticResultDict, ThermalResultDict
-
-
-import pdb
+from ..Messages import UTMESS
 
 
 def adapt_syntax(keywords):
@@ -52,16 +50,27 @@ def adapt_syntax(keywords):
                     "CHARGE": cas["CHARGE"],
                     "LIST_INST": cas["LIST_INST"],
                 }
+                check_redundancy(new_cas_charge, key)
                 new_cas_charge.append(dfkw)
-
-            # test nom cas
         else:
+            check_redundancy(new_cas_charge, cas["NOM_CAS"])
             new_cas_charge.append(cas)
-            # test nom cas
 
     keywords["CAS_CHARGE"] = new_cas_charge
 
     return keywords
+
+
+def check_redundancy(list_cas, nom_cas):
+    """
+    Fonction vérifiant que nom_cas n'est pas déjà présent dans list_cas
+    argument : liste des cas (list_cas) et nom du cas (nom_cas)
+    sortie : erreur UTMESS ou booléen False
+    """
+    for cas in list_cas:
+        if cas["NOM_CAS"] == nom_cas:
+            UTMESS("F", "ELASMULT0_2", valk=(nom_cas))
+    return False
 
 
 def get_list_inst(champ):
@@ -80,6 +89,8 @@ def somme_in_dict(dic, keys):
     """
     Somme les concepts associés aux clés données
     en ignorant celles qui n'ont pas été définies.
+    argument : le dictionnaire et la liste des clés
+    sortie : la somme des valeurs associées aux clés
     """
     somme = None
 
@@ -108,29 +119,51 @@ def calc_meca_mult_ops(self, **args):
     CAS_CHARGE = args.get("CAS_CHARGE")
     SOLVEUR = args.get("SOLVEUR")
 
-    calc_meca_dict = ElasticResultDict()
+    # GESTION_MEMOIRE
+    if SOLVEUR["GESTION_MEMOIRE"] == "AUTO":
+        del SOLVEUR["GESTION_MEMOIRE"]
 
+    fact_excl_kw = [
+        "POSTTRAITEMENTS",
+        "REDUCTION_MPI",
+        "NB_RHS",
+        "RESI_RELA",
+        "GESTION_MEMOIRE",
+        "MATR_DISTRIBUEE",
+        "ELIM_LAGR",
+        "ALGORITHME",
+        "NMAX_ITER",
+        "RESI_RELA_PC",
+    ]
+    dfkw_fact = {key: val for key, val in SOLVEUR.items() if key not in fact_excl_kw}
+
+    reso_incl_kw = ["RESI_RELA", "POSTTRAITEMENTS", "NMAX_ITER", "ALGORITHME"]
+    dfkw_reso = {key: val for key, val in SOLVEUR.items() if key in reso_incl_kw}
+
+    calc_meca_dict = ElasticResultDict()
     CHAM = {}
 
     # Séparer les chargements char_cine et char_meca
-    char_cine_glob = [char for char in CHAR_MECA_GLOBAL if char.getType() == "CHAR_CINE_MECA"]
-    char_meca_glob = [char for char in CHAR_MECA_GLOBAL if char.getType() == "CHAR_MECA"]
+    if CHAR_MECA_GLOBAL is not None:
+        char_cine_glob = [char for char in CHAR_MECA_GLOBAL if char.getType() == "CHAR_CINE_MECA"]
+        char_meca_glob = [char for char in CHAR_MECA_GLOBAL if char.getType() == "CHAR_MECA"]
+        if char_cine_glob == []:
+            char_cine_glob = None
+        if char_meca_glob == []:
+            char_meca_glob = None
 
-    dfkw = {"CHARGE": char_meca_glob, "CARA_ELEM": CARA_ELEM}
+        dfkw = {"CHARGE": char_meca_glob, "CARA_ELEM": CARA_ELEM}
 
-    NU = NUME_DDL(MODELE=MODELE, **dfkw)
-
-    M_EL = CALC_MATR_ELEM(OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHAM_MATER, **dfkw)
-
-    MATAS = ASSE_MATRICE(MATR_ELEM=M_EL, NUME_DDL=NU, CHAR_CINE=char_cine_glob)
-
-    MATAS = FACTORISER(
-        reuse=MATAS, MATR_ASSE=MATAS, METHODE="MUMPS", PCENT_PIVOT=35, GESTION_MEMOIRE="IN_CORE"
-    )
-
-    # char_cine global
-    if char_cine_glob:
-        CHAM["CINE_GLOB"] = CALC_CHAR_CINE(NUME_DDL=NU, CHAR_CINE=char_cine_glob)
+        NU = NUME_DDL(MODELE=MODELE, **dfkw)
+        M_EL = CALC_MATR_ELEM(OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHAM_MATER, **dfkw)
+        MATAS = ASSE_MATRICE(MATR_ELEM=M_EL, NUME_DDL=NU, CHAR_CINE=char_cine_glob)
+        MATAS = FACTORISER(reuse=MATAS, MATR_ASSE=MATAS, **dfkw_fact)
+        # char_cine global
+        if char_cine_glob:
+            CHAM["CINE_GLOB"] = CALC_CHAR_CINE(NUME_DDL=NU, CHAR_CINE=char_cine_glob)
+    else:
+        char_cine_glob = None
+        char_meca_glob = None
 
     # AFFE_VARC global et instants
     if EVOL_THER_GLOBAL:
@@ -141,12 +174,21 @@ def calc_meca_mult_ops(self, **args):
         cham_mater_glob = CHAM_MATER
 
     for cas in CAS_CHARGE:
+
         if cas["CHARGE"]:
             char_meca = [char for char in cas["CHARGE"] if char.getType() == "CHAR_MECA"]
             char_cine = [char for char in cas["CHARGE"] if char.getType() == "CHAR_CINE_MECA"]
         else:
-            char_meca = []
-            char_cine = []
+            char_meca = None
+            char_cine = None
+
+        if CHAR_MECA_GLOBAL is None:
+            dfkw = {"CHARGE": char_meca, "CARA_ELEM": CARA_ELEM}
+
+            NU = NUME_DDL(MODELE=MODELE, **dfkw)
+            M_EL = CALC_MATR_ELEM(OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHAM_MATER, **dfkw)
+            MATAS = ASSE_MATRICE(MATR_ELEM=M_EL, NUME_DDL=NU, CHAR_CINE=char_cine)
+            MATAS = FACTORISER(reuse=MATAS, MATR_ASSE=MATAS, **dfkw_fact)
 
         # char_cine cas
         if char_cine:
@@ -158,9 +200,7 @@ def calc_meca_mult_ops(self, **args):
                 vale_ref = cas["VALE_REF"]
             else:
                 vale_ref = VALE_REF_GLOBAL
-            print(vale_ref)
             varc_kw = {"VALE_REF": vale_ref, "EVOL": cas["EVOL_THER"], "NOM_VARC": "TEMP"}
-            print(varc_kw)
             cham_mater_cas = AFFE_MATERIAU(MODELE=MODELE, CHAM_MATER=CHAM_MATER, AFFE_VARC=varc_kw)
         else:
             cham_mater_cas = cham_mater_glob
@@ -212,7 +252,7 @@ def calc_meca_mult_ops(self, **args):
 
             dfkw_res = {"CHAM_NO": cham_tot, "CHAM_CINE": cine_tot}
 
-            DU = RESOUDRE(MATR=MATAS, **dfkw_res)
+            DU = RESOUDRE(MATR=MATAS, **dfkw_res, **dfkw_reso)
 
             crea_resu_kw["AFFE"].append(_F(CHAM_GD=DU, INST=time, NOM_CHAM="DEPL"))
 

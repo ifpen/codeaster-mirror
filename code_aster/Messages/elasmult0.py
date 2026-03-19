@@ -24,5 +24,11 @@ cata_msg = {
         """
 On ne peut avoir à la fois NOM_CAS et MODE_FOURIER.
 """
-    )
+    ),
+    2: _(
+        """
+Le nom de cas %(k1)s n'est pas unique dans la commande CALC_MECA_MULT.\n
+Si vous utilisez un résultat thermique de type evol_ther_dict, vérifiez les noms de cas présents dans ce résultat.
+"""
+    ),
 }
