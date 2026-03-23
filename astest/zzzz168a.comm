@@ -274,6 +274,7 @@ TEST_TABLE(
 ## SECOND TEST :
 ## CHAR_MECA_GLOBAL = char_meca
 ## EVOL_THER_GLOBAL = evol_ther
+## VALE_REF_GLOBAL -> oui
 ## LIST_INST_GLOBAL -> oui
 ## CHARGE = char_meca
 ## EVOL_THER = evol_ther
@@ -284,7 +285,7 @@ TEST2 = CALC_MECA_MULT(
     CHAM_MATER=fiel_f1,
     EVOL_THER_GLOBAL=CRT2,
     LIST_INST_GLOBAL=listr_A,
-    VALE_REF_GLOBAL=0.0,
+    VALE_REF_GLOBAL=20.0,
     CHAR_MECA_GLOBAL=(BLOC),
     CAS_CHARGE=(
         # ther only (CRT1)
@@ -292,7 +293,7 @@ TEST2 = CALC_MECA_MULT(
         # ther (CRT2) + meca
         _F(CHARGE=PRES_A, NOM_CAS="CAS_3", VALE_REF=0.0),
         # ther only (CRT1) VALE_REF = 20
-        _F(EVOL_THER=CRT1, NOM_CAS="CAS_4", VALE_REF=20.0),
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_4"),
     ),
 )
 
@@ -345,13 +346,14 @@ TEST3 = CALC_MECA_MULT(
     MODELE=m_cube,
     CHAM_MATER=fiel_f1,
     CHAR_MECA_GLOBAL=(BLOC),
+    VALE_REF_GLOBAL=0.0,
     CAS_CHARGE=(
         # same as TEST1 and TEST2
-        _F(EVOL_THER=CRT2, CHARGE=PRES_A, NOM_CAS="CAS_3", VALE_REF=0.0),
+        _F(EVOL_THER=CRT2, CHARGE=PRES_A, NOM_CAS="CAS_3"),
         # evol_ther_dict
-        _F(EVOL_THER=evol_th_dict, VALE_REF=0.0),
+        _F(EVOL_THER=evol_th_dict),
         # evol_ther_dict + meca load
-        _F(EVOL_THER=evol_th_dict2, VALE_REF=0.0, CHARGE=PRES_A),
+        _F(EVOL_THER=evol_th_dict2, CHARGE=PRES_A),
         # same as TEST1 and TEST2
         _F(EVOL_THER=CRT1, NOM_CAS="CAS_4", VALE_REF=20.0),
     ),

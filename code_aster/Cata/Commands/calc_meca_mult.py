@@ -37,8 +37,11 @@ CALC_MECA_MULT = MACRO(
     #  ----------------------------------------------
     CHAR_MECA_GLOBAL=SIMP(statut="f", typ=(char_meca, char_cine_meca), max="**"),
     EVOL_THER_GLOBAL=SIMP(statut="f", typ=(evol_ther)),
-    b_vale_ref_glob=BLOC(
+    b_vale_ref_glob_o=BLOC(
         condition="""exists("EVOL_THER_GLOBAL")""", VALE_REF_GLOBAL=SIMP(statut="o", typ="R")
+    ),
+    b_vale_ref_glob_f=BLOC(
+        condition="""not exists("EVOL_THER_GLOBAL")""", VALE_REF_GLOBAL=SIMP(statut="f", typ="R")
     ),
     LIST_INST_GLOBAL=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
     #  Cas de charge:
