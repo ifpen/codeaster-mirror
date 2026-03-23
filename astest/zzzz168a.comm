@@ -274,6 +274,7 @@ TEST_TABLE(
 ## SECOND TEST :
 ## CHAR_MECA_GLOBAL = char_meca
 ## EVOL_THER_GLOBAL = evol_ther
+## LIST_INST_GLOBAL -> oui
 ## CHARGE = char_meca
 ## EVOL_THER = evol_ther
 
@@ -282,20 +283,16 @@ TEST2 = CALC_MECA_MULT(
     MODELE=m_cube,
     CHAM_MATER=fiel_f1,
     EVOL_THER_GLOBAL=CRT2,
+    LIST_INST_GLOBAL=listr_A,
     VALE_REF_GLOBAL=0.0,
     CHAR_MECA_GLOBAL=(BLOC),
     CAS_CHARGE=(
         # ther only (CRT1)
-        _F(EVOL_THER=CRT1, NOM_CAS="CAS_2", VALE_REF=0.0),
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_2", VALE_REF=0.0, LIST_INST=listr_A),
         # ther (CRT2) + meca
         _F(CHARGE=PRES_A, NOM_CAS="CAS_3", VALE_REF=0.0),
         # ther only (CRT1) VALE_REF = 20
-        _F(
-            EVOL_THER=CRT1,
-            NOM_CAS="CAS_4",
-            VALE_REF=20.0,
-            # LIST_INST=listr_A,
-        ),
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_4", VALE_REF=20.0, LIST_INST=listr_A),
     ),
 )
 

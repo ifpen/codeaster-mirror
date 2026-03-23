@@ -142,6 +142,7 @@ def calc_meca_mult_ops(self, **args):
     EVOL_THER_GLOBAL = args.get("EVOL_THER_GLOBAL")
     VALE_REF_GLOBAL = args.get("VALE_REF_GLOBAL")
     CHAR_MECA_GLOBAL = args.get("CHAR_MECA_GLOBAL")
+    LIST_INST_GLOBAL = args.get("LIST_INST_GLOBAL")
     CAS_CHARGE = args.get("CAS_CHARGE")
     SOLVEUR = args.get("SOLVEUR")
 
@@ -235,15 +236,17 @@ def calc_meca_mult_ops(self, **args):
             cham_mater_cas = cham_mater_glob
 
         # Liste d'instants du cas
-        if not cas["LIST_INST"]:
-            if cas["EVOL_THER"]:
+        if cas["LIST_INST"] is None:
+            if LIST_INST_GLOBAL is not None:
+                cas["LIST_INST"] = LIST_INST_GLOBAL
+            elif cas["EVOL_THER"] is not None:
                 cas["LIST_INST"] = DEFI_LIST_INST(
                     DEFI_LIST=_F(VALE=get_list_inst(cas["EVOL_THER"]))
                 )
-            elif EVOL_THER_GLOBAL:
+            elif EVOL_THER_GLOBAL is not None:
                 cas["LIST_INST"] = times_glob
-
-        # if not LIST_INST => ERROR
+        else:
+            pass
 
         crea_resu_kw = {"AFFE": []}
 

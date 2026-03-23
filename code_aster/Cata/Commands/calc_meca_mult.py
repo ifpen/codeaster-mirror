@@ -40,6 +40,7 @@ CALC_MECA_MULT = MACRO(
     b_vale_ref_glob=BLOC(
         condition="""exists("EVOL_THER_GLOBAL")""", VALE_REF_GLOBAL=SIMP(statut="o", typ="R")
     ),
+    LIST_INST_GLOBAL=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
     #  Cas de charge:
     #  ----------------------------------------------
     CAS_CHARGE=FACT(
