@@ -145,10 +145,12 @@ def calc_meca_mult_ops(self, **args):
     CAS_CHARGE = args.get("CAS_CHARGE")
     SOLVEUR = args.get("SOLVEUR")
 
-    # GESTION_MEMOIRE
-    if SOLVEUR["GESTION_MEMOIRE"] == "AUTO":
+    # Récupération des options de solveur pour FACTORISER et RESOUDRE
+    # GESTION_MEMOIRE == "AUTO" n'existe pas dans FACTORISER avec la méthode MUMPS
+    # Dans ce cas la valeur est réinitialisée à celle par défaut
+    if SOLVEUR["METHODE"] == "MUMPS" and SOLVEUR["GESTION_MEMOIRE"] == "AUTO":
         del SOLVEUR["GESTION_MEMOIRE"]
-
+    # Sélection des mot-clés pour FACTORISER
     fact_excl_kw = [
         "POSTTRAITEMENTS",
         "REDUCTION_MPI",
@@ -162,10 +164,11 @@ def calc_meca_mult_ops(self, **args):
         "RESI_RELA_PC",
     ]
     dfkw_fact = {key: val for key, val in SOLVEUR.items() if key not in fact_excl_kw}
-
+    # Sélection des mot-clés pour RESOUDRE
     reso_incl_kw = ["RESI_RELA", "POSTTRAITEMENTS", "NMAX_ITER", "ALGORITHME"]
     dfkw_reso = {key: val for key, val in SOLVEUR.items() if key in reso_incl_kw}
 
+    # Initialisation du résultat
     calc_meca_dict = ElasticResultDict()
     CHAM = {}
 
@@ -282,7 +285,7 @@ def calc_meca_mult_ops(self, **args):
 
             crea_resu_kw["AFFE"].append(_F(CHAM_GD=DU, INST=time, NOM_CHAM="DEPL"))
 
-        # Création du résultats avec chaque instant
+        # Création du résultat avec chaque instant
         resu = CREA_RESU(OPERATION="AFFE", TYPE_RESU="EVOL_ELAS", **crea_resu_kw)
 
         # Calcul des SIEF_ELGA
@@ -297,7 +300,6 @@ def calc_meca_mult_ops(self, **args):
 
         # On ajoute le résultat dans la structure résultat
         calc_meca_dict[cas["NOM_CAS"]] = resu
-        # Err si plusieurs nom cas identiques ?
 
         # On réinitialise les valeurs cas-dépentantes pour le cas suivant
         for key in ["MECA_CAS", "VARC_CAS", "CINE_CAS"]:
