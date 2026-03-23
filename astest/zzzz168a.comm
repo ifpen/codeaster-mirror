@@ -288,11 +288,11 @@ TEST2 = CALC_MECA_MULT(
     CHAR_MECA_GLOBAL=(BLOC),
     CAS_CHARGE=(
         # ther only (CRT1)
-        _F(EVOL_THER=CRT1, NOM_CAS="CAS_2", VALE_REF=0.0, LIST_INST=listr_A),
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_2", VALE_REF=0.0),
         # ther (CRT2) + meca
         _F(CHARGE=PRES_A, NOM_CAS="CAS_3", VALE_REF=0.0),
         # ther only (CRT1) VALE_REF = 20
-        _F(EVOL_THER=CRT1, NOM_CAS="CAS_4", VALE_REF=20.0, LIST_INST=listr_A),
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_4", VALE_REF=20.0),
     ),
 )
 

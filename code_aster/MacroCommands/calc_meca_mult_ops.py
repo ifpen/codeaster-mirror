@@ -76,7 +76,7 @@ def verif_syntax(kw):
 
     nom_commande = "CALC_MECA_MULT"
     err_vale_ref = "Le mot-clé VALE_REF est obligatoire en présence du mot-clé EVOL_THER et en l'absence des mot-clés VALE_REF_GLOBAL."
-    err_list_inst = "Le mot-clé LIST_INST est obligatoire en l'absence de champ thermique (EVOL_THER_GLOBAL ou EVOL_THER)."
+    err_list_inst = "En l'absence de champ thermique (mot-clés EVOL_THER_GLOBAL ou EVOL_THER) il est nécessaire de renseigner une liste d'instants de calcul (mots-clés LIST_INST_GLOBAL ou LIST_INST)."
 
     for cas in kw["CAS_CHARGE"]:
         if kw["EVOL_THER_GLOBAL"] is None:
