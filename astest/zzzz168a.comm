@@ -97,6 +97,9 @@ DEP_IMPO = AFFE_CHAR_MECA(DDL_IMPO=_F(DZ=-1, GROUP_MA="STOP"), MODELE=m_cube)
 
 PRES_A = AFFE_CHAR_MECA(PRES_REP=_F(PRES=100.0, GROUP_MA="STOP"), MODELE=m_cube)
 
+pres_func = DEFI_CONSTANTE(VALE=100.0)
+PRES_B = AFFE_CHAR_MECA_F(PRES_REP=_F(PRES=pres_func, GROUP_MA="STOP"), MODELE=m_cube)
+
 # Time stepping
 # times = DEFI_LIST_INST(DEFI_LIST=_F(VALE=(0.0, 2.5, 5.0, 7.5, 10.0)))
 listr_A = DEFI_LIST_REEL(VALE=(0.0, 10.0))
@@ -233,7 +236,7 @@ TEST1 = CALC_MECA_MULT(
         # ther only (CRT1)
         _F(EVOL_THER=CRT1, NOM_CAS="CAS_2", VALE_REF=0.0, LIST_INST=listr_A),
         # ther (CRT2) + meca
-        _F(EVOL_THER=CRT2, CHARGE=PRES_A, NOM_CAS="CAS_3", VALE_REF=0.0),
+        _F(EVOL_THER=CRT2, CHARGE=PRES_B, NOM_CAS="CAS_3", VALE_REF=0.0),
         # ther only (CRT1) VALE_REF = 20
         _F(EVOL_THER=CRT1, NOM_CAS="CAS_4", VALE_REF=20.0),
     ),
