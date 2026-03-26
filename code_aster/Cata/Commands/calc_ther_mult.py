@@ -41,7 +41,7 @@ CALC_THER_MULT = MACRO(
     ),
     #  Temporal scheme parameter:
     #  --------------------------------------------------
-    PARM_THETA=SIMP(statut="f", typ="R", defaut=1, val_min=0.0, val_max=1.0),
+    PARM_THETA=SIMP(statut="f", typ="R", defaut=0.57, val_min=0.0, val_max=1.0),
     #  Classic thermal loadings:
     #  --------------------------------------------------
     CAS_CHARGE=FACT(
