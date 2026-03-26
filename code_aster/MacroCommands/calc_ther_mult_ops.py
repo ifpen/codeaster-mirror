@@ -17,8 +17,6 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-import pdb
-
 from ..CodeCommands import (
     THER_NON_LINE,
     DEFI_FONCTION,
@@ -39,12 +37,6 @@ def check_intersection(mesh, kw, kw_name):
     """
     intersec = False
 
-    # grma_id = []
-    # for cas in kw:
-    #    if cas[kw_name] is not None:
-    #        for grma in cas[kw_name]:
-    #           grma_id.append(list(set(mesh.getCells(grma))))
-
     grma_id = [
         list(set(mesh.getCells(grma)))
         for cas in kw
@@ -64,7 +56,6 @@ def calc_ther_mult_ops(self, **args):
     """
     args = _F(args)
 
-    # Model definition
     MODELE = args.get("MODELE")
     CARA_ELEM = args.get("CARA_ELEM")
     CHAM_MATER = args.get("CHAM_MATER")
@@ -87,6 +78,7 @@ def calc_ther_mult_ops(self, **args):
         UTMESS("A", "CALCTHERMULT_1", valk=mesh.getName())
 
     # ------------------------------------ CHOC_UNIT group_ma verification ---------------------------------
+    # if elements are common between two case of ECHANGE_UNIT, raise an error
     if ECHANGE_UNIT is not None:
         surf_intersec = check_intersection(mesh, ECHANGE_UNIT, "GROUP_MA_SURF")
         volu_intersec = check_intersection(mesh, ECHANGE_UNIT, "GROUP_MA_VOLU")
@@ -107,17 +99,14 @@ def calc_ther_mult_ops(self, **args):
         for charge in CHAR_THER_GLOBAL:
             common_charge.append({"CHARGE": charge})
 
+    # Classical loading
     if CAS_CHARGE is not None:
 
         for cas in CAS_CHARGE:
-
             case_charge = common_charge.copy()
 
-            # Classical loading
             if cas["CHARGE"] is not None:
                 case_charge.append({"CHARGE": cas["CHARGE"]})
-
-                print(cas["NOM_CAS"], case_charge)
 
                 ther_dict[cas["NOM_CAS"]] = THER_NON_LINE(
                     CHAM_MATER=CHAM_MATER,
@@ -133,13 +122,13 @@ def calc_ther_mult_ops(self, **args):
                     METHODE="NEWTON",
                 )
 
+    # Echange unit loading
     elif ECHANGE_UNIT is not None:
 
         for cas in ECHANGE_UNIT:
 
             case_charge = common_charge.copy()
 
-            # function and loading creation
             fonction_choc = DEFI_FONCTION(
                 NOM_PARA="INST", VALE=(0.0, 0.0, cas["DUREE_CHOC"], 1.0), PROL_DROITE="CONSTANT"
             )
