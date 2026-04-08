@@ -59,10 +59,10 @@ CALC_THER_MULT = MACRO(
         NOM_CAS=SIMP(statut="o", typ="TXM"),
         DUREE_CHOC=SIMP(statut="o", typ="R"),
         LIST_INST=SIMP(statut="o", typ=(listr8_sdaster, list_inst)),
-        COEF_H_SURF=SIMP(statut="f", typ="R"),
         GROUP_MA_SURF=SIMP(statut="f", typ=grma, validators=NoRepeat(), max="**"),
-        COEF_H_VOLU=SIMP(statut="f", typ="R"),
+        COEF_H_SURF=SIMP(statut="f", typ="R"),
         GROUP_MA_VOLU=SIMP(statut="f", typ=grma, validators=NoRepeat(), max="**"),
+        COEF_H_VOLU=SIMP(statut="f", typ="R"),
         regles=(
             AU_MOINS_UN("GROUP_MA_SURF", "GROUP_MA_VOLU"),
             ENSEMBLE("COEF_H_SURF", "GROUP_MA_SURF"),
