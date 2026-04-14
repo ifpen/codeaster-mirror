@@ -1,0 +1,240 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+import numpy as np
+
+DEBUT(
+    CODE="OUI",
+    IGNORE_ALARM=(
+        "CATAMESS_87",  # Alarmes supprimées même quand il n'y a pas lieu
+        "PLATE1_81",  # Elements DKT non plans
+        "MECANONLINE5_32",  # SIGM_REFE : confusion DKT / barres
+        "MODELISA8_13",  # Mailles doubles (pour le ferraillage)
+        "MODELISA8_14",  # Mailles incluses dans d'autres mailles (pour les poi1 discrets)
+        "MODELISA4_8",  # Mailles doubles
+        "CALCCHAMP_1",  # Champs déjà calculés dans CALC_CHAMP (répétition des calc_champ en poursuite)
+        "SUPERVIS_25",  # Usage de INCLUDE
+        "POSTRELE_70",  # Repere local des éléments de cables pour relevé des tensions
+    ),
+    IMPR_MACRO="OUI",
+    RESERVE_CPU=_F(POURCENTAGE=0.05),  # Pour laisser au cluster le temps de copier les bases
+)
+
+MPa = 1.0e6
+mm = 1.0e-3
+m = 1.0
+Pa = 1.0
+Rint = 1 * m
+Rext = 5 * m
+R = Rext
+
+yng = 30000.0 * MPa
+Uimp = 1.0 * m
+sref = yng * Uimp / Rext
+
+
+mesh = LIRE_MAILLAGE(UNITE=20, FORMAT="MED")
+
+mo = AFFE_MODELE(
+    MAILLAGE=mesh, AFFE=_F(GROUP_MA="beton", PHENOMENE="MECANIQUE", MODELISATION="DKT")
+)
+
+
+# Comportement élastique
+elas = DEFI_MATERIAU(
+    ELAS=_F(E=yng, NU=0.0),
+    ENDO_LOCA_TC=_F(
+        COEF_ECRO_TRAC=1,
+        FT=3 * MPa * 1.0e6,
+        FC=40 * MPa * 1.0e6,
+        ENER_TRAC_RUPT_N=3.5,
+        SIGM_COMP_SEUIL=16 * MPa * 1.0e6,
+    ),
+)
+
+
+mat = AFFE_MATERIAU(MODELE=mo, AFFE=_F(GROUP_MA="beton", MATER=elas))
+
+foncx = FORMULE(NOM_PARA="X", VALE="X/R", R=R)
+foncy = FORMULE(NOM_PARA="Y", VALE="Y/R", R=R)
+foncyn = FORMULE(NOM_PARA="Y", VALE="-Y/R", R=R)
+
+
+# Coordonnées des noeuds du maillage
+xyz = mesh.getCoordinates().getValues()
+xyz = np.reshape(xyz, [len(xyz) // 3, 3])
+
+# Liste des noeuds de chaque maille
+Connectivite = mesh.getConnectivity()
+
+
+# Liaisons cinématiques noeud par noeud
+liaison = []
+pos = 0
+for noeud in mesh.getNodes("other"):
+    pos += 1
+    nom_noeud = "N{numn}".format(numn=pos)
+
+    DEFI_GROUP(
+        reuse=mesh,
+        MAILLAGE=mesh,
+        CREA_GROUP_NO=_F(NOM=nom_noeud, GROUP_NO="other", NUME_INIT=pos, NUME_FIN=pos),
+    )
+
+    liaison.append(
+        _F(
+            GROUP_NO=(nom_noeud, nom_noeud),
+            DDL=("DX", "DY"),
+            COEF_MULT_FONC=(foncyn, foncx),
+            COEF_IMPO=DEFI_CONSTANTE(VALE=0.0),
+        )
+    )
+
+
+# Directions du repère local maille par maille
+coque_cara = []
+pos = 0
+for maille in mesh.getCells("beton"):
+    pos += 1
+
+    # Centre de gravité de la maille
+    nodes = Connectivite[maille]
+    bary = xyz[nodes, :].sum(axis=0) / len(nodes)
+
+    # Angle nautique
+    alpha = np.arctan2(bary[1], bary[0]) * (180 / np.pi)
+
+    # Liste pour affection cara_elem et creation groupes de maille
+    nom_maille = "M{num}".format(num=pos)
+    DEFI_GROUP(
+        reuse=mesh,
+        MAILLAGE=mesh,
+        CREA_GROUP_MA=_F(NOM=nom_maille, GROUP_MA="beton", NUME_INIT=pos, NUME_FIN=pos),
+    )
+
+    coque_cara.append(
+        _F(
+            GROUP_MA=nom_maille,
+            EPAIS=0.9,
+            COEF_RIGI_DRZ=0.00000001,
+            INER_ROTA="OUI",
+            COQUE_NCOU=10,
+            ANGL_REP=(alpha, 0.0),
+        )
+    )
+
+
+cara_meca = AFFE_CARA_ELEM(MODELE=mo, COQUE=coque_cara)
+
+
+# Condition aux limites
+# =====================
+
+CLIM = AFFE_CHAR_MECA(
+    MODELE=mo,
+    DDL_IMPO=(
+        _F(GROUP_MA="interne", DX=0.0, DY=0.0, DRY=0.0, DZ=0.0, DRZ=0.0, DRX=0),
+        _F(GROUP_MA="beton", DRZ=0.0, DRX=0.0, DRY=0.0, DZ=0),
+    ),
+    # LIAISON_GROUP=_F(GROUP_NO_1='beton_no',GROUP_NO_2='beton_no',SANS_GROUP_NO='interne_no',DDL_1='DX',DDL_2='DY', COEF_MULT_1=1, COEF_MULT_2=-1,COEF_IMPO=0)
+)
+
+
+CL_UD = AFFE_CHAR_MECA_F(MODELE=mo, LIAISON_DDL=liaison)
+
+# Chargement
+# =====================
+
+
+char = AFFE_CHAR_MECA_F(MODELE=mo, DDL_IMPO=_F(GROUP_NO="externe_no", DX=foncx, DY=foncy))
+
+rampe = DEFI_FONCTION(
+    NOM_PARA="INST", VALE=(0, 0.0, 1, Uimp), PROL_GAUCHE="CONSTANT", PROL_DROITE="LINEAIRE"
+)
+
+TEMPS = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=(_F(JUSQU_A=1, PAS=0.1),))
+
+CALC = STAT_NON_LINE(
+    TITRE="Depla",
+    MODELE=mo,
+    CHAM_MATER=mat,
+    CARA_ELEM=cara_meca,
+    EXCIT=(_F(CHARGE=CLIM), _F(CHARGE=CL_UD), _F(CHARGE=char, FONC_MULT=rampe)),
+    COMPORTEMENT=(_F(GROUP_MA=("beton"), RELATION="ENDO_LOCA_TC_UD"),),
+    INCREMENT=_F(LIST_INST=TEMPS),
+    NEWTON=_F(MATRICE="TANGENTE"),
+    CONVERGENCE=_F(RESI_GLOB_RELA=1e-4, ITER_GLOB_MAXI=15.0, ARRET="OUI"),
+)
+
+
+# --------------------------------------------------------------------------------------------------
+#  Comparaison avec la solution analytique
+# --------------------------------------------------------------------------------------------------
+
+# Position et poids des points de Gauss (sans sous-points)
+gauss = CALC_CHAM_ELEM(MODELE=mo, OPTION="COOR_ELGA")
+poids_sd = gauss.getValuesWithDescription("W", ["beton"])
+w = np.array(poids_sd[0])
+x = np.array(gauss.getValuesWithDescription("X", ["beton"])[0])
+y = np.array(gauss.getValuesWithDescription("Y", ["beton"])[0])
+r = (x**2 + y**2) ** 0.5
+
+
+# Solution analytique
+coef = yng * Uimp / np.log(Rext / Rint)
+sig = coef / r
+
+
+# Contraintes calculées
+sief = CALC.getField("SIEF_ELGA", 1.0, "INST")
+sixx_sd = sief.getValuesWithDescription("SIXX", ["beton"])
+loca = sixx_sd[1]
+nbr_ss_pts = len(loca[3]) // len(poids_sd[1][3])
+
+
+# Extraction des composantes de contraintes pour le sous-points numero 0 (membrane donc tous egaux)
+sixx = np.array(sixx_sd[0])[::nbr_ss_pts]
+siyy = np.array(sief.getValuesWithDescription("SIYY", ["beton"])[0])[::nbr_ss_pts]
+sizz = np.array(sief.getValuesWithDescription("SIZZ", ["beton"])[0])[::nbr_ss_pts]
+sixy = np.array(sief.getValuesWithDescription("SIXY", ["beton"])[0])[::nbr_ss_pts]
+sixz = np.array(sief.getValuesWithDescription("SIXZ", ["beton"])[0])[::nbr_ss_pts]
+siyz = np.array(sief.getValuesWithDescription("SIYZ", ["beton"])[0])[::nbr_ss_pts]
+
+
+# Ecart à la solution analytique
+errq2 = (sixx - sig) ** 2 + siyy**2 + sizz**2 + 2 * sixy**2 + 2 * sixz**2 + 2 * siyz**2
+err = float((np.dot(errq2, w) / sum(w)) ** 0.5 / sref)
+
+
+t_erreur = CREA_TABLE(LISTE=_F(PARA="ERREUR", LISTE_R=[err]))
+
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    TABLE=t_erreur,
+    NOM_PARA="ERREUR",
+    TYPE_TEST="SOMM_ABS",
+    CRITERE="ABSOLU",
+    VALE_REFE=0.0,
+    PRECISION=0.1,
+    VALE_CALC=0.07134230888268468,
+)
+
+
+FIN()

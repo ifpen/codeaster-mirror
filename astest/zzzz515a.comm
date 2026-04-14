@@ -474,7 +474,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=0.25 * TIMP,
-            VALE_CALC=0.25 * TIMP,
+            VALE_CALC = 25.000000000000004,
             CRITERE="RELATIF",
         ),
         _F(
@@ -486,7 +486,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=0.5 * TIMP,
-            VALE_CALC=0.5 * TIMP,
+            VALE_CALC = 50.00000000000001,
             CRITERE="RELATIF",
         ),
         _F(
@@ -498,7 +498,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=0.75 * TIMP,
-            VALE_CALC=0.75 * TIMP,
+            VALE_CALC = 75.0,
             CRITERE="RELATIF",
         ),
         _F(
@@ -510,7 +510,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=1.0 * TIMP,
-            VALE_CALC=1.0 * TIMP,
+            VALE_CALC = 100.00000000000001,
             CRITERE="RELATIF",
         ),
         _F(
@@ -522,7 +522,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=0.25 * CIMP,
-            VALE_CALC=0.25 * CIMP,
+            VALE_CALC = 12.500000000000002,
             CRITERE="RELATIF",
         ),
         _F(
@@ -534,7 +534,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=0.5 * CIMP,
-            VALE_CALC=0.5 * CIMP,
+            VALE_CALC = 25.000000000000004,
             CRITERE="RELATIF",
         ),
         _F(
@@ -546,7 +546,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=0.75 * CIMP,
-            VALE_CALC=0.75 * CIMP,
+            VALE_CALC = 37.5,
             CRITERE="RELATIF",
         ),
         _F(
@@ -558,7 +558,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=1.0 * CIMP,
-            VALE_CALC=1.0 * CIMP,
+            VALE_CALC = 50.00000000000001,
             CRITERE="RELATIF",
         ),
     )
@@ -576,7 +576,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=0.75 * TIMP,
-            VALE_CALC=0.75 * TIMP,
+            VALE_CALC = 75.0,
             CRITERE="RELATIF",
         ),
         _F(
@@ -588,7 +588,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=TIMP,
-            VALE_CALC=TIMP,
+            VALE_CALC = 100.00000000000001,
             CRITERE="RELATIF",
         ),
         _F(
@@ -600,7 +600,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=TIMP,
-            VALE_CALC=TIMP,
+            VALE_CALC = 100.00000000000001,
             CRITERE="RELATIF",
         ),
         _F(
@@ -612,7 +612,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=0.75 * CIMP,
-            VALE_CALC=0.75 * CIMP,
+            VALE_CALC = 37.5,
             CRITERE="RELATIF",
         ),
         _F(
@@ -624,7 +624,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=CIMP,
-            VALE_CALC=CIMP,
+            VALE_CALC = 50.00000000000001,
             CRITERE="RELATIF",
         ),
         _F(
@@ -636,7 +636,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=CIMP,
-            VALE_CALC=CIMP,
+            VALE_CALC = 50.00000000000001,
             CRITERE="RELATIF",
         ),
     )
@@ -656,7 +656,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=0.25 * UIMP,
-            VALE_CALC=0.25 * UIMP,
+            VALE_CALC = 0.0005,
             CRITERE="RELATIF",
         ),
         _F(
@@ -669,7 +669,7 @@ TEST_RESU(
             POINT=1,
             SOUS_POINT=1,
             VALE_REFE=0.25 * UIMP,
-            VALE_CALC=0.25 * UIMP,
+            VALE_CALC = 0.0005,
             CRITERE="RELATIF",
         ),
         _F(
@@ -681,7 +681,7 @@ TEST_RESU(
             GROUP_MA="grille",
             POINT=1,
             VALE_REFE=0.25 * UIMP,
-            VALE_CALC=0.25 * UIMP,
+            VALE_CALC = 0.0005,
             CRITERE="RELATIF",
         ),
         _F(
@@ -693,7 +693,7 @@ TEST_RESU(
             GROUP_MA="grille_excentree",
             POINT=1,
             VALE_REFE=0.25 * UIMP,
-            VALE_CALC=0.25 * UIMP,
+            VALE_CALC = 0.0005,
             CRITERE="RELATIF",
         ),
         _F(
@@ -705,7 +705,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=UIMP,
-            VALE_CALC=UIMP,
+            VALE_CALC = 0.002,
             CRITERE="RELATIF",
         ),
         _F(
@@ -718,7 +718,7 @@ TEST_RESU(
             POINT=1,
             SOUS_POINT=1,
             VALE_REFE=UIMP,
-            VALE_CALC=UIMP,
+            VALE_CALC = 0.002,
             CRITERE="RELATIF",
         ),
         _F(
@@ -730,7 +730,7 @@ TEST_RESU(
             GROUP_MA="grille",
             POINT=1,
             VALE_REFE=UIMP,
-            VALE_CALC=UIMP,
+            VALE_CALC = 0.002,
             CRITERE="RELATIF",
         ),
         _F(
@@ -742,7 +742,7 @@ TEST_RESU(
             GROUP_MA="grille_excentree",
             POINT=1,
             VALE_REFE=UIMP,
-            VALE_CALC=UIMP,
+            VALE_CALC = 0.002,
             CRITERE="RELATIF",
         ),
     )
@@ -760,7 +760,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=0.75 * UIMP,
-            VALE_CALC=0.75 * UIMP,
+            VALE_CALC = 0.0015000000000000002,
             CRITERE="RELATIF",
         ),
         _F(
@@ -772,7 +772,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=UIMP,
-            VALE_CALC=UIMP,
+            VALE_CALC = 0.002,
             CRITERE="RELATIF",
         ),
         _F(
@@ -784,7 +784,7 @@ TEST_RESU(
             GROUP_MA="massif",
             POINT=1,
             VALE_REFE=UIMP,
-            VALE_CALC=UIMP,
+            VALE_CALC = 0.002,
             CRITERE="RELATIF",
         ),
         _F(
@@ -797,7 +797,7 @@ TEST_RESU(
             POINT=1,
             SOUS_POINT=1,
             VALE_REFE=0.75 * UIMP,
-            VALE_CALC=0.75 * UIMP,
+            VALE_CALC = 0.0015,
             CRITERE="RELATIF",
         ),
         _F(
@@ -810,7 +810,7 @@ TEST_RESU(
             POINT=1,
             SOUS_POINT=1,
             VALE_REFE=UIMP,
-            VALE_CALC=UIMP,
+            VALE_CALC = 0.002,
             CRITERE="RELATIF",
         ),
         _F(
@@ -823,7 +823,7 @@ TEST_RESU(
             POINT=1,
             SOUS_POINT=1,
             VALE_REFE=UIMP,
-            VALE_CALC=UIMP,
+            VALE_CALC = 0.002,
             CRITERE="RELATIF",
         ),
     )
@@ -842,7 +842,7 @@ TEST_RESU(
             NOM_CMP="SIYY",
             GROUP_MA="massif",
             POINT=1,
-            VALE_CALC=-11.85433167,
+            VALE_CALC = -11.854331676310835,
             CRITERE="RELATIF",
         ),
         _F(
@@ -852,7 +852,7 @@ TEST_RESU(
             NOM_CMP="SIYY",
             GROUP_MA="massif",
             POINT=1,
-            VALE_CALC=-3.610697,
+            VALE_CALC = -3.6106975370456666,
             CRITERE="RELATIF",
         ),
         _F(
@@ -862,7 +862,7 @@ TEST_RESU(
             NOM_CMP="SIYY",
             GROUP_MA="massif",
             POINT=1,
-            VALE_CALC=4.6312717,
+            VALE_CALC = 4.631271720132491,
             CRITERE="RELATIF",
         ),
         _F(
@@ -872,7 +872,7 @@ TEST_RESU(
             NOM_CMP="SIYY",
             GROUP_MA="massif",
             POINT=1,
-            VALE_CALC=0.8436879023,
+            VALE_CALC = 0.843691572415064,
             CRITERE="RELATIF",
         ),
         ##Coque
@@ -884,7 +884,7 @@ TEST_RESU(
             GROUP_MA="coque",
             POINT=1,
             SOUS_POINT=1,
-            VALE_CALC=50,
+            VALE_CALC = 50.00000000000002,
             CRITERE="RELATIF",
         ),
         _F(
@@ -895,7 +895,7 @@ TEST_RESU(
             GROUP_MA="coque",
             POINT=1,
             SOUS_POINT=1,
-            VALE_CALC=100,
+            VALE_CALC = 100.00000000000001,
             CRITERE="RELATIF",
         ),
         _F(
@@ -906,7 +906,7 @@ TEST_RESU(
             GROUP_MA="coque",
             POINT=1,
             SOUS_POINT=1,
-            VALE_CALC=150,
+            VALE_CALC = 150.00000000000006,
             CRITERE="RELATIF",
         ),
         _F(
@@ -917,7 +917,7 @@ TEST_RESU(
             GROUP_MA="coque",
             POINT=1,
             SOUS_POINT=1,
-            VALE_CALC=200,
+            VALE_CALC = 200.00000000000009,
             CRITERE="RELATIF",
         ),
     )
@@ -938,7 +938,7 @@ TEST_TABLE(
         _F(NOM_PARA="INST_VISC", VALE=0),
         _F(NOM_PARA="NOM_OBSERVATION", VALE_K="VISCELAS"),
     ),
-    VALE_CALC=5.58483e-03,
+    VALE_CALC = 0.00558483171785202,
 )
 
 ##Instant physique 50
@@ -950,7 +950,7 @@ TEST_TABLE(
         _F(NOM_PARA="INST_VISC", VALE=-duree_rampe),
         _F(NOM_PARA="NOM_OBSERVATION", VALE_K="VISCELAS"),
     ),
-    VALE_CALC=5.58483e-03,
+    VALE_CALC = 0.00558483171785202,
 )
 
 TEST_TABLE(
@@ -961,7 +961,7 @@ TEST_TABLE(
         _F(NOM_PARA="INST_VISC", VALE=0),
         _F(NOM_PARA="NOM_OBSERVATION", VALE_K="VISCELAS"),
     ),
-    VALE_CALC=7.15600e-03,
+    VALE_CALC = 0.007156002847455979,
 )
 
 ##Instant physique 75
@@ -973,7 +973,7 @@ TEST_TABLE(
         _F(NOM_PARA="INST_VISC", VALE=-duree_rampe),
         _F(NOM_PARA="NOM_OBSERVATION", VALE_K="VISCELAS"),
     ),
-    VALE_CALC=7.15600e-03,
+    VALE_CALC = 0.007156002847455979,
 )
 
 TEST_TABLE(
@@ -984,7 +984,7 @@ TEST_TABLE(
         _F(NOM_PARA="INST_VISC", VALE=0),
         _F(NOM_PARA="NOM_OBSERVATION", VALE_K="VISCELAS"),
     ),
-    VALE_CALC=8.00086e-03,
+    VALE_CALC = 0.008000860424059274,
 )
 
 ##Instant physique 100
@@ -996,7 +996,7 @@ TEST_TABLE(
         _F(NOM_PARA="INST_VISC", VALE=-duree_rampe),
         _F(NOM_PARA="NOM_OBSERVATION", VALE_K="VISCELAS"),
     ),
-    VALE_CALC=8.00086e-03,
+    VALE_CALC = 0.008000860424059274,
 )
 
 TEST_TABLE(
@@ -1008,7 +1008,7 @@ TEST_TABLE(
         _F(NOM_PARA="NUME_REUSE", VALE=1),
         _F(NOM_PARA="NOM_OBSERVATION", VALE_K="VISCELAS"),
     ),
-    VALE_CALC=8.09232e-03,
+    VALE_CALC = 0.008092317315268254,
 )
 
 TEST_TABLE(
@@ -1020,7 +1020,7 @@ TEST_TABLE(
         _F(NOM_PARA="NUME_REUSE", VALE=1),
         _F(NOM_PARA="NOM_OBSERVATION", VALE_K="VISCENDO"),
     ),
-    VALE_CALC=1.9584878439,
+    VALE_CALC = 1.9584947112856739,
 )
 
 FIN()

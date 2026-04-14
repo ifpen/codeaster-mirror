@@ -116,6 +116,7 @@ module endo_loca_tc_module
     contains
         procedure, pass, public:: Init
         procedure, pass, public:: Integrate
+        procedure, pass, public:: Modify_Poisson
     end type ENDO_LOCA_TC
 
     ! Post-treatment results
@@ -177,6 +178,12 @@ contains
         self%prec%cvdam = precvg
 
     end subroutine Init
+
+    ! Permet de modifier le coefficient de Poisson dans une classe qui hérite de ENDO_LOCA_TC
+    subroutine Modify_Poisson(self, nu)
+        class(ENDO_LOCA_TC), intent(in):: self
+        real(kind=8), intent(inout):: nu
+    end subroutine
 
 ! ==================================================================================================
 !  INTEGRATION OF ENDO_LOCA_TC (MAIN ROUTINE)
@@ -245,7 +252,7 @@ contains
 
         implicit none
 
-        type(ENDO_LOCA_TC), intent(inout):: self
+        class(ENDO_LOCA_TC), intent(inout):: self
         integer(kind=8), intent(in)                   :: kpg, ksp, imate
         character(len=*), intent(in)          :: fami
         real(kind=8), intent(in)              :: precvg
@@ -283,6 +290,9 @@ contains
 !   Regularisation parameters
         call rcvalb(fami, kpg, ksp, '+', imate, ' ', 'ENDO_LOCA_TC', 0, ' ', [0.d0], &
                     nbrg, nomrg, valrg, iokrg, 2)
+
+        ! Potentielle modification du coefficient de Poisson (dans une classe héritée)
+        call self%Modify_Poisson(valel(2))
 
         mat%lambda = valel(1)*valel(2)/((1+valel(2))*(1-2*valel(2)))
         mat%deuxmu = valel(1)/(1+valel(2))

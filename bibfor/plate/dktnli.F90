@@ -28,8 +28,10 @@ subroutine dktnli(plateCara, plateOrie, &
     implicit none
 !
 #include "asterf_types.h"
+#include "asterc/r8dgrd.h"
 #include "asterfort/assert.h"
 #include "asterfort/Behaviour_type.h"
+#include "asterfort/coqrep.h"
 #include "asterfort/dkqbf.h"
 #include "asterfort/dkqtxy.h"
 #include "asterfort/dktbf.h"
@@ -186,6 +188,7 @@ subroutine dktnli(plateCara, plateOrie, &
     character(len=8), parameter :: fami = 'RIGI'
     aster_logical :: lVect, lMatr, lVari, lSigm
     character(len=16), pointer :: compor(:) => null()
+    real(kind=8):: angmas
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -245,6 +248,13 @@ subroutine dktnli(plateCara, plateOrie, &
     leul = defoComp .eq. 'GROT_GDEP'
     read (compor(NVAR), '(I16)') nbVari
     ASSERT((.not. defoComp .eq. 'GROT_GDEP') .or. (.not. typeComp .eq. 'COMP_ELAS'))
+
+! - Define material local frame vector
+    angmas = atan2(plateOrie%s, plateOrie%c)
+    BEHInteg%materPara%lcsPara%lcsAngle(:) = 0
+    BEHInteg%materPara%lcsPara%lcsAngle(1) = angmas
+    BEHInteg%materPara%lcsPara%lcsAnglePg(:) = 0
+    BEHInteg%materPara%lcsPara%lcsAnglePg(1:npg) = angmas
 
 ! - Output fields
     if (lSigm) then
