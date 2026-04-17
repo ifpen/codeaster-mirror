@@ -38,10 +38,6 @@ from ..Utilities import medcoupling as MEDC
 from ..Utilities import no_new_attributes
 from ..Utilities import force_list
 
-# need mecoupling >= 9.16.0 to use InterpKernelDECWithOverlap
-# remove PMM.InterpKernelDEC later
-IKDEC = getattr(PMM, "InterpKernelDECWithOverlap", PMM.InterpKernelDEC)
-
 
 class CoupledField(PMM.ParaFIELD):
     """Define the properties of an coupled field.
@@ -277,7 +273,7 @@ class CoupledField(PMM.ParaFIELD):
         return "Unknown"
 
 
-class ExtendedInterpKernelDECWithOverlap(IKDEC):
+class ExtendedInterpKernelDECWithOverlap(PMM.InterpKernelDECWithOverlap):
     """Object that represents a DEC and the necessary properties.
 
     Arguments:
@@ -371,10 +367,6 @@ class MEDCoupler:
     debug = False
 
     __setattr__ = no_new_attributes(object.__setattr__)
-
-    def supportOverlap(self):
-        # To remove with IKDEC
-        return hasattr(PMM, "InterpKernelDECWithOverlap")
 
     def __init__(self, logfunc=None, debug=False):
         self.dec = {}
