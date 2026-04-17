@@ -44,23 +44,17 @@ def coupled_mechanics(cpl):
     else:
         MQ = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
 
-    # Create the linear mesh
-    ML = CREA_MAILLAGE(MAILLAGE=MQ, QUAD_LINE=_F(TOUT="OUI"), INFO=1)
-
-    # Check the orientation of the boundary
-    ML = MODI_MAILLAGE(reuse=ML, MAILLAGE=ML, ORIE_PEAU=_F(GROUP_MA_PEAU="L1"))
-
     # Check the orientation of the boundary
     MQ = MODI_MAILLAGE(reuse=MQ, MAILLAGE=MQ, ORIE_PEAU=_F(GROUP_MA_PEAU="L2"))
 
     # Assign Mechanical model
     MODE_MQ = AFFE_MODELE(
-        MAILLAGE=ML, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D")
+        MAILLAGE=MQ, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D")
     )
 
     # Assign thermal model on linear model
-    MODE_TL = AFFE_MODELE(
-        MAILLAGE=ML, AFFE=_F(TOUT="OUI", MODELISATION="3D", PHENOMENE="THERMIQUE")
+    MODE_TQ = AFFE_MODELE(
+        MAILLAGE=MQ, AFFE=_F(TOUT="OUI", MODELISATION="3D", PHENOMENE="THERMIQUE")
     )
 
     # Define the mechanical material
@@ -111,12 +105,12 @@ def coupled_mechanics(cpl):
             self.evol_ther = CREA_RESU(
                 TYPE_RESU="EVOL_THER",
                 OPERATION="AFFE",
-                AFFE=_F(NOM_CHAM="TEMP", CHAM_GD=TEMP, MODELE=MODE_TL, INST=current_time),
+                AFFE=_F(NOM_CHAM="TEMP", CHAM_GD=TEMP, MODELE=MODE_TQ, INST=current_time),
             )
 
             # Assign the mechanical material with the thermal field
             MATE_M = AFFE_MATERIAU(
-                MAILLAGE=ML,
+                MAILLAGE=MQ,
                 AFFE=_F(TOUT="OUI", MATER=ACIER_M),
                 AFFE_VARC=_F(
                     TOUT="OUI", EVOL=self.evol_ther, VALE_REF=0.0, NOM_VARC="TEMP", NOM_CHAM="TEMP"
@@ -145,9 +139,9 @@ def coupled_mechanics(cpl):
     mech_solv = MechanicalSolver(cpl)
 
     cpl.setup(
-        interface=(ML, "Volume"),
-        input_fields=[("TEMP", ["TEMP"], "NODES")],
-        output_fields=[("DEPL", ["DX", "DY", "DZ"], "NODES")],
+        interface=(MQ, "Volume"),
+        input_fields=[("TEMP", ["TEMP"], "NODES_FE")],
+        output_fields=[("DEPL", ["DX", "DY", "DZ"], "NODES_FE")],
     )
 
     cpl.run(mech_solv)
@@ -155,14 +149,14 @@ def coupled_mechanics(cpl):
     # Extract the field from the result
     displ = mech_solv.result.getField("DEPL", 1)
 
-    # Validate the result againt sequential run
+    # Validate the result againt sequential run - comes from zzzz178b
     # norm = displ.norm("NORM_2")
-    norm = 0.05732070604120847
+    norm = 0.10070829146943601
     test.assertAlmostEqual(displ.norm("NORM_2"), norm)
 
-    # test interpolation of thermics.
+    # test interpolation of thermics - comes from zzzz178b.
     temp = mech_solv.evol_ther.getField("TEMP", 1)
-    test.assertAlmostEqual(temp.norm("NORM_2"), 218.6233131691481)
+    test.assertAlmostEqual(temp.norm("NORM_2"), 412.46150094775635)
 
     test.printSummary()
 

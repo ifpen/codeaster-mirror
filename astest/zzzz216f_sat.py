@@ -44,10 +44,6 @@ class FakeSaturne(ExternalCoupling):
 
         self.set_parameters(params)
 
-        node_typ = "NODES"
-        if self._medcpl.supportOverlap():
-            node_typ = "NODES_FE"
-
         if self._use_CFEMDEC:
             fieldType = "NODES_FE"
         else:
@@ -55,8 +51,8 @@ class FakeSaturne(ExternalCoupling):
 
         self._fields_out = [("boundary_stress", ["FX", "FY", "FZ"], fieldType)]
         self._fields_in = [
-            ("mesh_displacement", ["DX", "DY", "DZ"], node_typ),
-            ("mesh_velocity", ["DX", "DY", "DZ"], node_typ),
+            ("mesh_displacement", ["DX", "DY", "DZ"], "NODES_FE"),
+            ("mesh_velocity", ["DX", "DY", "DZ"], "NODES_FE"),
         ]
         self._init_paramedmem(self._other_app, interface)
 

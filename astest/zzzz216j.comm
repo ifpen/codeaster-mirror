@@ -46,7 +46,7 @@ global_size = comm.size
 ################################################################################
 
 
-if global_rank < global_size / 2:
+if global_rank < global_size - 1:
     # define thermal coupling
     cpl_fluid = FakeSaturne(debug=True)
     cpl_fluid.init_coupling("mechanics")

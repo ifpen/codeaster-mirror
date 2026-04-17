@@ -43,8 +43,8 @@ def coupled_mechanics(cpl):
 
     cpl.setup(
         interface=(MAIL, ["M1"]),
-        input_fields=[("TEMP", ["TEMP"], "NODES")],
-        output_fields=[("DEPL", ["DX", "DY"], "NODES")],
+        input_fields=[("TEMP", ["TEMP"], "NODES_FE")],
+        output_fields=[("DEPL", ["DX", "DY"], "NODES_FE")],
     )
 
     # DONNEES DE MODELISATION

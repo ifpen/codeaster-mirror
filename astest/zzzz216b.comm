@@ -45,7 +45,7 @@ global_size = comm.size
 ################################################################################
 
 
-if global_rank < global_size / 2:
+if global_rank < global_size - 1:
     # define thermal coupling
     cpl_fluid = ExternalCoupling("fluid", starter=True)
     cpl_fluid.init_coupling("mechanics")
@@ -59,5 +59,5 @@ else:
     coupled_mechanics(
         cpl_meca,
         20,
-        [-5.073940748045399, -8.003837176176594, -2.560445600798712, -5.8441756828811835],
+        [-5.073940748124235, -8.003837176218006, -2.560445600768454, -5.844175682931001],
     )

@@ -133,15 +133,15 @@ def coupled_thermics(cpl):
 
     cpl.setup(
         interface=(ML, ["Volume"]),
-        input_fields=[("DEPL", ["DX", "DY", "DZ"], "NODES")],
-        output_fields=[("TEMP", ["TEMP"], "NODES")],
+        input_fields=[("DEPL", ["DX", "DY", "DZ"], "NODES_FE")],
+        output_fields=[("TEMP", ["TEMP"], "NODES_FE")],
     )
 
     cpl.run(ther_solv, time_list=L_INST.getValues())
 
-    # Extract the field from the result
+    # Extract the field from the result - nook values
     temp = ther_solv.result.getField("TEMP", 1)
-    test.assertAlmostEqual(temp.norm("NORM_2"), 218.6233131691481)
+    test.assertAlmostEqual(temp.norm("NORM_2"), 222.30279737024622)
 
     # Assign thermal model on linear model
     MODE_TQ = AFFE_MODELE(
@@ -153,12 +153,12 @@ def coupled_thermics(cpl):
         METHODE="COLLOCATION", RESULTAT=ther_solv.result, MODELE_1=MODE_TL, MODELE_2=MODE_TQ
     )
 
-    # Validate the result
+    # Validate the result - comes from zzzz178b
     temp2 = TEMP2.getField("TEMP", 1)
     test.assertAlmostEqual(temp2.norm("NORM_INFINITY"), temp.norm("NORM_INFINITY"))
-    test.assertAlmostEqual(temp2.norm("NORM_INFINITY"), 21.7467518133881)
+    test.assertAlmostEqual(temp2.norm("NORM_INFINITY"), 22.133692419119033)
 
-    test.assertAlmostEqual(temp2.norm("NORM_2"), 535.323717828298)
+    test.assertAlmostEqual(temp2.norm("NORM_2"), 412.46150094775635)
 
     ################################################################################
     # Finalize the coupled study
