@@ -1,0 +1,184 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# this test gives the reference values for projection test.
+
+DEBUT(CODE="OUI", ERREUR=_F(ALARME="ALARME"), DEBUG=_F(SDVERI="OUI"))
+
+
+# ============================================================
+# 1) Lecture des deux maillages disjoints
+# ============================================================
+
+MA_SRC = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+MA_SRC = MODI_MAILLAGE(reuse=MA_SRC, MAILLAGE=MA_SRC, ORIE_PEAU=_F(GROUP_MA_PEAU=("SURFACE",)))
+
+MA_DST = LIRE_MAILLAGE(FORMAT="MED", UNITE=22)
+MA_DST = MODI_MAILLAGE(reuse=MA_DST, MAILLAGE=MA_DST, ORIE_PEAU=_F(GROUP_MA_PEAU=("SURFACE",)))
+
+
+MO_SRC = AFFE_MODELE(MAILLAGE=MA_SRC, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
+
+MO_DST = AFFE_MODELE(MAILLAGE=MA_DST, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
+
+
+# ============================================================
+# 2) Définition de la fonction analytique f = X + Y + Z
+# ============================================================
+
+F_XYZ = FORMULE(NOM_PARA=("X", "Y", "Z"), VALE="X + Y + Z")
+
+CHXN_SRC = CREA_CHAMP(
+    OPERATION="EXTR", TYPE_CHAM="NOEU_GEOM_R", NOM_CHAM="GEOMETRIE", MAILLAGE=MA_SRC, INFO=1
+)
+
+CHXN_DST = CREA_CHAMP(
+    OPERATION="EXTR", TYPE_CHAM="NOEU_GEOM_R", NOM_CHAM="GEOMETRIE", MAILLAGE=MA_DST, INFO=1
+)
+
+
+CHAM_F_SRC = CREA_CHAMP(
+    OPERATION="AFFE",
+    TYPE_CHAM="NOEU_NEUT_F",
+    MAILLAGE=MA_SRC,
+    AFFE=_F(TOUT="OUI", NOM_CMP="X1", VALE_F=F_XYZ),
+)
+
+CHAM_F_DST = CREA_CHAMP(
+    OPERATION="AFFE",
+    TYPE_CHAM="NOEU_NEUT_F",
+    MAILLAGE=MA_DST,
+    AFFE=_F(TOUT="OUI", NOM_CMP="X1", VALE_F=F_XYZ),
+)
+
+
+# ============================================================
+# 3) Création du CHAM_NOEU sur le maillage source
+#    (champ scalaire par élément)
+# ============================================================
+
+CHAM_NOEU_SRC = CREA_CHAMP(
+    TYPE_CHAM="NOEU_NEUT_R", OPERATION="EVAL", CHAM_F=CHAM_F_SRC, CHAM_PARA=CHXN_SRC
+)
+
+CHAM_NOEU_DST = CREA_CHAMP(
+    TYPE_CHAM="NOEU_NEUT_R", OPERATION="EVAL", CHAM_F=CHAM_F_DST, CHAM_PARA=CHXN_DST
+)
+
+
+# workaround - use PRES to make NOEU->ELEM
+CHAM_ELEM_SRC = CHAM_NOEU_SRC.asPhysicalQuantity("PRES_R", {"X1": "PRES"}).toFieldOnCells(
+    MO_SRC.getFiniteElementDescriptor(), "ELEM"
+)
+
+CHAM_ELEM_DST = CHAM_NOEU_DST.asPhysicalQuantity("PRES_R", {"X1": "PRES"}).toFieldOnCells(
+    MO_DST.getFiniteElementDescriptor(), "ELEM"
+)
+
+
+# ============================================================
+# 4) Projection du champ ELEM entre maillages disjoints
+# ============================================================
+# - COLLOCATION est la méthode adaptée aux champs ELEM
+# - PROL_ZERO='OUI' : valeur nulle si pas de correspondance géométrique
+# ============================================================
+
+CHAM_NOEU_PROJ_SD = PROJ_CHAMP(
+    METHODE="AUTO", MAILLAGE_1=MA_SRC, MAILLAGE_2=MA_DST, CHAM_GD=CHAM_NOEU_SRC, PROL_ZERO="OUI"
+)
+
+CHAM_NOEU_PROJ_DS = PROJ_CHAMP(
+    METHODE="AUTO", MAILLAGE_1=MA_DST, MAILLAGE_2=MA_SRC, CHAM_GD=CHAM_NOEU_DST, PROL_ZERO="OUI"
+)
+
+
+CHAM_ELEM_PROJ_SD = PROJ_CHAMP(
+    METHODE="AUTO", MODELE_1=MO_SRC, MODELE_2=MO_DST, CHAM_GD=CHAM_ELEM_SRC, PROL_ZERO="OUI"
+)
+
+CHAM_ELEM_PROJ_DS = PROJ_CHAMP(
+    METHODE="AUTO", MODELE_1=MO_DST, MODELE_2=MO_SRC, CHAM_GD=CHAM_ELEM_DST, PROL_ZERO="OUI"
+)
+
+
+# ============================================================
+# 6) Calcul de l'intégrale
+# ============================================================
+
+RESU_NOEU_PROJ_SD = POST_ELEM(
+    CHAM_GD=CHAM_NOEU_PROJ_SD, INTEGRALE=_F(TYPE_MAILLE="2D", NOM_CMP="X1"), MODELE=MO_DST
+)
+
+RESU_ELEM_PROJ_SD = POST_ELEM(
+    CHAM_GD=CHAM_ELEM_PROJ_SD,
+    INTEGRALE=_F(TYPE_MAILLE="2D", NOM_CMP="PRES", DEJA_INTEGRE="NON"),
+    MODELE=MO_DST,
+)
+
+RESU_NOEU_DST = POST_ELEM(
+    CHAM_GD=CHAM_NOEU_DST, INTEGRALE=_F(TYPE_MAILLE="2D", NOM_CMP="X1"), MODELE=MO_DST
+)
+
+RESU_NOEU_PROJ_DS = POST_ELEM(
+    CHAM_GD=CHAM_NOEU_PROJ_DS, INTEGRALE=_F(TYPE_MAILLE="2D", NOM_CMP="X1"), MODELE=MO_SRC
+)
+
+
+RESU_ELEM_DST = POST_ELEM(
+    CHAM_GD=CHAM_ELEM_DST,
+    INTEGRALE=_F(TYPE_MAILLE="2D", NOM_CMP="PRES", DEJA_INTEGRE="NON"),
+    MODELE=MO_DST,
+)
+
+RESU_ELEM_PROJ_DS = POST_ELEM(
+    CHAM_GD=CHAM_ELEM_PROJ_DS,
+    INTEGRALE=_F(TYPE_MAILLE="2D", NOM_CMP="PRES", DEJA_INTEGRE="NON"),
+    MODELE=MO_SRC,
+)
+
+RESU_NOEU_SRC = POST_ELEM(
+    CHAM_GD=CHAM_NOEU_SRC, INTEGRALE=_F(TYPE_MAILLE="2D", NOM_CMP="X1"), MODELE=MO_SRC
+)
+
+RESU_ELEM_SRC = POST_ELEM(
+    CHAM_GD=CHAM_ELEM_SRC,
+    INTEGRALE=_F(TYPE_MAILLE="2D", NOM_CMP="PRES", DEJA_INTEGRE="NON"),
+    MODELE=MO_SRC,
+)
+
+# ============================================================
+# 7) Impression de la norme globale
+# ============================================================
+
+IMPR_TABLE(TABLE=RESU_NOEU_PROJ_SD, UNITE=6)
+IMPR_TABLE(TABLE=RESU_NOEU_DST, UNITE=6)
+
+# nook on reference values
+TEST_TABLE(TABLE=RESU_NOEU_SRC, NOM_PARA="INTE_X1", VALE_CALC=6115.716563899579)
+TEST_TABLE(TABLE=RESU_NOEU_PROJ_DS, NOM_PARA="INTE_X1", VALE_CALC=6120.40955715426)
+TEST_TABLE(TABLE=RESU_ELEM_SRC, NOM_PARA="INTE_PRES", VALE_CALC=6115.716563899578)
+TEST_TABLE(TABLE=RESU_ELEM_PROJ_DS, NOM_PARA="INTE_PRES", VALE_CALC=5944.36328318357)
+
+TEST_TABLE(TABLE=RESU_NOEU_DST, NOM_PARA="INTE_X1", VALE_CALC=6225.204474435037)
+TEST_TABLE(TABLE=RESU_NOEU_PROJ_SD, NOM_PARA="INTE_X1", VALE_CALC=6216.992796837181)
+TEST_TABLE(TABLE=RESU_ELEM_DST, NOM_PARA="INTE_PRES", VALE_CALC=6225.204474435038)
+TEST_TABLE(TABLE=RESU_ELEM_PROJ_SD, NOM_PARA="INTE_PRES", VALE_CALC=6356.6197273688595)
+
+
+FIN()
