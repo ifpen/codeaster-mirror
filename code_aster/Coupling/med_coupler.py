@@ -397,6 +397,8 @@ class MEDCoupler:
 
             self.dec[MEDC.ON_CELLS] = ExtendedInterpKernelDECWithOverlap(ranks1, ranks2)
             self.dec[MEDC.ON_CELLS].setMethod("P0")
+            # fix the minimal cosinus between the two surface - we chose 66 deg for the moment
+            self.dec[MEDC.ON_CELLS].setMinDotBtwPlane3DSurfIntersect(0.4)
 
         if MEDC.ON_NODES in dec_to_create:
             self.log(

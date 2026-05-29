@@ -91,11 +91,6 @@ def proj_ma2(cpl, UNITE_MA, vale_noeu_ref, vale_noeu_proj, vale_elem_ref, vale_e
         output_fields=[("NEUT_NOEU_DS", ["X1"], "NODES_FE"), ("PRES_ELEM_DS", ["PRES"], "CELLS")],
     )
 
-    # pfield = cpl._medcpl.get_field("PRES_ELEM_DS")
-    # pfield.setNature(MEDC.ExtensiveMaximum)
-    # pfield = cpl._medcpl.get_field("PRES_ELEM_SD")
-    # pfield.setNature(MEDC.ExtensiveMaximum)
-
     cpl.recv_input_fields()
 
     cham_noeu_medc = cpl._medcpl.get_field("NEUT_NOEU_SD")

@@ -49,7 +49,7 @@ if global_rank < global_size - 1:
     cpl_ma1 = ExternalCoupling("ma1", starter=True)
     cpl_ma1.init_coupling("ma2")
 
-    proj_ma1(cpl_ma1, 20, 6115.707022855344, 10490.040085561292)
+    proj_ma1(cpl_ma1, 20, 6115.707022855344, 11633.269855207001)
 else:
     # define mechanical coupling
     cpl_ma2 = ExternalCoupling("ma2", starter=False)
@@ -57,5 +57,5 @@ else:
 
     # not the same value for projection since projections are differents
     proj_ma2(
-        cpl_ma2, 21, 6283.146232895448, 6267.959895317771, 6280.40770433089, 10423.748921165721
+        cpl_ma2, 21, 6283.146232895448, 6267.959895317771, 6280.40770433089, 11663.652150214402
     )
