@@ -80,7 +80,11 @@ def verif_syntax(kw):
 
     for cas in kw["CAS_CHARGE"]:
         if kw["EVOL_THER_GLOBAL"] is None:
-            if kw["LIST_INST"] is None and cas["EVOL_THER"] is None and cas["LIST_INST"] is None:
+            if (
+                kw["LIST_INST_GLOBAL"] is None
+                and cas["EVOL_THER"] is None
+                and cas["LIST_INST"] is None
+            ):
                 UTMESS("F", "SUPERVIS_4", valk=(nom_commande, err_list_inst))
             if (
                 cas["EVOL_THER"] is not None
@@ -188,7 +192,7 @@ def calc_meca_mult_ops(self, **args):
 
         dfkw = {"CHARGE": char_meca_glob, "CARA_ELEM": CARA_ELEM}
 
-        NU = NUME_DDL(MODELE=MODELE, **dfkw)
+        NU = NUME_DDL(MODELE=MODELE, CHARGE=char_meca_glob)
         M_EL = CALC_MATR_ELEM(OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHAM_MATER, **dfkw)
         MATAS = ASSE_MATRICE(MATR_ELEM=M_EL, NUME_DDL=NU, CHAR_CINE=char_cine_glob)
         MATAS = FACTORISER(reuse=MATAS, MATR_ASSE=MATAS, **dfkw_fact)
@@ -219,7 +223,7 @@ def calc_meca_mult_ops(self, **args):
         if CHAR_MECA_GLOBAL is None:
             dfkw = {"CHARGE": char_meca, "CARA_ELEM": CARA_ELEM}
 
-            NU = NUME_DDL(MODELE=MODELE, **dfkw)
+            NU = NUME_DDL(MODELE=MODELE, CHARGE=char_meca)
             M_EL = CALC_MATR_ELEM(OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHAM_MATER, **dfkw)
             MATAS = ASSE_MATRICE(MATR_ELEM=M_EL, NUME_DDL=NU, CHAR_CINE=char_cine)
             MATAS = FACTORISER(reuse=MATAS, MATR_ASSE=MATAS, **dfkw_fact)
@@ -260,26 +264,44 @@ def calc_meca_mult_ops(self, **args):
             # méca globale
             if char_meca_glob:
                 CHMECA_GLOB_EL = CALC_VECT_ELEM(
-                    OPTION="CHAR_MECA", CHARGE=char_meca_glob, INST=time
+                    OPTION="CHAR_MECA",
+                    CHARGE=char_meca_glob,
+                    INST=time,
+                    CARA_ELEM=CARA_ELEM,
+                    CHAM_MATER=cham_mater_cas,
                 )
                 CHAM["MECA_GLOB"] = ASSE_VECTEUR(VECT_ELEM=CHMECA_GLOB_EL, NUME_DDL=NU)
 
             # méca cas charge
             if char_meca:
-                CHMECA_EL = CALC_VECT_ELEM(OPTION="CHAR_MECA", CHARGE=char_meca, INST=time)
+                CHMECA_EL = CALC_VECT_ELEM(
+                    OPTION="CHAR_MECA",
+                    CHARGE=char_meca,
+                    INST=time,
+                    CARA_ELEM=CARA_ELEM,
+                    CHAM_MATER=cham_mater_cas,
+                )
                 CHAM["MECA_CAS"] = ASSE_VECTEUR(VECT_ELEM=CHMECA_EL, NUME_DDL=NU)
 
             # thermo cas charge
             if cas["EVOL_THER"]:
                 # thermo
                 VARC_EL = CALC_VECT_ELEM(
-                    OPTION="FORC_VARC", MODELE=MODELE, CHAM_MATER=cham_mater_cas, INST=time
+                    OPTION="FORC_VARC",
+                    MODELE=MODELE,
+                    CHAM_MATER=cham_mater_cas,
+                    INST=time,
+                    CARA_ELEM=CARA_ELEM,
                 )
                 CHAM["VARC_CAS"] = ASSE_VECTEUR(VECT_ELEM=VARC_EL, NUME_DDL=NU)
             # thermo globale
             elif EVOL_THER_GLOBAL:
                 VARC_GLOB_EL = CALC_VECT_ELEM(
-                    OPTION="FORC_VARC", MODELE=MODELE, CHAM_MATER=cham_mater_cas, INST=time
+                    OPTION="FORC_VARC",
+                    MODELE=MODELE,
+                    CHAM_MATER=cham_mater_cas,
+                    INST=time,
+                    CARA_ELEM=CARA_ELEM,
                 )
                 CHAM["VARC_CAS"] = ASSE_VECTEUR(VECT_ELEM=VARC_GLOB_EL, NUME_DDL=NU)
 
@@ -290,7 +312,9 @@ def calc_meca_mult_ops(self, **args):
 
             DU = RESOUDRE(MATR=MATAS, **dfkw_res, **dfkw_reso)
 
-            crea_resu_kw["AFFE"].append(_F(CHAM_GD=DU, INST=time, NOM_CHAM="DEPL"))
+            crea_resu_kw["AFFE"].append(
+                _F(CHAM_GD=DU, INST=time, NOM_CHAM="DEPL", CARA_ELEM=CARA_ELEM)
+            )
 
         # Création du résultat avec chaque instant
         resu = CREA_RESU(OPERATION="AFFE", TYPE_RESU="EVOL_ELAS", **crea_resu_kw)

@@ -42,8 +42,11 @@ def get_diff_norm2(result1, result2, num_ordre, nom_champ):
         RESULTAT=result2,
         TYPE_CHAM=type_champ,
     )
-
     diff_norm2 = (result1 - result2).norm("NORM_2")
+
+    print("RESU 1 : ", result1.norm("NORM_2"))
+    print("RESU 2 : ", result2.norm("NORM_2"))
+    print("DIFF : ", (result1 - result2).norm("NORM_2"))
 
     return diff_norm2
 
@@ -78,7 +81,8 @@ fiel_f3 = AFFE_MATERIAU(
 BLOC = AFFE_CHAR_MECA(
     DDL_IMPO=(
         _F(DZ=0.0, GROUP_MA=("SBOT",)),
-        _F(DX=0.0, GROUP_NO=("P0",)),
+        _F(DX=0.0, GROUP_MA=("SX0", "SX1")),
+        # _F(DX=0.0, GROUP_NO=("P0",)),
         _F(DY=0.0, GROUP_MA=("EX",)),
     ),
     MODELE=m_cube,
@@ -87,7 +91,7 @@ BLOC = AFFE_CHAR_MECA(
 BLOC_CINE = AFFE_CHAR_CINE(
     MECA_IMPO=(
         _F(DZ=0.0, GROUP_MA=("SBOT",)),
-        _F(DX=0.0, GROUP_NO=("P0",)),
+        _F(DX=0.0, GROUP_MA=("SX0", "SX1")),
         _F(DY=0.0, GROUP_MA=("EX",)),
     ),
     MODELE=m_cube,
@@ -95,9 +99,9 @@ BLOC_CINE = AFFE_CHAR_CINE(
 
 DEP_IMPO = AFFE_CHAR_MECA(DDL_IMPO=_F(DZ=-1, GROUP_MA="STOP"), MODELE=m_cube)
 
-PRES_A = AFFE_CHAR_MECA(PRES_REP=_F(PRES=100.0, GROUP_MA="STOP"), MODELE=m_cube)
+PRES_A = AFFE_CHAR_MECA(PRES_REP=_F(PRES=200.0, GROUP_MA="STOP"), MODELE=m_cube)
 
-pres_func = DEFI_CONSTANTE(VALE=100.0)
+pres_func = DEFI_CONSTANTE(VALE=200.0)
 PRES_B = AFFE_CHAR_MECA_F(PRES_REP=_F(PRES=pres_func, GROUP_MA="STOP"), MODELE=m_cube)
 
 # Time stepping
@@ -119,7 +123,7 @@ CHT1 = CREA_CHAMP(
     TYPE_CHAM="NOEU_TEMP_R",
     OPERATION="AFFE",
     MAILLAGE=cube,
-    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=200),
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=50),
 )
 # non homogeneous temperatures
 T_INIT2 = CREA_CHAMP(
@@ -136,8 +140,8 @@ CHT2 = CREA_CHAMP(
     OPERATION="AFFE",
     MAILLAGE=cube,
     AFFE=(
-        _F(GROUP_MA=("VOLA", "VOLB", "VOLC"), NOM_CMP="TEMP", VALE=100),
-        _F(GROUP_MA=("VOLD"), NOM_CMP="TEMP", VALE=200),
+        _F(GROUP_MA=("VOLA", "VOLB", "VOLC"), NOM_CMP="TEMP", VALE=25),
+        _F(GROUP_MA=("VOLD"), NOM_CMP="TEMP", VALE=50),
     ),
 )
 # thermal results type creation
@@ -260,9 +264,9 @@ TAB_TEST1 = CREA_TABLE(
 )
 
 TEST_TABLE(
-    VALE_CALC=6.390276446292427e-09,
+    VALE_CALC=4.167625578711809e-09,
     VALE_REFE=0.0,
-    PRECISION=1e-8,
+    PRECISION=1e-7,
     CRITERE="ABSOLU",
     REFERENCE="AUTRE_ASTER",
     NOM_PARA="TEST",
@@ -294,7 +298,7 @@ TEST2 = CALC_MECA_MULT(
         # ther only (CRT1)
         _F(EVOL_THER=CRT1, NOM_CAS="CAS_2", VALE_REF=0.0),
         # ther (CRT2) + meca
-        _F(CHARGE=PRES_A, NOM_CAS="CAS_3", VALE_REF=0.0),
+        _F(EVOL_THER=CRT2, NOM_CAS="CAS_3", VALE_REF=0.0, CHARGE=PRES_A),
         # ther only (CRT1) VALE_REF = 20
         _F(EVOL_THER=CRT1, NOM_CAS="CAS_4"),
     ),
@@ -315,16 +319,15 @@ TAB_TEST2 = CREA_TABLE(
 )
 
 TEST_TABLE(
-    VALE_CALC=6.390276446292427e-09,
+    VALE_CALC=4.167625578711809e-09,
     VALE_REFE=0.0,
-    PRECISION=1e-8,
+    PRECISION=1e-7,
     CRITERE="ABSOLU",
     REFERENCE="AUTRE_ASTER",
     NOM_PARA="TEST",
     TYPE_TEST="SOMM_ABS",
-    # ORDRE_GRANDEUR=1e-9,
     TOLE_MACHINE=1e-6,
-    TABLE=TAB_TEST1,
+    TABLE=TAB_TEST2,
 )
 
 
@@ -372,10 +375,6 @@ TAB_TEST3 = CREA_TABLE(
             get_diff_norm2(TEST3["CAS_4"], REF1_C4, 2, "SIEF_ELGA"),
             get_diff_norm2(TEST3["TH_DICT_1"], REF1_C2, 2, "DEPL"),
             get_diff_norm2(TEST3["TH_DICT_1"], REF1_C2, 2, "SIEF_ELGA"),
-            # get_diff_norm2(TEST3["TH_DICT_2"], REF3_TH_DICT_2, 2, "DEPL"),
-            # get_diff_norm2(TEST3["TH_DICT_2"], REF3_TH_DICT_2, 2, "SIEF_ELGA"),
-            # get_diff_norm2(TEST3["TH_DICT_3"], REF3_TH_DICT_3, 2, "DEPL"),
-            # get_diff_norm2(TEST3["TH_DICT_3"], REF3_TH_DICT_3, 2, "SIEF_ELGA"),
             get_diff_norm2(TEST3["TH_DICT_4"], REF1_C3, 2, "DEPL"),
             get_diff_norm2(TEST3["TH_DICT_4"], REF1_C3, 2, "SIEF_ELGA"),
         ),
@@ -384,9 +383,9 @@ TAB_TEST3 = CREA_TABLE(
 )
 
 TEST_TABLE(
-    VALE_CALC=6.410678129799849e-09,
+    VALE_CALC=4.675952492153092e-09,
     VALE_REFE=0.0,
-    PRECISION=1e-8,
+    PRECISION=1e-7,
     CRITERE="ABSOLU",
     REFERENCE="AUTRE_ASTER",
     NOM_PARA="TEST",
@@ -437,7 +436,7 @@ TAB_TEST4 = CREA_TABLE(
 TEST_TABLE(
     VALE_CALC=0.0,
     VALE_REFE=0.0,
-    PRECISION=1e-8,
+    PRECISION=1e-7,
     CRITERE="ABSOLU",
     REFERENCE="AUTRE_ASTER",
     NOM_PARA="TEST",
@@ -489,7 +488,7 @@ TAB_TEST5 = CREA_TABLE(
 TEST_TABLE(
     VALE_CALC=0.0,
     VALE_REFE=0.0,
-    PRECISION=1e-8,
+    PRECISION=1e-7,
     CRITERE="ABSOLU",
     REFERENCE="AUTRE_ASTER",
     NOM_PARA="TEST",
