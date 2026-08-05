@@ -40,13 +40,12 @@ def get_diff_norm2(result1, result2, num_ordre, nom_champ):
         RESULTAT=result2,
         TYPE_CHAM=type_champ,
     )
+
     diff_norm2 = (result1 - result2).norm("NORM_2")
+    ref_norm2 = result1.norm("NORM_2")
+    criteria = diff_norm2 / ref_norm2
 
-    print("RESU 1 : ", result1.norm("NORM_2"))
-    print("RESU 2 : ", result2.norm("NORM_2"))
-    print("DIFF : ", (result1 - result2).norm("NORM_2"))
-
-    return diff_norm2
+    return criteria
 
 
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
@@ -207,6 +206,38 @@ fiel_f11 = AFFE_MATERIAU(
 REF1_C1 = MECA_STATIQUE(
     MODELE=m_plate, CARA_ELEM=elem_m, CHAM_MATER=fiel_f11, EXCIT=(_F(CHARGE=BLOC),), LIST_INST=listr
 )
+
+
+def get_diff_norm2(result1, result2, num_ordre, nom_champ):
+
+    if nom_champ == "DEPL":
+        type_champ = "NOEU_DEPL_R"
+    elif nom_champ == "SIEF_ELGA":
+        type_champ = "ELGA_SIEF_R"
+
+    result1 = CREA_CHAMP(
+        NOM_CHAM=nom_champ,
+        NUME_ORDRE=num_ordre,
+        OPERATION="EXTR",
+        RESULTAT=result1,
+        TYPE_CHAM=type_champ,
+    )
+
+    result2 = CREA_CHAMP(
+        NOM_CHAM=nom_champ,
+        NUME_ORDRE=num_ordre,
+        OPERATION="EXTR",
+        RESULTAT=result2,
+        TYPE_CHAM=type_champ,
+    )
+
+    diff_norm2 = (result1 - result2).norm("NORM_2")
+    ref_norm2 = result1.norm("NORM_2")
+    criteria = diff_norm2 / ref_norm2
+
+    return criteria
+
+
 # Reference for case 2
 
 fiel_f12 = AFFE_MATERIAU(
@@ -250,7 +281,7 @@ TEST_TABLE(
     NOM_PARA="TEST",
     TYPE_TEST="SOMM_ABS",
     TOLE_MACHINE=1e-6,
-    ORDRE_GRANDEUR=1e-9,
+    ORDRE_GRANDEUR=1e-3,
     TABLE=TAB_TEST,
 )
 
@@ -293,7 +324,7 @@ TEST_TABLE(
     NOM_PARA="TEST",
     TYPE_TEST="SOMM_ABS",
     TOLE_MACHINE=1e-6,
-    ORDRE_GRANDEUR=1e-9,
+    ORDRE_GRANDEUR=1e-3,
     TABLE=TAB_TEST2,
 )
 

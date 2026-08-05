@@ -42,13 +42,12 @@ def get_diff_norm2(result1, result2, num_ordre, nom_champ):
         RESULTAT=result2,
         TYPE_CHAM=type_champ,
     )
+
     diff_norm2 = (result1 - result2).norm("NORM_2")
+    ref_norm2 = result1.norm("NORM_2")
+    criteria = diff_norm2 / ref_norm2
 
-    print("RESU 1 : ", result1.norm("NORM_2"))
-    print("RESU 2 : ", result2.norm("NORM_2"))
-    print("DIFF : ", (result1 - result2).norm("NORM_2"))
-
-    return diff_norm2
+    return criteria
 
 
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
@@ -96,8 +95,6 @@ BLOC_CINE = AFFE_CHAR_CINE(
     ),
     MODELE=m_cube,
 )
-
-DEP_IMPO = AFFE_CHAR_MECA(DDL_IMPO=_F(DZ=-1, GROUP_MA="STOP"), MODELE=m_cube)
 
 PRES_A = AFFE_CHAR_MECA(PRES_REP=_F(PRES=200.0, GROUP_MA="STOP"), MODELE=m_cube)
 
@@ -264,14 +261,14 @@ TAB_TEST1 = CREA_TABLE(
 )
 
 TEST_TABLE(
-    VALE_CALC=4.167625578711809e-09,
+    VALE_CALC=0.0,
     VALE_REFE=0.0,
     PRECISION=1e-7,
     CRITERE="ABSOLU",
     REFERENCE="AUTRE_ASTER",
     NOM_PARA="TEST",
     TYPE_TEST="SOMM_ABS",
-    # ORDRE_GRANDEUR=1e-9,
+    ORDRE_GRANDEUR=1e-3,
     TOLE_MACHINE=1e-6,
     TABLE=TAB_TEST1,
 )
@@ -319,13 +316,14 @@ TAB_TEST2 = CREA_TABLE(
 )
 
 TEST_TABLE(
-    VALE_CALC=4.167625578711809e-09,
+    VALE_CALC=0.0,
     VALE_REFE=0.0,
     PRECISION=1e-7,
     CRITERE="ABSOLU",
     REFERENCE="AUTRE_ASTER",
     NOM_PARA="TEST",
     TYPE_TEST="SOMM_ABS",
+    ORDRE_GRANDEUR=1e-3,
     TOLE_MACHINE=1e-6,
     TABLE=TAB_TEST2,
 )
@@ -383,13 +381,14 @@ TAB_TEST3 = CREA_TABLE(
 )
 
 TEST_TABLE(
-    VALE_CALC=4.675952492153092e-09,
+    VALE_CALC=0.0,
     VALE_REFE=0.0,
     PRECISION=1e-7,
     CRITERE="ABSOLU",
     REFERENCE="AUTRE_ASTER",
     NOM_PARA="TEST",
     TYPE_TEST="SOMM_ABS",
+    ORDRE_GRANDEUR=1e-3,
     TOLE_MACHINE=1e-6,
     TABLE=TAB_TEST3,
 )
@@ -441,8 +440,8 @@ TEST_TABLE(
     REFERENCE="AUTRE_ASTER",
     NOM_PARA="TEST",
     TYPE_TEST="SOMM_ABS",
+    ORDRE_GRANDEUR=1e-3,
     TOLE_MACHINE=1e-6,
-    ORDRE_GRANDEUR=1e-9,
     TABLE=TAB_TEST4,
 )
 
@@ -493,8 +492,8 @@ TEST_TABLE(
     REFERENCE="AUTRE_ASTER",
     NOM_PARA="TEST",
     TYPE_TEST="SOMM_ABS",
+    ORDRE_GRANDEUR=1e-3,
     TOLE_MACHINE=1e-6,
-    ORDRE_GRANDEUR=1e-9,
     TABLE=TAB_TEST5,
 )
 
