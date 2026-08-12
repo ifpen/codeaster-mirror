@@ -31,7 +31,7 @@ from ..Objects import ThermalResultDict
 
 def check_intersection(mesh, kw, kw_name):
     """
-    Check if there is intersection between differente group of mesh elements
+    Check if there is intersection between different groups of mesh elements
     argument : dict with GROUP_MA as key access
     sortie : bool
     """
@@ -77,7 +77,7 @@ def calc_ther_mult_ops(self, **args):
     if mesh.isQuadratic():
         UTMESS("A", "CALCTHERMULT_1", valk=mesh.getName())
 
-    # ------------------------------------ CHOC_UNIT group_ma verification ---------------------------------
+    # ------------------------------------ ECHANGE_UNIT group_ma verification ---------------------------------
     # if elements are common between two case of ECHANGE_UNIT, raise an error
     if ECHANGE_UNIT is not None:
         surf_intersec = check_intersection(mesh, ECHANGE_UNIT, "GROUP_MA_SURF")
