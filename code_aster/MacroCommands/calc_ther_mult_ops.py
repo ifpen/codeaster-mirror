@@ -27,6 +27,7 @@ from ..CodeCommands import (
 from ..Messages import UTMESS
 from ..Cata.Syntax import _F
 from ..Objects import ThermalResultDict
+from ..Utilities.mpi_utils import MPI
 
 
 def check_intersection(mesh, kw, kw_name):
@@ -35,7 +36,7 @@ def check_intersection(mesh, kw, kw_name):
     argument : dict with GROUP_MA as key access
     sortie : bool
     """
-    intersec = False
+    err_intersec = 0
 
     grma_id = [
         list(set(mesh.getCells(grma)))
@@ -46,8 +47,8 @@ def check_intersection(mesh, kw, kw_name):
 
     grma_id_flat = sum(grma_id, [])
     if len(set(grma_id_flat)) - len(grma_id_flat) < 0:
-        intersec = True
-    return intersec
+        err_intersec = 1
+    return err_intersec
 
 
 def calc_ther_mult_ops(self, **args):
@@ -80,10 +81,13 @@ def calc_ther_mult_ops(self, **args):
     # ------------------------------------ ECHANGE_UNIT group_ma verification ---------------------------------
     # if elements are common between two case of ECHANGE_UNIT, raise an error
     if ECHANGE_UNIT is not None:
-        surf_intersec = check_intersection(mesh, ECHANGE_UNIT, "GROUP_MA_SURF")
-        volu_intersec = check_intersection(mesh, ECHANGE_UNIT, "GROUP_MA_VOLU")
+        err_surf_intersec = check_intersection(mesh, ECHANGE_UNIT, "GROUP_MA_SURF")
+        err_volu_intersec = check_intersection(mesh, ECHANGE_UNIT, "GROUP_MA_VOLU")
 
-        if surf_intersec or volu_intersec:
+        err_surf_intersec = MPI.ASTER_COMM_WORLD.allreduce(err_surf_intersec, MPI.MAX)
+        err_volu_intersec = MPI.ASTER_COMM_WORLD.allreduce(err_volu_intersec, MPI.MAX)
+
+        if err_surf_intersec > 0 or err_volu_intersec > 0:
             UTMESS("F", "CALCTHERMULT_2")
 
     # ------------------------------------ Thermal resolution ---------------------------------

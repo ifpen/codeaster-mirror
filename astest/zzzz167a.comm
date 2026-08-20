@@ -394,7 +394,7 @@ TEST_TABLE(
 
 # CALC_THER_MULT : ERROR when ECHANGE_UNIT and shared elements
 
-is_ok = 0
+is_ok_intersect = 0
 
 try:
     error_shared_elem = CALC_THER_MULT(
@@ -425,11 +425,14 @@ try:
 except CA.AsterError as err:
     # check if the error is the expected one
     if err.id_message == "CALCTHERMULT_2":
-        is_ok = 1
+        is_ok_intersect = 1
 
 
 TAB_TEST_ERR1 = CREA_TABLE(
-    LISTE=(_F(PARA="TEST", TYPE_K="K8", LISTE_K="VALEUR  "), _F(PARA="BOOLEEN", LISTE_I=is_ok))
+    LISTE=(
+        _F(PARA="TEST", TYPE_K="K8", LISTE_K="VALEUR  "),
+        _F(PARA="BOOLEEN", LISTE_I=is_ok_intersect),
+    )
 )
 
 TEST_TABLE(
