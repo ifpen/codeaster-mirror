@@ -238,5 +238,35 @@ TEST_TABLE(
     TABLE=TAB1,
     FILTRE=_F(NOM_PARA="TEST", VALE_K="VALEUR  "),
 )
+table = LIRE_TABLE(FORMAT="TABLEAU", SEPARATEUR=",", UNITE=21)
+is_ok = 0
+try:
+    coupes = CREA_COUPE(
+        COUPE=table,
+        MAILLAGE=mail,
+        NOM_AUTO="OUI",
+        PREFIXE="section",
+        PAS=100,
+        NUME_INIT=1000,
+        PROCHE="OUI",
+        DIST_INIT_RELA=0.1,
+    )
+except AsterError as err:
+    if err.id_message == "COUPE_15":
+        is_ok = 1
+
+# TEST_RESU
+TAB1 = CREA_TABLE(
+    LISTE=(_F(PARA="TEST", TYPE_K="K8", LISTE_K="VALEUR  "), _F(PARA="BOOLEEN", LISTE_I=is_ok))
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC_I=1,
+    VALE_REFE_I=1,
+    NOM_PARA="BOOLEEN",
+    TABLE=TAB1,
+    FILTRE=_F(NOM_PARA="TEST", VALE_K="VALEUR  "),
+)
 
 FIN()

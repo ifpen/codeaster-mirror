@@ -55,4 +55,5 @@ cata_msg = {
     ),
     13: _("""0° n'est pas un angle valide pour l'opérande %(k1)s du mot clé REVOLUTION."""),
     14: _("""Il n'y a pas assez de point sur la coupe %(k1)s. Il en faut au minimum 2."""),
+    15: _("""Le groupe de mailles %(k1)s n'a pas pu être créé et est introuvable."""),
 }

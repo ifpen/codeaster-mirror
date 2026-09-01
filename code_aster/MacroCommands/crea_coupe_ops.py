@@ -22,13 +22,21 @@ from math import cos, sin
 import numpy as np
 from libaster import projectionAlongDirection
 
-from ..CodeCommands import CREA_TABLE
-from ..Messages import UTMESS
+from ..CodeCommands import CREA_TABLE, DEFI_GROUP, COPIER
+from ..Messages import UTMESS, MasquerAlarme, RetablirAlarme
 from ..Objects.table_py import Table
 
 
 def crea_coupe_ops(
-    self, COUPE, MAILLAGE, NOM_AUTO, PREFIXE=None, NUME_INIT=None, PAS=None, REVOLUTION=None
+    self,
+    COUPE,
+    MAILLAGE,
+    NOM_AUTO,
+    PREFIXE=None,
+    NUME_INIT=None,
+    PAS=None,
+    REVOLUTION=None,
+    **kwargs,
 ):
     """Execute the command.
 
@@ -55,7 +63,7 @@ def crea_coupe_ops(
         table_coupes.check_parameters_revol(REVOLUTION, MAILLAGE)
         table_coupes.create_coupes_revol(REVOLUTION)
         table_coupes.check_path_name(msg="REVO")
-    table_coupes.update_position_on_structure_skin(MAILLAGE)
+    table_coupes.update_position_on_structure_skin(MAILLAGE, **kwargs)
     dic_table = table_coupes.dict_CREA_TABLE()
     table_coupes_aster = CREA_TABLE(**dic_table)
 
@@ -185,7 +193,7 @@ class TableCoupes(Table):
                 new_section_name += str(int(first_num) + i * int(progression)).zfill(nb_zeros)
                 val[key_name] = new_section_name
 
-    def update_position_on_structure_skin(self, mesh):
+    def update_position_on_structure_skin(self, mesh, **kwargs):
         """
         Move the nodes of all paths for being on the mesh skin
         """
@@ -218,10 +226,18 @@ class TableCoupes(Table):
             "HEXA20": "H20",
             "HEXA27": "H27",
         }
+
         #######################
+        if kwargs.get("INFO") == 1:
+            mesh0 = COPIER(CONCEPT=mesh)
+        else:
+            mesh0 = mesh
         for j, line in enumerate(self.rows):
             surf_in = str(line[TableCoupes.ALL_KEYWORDS[TableCoupes.MAIL_IN_ID]])
             surf_out = str(line[TableCoupes.ALL_KEYWORDS[TableCoupes.MAIL_OUT_ID]])
+            if kwargs.get("PROCHE", "NON") == "OUI":
+                surf_in, surf_out = self._update_extr_grps(mesh0, j, **kwargs)
+
             direction, length = self.get_direction(j)
             path_name = str(line[TableCoupes.ALL_KEYWORDS[TableCoupes.NAMES_ID]])
             for i in range(2):
@@ -233,7 +249,7 @@ class TableCoupes(Table):
                 else:
                     surf = surf_out
                     point_id = TableCoupes.SECOND_POINT_ID
-                list_elements = mesh.getCells(surf)
+                list_elements = mesh0.getCells(surf)
                 point = [
                     line[self.para[point_id]],
                     line[self.para[point_id + 1]],
@@ -242,7 +258,7 @@ class TableCoupes(Table):
 
                 for element in list_elements:
                     element_nodes = connectivity[element]
-                    elem_type = correspondance_types[mesh.getCellTypeName(element)]
+                    elem_type = correspondance_types[mesh0.getCellTypeName(element)]
                     elem_coords = []
                     for node in element_nodes:
                         elem_coords.append(coordinates[node, :].tolist())
@@ -335,6 +351,78 @@ class TableCoupes(Table):
                 UTMESS("F", "COUPE_2", valk=["d'entrée", surf_in, path_name])
             if surf_out not in lgrma:
                 UTMESS("F", "COUPE_2", valk=["de sortie", surf_out, path_name])
+
+    def _update_extr_grps(self, mesh, line_num, **kwargs):
+        if mesh.getDimension() == 3:
+            type_cells = "2D"
+        elif mesh.getDimension() == 2:
+            type_cells = "1D"
+        line = self.rows[line_num]
+        point_id = TableCoupes.FIRST_POINT_ID
+        points_in = [
+            line[self.para[point_id]],
+            line[self.para[point_id + 1]],
+            line[self.para[point_id + 2]],
+        ]
+        point_id = TableCoupes.SECOND_POINT_ID
+        points_out = [
+            line[self.para[point_id]],
+            line[self.para[point_id + 1]],
+            line[self.para[point_id + 2]],
+        ]
+        name_id = TableCoupes.NAMES_ID
+        path_name = line[self.para[name_id]]
+        vect_dir = [xout - xin for xin, xout in zip(points_in, points_out)]
+        length = np.linalg.norm(np.array(vect_dir))
+        dist_init = kwargs.get("DIST_INIT")
+        surf_in = line[self.para[TableCoupes.MAIL_IN_ID]]
+        surf_out = line[self.para[TableCoupes.MAIL_OUT_ID]]
+        if dist_init is None:
+            dist_init = kwargs.get("DIST_INIT_RELA") * length
+        dist_max_rela = kwargs.get("DIST_MAX_RELA")
+        dist = dist_init
+        new_grma = []
+        MasquerAlarme("SOUSTRUC_36")
+        for extr, point, surf in zip(
+            ["ORIG", "EXTR"], [points_in, points_out], [surf_in, surf_out]
+        ):
+            while dist / length < dist_max_rela:
+                group_name = "%s_%s" % (path_name, extr)
+                point = np.array(point)[: mesh.getDimension()]
+                tmp_group = "tmp" + group_name
+                mesh = DEFI_GROUP(
+                    reuse=mesh,
+                    MAILLAGE=mesh,
+                    CREA_GROUP_MA=_F(
+                        NOM=tmp_group,
+                        OPTION="SPHERE",
+                        POINT=point,
+                        RAYON=dist,
+                        TYPE_MAILLE=type_cells,
+                    ),
+                )
+                if mesh.hasGroupOfCells(tmp_group[:24]):
+
+                    mesh = DEFI_GROUP(
+                        reuse=mesh,
+                        MAILLAGE=mesh,
+                        CREA_GROUP_MA=_F(NOM=group_name, INTERSEC=(surf, tmp_group[:24])),
+                    )
+
+                    mesh = DEFI_GROUP(
+                        reuse=mesh, MAILLAGE=mesh, DETR_GROUP_MA=_F(NOM=tmp_group[:24])
+                    )
+
+                if mesh.hasGroupOfCells(group_name):
+                    if get_number_of_cells(mesh, group_name) > 0:
+                        new_grma.append(group_name)
+                        break
+
+                dist += dist_init
+            else:
+                UTMESS("F", "COUPE_15", valk=[group_name])
+        RetablirAlarme("SOUSTRUC_36")
+        return new_grma[0], new_grma[1]
 
     def _check_if_on_element(self, elem_type, ksi, eta):
         """Check if the projected point is inside the found element
@@ -545,3 +633,10 @@ def get_rotation_matrix(vector, teta):
         ],
     ]
     return R
+
+
+def get_number_of_cells(mesh, group_name):
+    for group, nb_cells in mesh.LIST_GROUP_MA():
+        if group == group_name:
+            return nb_cells
+    UTMESS("F", "COUPE_15", valk=[group_name])
