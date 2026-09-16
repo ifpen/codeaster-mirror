@@ -35,6 +35,7 @@ from ..CodeCommands import (
     POST_RELEVE_T,
     PROJ_CHAMP,
 )
+from ..Objects import Mesh
 from ..Helpers import FileAccess, LogicalUnitFile
 from ..Messages import UTMESS, MasquerAlarme, RetablirAlarme
 from ..visu.visu_builders import VisuCutBuilder
@@ -359,56 +360,42 @@ def dist_min_deux_points(mail):
             dist = min(d, dist)
     return dist
 
-
-#
-# script PYTHON de creation d un maillage de ligne de coupe
-
-
-def crea_mail_lig_coup(dimension, lignes, groups, arcs):
-    # construction du maillage au format Aster des segments de lignes de coupe
-
-    resu = []
+def get_coords_by_path(dimension, lignes, groups, arcs):
     nblig = len(lignes)
     nbngr = len(groups)
     nbarc = len(arcs)
-
-    resu.append("TITRE")
-    resu.append("FINSF")
-    resu.append("COOR_%dD" % dimension)
     epsi = 0.00000001
 
-    # creation des noeuds
-    nbno = 0
+    coords_by_path = {}
     for i in range(nblig):
+        name = "LICOU%d" % (i + 1)
         pt1 = lignes[i][0]
         pt2 = lignes[i][1]
         nbp_lig_coupe = lignes[i][2]
+        coords = []
         for j in range(nbp_lig_coupe):
-            if dimension == 2:
-                x = pt1[0] + j * (pt2[0] - pt1[0]) / (nbp_lig_coupe - 1)
-                y = pt1[1] + j * (pt2[1] - pt1[1]) / (nbp_lig_coupe - 1)
-                nbno = nbno + 1
-                noeud = "N%d %21.14E %21.14E" % (nbno, x, y)
-                resu.append(noeud)
-            elif dimension == 3:
-                x = pt1[0] + j * (pt2[0] - pt1[0]) / (nbp_lig_coupe - 1)
-                y = pt1[1] + j * (pt2[1] - pt1[1]) / (nbp_lig_coupe - 1)
+            x = pt1[0] + j * (pt2[0] - pt1[0]) / (nbp_lig_coupe - 1)
+            y = pt1[1] + j * (pt2[1] - pt1[1]) / (nbp_lig_coupe - 1)
+            if dimension == 3:
                 z = pt1[2] + j * (pt2[2] - pt1[2]) / (nbp_lig_coupe - 1)
-                nbno = nbno + 1
-                noeud = "N%d %21.14E %21.14E %21.14E" % (nbno, x, y, z)
-                resu.append(noeud)
+            else:
+                z = 0.
+            coords.extend([x, y, z])
+        coords_by_path[name] = coords
+
     for i in range(nbngr):
+        coords = []
+        name = groups[i][0]
         for pt in groups[i][1:]:
-            if dimension == 2:
-                nbno = nbno + 1
-                noeud = "N%d %21.14E %21.14E" % (nbno, pt[0], pt[1])
-                resu.append(noeud)
-            elif dimension == 3:
-                nbno = nbno + 1
-                noeud = "N%d %21.14E %21.14E %21.14E" % (nbno, pt[0], pt[1], pt[2])
-                resu.append(noeud)
-    angles = [None] * nbarc
+            if len(pt)==2:
+                pt.append(0.)
+            coords.extend([pt[0], pt[1], pt[2]])
+        coords_by_path[name] = coords
+
+    angles = [[]] * nbarc
     for i in range(nbarc):
+        k = nblig + i
+        name = "LICOU%d" % (k + 1)
         pt1 = arcs[i][0]
         pt2 = arcs[i][1]
         nbp_lig_coupe = arcs[i][2]
@@ -419,102 +406,32 @@ def crea_mail_lig_coup(dimension, lignes, groups, arcs):
             nbpt = nbp_lig_coupe
         if dimension == 3:
             dnor = arcs[i][4]
-        angles[i] = []
+        coords = []
         for j in range(nbp_lig_coupe):
             anglj = j * angle / (nbpt - 1)
             angles[i].append(anglj)
             if dimension == 2:
-                nbno = nbno + 1
                 x, y = crea_noeu_lig_coup(dimension, pt1, pt2, anglj, dnor=[])
-                noeud = "N%d %21.14E %21.14E" % (nbno, x, y)
-                resu.append(noeud)
+                z = 0.
             elif dimension == 3:
-                nbno = nbno + 1
                 x, y, z = crea_noeu_lig_coup(dimension, pt1, pt2, anglj, dnor)
-                noeud = "N%d %21.14E %21.14E %21.14E" % (nbno, x, y, z)
-                resu.append(noeud)
-    resu.append("FINSF")
+            coords.extend([x, y, z])
+        coords_by_path[name] = coords
+    return coords_by_path, angles
 
-    # creation des mailles
-    nbma = 0
-    for i in range(nblig):
-        nbp_lig_coupe = lignes[i][2]
-        resu.append("SEG2")
-        for j in range(nbp_lig_coupe - 1):
-            nbma = nbma + 1
-            maille = "M%d N%d N%d" % (nbma, nbma + i, nbma + 1 + i)
-            resu.append(maille)
-        resu.append("FINSF")
-    for i in range(nbngr):
-        resu.append("SEG2")
-        for pt in groups[i][1:-1]:
-            nbma = nbma + 1
-            maille = "M%d N%d N%d" % (nbma, nbma + nblig + i, nbma + nblig + 1 + i)
-            resu.append(maille)
-        resu.append("FINSF")
-    nprec = 0
+def crea_mcmesh_lig_coup(dimension, lignes, groups, arcs):
+    """
+    script PYTHON de creation d un maillage de ligne de coupe
+    """
+    coords_by_path, angles = get_coords_by_path(dimension, lignes, groups, arcs)
+    
+    from .extr_coupe_ops import create_meshes_from_coords
 
-    for i in range(nbarc):
-        nbp_lig_coupe = arcs[i][2]
-        angle = arcs[i][3]
-        resu.append("SEG2")
-        nbmai = nbma + nblig + nbngr + nprec + i + 1
-        for j in range(nbp_lig_coupe - 1):
-            nbma = nbma + 1
-            maille = "M%d N%d N%d" % (
-                nbma,
-                nbma + nblig + nbngr + nprec + i,
-                nbma + nblig + nbngr + nprec + 1 + i,
-            )
-            resu.append(maille)
-        if abs(angle - 360.0) < epsi:
-            nbma = nbma + 1
-            maille = "M%d N%d N%d" % (nbma, nbma + nblig + nbngr + nprec + i, nbmai)
-            nprec = nprec - 1
-            resu.append(maille)
-        resu.append("FINSF")
+    mcmesh = create_meshes_from_coords(coords_by_path)
+    
+    nbno = mcmesh.getNumberOfNodes()
 
-    # creation des groupes de mailles (1 par ligne de coupe)
-    nbma = 0
-    for i in range(nblig):
-        resu.append("GROUP_MA")
-        resu.append("  LICOU%d" % (i + 1))
-        nbp_lig_coupe = lignes[i][2]
-        for j in range(nbp_lig_coupe - 1):
-            nbma = nbma + 1
-            resu.append("  M%d" % nbma)
-        resu.append("")
-        resu.append("FINSF")
-    for i in range(nbngr):
-        resu.append("GROUP_MA")
-        resu.append(groups[i][0])
-        nbp_lig_coupe = len(groups[i]) - 1
-        for j in range(nbp_lig_coupe - 1):
-            nbma = nbma + 1
-            resu.append("  M%d" % nbma)
-        resu.append("")
-        resu.append("FINSF")
-    arcgma = []
-    for i in range(nbarc):
-        resu.append("GROUP_MA")
-        k = nblig + i
-        resu.append("  LICOU%d" % (k + 1))
-        arcgma.append("LICOU%d" % (k + 1))
-        nbp_lig_coupe = arcs[i][2]
-        angle = arcs[i][3]
-        if abs(angle - 360.0) < epsi:
-            nbpt = nbp_lig_coupe + 1
-        else:
-            nbpt = nbp_lig_coupe
-        for j in range(nbpt - 1):
-            nbma = nbma + 1
-            resu.append("  M%d" % nbma)
-        resu.append("")
-        resu.append("FINSF")
-    resu.append("FIN")
-    resu.append("")
-
-    return resu, arcgma, angles, nbno
+    return mcmesh, angles, nbno
 
 
 def get_coor(LIGN_COUPE, position, coord, mesh):
@@ -805,31 +722,13 @@ def macr_lign_coupe_ops(
 
     # Création du maillage des NB_POINTS segments entre COOR_ORIG et COOR_EXTR
     # ainsi que des segments reliant les noeuds issus des group_no demandés
-    # par appel au script python crea_mail_lig_coup
+    # par appel au script python crea_mcmesh_lig_coup
     # le maillage est ensuite recopié dans l unité logique UNITE_MAILLAGE
 
-    resu_mail, arcgma, angles, nbno = crea_mail_lig_coup(dime, lignes, groups, arcs)
+    mcmesh, angles, nbno = crea_mcmesh_lig_coup(dime, lignes, groups, arcs)
 
-    nomFichierSortie = LogicalUnitFile.filename_from_unit(UNITE_MAILLAGE)
-    with open(nomFichierSortie, "w") as fproc:
-        fproc.write(os.linesep.join(resu_mail))
-
-    # Lecture du maillage de seg2 contenant toutes les lignes de coupe
-    __macou = LIRE_MAILLAGE(FORMAT="ASTER", UNITE=UNITE_MAILLAGE)
-    LogicalUnitFile.release_from_number(UNITE_MAILLAGE)
-
-    motscles = {}
-    iocc = 1
-    motscles["CREA_GROUP_NO"] = []
-    for m in LIGN_COUPE:
-        cut_type = m["TYPE"]
-        if cut_type in ("GROUP_NO", "GROUP_MA"):
-            motscles["CREA_GROUP_NO"].append(_F(GROUP_MA=m[cut_type].ljust(24)))
-        else:
-            motscles["CREA_GROUP_NO"].append(_F(GROUP_MA="LICOU" + str(iocc)))
-            iocc = iocc + 1
-
-    __macou = DEFI_GROUP(reuse=__macou, MAILLAGE=__macou, **motscles)
+    __macou = Mesh()
+    __macou.buildFromMedCouplingMesh(mcmesh)
 
     # issue27543 : l'utilisation d'un modèle n'est pas utile et elle
     # engendrait dans le cas thermique l'émission des alarmes MODELE1_3 et MODELE1_53
@@ -1105,7 +1004,7 @@ def macr_lign_coupe_ops(
 
     dictab = __tabitm.EXTR_TABLE()
     # Ajout de la colonne theta
-    if len(arcgma) > 0 and "ABSC_CURV" in dictab.para:
+    if len(angles) > 0 and "ABSC_CURV" in dictab.para:
         val = dictab["ABSC_CURV"].values()["ABSC_CURV"]
         nbi = len(val) // nbno
         nba = len(angles)

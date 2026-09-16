@@ -399,6 +399,122 @@ def line_coupe(resu, path_name, mc_mesh, mesh_aster):
     return resu_coupe
 
 
+def create_meshes_from_coords(coords_by_path):
+    """Create mesh for path discretisation
+    coords_by_path : dico where keys are the path names and values are the list of coordinate points
+
+    Returns :
+        med_file : mesh with all path
+    """
+
+    nb_cells = nb_nodes = 0
+    for path, coordinates in coords_by_path.items():
+        nb_cells += len(coordinates)//3-1
+        nb_nodes += len(coordinates)//3
+
+    coords = mc.DataArrayDouble()
+    coords.alloc(nb_nodes, 3)
+    connect = mc.DataArrayInt()
+    connect.alloc(nb_cells, 3)
+    connect[:, 0] = mc.NORM_SEG2
+
+    nodes_in = mc.DataArrayInt()
+    nodes_in.alloc(len(coords_by_path))
+    nodes_in.setName("NODES_IN")
+    nodes_out = mc.DataArrayInt()
+    nodes_out.alloc(len(coords_by_path))
+    nodes_out.setName("NODES_OUT")
+
+    node_groups = [nodes_in, nodes_out]
+    cell_groups = []
+
+    nb_cells = nb_nodes = 0
+    for i_path, (path, coordinates) in enumerate(coords_by_path.items()):
+        old_nb_cells = nb_cells
+        nb_cells += len(coordinates)//3-1
+        old_nb_nodes = nb_nodes
+        nb_nodes += len(coordinates)//3
+        print(path)
+        connect[old_nb_cells:nb_cells, 1] = list(range(old_nb_nodes, nb_nodes-1))
+        connect[old_nb_cells:nb_cells, 2] = list(range(old_nb_nodes+1, nb_nodes))
+        coords[old_nb_nodes:nb_nodes] = coordinates
+
+        nodes_in[i_path] = old_nb_nodes
+        nodes_out[i_path] = nb_nodes-1
+
+        node_group = mc.DataArrayInt(list(range(old_nb_nodes, nb_nodes)))
+        node_group.setName(path)
+        cell_group = mc.DataArrayInt(list(range(old_nb_cells, nb_cells)))
+        cell_group.setName(path)
+        
+        node_groups.append(node_group)
+        cell_groups.append(cell_group)
+
+    connect.rearrange(1)
+    connectI = mc.DataArrayInt(nb_cells+1)
+    connectI.iota()
+    connectI *= 3
+
+    path_mesh = mc.MEDCouplingUMesh("All_path", DIM_MESH)
+    path_mesh.setMeshDimension(DIM_SPACE)
+    path_mesh.setConnectivity(connect, connectI, True)
+    path_mesh.setCoords(coords)
+    path_mesh.checkConsistencyLight()
+
+    med_file = mc.MEDFileUMesh.New()
+    med_file.setMeshAtLevel(0, path_mesh)
+
+    med_file.setGroupsAtLevel(1, node_groups)
+    med_file.setGroupsAtLevel(0, cell_groups)
+
+    return med_file
+
+def get_coords_by_path(path_name, point_in, point_out, nb_point, line, function):
+    """Create a dico for path discretisation
+
+    Arguments:
+        path_name [string] : list of names for each path
+        point_in [float] : list of coords of first points
+        point_out [float] : list of coords of last points
+        nb_point [int] : list of nulber of points for each path
+        line (string) : value of LINEARISATION keyword if linearisation of stress
+        function : dico with parameters to create function of discretisation
+
+    Returns :
+        coords_by_path : dico where keys are the path names and values are the list of coordinate points
+    """
+
+    coords_by_path = {}
+    for j, path in enumerate(path_name):
+        if line == "OUI":
+            coords_by_path[path] = compute_coords_line(point_in[j], point_out[j])
+        elif "UNIFORME" in function.keys() or nb_point[j] == 2:
+            coords_by_path[path] =  compute_coords(point_in[j], point_out[j], nb_point[j])
+        else:
+            coords_by_path[path] = compute_coords_func(point_in[j], point_out[j], nb_point[j], function)
+
+    return coords_by_path
+
+def add_groups_to_mesh(med_file, path_name, path_group):
+    """add groups to med_file"""
+    names_by_group = {}
+    for name in path_name:
+        for group in path_group[name]:
+            if group in names_by_group:
+                names_by_group[group].append(name)
+            else:
+                names_by_group[group] = [name]
+
+    for group, names in names_by_group.items():
+        array = mc.DataArrayInt.Aggregate([med_file.getGroupArr(0, name) for name in names])
+        array.setName(group)
+        med_file.addGroup(0, array)
+        array = mc.DataArrayInt.Aggregate([med_file.getGroupArr(1, name) for name in names])
+        array.setName(group)
+        med_file.addGroup(1, array)
+    
+    return med_file
+
 def create_meshes_path(path_name, point_in, point_out, nb_point, line, function, path_group):
     """Create mesh for path discretisation
 
@@ -414,89 +530,11 @@ def create_meshes_path(path_name, point_in, point_out, nb_point, line, function,
         med_file : mesh with all path
     """
 
-    path_mesh = mc.MEDCouplingUMesh("All_path", DIM_MESH)
-    path_mesh.setMeshDimension(DIM_SPACE)
-
-    nodalConnPerCell = []
-    coords = []
-    node_id_beg = []
-    node_id_end = []
-
-    if line == "OUI":
-        nb_point = [5] * len(path_name)
-
-    for j in range(len(path_name)):
-        nb_coords = len(coords) // 3
-        for i in range(nb_coords, sum(nb_point[:j]) + nb_point[j] - 1):
-            nodalConnPerCell += [mc.NORM_SEG2, i, i + 1]
-        if line == "OUI":
-            coords += compute_coords_line(point_in[j], point_out[j])
-        elif "UNIFORME" in function.keys() or nb_point[j] == 2:
-            coords += compute_coords(point_in[j], point_out[j], nb_point[j])
-        else:
-            coords += compute_coords_func(point_in[j], point_out[j], nb_point[j], function)
-
-        nodalIndex = list(range(0, len(nodalConnPerCell) + 1, 3))
-
-        nodalCellInt = mc.DataArrayInt(nodalConnPerCell, len(nodalConnPerCell), 1)
-        nodalIndexInt = mc.DataArrayInt(nodalIndex, len(nodalIndex), 1)
-
-    coordsArr = mc.DataArrayDouble(coords, sum(nb_point), DIM_MESH)
-
-    path_mesh.setConnectivity(nodalCellInt, nodalIndexInt, True)
-
-    path_mesh.setCoords(coordsArr)
-
-    med_file = mc.MEDFileUMesh.New()
-    med_file.setMeshAtLevel(0, path_mesh)
-
-    groups = {}
-    group_path_list = []
-    for key in path_group.keys():
-        for val in path_group[key]:
-            if val not in groups.keys():
-                groups[val] = [[], []]
-
-    # Create groups of nodes and cells
-    for k in range(len(path_name)):
-        node_list = list(range(sum(nb_point[:k]), sum(nb_point[:k]) + nb_point[k]))
-        node_id = mc.DataArrayInt(node_list)
-        node_id.setName(path_name[k])
-        med_file.addGroup(1, node_id)
-
-        node_id_end += [sum(nb_point[:k]) + nb_point[k] - 1]
-        node_id_beg += [sum(nb_point[:k])]
-
-        elem_list = list(range(sum(nb_point[:k]) - k, sum(nb_point[:k]) + nb_point[k] - k - 1))
-        elem_id = mc.DataArrayInt(elem_list)
-        elem_id.setName(path_name[k])
-        med_file.addGroup(0, elem_id)
-
-        for gr_path in path_group[path_name[k]]:
-            groups[gr_path][0] += node_list
-            groups[gr_path][1] += elem_list
-
-    node_end = mc.DataArrayInt(node_id_end)
-    node_end.setName("NODES_OUT")
-    node_beg = mc.DataArrayInt(node_id_beg)
-    node_beg.setName("NODES_IN")
-    med_file.addGroup(1, node_beg)
-    med_file.addGroup(1, node_end)
-
-    for group in groups.keys():
-        node_group = mc.DataArrayInt(groups[group][0])
-        elem_group = mc.DataArrayInt(groups[group][1])
-
-        node_group.setName(group)
-        elem_group.setName(group)
-
-        med_file.addGroup(1, node_group)
-        med_file.addGroup(0, elem_group)
-
-    med_file.rearrangeFamilies()
+    coords_by_path = get_coords_by_path(path_name, point_in, point_out, nb_point, line, function)
+    med_file = create_meshes_from_coords(coords_by_path)
+    add_groups_to_mesh(med_file, path_name, path_group)
 
     return med_file
-
 
 def compute_coords(point_in, point_out, nb_point):
     """Computing coordinates of points from paths for uniform discretisation
