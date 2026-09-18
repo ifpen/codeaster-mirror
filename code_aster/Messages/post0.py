@@ -54,15 +54,6 @@ Définition incorrecte de COOR_ORIG et CENTRE.
 Définition incorrecte de DNOR.
 """
     ),
-    8: _(
-        """
-Attention la ligne de coupe traverse des zones sans matière :
- - Les coordonnées des points sur la ligne de coupe sont :
-            %(k1)s
- - Les coordonnées des points éliminés (car hors de la matière) sont:
-            %(k2)s
-"""
-    ),
     9: _(
         """
 Nom du modèle absent dans le concept résultat %(k1)s.
