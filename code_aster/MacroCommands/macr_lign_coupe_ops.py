@@ -51,20 +51,39 @@ class AxisSystem:
     UNKNOWN: str = "UNKNOWN"
 
     @staticmethod
+    def get_cut_axis_system(LIGN_COUPE):
+        repere = [m["REPERE"] for m in LIGN_COUPE]
+        if len(set(repere)) != 1:
+            raise Exception("Il faut que toutes les occurences du mot clé facteur LIGN_COUPE utilisent le même type de repère"
+                        "les mots clé REPERE doivent tous avoir la même valeur")
+        return repere[0]
+
+    @staticmethod
     def is_handled_by_modi_repere(axis: str) -> bool:
-        return axis in (AxisSystem.LOCAL, AxisSystem.USER, AxisSystem.CYLINDRIC)
+        return axis in (AxisSystem.LOCAL, AxisSystem.USER, AxisSystem.CYLINDRIC, AxisSystem.POLAR)
 
     @staticmethod
     def get_result_axis_system(
-        origin_field_in_global_axis: bool, cut_axis_system: str, field_name: str
+        initial_axis_system: str, cut_axis_system: str, field_name: str
     ) -> str:
+
+        if initial_axis_system is None and not field_name.endswith("ELNO"):
+            initial_axis_system = AxisSystem.GLOBAL
+
+        origin_field_in_global_axis = initial_axis_system == AxisSystem.GLOBAL
+        if not origin_field_in_global_axis and cut_axis_system != AxisSystem.INITIAL:
+            if initial_axis_system is None:
+                UTMESS("F", "POST0_55", valk=[NOM_CHAM])
+
+            # This field may be defined in a local axis system, currently we cannot access
+            # to this information, results will be expressed in the same axis system
+            UTMESS("F", "POST0_56", valk=[NOM_CHAM, initial_axis_system])
+
         if not origin_field_in_global_axis:
             return AxisSystem.UNKNOWN
         if cut_axis_system == AxisSystem.INITIAL:
             return AxisSystem.GLOBAL
-        if cut_axis_system == AxisSystem.POLAR or AxisSystem.is_handled_by_modi_repere(
-            axis=cut_axis_system
-        ):
+        if AxisSystem.is_handled_by_modi_repere(axis=cut_axis_system):
             # only few fields are handled for axis modifications
             if field_name in ("DEPL", "SIEF_ELNO", "SIGM_NOEU", "SIGM_ELNO", "FLUX_ELNO", "FLUX_NOEU"):
                 return cut_axis_system
@@ -214,6 +233,28 @@ def crea_resu_local(dime, NOM_CHAM, m, resin):
             MODI_CHAM=modi_champ_args,
             AFFE=[_F(ANGL_NAUT=ANGL_NAUT, TOUT="OUI")],
         )
+    elif repere_cut == AxisSystem.POLAR:
+        affe_args = [_F(ORIGINE=(0.,0.), TOUT="OUI")]
+        __remodr = MODI_REPERE(
+            RESULTAT=resin, REPERE=AxisSystem.CYLINDRIC, MODI_CHAM=modi_champ_args, AFFE=affe_args
+        )
+        if TYPE_CHAM == "TENS_2D":
+            # on inverse les composantes z et theta
+            for index in __remodr.getIndexesForFieldName(NOM_CHAM):
+                field = __remodr.getField(NOM_CHAM, index)
+                values, (nodes, components) = field.getValuesWithDescription()
+                values = np.array(values)
+                components = np.array(components)
+                idx_siyy = np.argwhere(components == "SIYY")[:, 0]
+                idx_sizz = np.argwhere(components == "SIZZ")[:, 0]
+                idx_sixy = np.argwhere(components == "SIXY")[:, 0]
+
+                values_siyy = values[idx_siyy]
+                values[idx_siyy] = values[idx_sizz]
+                values[idx_sizz] = values_siyy
+                values[idx_sixy]*=-1
+                field.setValues(values)
+                __remodr.setField(field, NOM_CHAM, index)
     else:
         raise ValueError(f"{type_cut} using {repere_cut} not handled")
 
@@ -667,6 +708,8 @@ def get_distances(LIGN_COUPE):
     
     return distance_max, distance_alarme
 
+
+
 def macr_lign_coupe_ops(
     self,
     LIGN_COUPE,
@@ -713,30 +756,26 @@ def macr_lign_coupe_ops(
 
     # ====================================
 
+
     # TODO : il faudrait faire un MODI_REPERE avec AFFE pour chaque occurence de LINE_COUPE
-    # comme c'est fait dans extr_coupe
+    # comme c'est fait dans extr_coupe.
+    # Pour ça il faut ajouter le cas POLAIRE avec MODI_REPERE :
+    # Pour ça il suffit de faire un MODI_REPERE cylindrique puis de faire une rotation de -pi/2 autour de X ?
 
     ioc2 = 0
     mcACTION = []
 
-    if REPERE_INIT is None and not NOM_CHAM.endswith(("ELGA", "ELNO", "ELEM")):
-        REPERE_INIT = AxisSystem.GLOBAL
+    cut_axis_system = AxisSystem.get_cut_axis_system(LIGN_COUPE)
 
-    origin_field_in_global_axis = REPERE_INIT == AxisSystem.GLOBAL
-
-    at_least_1_axis_not_initial = any(
-        line_def["REPERE"] != AxisSystem.INITIAL for line_def in LIGN_COUPE
+    result_axis_system = AxisSystem.get_result_axis_system(
+        initial_axis_system=REPERE_INIT,
+        cut_axis_system=cut_axis_system,
+        field_name=NOM_CHAM,
     )
-    if not origin_field_in_global_axis and at_least_1_axis_not_initial:
-        if REPERE_INIT is None:
-            UTMESS("F", "POST0_55", valk=[NOM_CHAM])
-
-        # This field may be defined in a local axis system, currently we cannot access
-        # to this information, results will be expressed in the same axis system
-        UTMESS("F", "POST0_56", valk=[NOM_CHAM, REPERE_INIT])
 
     # modify mesh before loading VisuCutBuilder
     cut_to_group: Dict[int, Tuple[str, str]] = {}
+
     for iocc, m in enumerate(LIGN_COUPE):
         cut_type = m["TYPE"]
         if cut_type in ("GROUP_NO", "GROUP_MA"):
@@ -775,14 +814,6 @@ def macr_lign_coupe_ops(
         else:
             motscles["TOUT_CMP"] = "OUI"
 
-        cut_axis_system = m["REPERE"]
-
-        result_axis_system = AxisSystem.get_result_axis_system(
-            origin_field_in_global_axis=origin_field_in_global_axis,
-            cut_axis_system=cut_axis_system,
-            field_name=NOM_CHAM,
-        )
-
         if result_axis_system in (AxisSystem.GLOBAL, AxisSystem.UNKNOWN):
             # Expression des contraintes aux noeuds ou des déplacements dans le
             # repere d'origine du champ
@@ -790,17 +821,6 @@ def macr_lign_coupe_ops(
                 _F(
                     INTITULE=intitl,
                     RESULTAT=__recou,
-                    GROUP_NO=groupe,
-                    NOM_CHAM=NOM_CHAM,
-                    **motscles,
-                )
-            )
-        elif result_axis_system == AxisSystem.POLAR:
-            mcACTION.append(
-                _F(
-                    INTITULE=intitl,
-                    RESULTAT=__recou,
-                    REPERE=cut_axis_system,
                     GROUP_NO=groupe,
                     NOM_CHAM=NOM_CHAM,
                     **motscles,
@@ -874,15 +894,7 @@ def macr_lign_coupe_ops(
 
         for iocc, m in enumerate(LIGN_COUPE):
 
-            cut_axis_system = m["REPERE"]
-
             groupe, intitl = cut_to_group[iocc]
-
-            result_axis_system = AxisSystem.get_result_axis_system(
-                origin_field_in_global_axis=origin_field_in_global_axis,
-                cut_axis_system=cut_axis_system,
-                field_name=NOM_CHAM,
-            )
 
             if result_axis_system in (AxisSystem.GLOBAL, AxisSystem.UNKNOWN):
                 current_resu = __recou
