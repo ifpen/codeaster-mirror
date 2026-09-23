@@ -132,11 +132,11 @@ def build_autodoc(self):
         )
 
     self(
-        rule=run_pylibaster,
+        rule=run_build_pyi,
         always=self.options.force_doc,
-        name="pylibaster",
+        name="libaster_pyi",
         source=[
-            self.path.ant_glob("scripts/build_pylibaster.py"),
+            self.path.ant_glob("scripts/build_pyi.py"),
             self.path.parent.get_bld().find_or_declare("bibc/libaster.so"),
         ],
         target=self.path.find_or_declare("_automatic_/libaster.pyi"),
@@ -184,7 +184,7 @@ def build_html(self):
         cwd=self.path.abspath(),
         source=files + [pylib],
         target=self.path.find_or_declare("html/index.html"),
-        use="pylibaster",
+        use="libaster_pyi",
     )
     self.add_manual_dependency(
         self.path.find_or_declare("html/index.html"),
@@ -198,7 +198,7 @@ def build_html(self):
     )
 
 
-def run_pylibaster(task):
+def run_build_pyi(task):
     script = task.inputs[0].abspath()
     dest = task.outputs[0].get_src()
     dest.parent.mkdir()
