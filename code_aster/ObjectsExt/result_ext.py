@@ -245,8 +245,8 @@ class ExtendedResult:
             parameters (dict): Access parameters as returned by ``getAccessParameters()``.
             keywords (dict): Dict of keywords
                 Supported keywords (only one value is permitted between):
-                    TOUT_ORDRE, NUME_ORDRE, INST, LIST_INST, FREQ, LIST_FREQ,
-                    LIST_ORDRE
+                TOUT_ORDRE, NUME_ORDRE, INST, LIST_INST, FREQ, LIST_FREQ or
+                LIST_ORDRE
 
         Return:
             list: Indexes.
