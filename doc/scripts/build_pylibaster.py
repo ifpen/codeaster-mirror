@@ -12,12 +12,27 @@ sys.path.insert(0, osp.dirname(__file__))
 from pydoc_codedoc import get_python_code
 
 
+def build_pyi() -> None:
+    """Build the python stubs"""
+    run([
+        "python3",
+        "-m",
+        "pybind11_stubgen",
+        "--output-dir",
+        "_automatic_",
+        "--ignore-all-errors",
+        "libaster",
+    ])
+
+
 def build_pylibaster(filename):
     """Create a fake libaster as Python file with only signatures and docstrings.
 
     Arguments:
         filename (str): Destination file
     """
+    build_pyi()
+    return
     # do not import code_aster not to extend objects
     import libaster
 

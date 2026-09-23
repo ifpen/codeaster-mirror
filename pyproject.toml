@@ -12,7 +12,12 @@ dependencies = [
 [dependency-groups]
 test = ["pytest"]
 lint = ["ruff", "black>=25.1.0,<26"]
-doc = ["sphinx>=7.4.7,<9", "pydata-sphinx-theme>=0.16"]
+doc = [
+    "sphinx>=7.4.7,<9",
+    "pydata-sphinx-theme>=0.16",
+    "pybind11-stubgen>=2.5.5",
+    "sphinx-autoapi>=3.8.1",
+]
 debug = ["debugpy", "py-spy>=0.4.0,<0.5"]
 dev = [
     "pyyaml>=6.0.2,<7",
