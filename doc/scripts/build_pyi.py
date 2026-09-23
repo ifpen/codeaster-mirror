@@ -9,6 +9,7 @@ from subprocess import run
 
 def build_pyi(outputfile: Path) -> None:
     """Build the python stubs"""
+    outputfile.parent.mkdir(parents=True, exist_ok=True)
     run([
         "python3",
         "-m",

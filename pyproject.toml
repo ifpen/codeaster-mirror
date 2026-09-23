@@ -1,7 +1,7 @@
 [project]
 name = "codeaster-src"
 dynamic = ["version"]
-requires-python = "~=3.11.14"
+requires-python = ">=3.11.0"
 dependencies = [
     "numpy==1.26.4",
     "scipy==1.16.2",
@@ -20,7 +20,6 @@ doc = [
 ]
 debug = ["debugpy", "py-spy>=0.4.0,<0.5"]
 dev = [
-    "pyyaml>=6.0.2,<7",
     { include-group = "test" },
     { include-group = "lint" },
     { include-group = "doc" },
