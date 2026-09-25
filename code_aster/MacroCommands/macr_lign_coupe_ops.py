@@ -361,12 +361,7 @@ class CuttingSpline:
 
             coords_by_path[f"LICOU{iocc}"] = l_coords
 
-        # TODO : create_meshes_from_coords à mettre dans mesh_ext
-        from .extr_coupe_ops import create_meshes_from_coords
-
-        mcmesh = create_meshes_from_coords(coords_by_path)
-        self._mesh = Mesh()
-        self._mesh.buildFromMedCouplingMesh(mcmesh)
+        self._mesh = Mesh.buildMultiSpline1D(coords_by_path)
 
     @property
     def mesh(self):

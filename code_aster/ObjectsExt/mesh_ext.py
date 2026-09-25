@@ -300,6 +300,24 @@ class ExtendedMesh:
 
         return mesh
 
+    @classmethod
+    def buildMultiSpline1D(cls, coords_by_path, info=1):
+        """Build the mesh of a multi 1D splines from a set of coordinates.
+
+        Arguments:
+            coords_by_path dict[str, list[float]] : list of points coordinates for each path
+            info [int] : verbosity mode (1 or 2), (default 1).
+        """
+        assert info in (0, 1, 2, 4), "Invalid parameter"
+
+        mcmesh = mesh_builder.multisplines1d(coords_by_path=coords_by_path)
+
+        # Convert to aster mesh
+        mesh = cls()
+        mesh.buildFromMedCouplingMesh(mcmesh, verbose=info)
+
+        return mesh
+
     def buildFromMedCouplingMesh(self, mcmesh, verbose=0):
         """Build mesh from medcoupling mesh.
 
