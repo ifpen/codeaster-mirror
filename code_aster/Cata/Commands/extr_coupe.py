@@ -23,7 +23,7 @@ from ..Language.Syntax import *
 
 EXTR_COUPE = MACRO(
     nom="EXTR_COUPE",
-    op=OPS("code_aster.MacroCommands.extr_coupe_ops.extr_coupe_ops"),
+    op=OPS("code_aster.MacroCommands.macr_lign_coupe_ops.macr_lign_coupe_ops"),
     sd_prod=cham_gd_sdaster,
     fr=tr("Extraction de résultats sur un ensemble de coupes"),
     RESULTAT=SIMP(statut="o", typ=(evol_elas, evol_noli, evol_ther, ds_dict)),

@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Dict, Tuple, Union
 import numpy as np
 
+from ..Utilities import force_list
+
 from ..Cata.Syntax import _F
 from ..CodeCommands import (
     COPIER,
@@ -39,63 +41,109 @@ from ..Helpers import LogicalUnitFile
 from ..Messages import UTMESS, MasquerAlarme, RetablirAlarme
 from ..visu.visu_builders import VisuCutBuilder
 
+import copy
+
+from scipy import interpolate
+from scipy.stats import norm
+
+#from ..Objects import ElasticResult,NonLinearResult, ThermalResult, TransientResult
+from ..Objects import DataStructureDict#, ElasticResultDict, NonLinearResultDict, ThermalResultDict
+from ..Utilities import medcoupling as mc
+from .crea_coupe_ops import TableCoupes
+
+
+#CORR_TYPE_CLASS = {
+#    "EVOL_ELAS": ElasticResult,
+#    "EVOL_NOLI": NonLinearResult,
+#    "EVOL_THER": ThermalResult,
+#    "EVOL": TransientResult,
+#}
 
 class InputResult:
     def __init__(self, RESULTAT, CHAM_GD, MODELE, NOM_CHAM, VIS_A_VIS, **args):
+
+        mcf = {}
+
         model = MODELE
         mesh = None
         l_mode_meca_sans_modele = False
-        mcORDR = {}
+
         if RESULTAT:
+
             if "NUME_ORDRE" in args:
-                mcORDR["NUME_ORDRE"] = args["NUME_ORDRE"]
+                mcf["NUME_ORDRE"] = args["NUME_ORDRE"]
             elif "NUME_MODE" in args:
-                mcORDR["NUME_MODE"] = args["NUME_MODE"]
+                mcf["NUME_MODE"] = args["NUME_MODE"]
             elif "LIST_ORDRE" in args:
-                mcORDR["LIST_ORDRE"] = args["LIST_ORDRE"]
+                mcf["LIST_ORDRE"] = args["LIST_ORDRE"]
             elif "INST" in args:
-                mcORDR["INST"] = args["INST"]
-                mcORDR["CRITERE"] = args["CRITERE"]
-                mcORDR["PRECISION"] = args["PRECISION"]
+                mcf["INST"] = args["INST"]
+                mcf["CRITERE"] = args["CRITERE"]
+                mcf["PRECISION"] = args["PRECISION"]
             elif "LIST_INST" in args:
-                mcORDR["LIST_INST"] = args["LIST_INST"]
-                mcORDR["CRITERE"] = args["CRITERE"]
-                mcORDR["PRECISION"] = args["PRECISION"]
+                mcf["LIST_INST"] = args["LIST_INST"]
+                mcf["CRITERE"] = args["CRITERE"]
+                mcf["PRECISION"] = args["PRECISION"]
             else:
-                mcORDR["TOUT_ORDRE"] = "OUI"
+                mcf["TOUT_ORDRE"] = "OUI"
 
-            type_resu = RESULTAT.getType().lower()
-            model_resu = RESULTAT.getModel()
-
-            if (not model_resu) or (model_resu.getName() in ("", "#AUCUN")):
-                if not MODELE:
-                    if type_resu != "mode_meca":
-                        UTMESS("F", "POST0_9", valk=RESULTAT.getName())
-                    # si le résultat en entrée est un mode_meca et qu'il ne contient pas de modèle (il est obtenu par sous-structuration, par exemple)
-                    # on passe le message fatal et on récupérera directement le
-                    # maillage (ou squelette)
+            if issubclass(type(RESULTAT), DataStructureDict):
+                result = {}
+                for result_name in RESULTAT.keys():
+                    result[result_name] = RESULTAT[result_name]
+                    if mesh is not None:
+                        assert mesh == result[result_name].getMesh()
                     else:
-                        l_mode_meca_sans_modele = True
-                        mesh = RESULTAT.getMesh()
-                        UTMESS("I", "POST0_23", valk=RESULTAT.getName())
-                else:
-                    mesh = MODELE.getMesh()
+                        mesh = result[result_name].getMesh()
+                        mcf["MAILLAGE_1"] = mesh
             else:
-                mesh = model_resu.getMesh()
-                if not MODELE:
-                    model = model_resu
+                result = RESULTAT
+                if result.getType() not in (
+                    "EVOL_THER",
+                    "EVOL_SECH",
+                    "EVOL_ELAS",
+                    "EVOL_NOLI",
+                    "MODE_MECA",
+                    "EVOL_VARC",
+                    "COMB_FOURIER",
+                    "MULT_ELAS",
+                    "FOURIER_ELAS",
+                    "DYNA_TRANS",
+                ):
+                    assert 0
+
+                type_resu = result.getType()
+                model_resu = result.getModel()
+
+                if (not model_resu) or (model_resu.getName() in ("", "#AUCUN")):
+                    if not MODELE:
+                        if type_resu != "MODE_MECA":
+                            UTMESS("F", "POST0_9", valk=result.getName())
+                        # si le résultat en entrée est un mode_meca et qu'il ne contient pas de modèle (il est obtenu par sous-structuration, par exemple)
+                        # on passe le message fatal et on récupérera directement le
+                        # maillage (ou squelette)
+                        else:
+                            l_mode_meca_sans_modele = True
+                            mesh = result.getMesh()
+                            UTMESS("I", "POST0_23", valk=result.getName())
+                    else:
+                        mesh = MODELE.getMesh()
+                else:
+                    mesh = model_resu.getMesh()
+                    if not MODELE:
+                        model = model_resu
 
             if not mesh:
                 raise Exception("Empty mesh")
-
+    
         elif CHAM_GD:
-            mcORDR["TOUT_ORDRE"] = "OUI"
+            mcf["TOUT_ORDRE"] = "OUI"
             if not MODELE:
                 UTMESS("F", "POST0_10")
-
+    
             # récupération de la grandeur du champ
             nomgd = CHAM_GD.getPhysicalQuantity()
-
+    
             # détermination du type de résultat à créer
             if nomgd[:6] == "TEMP_R":
                 TYPE_RESU = "EVOL_THER"
@@ -125,62 +173,47 @@ class InputResult:
                     TYPE_RESU = "EVOL_NOLI"
             else:
                 assert 0, "grandeur imprevue : " + nomgd
-
+    
             # création d'un concept résultat à partir du champ CHAM_GD
-            __resuch = CREA_RESU(
+            result = CREA_RESU(
                 OPERATION="AFFE",
                 TYPE_RESU=TYPE_RESU,
                 AFFE=_F(NOM_CHAM=NOM_CHAM, CHAM_GD=CHAM_GD, INST=0.0, MODELE=MODELE),
             )
-            RESULTAT = __resuch
-
-        assert NOM_CHAM is not None
 
         if l_mode_meca_sans_modele:
-            mcORDR["MAILLAGE_1"] = mesh
+            mcf["MAILLAGE_1"] = mesh
         else:
-            mcORDR["MODELE_1"] = model
-
+            mcf["MODELE_1"] = model
+    
         # Maillage sur lequel s'appuie le résultat à projeter
         if not mesh:
             mesh = model.getMesh()
-
+    
         # issue27543 : l'utilisation d'un modèle n'est pas utile et elle
         # engendrait dans le cas thermique l'émission des alarmes MODELE1_3 et MODELE1_53
         # Dans le cas où il y aurait besoin de réintroduire les modèles, j'ai remplacé
         # la modélisation PLAN par COQUE (laissée en commentaire) ce qui permet également
         # de supprimer les alarmes.
-
-        mcORDR["VIS_A_VIS"] = []
+    
+        mcf["VIS_A_VIS"] = []
         if VIS_A_VIS is not None:
             for v in VIS_A_VIS:
                 if v["GROUP_MA_1"]:
-                    mcORDR["VIS_A_VIS"].append(_F(GROUP_MA_1=v["GROUP_MA_1"], TOUT_2="OUI"))
+                    mcf["VIS_A_VIS"].append(_F(GROUP_MA_1=v["GROUP_MA_1"], TOUT_2="OUI"))
                 elif v["MAILLE_1"]:
-                    mcORDR["VIS_A_VIS"].append(_F(MAILLE_1=v["MAILLE_1"], TOUT_2="OUI"))
+                    mcf["VIS_A_VIS"].append(_F(MAILLE_1=v["MAILLE_1"], TOUT_2="OUI"))
+    
+        if NOM_CHAM:
+            for field_name in force_list(NOM_CHAM):
+                if field_name[5:9] == "ELGA":
+                    UTMESS("A", "POST0_18", valk=[field_name])
+            
+                if field_name.endswith("ELGA") or field_name.endswith("ELEM"):
+                    assert 0
 
-        if NOM_CHAM[5:9] == "ELGA":
-            UTMESS("A", "POST0_18", valk=[NOM_CHAM])
-
-        if NOM_CHAM.endswith("ELGA") or NOM_CHAM.endswith("ELEM"):
-            assert 0
-
-        if RESULTAT.getType().lower() not in (
-            "evol_ther",
-            "evol_sech",
-            "evol_elas",
-            "evol_noli",
-            "mode_meca",
-            "evol_varc",
-            "comb_fourier",
-            "mult_elas",
-            "fourier_elas",
-            "dyna_trans",
-        ):
-            assert 0
-
-        self._result = RESULTAT
-        self._mcf = mcORDR
+        self._result = result
+        self._mcf = mcf
         self._mesh = mesh
         self._field_name = NOM_CHAM
 
@@ -192,18 +225,39 @@ class InputResult:
     def field_name(self):
         return self._field_name
 
-    def extract(self, mesh, distance_max, distance_alarme):
-        return PROJ_CHAMP(
-            METHODE="COLLOCATION",
-            RESULTAT=self._result,
-            DISTANCE_MAX=distance_max,
-            DISTANCE_ALARME=distance_alarme,
-            # issue27543 #MODELE_2=__mocou,
-            MAILLAGE_2=mesh,
-            TYPE_CHAM="NOEU",
-            NOM_CHAM=self._field_name,
-            **self._mcf,
-        )
+    def extract(self, mesh, distance_max=None, distance_alarme=None):
+
+        proj_champ = self._mcf.copy()
+        if self._field_name:
+            proj_champ["NOM_CHAM"] = self._field_name
+        else:
+            proj_champ["TOUT_CHAM"] = "OUI"
+        if distance_max is not None:
+            proj_champ["DISTANCE_MAX"] = distance_max
+        if distance_alarme is not None:
+            proj_champ["DISTANCE_ALARME"] = distance_alarme
+        
+        if type(self._result)==dict:
+            output = {}
+            for result_name, result in self._result.items():
+                output[result_name] = PROJ_CHAMP(
+                                         METHODE="COLLOCATION",
+                                         RESULTAT=result,
+                                         # issue27543 #MODELE_2=__mocou,
+                                         MAILLAGE_2=mesh,
+                                         TYPE_CHAM="NOEU",
+                                         **proj_champ,
+                                         )
+            return output
+        else:
+            return PROJ_CHAMP(
+                              METHODE="COLLOCATION",
+                              RESULTAT=self._result,
+                              # issue27543 #MODELE_2=__mocou,
+                              MAILLAGE_2=mesh,
+                              TYPE_CHAM="NOEU",
+                              **proj_champ,
+                              )
 
 
 def get_coords_from_group(mesh, coords, group):
@@ -225,6 +279,107 @@ class CuttingSpline:
     """
 
     _epsi = 0.00000001
+
+    @staticmethod
+    def add_groups_to_mesh(mesh, path_name, path_group):
+        """add groups to mesh"""
+        names_by_group = {}
+        for name in path_name:
+            for group in path_group[name]:
+                if group in names_by_group:
+                    names_by_group[group].append(name)
+                else:
+                    names_by_group[group] = [name]
+    
+        for group, names in names_by_group.items():
+            mesh.setGroupOfNodes(group, mesh.getNodes(names))
+            mesh.setGroupOfCells(group, mesh.getCells(names))
+    
+        nodes_in = []
+        nodes_out = []
+        for name in path_name:
+            nodes = mesh.getNodes(name)
+            nodes_in.append(nodes[0])
+            nodes_out.append(nodes[-1])
+        mesh.setGroupOfNodes("NODES_IN", nodes_in)
+        mesh.setGroupOfNodes("NODES_OUT", nodes_out)
+
+    @staticmethod
+    def _compute_coords(point_in, point_out, nb_point):
+        """Computing coordinates of points from paths for uniform discretisation
+    
+        Arguments:
+            point_in [float] : list of coordinates from first points
+            point_out [float] : list of coordinates from last points
+            nb_point [int] : number of points in path
+    
+        Returns:
+            list_coords [float] : list of coordinates from all points in each path
+        """
+    
+        p_first = np.array(point_in).reshape((1, 3))
+        p_last = np.array(point_out).reshape((1, 3))
+    
+        delta = (p_last - p_first) / (nb_point - 1)
+    
+        points = np.zeros((nb_point - 1, 3))
+        points += np.arange(nb_point - 1).reshape((nb_point - 1, 1))
+        list_point = p_first + delta * points
+    
+        list_coord = sum(list_point.tolist(), [])
+    
+        list_coord += point_out
+    
+        return list_coord
+
+    @staticmethod
+    def _compute_coords_func(point_in, point_out, nb_point, function):
+        """Computing coordinates of points from paths for general discretisation
+    
+        Arguments:
+            point_in [float] : list of coordinates from first points
+            point_out [float] : list of coordinates from last points
+            nb_point [int] : number of points in path
+            function : dico with parameters to create function of discretisation
+    
+        Returns:
+            list_coords [float] : list of coordinates from all points in each path
+        """
+    
+        epsilon = 0.000000000001
+        x = np.arange(nb_point - 1) / (nb_point - 2)
+        if "GAUSSIENNE" in function.keys():
+            f = norm.pdf(x, loc=function["GAUSSIENNE"][0], scale=function["GAUSSIENNE"][1])
+        else:
+            i = 0
+            f = np.zeros(nb_point - 1)
+            for val in x:
+                f[i] = function["UTILISATEUR"](val)
+                i += 1
+            f -= np.min(f)
+        f = f.reshape((nb_point - 1, 1))
+    
+        y = np.zeros((nb_point - 1))
+    
+        for i in range(nb_point - 2):
+            y[i + 1] = y[i] + (1 / 2) * ((f[i] + f[i + 1]) * (x[i + 1] - x[i])) + epsilon
+    
+        y /= y[-1]
+    
+        p_first = np.array(point_in).reshape((1, 3))
+        p_last = np.array(point_out).reshape((1, 3))
+    
+        inter = interpolate.interp1d(y, x, fill_value="extrapolate", bounds_error=False)
+    
+        list_point = (p_first * (1 - inter(x.reshape(nb_point - 1, 1)))) + (
+            p_last * inter(x.reshape(nb_point - 1, 1))
+        )
+    
+        list_coord = sum(list_point.tolist(), [])
+    
+        list_coord += point_out
+    
+        return list_coord
 
     @staticmethod
     def _get_point_on_arc(coor_orig, coor_centre, anglj, dnor):
@@ -256,112 +411,180 @@ class CuttingSpline:
             z = 0
         return x, y, z
 
-    def __init__(self, input_mesh, LIGN_COUPE):
+    def __init__(self, input_mesh, LIGN_COUPE, COUPE, REPARTITION, LINEARISATION, MOYENNE, ECART_TYPE, FORMULE):
         dime = input_mesh.getDimension()
         input_coords = input_mesh.getCoordinates()
         coords_by_path = {}
         self._angles = []
 
-        cut_types = set([m["TYPE"] for m in LIGN_COUPE])
-        if "ARC" in cut_types and len(cut_types) > 1:
-            UTMESS("F", "POST0_16")
-
-        for iocc, m in enumerate(LIGN_COUPE):
-            cut_type = m["TYPE"]
-
-            l_coords = []
-            if cut_type == "SEGMENT":
-                coor_orig = m.get("COOR_ORIG") or get_coords_from_group(
-                    input_mesh, input_coords, m.get("GROUP_NO_ORIG")
+        if COUPE:
+            table_coupe = COUPE.EXTR_TABLE()
+            path_group = {}
+        
+            proj_champ = {}
+        
+            point_in = []
+            point_out = []
+            point_repere = []
+            path_name = []
+            nb_point = []
+        
+            # Reading table path informations
+            for row in table_coupe.rows:
+                name = row[TableCoupes.ALL_KEYWORDS[TableCoupes.NAMES_ID]]
+                point_in.append(
+                    [
+                        float(row[TableCoupes.ALL_KEYWORDS[TableCoupes.FIRST_POINT_ID]]),
+                        float(row[TableCoupes.ALL_KEYWORDS[TableCoupes.FIRST_POINT_ID + 1]]),
+                        float(row[TableCoupes.ALL_KEYWORDS[TableCoupes.FIRST_POINT_ID + 2]]),
+                    ]
                 )
-                coor_extr = m.get("COOR_EXTR") or get_coords_from_group(
-                    input_mesh, input_coords, m.get("GROUP_NO_EXTR")
+                point_out.append(
+                    [
+                        float(row[TableCoupes.ALL_KEYWORDS[TableCoupes.SECOND_POINT_ID]]),
+                        float(row[TableCoupes.ALL_KEYWORDS[TableCoupes.SECOND_POINT_ID + 1]]),
+                        float(row[TableCoupes.ALL_KEYWORDS[TableCoupes.SECOND_POINT_ID + 2]]),
+                    ]
                 )
-                if len(coor_orig) < dime or len(coor_extr) < dime:
-                    UTMESS("F", "POST0_11")
+                point_repere.append(
+                    [
+                        float(row[TableCoupes.ALL_KEYWORDS[TableCoupes.THIRD_POINT_ID]]),
+                        float(row[TableCoupes.ALL_KEYWORDS[TableCoupes.THIRD_POINT_ID + 1]]),
+                        float(row[TableCoupes.ALL_KEYWORDS[TableCoupes.THIRD_POINT_ID + 2]]),
+                    ]
+                )
+                path_name.append(name)
+                nb_point.append(int(row[TableCoupes.ALL_KEYWORDS[TableCoupes.NUMBER_OF_NODES_ID]]))
+                path_group[name] = row[TableCoupes.ALL_KEYWORDS[TableCoupes.GROUPS_ID]].split(" ")
 
-                nbp_lig_coupe = m["NB_POINTS"]
+            function_param = {}
+            if REPARTITION == "UNIFORME":
+                function_param[REPARTITION] = None
+            elif REPARTITION == "GAUSSIENNE":
+                function_param[REPARTITION] = [MOYENNE, ECART_TYPE]
+            elif REPARTITION == "UTILISATEUR":
+                function_param[REPARTITION] = FORMULE
+            elif LINEARISATION == "OUI":
+                function_param["UNIFORME"] = None
 
-                for j in range(nbp_lig_coupe):
-                    x = coor_orig[0] + j * (coor_extr[0] - coor_orig[0]) / (nbp_lig_coupe - 1)
-                    y = coor_orig[1] + j * (coor_extr[1] - coor_orig[1]) / (nbp_lig_coupe - 1)
-                    if dime == 3:
-                        z = coor_orig[2] + j * (coor_extr[2] - coor_orig[2]) / (nbp_lig_coupe - 1)
+            for j, path in enumerate(path_name):
+                if "UNIFORME" in function_param.keys() or nb_point[j] == 2:
+                    coords_by_path[path] =  self._compute_coords(point_in[j], point_out[j], nb_point[j])
+                else:
+                    coords_by_path[path] = self._compute_coords_func(point_in[j], point_out[j], nb_point[j], function_param)
+            self._mesh = Mesh.buildMultiSpline1D(coords_by_path)
+            CuttingSpline.add_groups_to_mesh(self._mesh, path_name, path_group)
+
+            self._point_in = point_in
+            self._point_out = point_out
+            self._nb_point = nb_point
+            self._path_name = path_name
+            self._path_group = path_group
+            self._point_repere = point_repere
+            self._function_param = function_param
+
+        else:
+
+            cut_types = set([m["TYPE"] for m in LIGN_COUPE])
+            if "ARC" in cut_types and len(cut_types) > 1:
+                UTMESS("F", "POST0_16")
+    
+            for iocc, m in enumerate(LIGN_COUPE):
+                cut_type = m["TYPE"]
+    
+                l_coords = []
+                if cut_type == "SEGMENT":
+                    coor_orig = m.get("COOR_ORIG") or get_coords_from_group(
+                        input_mesh, input_coords, m.get("GROUP_NO_ORIG")
+                    )
+                    coor_extr = m.get("COOR_EXTR") or get_coords_from_group(
+                        input_mesh, input_coords, m.get("GROUP_NO_EXTR")
+                    )
+                    if len(coor_orig) < dime or len(coor_extr) < dime:
+                        UTMESS("F", "POST0_11")
+    
+                    nbp_lig_coupe = m["NB_POINTS"]
+    
+                    for j in range(nbp_lig_coupe):
+                        x = coor_orig[0] + j * (coor_extr[0] - coor_orig[0]) / (nbp_lig_coupe - 1)
+                        y = coor_orig[1] + j * (coor_extr[1] - coor_orig[1]) / (nbp_lig_coupe - 1)
+                        if dime == 3:
+                            z = coor_orig[2] + j * (coor_extr[2] - coor_orig[2]) / (nbp_lig_coupe - 1)
+                        else:
+                            z = 0.0
+                        l_coords.extend([x, y, z])
+    
+                elif cut_type == "ARC":
+                    coor_orig = m["COOR_ORIG"]
+                    coor_centre = m["CENTRE"]
+                    if len(coor_orig) < dime or len(coor_centre) < dime:
+                        UTMESS("F", "POST0_11")
+    
+                    nbp_lig_coupe = m["NB_POINTS"]
+                    angle = m["ANGLE"]
+                    if abs(angle - 360.0) < self._epsi:
+                        nbpt = nbp_lig_coupe + 1
                     else:
-                        z = 0.0
-                    l_coords.extend([x, y, z])
+                        nbpt = nbp_lig_coupe
+                    if dime == 3:
+                        if m["DNOR"] is None:
+                            UTMESS("F", "POST0_12")
+                        dnor = m["DNOR"]
+                    else:
+                        dnor = []
+                    angles = []
+                    for j in range(nbp_lig_coupe):
+                        anglj = j * angle / (nbpt - 1)
+                        angles.append(anglj)
+                        l_coords.extend(self._get_point_on_arc(coor_orig, coor_centre, anglj, dnor))
+    
+                    self._angles.append(angles)
+    
+                elif cut_type == "GROUP_NO":
+                    group_name = m["GROUP_NO"]
+                    if not input_mesh.hasGroupOfNodes(group_name):
+                        UTMESS("F", "POST0_13", valk=[group_name, input_mesh.getName()])
+    
+                    for node in input_mesh.getNodes(group_name, localNumbering=True):
+                        node = input_coords.getNode(node)
+                        l_coords.extend([node.x(), node.y(), node.z()])
+    
+                elif cut_type == "GROUP_MA":
+                    group_name = m["GROUP_MA"]
+                    if not input_mesh.hasGroupOfCells(group_name):
+                        UTMESS("F", "POST0_14", valk=[group_name, input_mesh.getName()])
+                    for cell in input_mesh.getCells(group_name):
+                        if input_mesh.getCellTypeName(cell)[:3] != "SEG":
+                            UTMESS("F", "POST0_15", valk=[group_name, str(cell + 1)])
+    
+                    mesh = COPIER(CONCEPT=m["MAILLAGE"])
+    
+                    argsup = {}
+                    if m.get("GROUP_NO_ORIG"):
+                        argsup["GROUP_NO_ORIG"] = m.get("GROUP_NO_ORIG")
+                    if m.get("GROUP_NO_EXTR"):
+                        argsup["GROUP_NO_EXTR"] = m.get("GROUP_NO_EXTR")
+                    if m.get("VECT_ORIE"):
+                        argsup["VECT_ORIE"] = m.get("VECT_ORIE")
+                    DEFI_GROUP(
+                        reuse=mesh,
+                        MAILLAGE=mesh,
+                        DETR_GROUP_NO=_F(NOM=group_name),
+                        CREA_GROUP_NO=_F(
+                            OPTION="NOEUD_ORDO",
+                            NOM=group_name,
+                            GROUP_MA=group_name,
+                            ORIGINE="SANS",
+                            **argsup,
+                        ),
+                    )
+                    for node in mesh.getNodes(group_name, localNumbering=True):
+                        node = input_coords.getNode(node)
+                        l_coords.extend([node.x(), node.y(), node.z()])
+    
+                coords_by_path[f"LICOU{iocc}"] = l_coords
 
-            elif cut_type == "ARC":
-                coor_orig = m["COOR_ORIG"]
-                coor_centre = m["CENTRE"]
-                if len(coor_orig) < dime or len(coor_centre) < dime:
-                    UTMESS("F", "POST0_11")
-
-                nbp_lig_coupe = m["NB_POINTS"]
-                angle = m["ANGLE"]
-                if abs(angle - 360.0) < self._epsi:
-                    nbpt = nbp_lig_coupe + 1
-                else:
-                    nbpt = nbp_lig_coupe
-                if dime == 3:
-                    if m["DNOR"] is None:
-                        UTMESS("F", "POST0_12")
-                    dnor = m["DNOR"]
-                else:
-                    dnor = []
-                angles = []
-                for j in range(nbp_lig_coupe):
-                    anglj = j * angle / (nbpt - 1)
-                    angles.append(anglj)
-                    l_coords.extend(self._get_point_on_arc(coor_orig, coor_centre, anglj, dnor))
-
-                self._angles.append(angles)
-
-            elif cut_type == "GROUP_NO":
-                group_name = m["GROUP_NO"]
-                if not input_mesh.hasGroupOfNodes(group_name):
-                    UTMESS("F", "POST0_13", valk=[group_name, input_mesh.getName()])
-
-                for node in input_mesh.getNodes(group_name, localNumbering=True):
-                    node = input_coords.getNode(node)
-                    l_coords.extend([node.x(), node.y(), node.z()])
-
-            elif cut_type == "GROUP_MA":
-                group_name = m["GROUP_MA"]
-                if not input_mesh.hasGroupOfCells(group_name):
-                    UTMESS("F", "POST0_14", valk=[group_name, input_mesh.getName()])
-                for cell in input_mesh.getCells(group_name):
-                    if input_mesh.getCellTypeName(cell)[:3] != "SEG":
-                        UTMESS("F", "POST0_15", valk=[group_name, str(cell + 1)])
-
-                mesh = COPIER(CONCEPT=m["MAILLAGE"])
-
-                argsup = {}
-                if m.get("GROUP_NO_ORIG"):
-                    argsup["GROUP_NO_ORIG"] = m.get("GROUP_NO_ORIG")
-                if m.get("GROUP_NO_EXTR"):
-                    argsup["GROUP_NO_EXTR"] = m.get("GROUP_NO_EXTR")
-                if m.get("VECT_ORIE"):
-                    argsup["VECT_ORIE"] = m.get("VECT_ORIE")
-                DEFI_GROUP(
-                    reuse=mesh,
-                    MAILLAGE=mesh,
-                    DETR_GROUP_NO=_F(NOM=group_name),
-                    CREA_GROUP_NO=_F(
-                        OPTION="NOEUD_ORDO",
-                        NOM=group_name,
-                        GROUP_MA=group_name,
-                        ORIGINE="SANS",
-                        **argsup,
-                    ),
-                )
-                for node in mesh.getNodes(group_name, localNumbering=True):
-                    node = input_coords.getNode(node)
-                    l_coords.extend([node.x(), node.y(), node.z()])
-
-            coords_by_path[f"LICOU{iocc}"] = l_coords
-
-        self._mesh = Mesh.buildMultiSpline1D(coords_by_path)
+            self._mesh = Mesh.buildMultiSpline1D(coords_by_path)
 
     @property
     def mesh(self):
@@ -404,6 +627,10 @@ def get_distances(LIGN_COUPE):
     On récupère les minimum des DISTANCE_MAX et DISTANCE_ALARME, ces valeurs
     serviront pour le PROJ_CHAMP pour toutes les coupes
     """
+    
+    if not LIGN_COUPE:
+        return None, None
+    
     all_distance_max = [m.get("DISTANCE_MAX") for m in LIGN_COUPE if m.get("DISTANCE_MAX")]
     all_distance_alarme = [m.get("DISTANCE_ALARME") for m in LIGN_COUPE if m.get("DISTANCE_ALARME")]
 
@@ -445,6 +672,104 @@ class AxisSystem:
             "DY",
             "DZ",
         )
+
+
+    @staticmethod
+    def modify_coordinate_system(
+        resu_coupe, path_name, point_in, point_out, point_repere, mesh
+    ):
+        """Compute local coordinate system
+    
+        Aguments:
+            resu_coupe (sd_resutls) : resutls on path
+            path_name [string] : list of path name
+            point_in [float] : first point coordinates for each path
+            point_out [float] : last point coordinates for each path
+            point_repere [float] : third point coordinates for each path
+            mesh (sd_mesh) : path mesh
+    
+        Retruns :
+            resu_coupe : sd_resutls with fields from RESULTAT on local coordiante system
+        """
+    
+        modi_repere = {}
+    
+        dim = resu_coupe.getMesh().getDimension()
+    
+        typeCham = {2: "VECT_2D", 3: "VECT_3D", 4: "TENS_2D", 6: "TENS_3D"}
+    
+        modi_repere["AFFE"] = []
+        modi_repere["MODI_CHAM"] = []
+    
+        fieldNames = resu_coupe.getFieldsNames()
+        for name in fieldNames:
+            field = resu_coupe._getFieldOnNodesReal(name, 1)
+            field_cmp = field.getComponents()
+            order_cmp = PostReleveT.reorder_cmp(field_cmp)
+            modi_repere["MODI_CHAM"].append(_F(TYPE_CHAM=typeCham[len(field_cmp)], NOM_CHAM=name))
+    
+        if dim == 2:
+            for iPath in range(len(point_in)):
+                angle = AxisSystem.compute_nautile_angle(point_in[iPath], point_out[iPath], point_repere[iPath])
+                modi_repere["AFFE"].append(_F(ANGL_NAUT=angle, GROUP_NO=path_name[iPath]))
+        else:
+            for iPath in range(len(point_in)):
+                vect_x, vect_y = AxisSystem.compute_repere(point_in[iPath], point_out[iPath], point_repere[iPath])
+                modi_repere["AFFE"].append(_F(VECT_X=vect_x, VECT_Y=vect_y, GROUP_NO=path_name[iPath]))
+    
+        resu_local = MODI_REPERE(
+            RESULTAT=resu_coupe, TOUT_ORDRE="OUI", REPERE="UTILISATEUR", **modi_repere
+        )
+    
+        resu_local.setMesh(mesh)
+        resu_local.build()
+    
+        resu_coupe = resu_local
+    
+        return resu_coupe
+
+    @staticmethod
+    def compute_repere(x, y, z):
+        """Computing vector to define local coordinate system in 3D space
+    
+        Arguments :
+            x [float] : coordinates from first point to define new system
+            y [float] : coordinates from second point to define new system
+            z [float] : coordinates from third point to define new system
+    
+        Returns:
+            vect_1 [float] : first vector to create new coordinate system
+            vect_2 [float] : second vector to create new coordinate system
+        """
+    
+        vect_1 = [y[0] - x[0], y[1] - x[1], y[2] - x[2]]
+        vect_2 = [z[0] - x[0], z[1] - x[1], z[2] - x[2]]
+    
+        return vect_1, vect_2
+
+    @staticmethod
+    def compute_nautile_angle(point_in, point_out, third_point):
+        """Compute angle to pass from global coordinate system to a local one in 2D space
+    
+        Arguments :
+            point_in [float] : coordinates from first point of path
+            point_out [float] : coordinates from last point of path
+    
+        Returns :
+            angle (float) : angles for rotation of 2D coordinate system
+        """
+    
+        p_in = np.array(point_in)
+        p_out = np.array(point_out)
+    
+        vect_path = p_out - p_in
+        x_axis = np.array([1, 0, 0])
+    
+        angle = np.degrees(
+            np.arccos(np.dot(x_axis, vect_path) / (np.linalg.norm(x_axis) * np.linalg.norm(vect_path)))
+        )
+    
+        return angle
 
     def __init__(self, input_mesh, field_name, LIGN_COUPE):
         input_coords = input_mesh.getCoordinates()
@@ -631,7 +956,10 @@ class AxisSystem:
 
 def macr_lign_coupe_ops(
     self,
-    LIGN_COUPE,
+    LIGN_COUPE=None,
+    COUPE=None,
+    REPERE=None,
+    LINEARISATION=None,
     REPERE_INIT=None,
     RESULTAT=None,
     CHAM_GD=None,
@@ -639,11 +967,29 @@ def macr_lign_coupe_ops(
     MODELE=None,
     VIS_A_VIS=None,
     UNITE_RESU=None,
+    REPARTITION=None,
+    FORMULE=None,
+    MOYENNE=None,
+    ECART_TYPE=None,
     **args,
 ):
     """
     Ecriture de la macro MACR_LIGN_COUPE
+
+    Aguments:
+        RESULTAT (sd_resutls) : resutls from global model
+        COUPE (sd_table) : table with path description
+        NOM_CHAM [string] : list of field to project
+        REPERE (string) : define if coordinal system is local or global
+        LINEARISATION (string) : define if stress are linearise
+        REPARTITION (string) : define space discretisation
+        FORMULE (sd_formula) : define user space discretisation
+        MOYENNE [float] : define mean of normal distribution
+        ECART_TYPE [float] : define std deviation of normal distribution
+
     """
+
+    from_extr_coupe = COUPE is not None
 
     # ====================================
 
@@ -656,33 +1002,74 @@ def macr_lign_coupe_ops(
     # ====================================
 
     input_result = InputResult(RESULTAT, CHAM_GD, MODELE, NOM_CHAM, VIS_A_VIS, **args)
-
     input_mesh = input_result.mesh
     dime = input_mesh.getDimension()
-    NOM_CHAM = input_result.field_name
 
     # ====================================
 
-    cutting_spline = CuttingSpline(input_mesh, LIGN_COUPE)
-    __macou = cutting_spline.mesh
+    cutting_spline = CuttingSpline(input_mesh, LIGN_COUPE, COUPE, REPARTITION, LINEARISATION, MOYENNE, ECART_TYPE, FORMULE)
+    mesh = cutting_spline.mesh
     angles = cutting_spline.angles
-    nbno = __macou.getNumberOfNodes()
+    nbno = mesh.getNumberOfNodes()
 
     # ====================================
 
     distance_max, distance_alarme = get_distances(LIGN_COUPE)
-    __recou = input_result.extract(__macou, distance_max, distance_alarme)
+    result = input_result.extract(mesh, distance_max, distance_alarme)
+
+    # ====================================
+
+    if from_extr_coupe:
+
+        if type(result)==dict:
+            
+            for result_name in result.keys():
+                if REPERE == "LOCAL":
+                    result[result_name] = AxisSystem.modify_coordinate_system(
+                        result[result_name],
+                        cutting_spline._path_name,
+                        cutting_spline._point_in,
+                        cutting_spline._point_out,
+                        cutting_spline._point_repere,
+                        mesh,
+                    )
+    
+        else:
+            if REPERE == "LOCAL":
+                result = AxisSystem.modify_coordinate_system(
+                    result,
+                    cutting_spline._path_name,
+                    cutting_spline._point_in,
+                    cutting_spline._point_out,
+                    cutting_spline._point_repere,
+                    mesh
+                )
+    
+        # Linearise stress
+        if LINEARISATION == "OUI":
+            mesh_line = PostReleveT.get_mesh(cutting_spline._path_name, cutting_spline._point_in, cutting_spline._point_out)
+            CuttingSpline.add_groups_to_mesh(mesh_line, cutting_spline._path_name, cutting_spline._path_group)
+            if type(result)==dict:
+                for result_name in result.keys():
+                    result[result_name] = PostReleveT.line_coupe(result[result_name], cutting_spline._path_name, mesh_line)
+            else:
+                result = PostReleveT.line_coupe(result, cutting_spline._path_name, mesh_line)
+
+        return result
+
+
 
     # ====================================
 
     # modify mesh before loading VisuCutBuilder
 
+    NOM_CHAM = input_result.field_name
     for iocc, m in enumerate(LIGN_COUPE):
-        cutting_spline.add_group_matiere(iocc, __recou, NOM_CHAM, m.get("NOM_CMP", []))
+        cutting_spline.add_group_matiere(iocc, result, NOM_CHAM, m.get("NOM_CMP", []))
 
     axis_system = AxisSystem(input_mesh, NOM_CHAM, LIGN_COUPE)
 
-    __remodr = axis_system.transfer(__recou)
+    result = axis_system.transfer(result)
 
     # ====================================
 
@@ -722,7 +1109,7 @@ def macr_lign_coupe_ops(
             motscles["TOUT_CMP"] = "OUI"
 
         mcACTION.append(
-            _F(INTITULE=intitl, RESULTAT=__remodr, GROUP_NO=groupe, NOM_CHAM=NOM_CHAM, **motscles)
+            _F(INTITULE=intitl, RESULTAT=result, GROUP_NO=groupe, NOM_CHAM=NOM_CHAM, **motscles)
         )
 
     __tabitm = POST_RELEVE_T(ACTION=mcACTION)
@@ -764,8 +1151,8 @@ def macr_lign_coupe_ops(
         resu_unit_depl = {}
         for direction, vect_unit in unit_depl_configs.items():
             FIELD_DEPL_1 = CREA_CHAMP(
-                MAILLAGE=__macou,
-                MODELE=__recou.getModel(),
+                MAILLAGE=mesh,
+                MODELE=result.getModel(),
                 OPERATION="AFFE",
                 TYPE_CHAM="NOEU_DEPL_R",
                 AFFE=(_F(TOUT="OUI", NOM_CMP=compo_depl_unit, VALE=vect_unit),),
@@ -775,19 +1162,19 @@ def macr_lign_coupe_ops(
                 TYPE_RESU="EVOL_ELAS",
                 AFFE=_F(NOM_CHAM="DEPL", INST=0.0, CHAM_GD=FIELD_DEPL_1),
             )
-        visu_cut = VisuCutBuilder.from_aster_mesh(mesh=__macou, prefix_output_field_name="CUT")
-        current_resu = __remodr
+        visu_cut = VisuCutBuilder.from_aster_mesh(mesh=mesh, prefix_output_field_name="CUT")
+
         # ATTENTION si CHANGEMENT DE REPERE les noms de CHAMP PEUVENT CHANGER
 
-        fields_names = current_resu.getFieldsNames()
+        fields_names = result.getFieldsNames()
         assert len(fields_names) == 1
 
         field_name = fields_names[0]
 
-        node_ids = __macou.getNodes()
+        node_ids = mesh.getNodes()
 
         visu_cut.add_field_on_nodes_from_aster_result_all_timesteps(
-            aster_result=current_resu, field_name=field_name, nodes=node_ids
+            aster_result=result, field_name=field_name, nodes=node_ids
         )
 
         same_axes_for_all_cut = True
@@ -859,7 +1246,7 @@ def macr_lign_coupe_ops(
                 i_coupe += 1
                 intitl = f"l.coupe{i_coupe}"
 
-            node_ids = __macou.getNodes(groupe)
+            node_ids = mesh.getNodes(groupe)
 
             group_name = f"CUT_{intitl}"
             visu_cut.add_group(name=group_name, ids=node_ids, geo_type=VisuCutBuilder.NODE)
@@ -873,3 +1260,184 @@ def macr_lign_coupe_ops(
     RetablirAlarme("MODELE1_63")
     RetablirAlarme("MODELE1_64")
     return nomres
+
+class PostReleveT:
+    EPSILON = 0.0000001
+    
+    @staticmethod
+    def get_mesh(path_name, point_in, point_out):
+
+        coords_by_path = {}
+        for j, path in enumerate(path_name):
+
+            p_first = np.array(point_in[j])
+            p_last = np.array(point_out[j])
+
+            direction = p_last - p_first
+            norm = np.linalg.norm(direction)
+            delta = direction * PostReleveT.EPSILON / norm
+
+            mid_point = (p_first + p_last) / 2
+
+            point_line_in = p_first + delta
+            point_line_out = p_last - delta
+
+            coords_by_path[path] = point_in[j] + point_line_in.tolist() + mid_point.tolist() + point_line_out.tolist() + point_out[j]
+
+        mesh = Mesh.buildMultiSpline1D(coords_by_path)
+        return mesh
+
+    @staticmethod
+    def reorder_cmp(field_cmp):
+        tmp_cmp = copy.deepcopy(field_cmp)
+    
+        order_dict = {
+            2: ["X", "Y"],
+            3: ["X", "Y", "Z"],
+            4: ["XX", "YY", "ZZ", "XY"],
+            6: ["XX", "YY", "ZZ", "XY", "XZ", "YZ"],
+            8: ["XX", "YY", "XY", "XX", "YY", "XY", "X", "Y"],
+        }
+    
+        ref_order = order_dict[len(field_cmp)]
+        cmp_order = []
+        for ref_cmp in ref_order:
+            ocmp = list(filter(lambda x: x.endswith(ref_cmp), tmp_cmp))[0]
+            tmp_cmp.remove(ocmp)
+            cmp_order.append(ocmp)
+    
+        return cmp_order
+
+
+    @staticmethod
+    def line_coupe(resu, path_name, mesh):
+        """Linearise fields
+    
+        Arguments:
+            resu (*DataStructure*) : sd_results from aster
+            path_name [string] : list of path names
+            mesh (*DataStructure*) : aster mesh with path
+    
+        Returns :
+            resu_coupe : sd_results with linearise fields
+        """
+    
+        
+        mc_mesh = mesh.createMedCouplingMesh()
+        numeOrdr = resu.getAccessParameters()["NUME_ORDRE"]
+        fields_names = resu.getFieldsNames()
+    
+        post_releve = {}
+        post_releve["ACTION"] = []
+        test_releve = {}
+        test_releve["ACTION"] = []
+        field_cmp = {}
+        dico = {}
+        moment_0 = {}
+        moye_int = {}
+        moye_ext = {}
+    
+        for field_name in fields_names:
+            field = resu.getField(field_name, 1)
+            field_cmp[field_name] = field.getComponents()
+            dico[field_name] = [0] * len(numeOrdr)
+    
+            for path in path_name:
+                post_releve["ACTION"].append(
+                    _F(
+                        INTITULE=path,
+                        OPERATION="MOYENNE",
+                        GROUP_NO=path,
+                        RESULTAT=resu,
+                        NOM_CHAM=field_name,
+                        TOUT_ORDRE="OUI",
+                        TOUT_CMP="OUI",
+                    )
+                )
+    
+                moment_0[path] = copy.deepcopy(dico)
+                moye_int[path] = copy.deepcopy(dico)
+                moye_ext[path] = copy.deepcopy(dico)
+    
+        table_post = POST_RELEVE_T(**post_releve)
+        table = table_post.EXTR_TABLE()
+    
+        for row in table.rows:
+            path = row["INTITULE"]
+            field = row["NOM_CHAM"]
+            nume = row["NUME_ORDRE"]
+            if row["QUANTITE"] == "MOMENT_0":
+                moment_0[path][field][nume - 1] = [row[c] for c in field_cmp[field]]
+            elif row["QUANTITE"] == "MOYE_INT":
+                moye_int[path][field][nume - 1] = [row[c] for c in field_cmp[field]]
+            elif row["QUANTITE"] == "MOYE_EXT":
+                moye_ext[path][field][nume - 1] = [row[c] for c in field_cmp[field]]
+            else:
+                pass
+    
+        medresult = mc.MEDFileData()
+        meshes = mc.MEDFileMeshes()
+    
+        med_fields = mc.MEDFileFields()
+        nb_path = len(moment_0.keys())
+        iField = 0
+    
+        mesh_field = mc_mesh.getMeshAtLevel(0)
+    
+        # Create field with linearise fields
+        for field_name in fields_names:
+            nb_cmp = len(field_cmp[field_name])
+            field_file = mc.MEDFileFieldMultiTS()
+            for no in numeOrdr:
+                sigm_noeu = resu.getField(field_name, no)
+                sigm_in = np.zeros((nb_cmp, nb_path))
+                sigm_out = np.zeros((nb_cmp, nb_path))
+    
+                for iCmp in range(nb_cmp):
+                    sigm_in[iCmp], _ = sigm_noeu.getValuesWithDescription(
+                        field_cmp[field_name][iCmp], groups=["NODES_IN"]
+                    )
+                    sigm_out[iCmp], _ = sigm_noeu.getValuesWithDescription(
+                        field_cmp[field_name][iCmp], groups=["NODES_OUT"]
+                    )
+    
+                iPath = 0
+                sigm = []
+                for path in moment_0.keys():
+                    sigm1 = sigm_in[:, iPath]
+                    sigm2 = moye_int[path][field_name][no - 1]
+                    sigm3 = moment_0[path][field_name][no - 1]
+                    sigm4 = moye_ext[path][field_name][no - 1]
+                    sigm5 = sigm_out[:, iPath]
+                    sigm += sigm1.tolist() + sigm2 + sigm3 + sigm4 + sigm5.tolist()
+                    iPath += 1
+    
+                field = mc.MEDCouplingFieldDouble(mc.ON_NODES, mc.ONE_TIME)
+                field.setName("Line-" + field_name)
+                field.setMesh(mesh_field)
+                internal_desc = "-".join((sigm_noeu.getPhysicalQuantity(), field_name))
+                field.setDescription(internal_desc)
+                ctime = resu.getTime(no)
+                field.setTime(ctime, no, no)
+                fieldArray = mc.DataArrayDouble(sigm, mesh_field.getNumberOfNodes(), nb_cmp)
+                fieldArray.setName(field_name + "_" + str(no))
+                for iCmp in range(nb_cmp):
+                    fieldArray.setInfoOnComponent(iCmp, field_cmp[field_name][iCmp])
+                field.setArray(fieldArray)
+    
+                field.checkConsistencyLight()
+    
+                field_file.appendFieldNoProfileSBT(field)
+    
+            med_fields.setFieldAtPos(iField, field_file)
+            iField += 1
+    
+        meshes.pushMesh(mc_mesh)
+        medresult.setMeshes(meshes)
+        medresult.setFields(med_fields)
+    
+        resu_coupe = resu.__class__.fromMedCouplingResult(medresult, mesh)
+    
+        return resu_coupe
+
+
