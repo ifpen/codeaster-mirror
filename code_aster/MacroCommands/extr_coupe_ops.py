@@ -117,7 +117,7 @@ def extr_coupe_ops(
         function_param["UNIFORME"] = None
 
     mesh = CuttingSpline.create_meshes_path(
-        path_name, point_in, point_out, nb_point, "NON", function_param, path_group
+        path_name, point_in, point_out, nb_point, function_param, path_group
     )
 
 
@@ -417,7 +417,7 @@ class CuttingSpline:
         mesh.setGroupOfNodes("NODES_OUT", nodes_out)
 
     @staticmethod
-    def create_meshes_path(path_name, point_in, point_out, nb_point, line, function, path_group):
+    def create_meshes_path(path_name, point_in, point_out, nb_point, function, path_group):
         """Create mesh for path discretisation
     
         Arguments:
@@ -425,7 +425,6 @@ class CuttingSpline:
             point_in [float] : list of coords of first points
             point_out [float] : list of coords of last points
             nb_point [int] : list of nulber of points for each path
-            line (string) : value of LINEARISATION keyword if linearisation of stress
             function : dico with parameters to create function of discretisation
     
         Returns :
