@@ -379,6 +379,9 @@ subroutine te0146(option, nomte)
         stirrups = stirrups*(ht-enrobs-enrobi)/(datcrit*lcrit)
         if (stirrups .lt. 0.d0) stirrups = 0.d0
         construc = (reinf+shear+stirrups)/(areinf+ashear+astirr)
+    if (dnsits(5) .eq. -1.d0 .or. dnsits(6) .eq. -1.d0) then
+        construc = (reinf)/(areinf)
+    end if
     else
         construc = -1.d0
     end if
