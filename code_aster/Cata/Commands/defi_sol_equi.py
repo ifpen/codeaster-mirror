@@ -221,6 +221,13 @@ DEFI_SOL_EQUI = MACRO(
         defaut="NON",
         fr=tr("formulation d'amortissement"),
     ),
+    DEGRAD_PARA_CSTE=SIMP(
+        statut="f",
+        typ="TXM",
+        into=("POISSON", "K", "VITE_ONDE_P"),
+        defaut="POISSON",
+        fr=tr("Choix pour impact de la variation du module de cisaillement sécant"),
+    ),
     LIST_FREQ_SPEC_OSCI=SIMP(
         statut="f", typ=listr8_sdaster, fr=tr("liste de frequences de spectre d oscillateur")
     ),

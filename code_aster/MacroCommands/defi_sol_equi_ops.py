@@ -231,6 +231,14 @@ def defi_sol_equi_ops(self, INFO=None, **args):
     else:
         formulation = "SCHNABEL"
 
+    # formulation pour impact de la dégradation du module de cisaillement sécant
+    if args["DEGRAD_PARA_CSTE"] == "POISSON":
+        choice = "poisson"
+    elif args["DEGRAD_PARA_CSTE"] == "K":
+        choice = "K"
+    elif args["DEGRAD_PARA_CSTE"] == "VITE_ONDE_P":
+        choice = "M"
+
     # definition de l'operation a effectuer :
     # input = 'CL' : l'accelerogramme est defini en champ libre et
     # on calcule le signal deconvolue au Rocher Affleurant defini au toit du substratum
@@ -1421,13 +1429,17 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                 ),
             )
 
-    # On genere la liste initiale pour Emax AH ratio G/Gmax et des profondeurs
+    # On genere la liste initiale pour Emax NU AH ratio G/Gmax et des profondeurs
     E = [[]] * (nmaxit + 1)
+    NU = [[]] * (nmaxit + 1)
+    G = [[]] * (nmaxit + 1)
     AH = [[]] * (nmaxit + 1)
     rat = [[]] * (nmaxit + 1)
 
     E[0] = [] * (NCOU + 2)
     AH[0] = [] * (NCOU + 2)
+    NU[0] = [] * (NCOU + 2)
+    G[0] = [] * (NCOU + 2)
     rat[0] = [] * (NCOU + 2)
     lprof = []
     lprof2 = []
@@ -1435,9 +1447,12 @@ def defi_sol_equi_ops(self, INFO=None, **args):
     lprof.append(0.0)
     lprof2.append(0.0)
     E[0].append(0)
+    NU[0].append(0)
+    G[0].append(0)
     AH[0].append(0)
     rat[0].append(1)
     __fEmax = FORMULE(NOM_PARA=("Emax"), VALE=str(cvar) + "*Emax")
+    __fNU = FORMULE(NOM_PARA=("NU"), VALE="NU")
     __fAH = FORMULE(NOM_PARA=("AH"), VALE="AH")
 
     __TMAT = CALC_TABLE(
@@ -1445,6 +1460,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
         TABLE=__TMAT,
         ACTION=(
             _F(OPERATION="OPER", FORMULE=__fEmax, NOM_PARA="E0"),
+            _F(OPERATION="OPER", FORMULE=__fNU, NOM_PARA="NU0"),
             _F(OPERATION="OPER", FORMULE=__fAH, NOM_PARA="AH0"),
         ),
     )
@@ -1456,6 +1472,8 @@ def defi_sol_equi_ops(self, INFO=None, **args):
             rat[0].append(1)
         lprof2.append(__TMAT["Y", k])
         E[0].append(__TMAT["E0", k])
+        NU[0].append(__TMAT["NU0", k])
+        G[0].append(__TMAT["E0", k] / (2.0 * (1.0 + __TMAT["NU0", k])))
         AH[0].append(__TMAT["AH0", k])
 
     while etat != "fin":
@@ -1472,7 +1490,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                             ELAS=_F(
                                 E=__TMAT["E0", j] * (1.0 - __TMAT["AH0", j] * __TMAT["AH0", j] / 2),
                                 RHO=__TMAT["RHO", j],
-                                NU=__TMAT["NU", j],
+                                NU=__TMAT["NU0", j],
                                 LONG_CARA=args["LONG_CARA"],
                                 AMOR_HYST=__TMAT["AH0", j]
                                 * sqrt(1 - __TMAT["AH0", j] * __TMAT["AH0", j] / 4)
@@ -1484,7 +1502,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                             ELAS=_F(
                                 E=__TMAT["E0", j] * (1.0 - __TMAT["AH0", j] * __TMAT["AH0", j] / 2),
                                 RHO=__TMAT["RHO", j],
-                                NU=__TMAT["NU", j],
+                                NU=__TMAT["NU0", j],
                                 AMOR_HYST=__TMAT["AH0", j]
                                 * sqrt(1 - __TMAT["AH0", j] * __TMAT["AH0", j] / 4)
                                 / (1.0 - __TMAT["AH0", j] * __TMAT["AH0", j] / 2),
@@ -1496,7 +1514,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                             ELAS=_F(
                                 E=__TMAT["E0", j],
                                 RHO=__TMAT["RHO", j],
-                                NU=__TMAT["NU", j],
+                                NU=__TMAT["NU0", j],
                                 LONG_CARA=args["LONG_CARA"],
                                 AMOR_HYST=__TMAT["AH0", j],
                             )
@@ -1506,7 +1524,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                             ELAS=_F(
                                 E=__TMAT["E0", j],
                                 RHO=__TMAT["RHO", j],
-                                NU=__TMAT["NU", j],
+                                NU=__TMAT["NU0", j],
                                 AMOR_HYST=__TMAT["AH0", j],
                             )
                         )
@@ -1516,7 +1534,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     ELAS=_F(
                         E=__TMAT["E0", NCOU + 1],
                         RHO=__TMAT["RHO", NCOU + 1],
-                        NU=__TMAT["NU", NCOU + 1],
+                        NU=__TMAT["NU0", NCOU + 1],
                         LONG_CARA=args["LONG_CARA"],
                         AMOR_HYST=__TMAT["AH0", NCOU + 1],
                     )
@@ -1526,7 +1544,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     ELAS=_F(
                         E=__TMAT["E0", NCOU + 1],
                         RHO=__TMAT["RHO", NCOU + 1],
-                        NU=__TMAT["NU", NCOU + 1],
+                        NU=__TMAT["NU0", NCOU + 1],
                         AMOR_HYST=__TMAT["AH0", NCOU + 1],
                     )
                 )
@@ -1547,7 +1565,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                                     / 2
                                 ),
                                 RHO=__TMAT["RHO", j],
-                                NU=__TMAT["NU", j],
+                                NU=__TMAT[("NU" + str(iter)), j],
                                 LONG_CARA=args["LONG_CARA"],
                                 AMOR_HYST=__TMAT[("AH" + str(iter)), j]
                                 * sqrt(
@@ -1575,7 +1593,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                                     / 2
                                 ),
                                 RHO=__TMAT["RHO", j],
-                                NU=__TMAT["NU", j],
+                                NU=__TMAT[("NU" + str(iter)), j],
                                 AMOR_HYST=__TMAT[("AH" + str(iter)), j]
                                 * sqrt(
                                     1
@@ -1597,7 +1615,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                             ELAS=_F(
                                 E=__TMAT[("E" + str(iter)), j],
                                 RHO=__TMAT["RHO", j],
-                                NU=__TMAT["NU", j],
+                                NU=__TMAT[("NU" + str(iter)), j],
                                 LONG_CARA=args["LONG_CARA"],
                                 AMOR_HYST=__TMAT[("AH" + str(iter)), j],
                             )
@@ -1607,7 +1625,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                             ELAS=_F(
                                 E=__TMAT[("E" + str(iter)), j],
                                 RHO=__TMAT["RHO", j],
-                                NU=__TMAT["NU", j],
+                                NU=__TMAT[("NU" + str(iter)), j],
                                 AMOR_HYST=__TMAT[("AH" + str(iter)), j],
                             )
                         )
@@ -1616,7 +1634,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     ELAS=_F(
                         E=__TMAT["E0", NCOU + 1],
                         RHO=__TMAT["RHO", NCOU + 1],
-                        NU=__TMAT["NU", NCOU + 1],
+                        NU=__TMAT["NU0", NCOU + 1],
                         LONG_CARA=args["LONG_CARA"],
                         AMOR_HYST=__TMAT["AH0", NCOU + 1],
                     )
@@ -1626,7 +1644,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     ELAS=_F(
                         E=__TMAT["E0", NCOU + 1],
                         RHO=__TMAT["RHO", NCOU + 1],
-                        NU=__TMAT["NU", NCOU + 1],
+                        NU=__TMAT["NU0", NCOU + 1],
                         AMOR_HYST=__TMAT["AH0", NCOU + 1],
                     )
                 )
@@ -1640,7 +1658,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
             ELAS=_F(
                 E=__TMAT["E0", NCOU + 1],
                 RHO=__TMAT["RHO", NCOU + 1],
-                NU=__TMAT["NU", NCOU + 1],
+                NU=__TMAT["NU0", NCOU + 1],
                 AMOR_HYST=__TMAT["AH0", NCOU + 1],
             )
         )
@@ -3204,7 +3222,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                 if formulation == "LYSMER":
                     f2Getoil = (
                         E[iter][k]
-                        / (1 + __TMAT["NU", k])
+                        / (1 + NU[iter][k])
                         * (
                             1.0
                             - AH[iter][k] * AH[iter][k] / 2
@@ -3212,7 +3230,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                         )
                     )
                 else:
-                    f2Getoil = (E[iter][k] / (1 + __TMAT["NU", k])) * (1.0 + (AH[iter][k]) * 1.0j)
+                    f2Getoil = (E[iter][k] / (1 + NU[iter][k])) * (1.0 + (AH[iter][k]) * 1.0j)
 
                 if "DSP" not in args:
                     __epxy[k] = CALC_FONCTION(
@@ -3527,7 +3545,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     f2Getoil = (
                         (1.0 / sqrt(3.0))
                         * E[iter][k]
-                        / (1 + __TMAT["NU", k])
+                        / (1 + NU[iter][k])
                         * (
                             1.0
                             - AH[iter][k] * AH[iter][k] / 2
@@ -3537,7 +3555,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                 else:
                     f2Getoil = (
                         (1.0 / sqrt(3.0))
-                        * (E[iter][k] / (1 + __TMAT["NU", k]))
+                        * (E[iter][k] / (1 + NU[iter][k]))
                         * (1.0 + (AH[iter][k]) * 1.0j)
                     )
 
@@ -3565,7 +3583,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     __gam[k].Absc(),
                     __gam[k].Ordo(),
                     __TMAT["E0", k],
-                    __TMAT["NU", k],
+                    __TMAT["NU0", k],
                     __TMAT["Y", k],
                     __TMAT["RHO", k],
                     __TMAT["N1", k],
@@ -3641,10 +3659,14 @@ def defi_sol_equi_ops(self, INFO=None, **args):
         diff = []
 
         E[iter] = [] * (NCOU + 2)
+        NU[iter] = [] * (NCOU + 2)
+        G[iter] = [] * (NCOU + 2)
         AH[iter] = [] * (NCOU + 2)
         rat[iter] = [] * (NCOU + 2)
 
         E[iter].append(0)
+        NU[iter].append(0)
+        G[iter].append(0)
         AH[iter].append(0)
         rat[iter].append(1)
 
@@ -3667,21 +3689,48 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                 rat[iter].append(__GG[ind[k]](geff * gamax[k]))
 
             AH[iter].append(2 * __DG[ind[k]](geff * gamax[k]))
-
-            E[iter].append((rat[iter][k]) * __TMAT["E0", k])
-
-            diff.append(abs(((E[iter - 1][k]) - (E[iter][k]))) / (E[iter - 1][k]))
+            if choice == "poisson":
+                E[iter].append((rat[iter][k]) * __TMAT["E0", k])
+                NU[iter].append(__TMAT["NU0", k])
+                diff.append(abs(((E[iter - 1][k]) - (E[iter][k]))) / (E[iter - 1][k]))
+                text = " deltaE="
+            elif choice == "M":
+                Mmax = (
+                    __TMAT["E0", k]
+                    * (1.0 - __TMAT["NU0", k])
+                    / ((1.0 + __TMAT["NU0", k]) * (1.0 - 2.0 * __TMAT["NU0", k]))
+                )
+                Gmax = __TMAT["E0", k] / (2.0 * (1.0 + __TMAT["NU0", k]))
+                G[iter].append((rat[iter][k]) * Gmax)
+                NU[iter].append((Mmax - 2.0 * G[iter][k]) / (2.0 * Mmax - 2.0 * G[iter][k]))
+                E[iter].append(2 * G[iter][k] * (1.0 + NU[iter][k]))
+                diff.append(abs(((G[iter - 1][k]) - (G[iter][k]))) / (G[iter - 1][k]))
+                text = " deltaG="
+            elif choice == "K":
+                Kmax = __TMAT["E0", k] / (3.0 * (1.0 - 2.0 * __TMAT["NU0", k]))
+                Gmax = __TMAT["E0", k] / (2.0 * (1.0 + __TMAT["NU0", k]))
+                G[iter].append((rat[iter][k]) * Gmax)
+                NU[iter].append((3.0 * Kmax - 2.0 * G[iter][k]) / (6.0 * Kmax + 2.0 * G[iter][k]))
+                E[iter].append(2 * G[iter][k] * (1.0 + NU[iter][k]))
+                diff.append(abs(((G[iter - 1][k]) - (G[iter][k]))) / (G[iter - 1][k]))
+                text = " deltaG="
 
         AH[iter].append(__TMAT["AH0", NCOU + 1])
         E[iter].append(__TMAT["E0", NCOU + 1])
+        NU[iter].append(__TMAT["NU0", NCOU + 1])
+        G[iter].append(__TMAT["E0", NCOU + 1] / (2.0 * (1.0 + __TMAT["NU0", NCOU + 1])))
 
         deltaE = max(max(diff), abs(min(diff)))
 
-        text = " deltaE=" + str(deltaE)
+        text = text + str(deltaE)
         aster.affiche("MESSAGE", text)
 
         __Enew = DEFI_FONCTION(
             NOM_PARA="Y", NOM_RESU="DX", ORDONNEE=tuple(E[iter]), ABSCISSE=tuple(lprof2)
+        )
+
+        __NUnew = DEFI_FONCTION(
+            NOM_PARA="Y", NOM_RESU="DX", ORDONNEE=tuple(NU[iter]), ABSCISSE=tuple(lprof2)
         )
 
         __AHnew = DEFI_FONCTION(
@@ -3702,12 +3751,19 @@ def defi_sol_equi_ops(self, INFO=None, **args):
 
             else:
                 __TEnew = CREA_TABLE(FONCTION=_F(FONCTION=__Enew))
+                __TNUnew = CREA_TABLE(FONCTION=_F(FONCTION=__NUnew))
                 __TAHnew = CREA_TABLE(FONCTION=_F(FONCTION=__AHnew))
 
                 __TEnew = CALC_TABLE(
                     reuse=__TEnew,
                     TABLE=__TEnew,
                     ACTION=_F(OPERATION="RENOMME", NOM_PARA=("DX", ("E" + str(iter)))),
+                )
+
+                __TNUnew = CALC_TABLE(
+                    reuse=__TNUnew,
+                    TABLE=__TNUnew,
+                    ACTION=_F(OPERATION="RENOMME", NOM_PARA=("DX", ("NU" + str(iter)))),
                 )
 
                 __TAHnew = CALC_TABLE(
@@ -3721,6 +3777,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     TABLE=__TMAT,
                     ACTION=(
                         _F(OPERATION="COMB", TABLE=__TEnew, NOM_PARA="Y"),
+                        _F(OPERATION="COMB", TABLE=__TNUnew, NOM_PARA="Y"),
                         _F(OPERATION="COMB", TABLE=__TAHnew, NOM_PARA="Y"),
                     ),
                 )
@@ -3748,14 +3805,19 @@ def defi_sol_equi_ops(self, INFO=None, **args):
             __fAB = FORMULE(NOM_PARA=("AHfin"), VALE="ca*abmult*AHfin", **const_context)
             __fAA = FORMULE(NOM_PARA=("AHfin"), VALE="ca*aamult*AHfin", **const_context)
             __fEf = FORMULE(NOM_PARA=("Efin"), VALE="Efin", **const_context)
+            __fNUf = FORMULE(NOM_PARA=("NUfin"), VALE="NUfin", **const_context)
             __fAHf = FORMULE(NOM_PARA=("AHfin"), VALE="AHfin", **const_context)
-            __fGf = FORMULE(NOM_PARA=("Efin", "NU"), VALE="Efin/(2.0*(1+NU))", **const_context)
+            __fGf = FORMULE(
+                NOM_PARA=("Efin", "NUfin"), VALE="Efin/(2.0*(1+NUfin))", **const_context
+            )
             __fVSf = FORMULE(
-                NOM_PARA=("Efin", "NU", "RHO"), VALE="sqrt(Efin/(2.0*(1+NU)*RHO))", **const_context
+                NOM_PARA=("Efin", "NUfin", "RHO"),
+                VALE="sqrt(Efin/(2.0*(1+NUfin)*RHO))",
+                **const_context,
             )
             __fVPf = FORMULE(
-                NOM_PARA=("Efin", "NU", "RHO"),
-                VALE="sqrt(Efin*(1-NU)/((1-2.0*NU)*(1+NU)*RHO))",
+                NOM_PARA=("Efin", "NUfin", "RHO"),
+                VALE="sqrt(Efin*(1-NUfin)/((1-2.0*NUfin)*(1+NUfin)*RHO))",
                 **const_context,
             )
 
@@ -3772,6 +3834,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                 act_table.append(_F(OPERATION="COMB", TABLE=__tabru, NOM_PARA="Y"))
                 act_table.append(_F(OPERATION="COMB", TABLE=__tabev, NOM_PARA="Y")),
             act_table.append(_F(OPERATION="RENOMME", NOM_PARA=(("E" + str(iter - 1)), "Efin")))
+            act_table.append(_F(OPERATION="RENOMME", NOM_PARA=(("NU" + str(iter - 1)), "NUfin")))
             act_table.append(_F(OPERATION="RENOMME", NOM_PARA=(("AH" + str(iter - 1)), "AHfin")))
             act_table.append(_F(OPERATION="OPER", FORMULE=__fAA, NOM_PARA="AAfin"))
             act_table.append(_F(OPERATION="OPER", FORMULE=__fAB, NOM_PARA="ABfin"))
@@ -3787,6 +3850,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     TABLE=__TMAT,
                     ACTION=(
                         _F(OPERATION="OPER", FORMULE=__fEf, NOM_PARA="E0"),
+                        _F(OPERATION="OPER", FORMULE=__fNUf, NOM_PARA="NU0"),
                         _F(OPERATION="OPER", FORMULE=__fAHf, NOM_PARA="AH0"),
                     ),
                 )
@@ -3925,6 +3989,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                 ),
                 **unitkw,
             )
+            # IMPR_TABLE(TABLE=__TMAT, UNITE=6)
 
             if dime == "2D":
                 ifacc = []
@@ -5097,7 +5162,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                         ELAS=_F(
                             E=__TMAT["Efin", j],
                             RHO=__TMAT["RHO", j],
-                            NU=__TMAT["NU", j],
+                            NU=__TMAT["NUfin", j],
                             AMOR_ALPHA=__TMAT["AAfin", j],
                             AMOR_BETA=__TMAT["ABfin", j],
                         )
@@ -5107,7 +5172,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     ELAS=_F(
                         E=__TMAT["E0", NCOU + 1],
                         RHO=__TMAT["RHO", NCOU + 1],
-                        NU=__TMAT["NU", NCOU + 1],
+                        NU=__TMAT["NU0", NCOU + 1],
                     )
                 )
 
@@ -5115,7 +5180,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     ELAS=_F(
                         E=__TMAT["E0", NCOU + 1],
                         RHO=__TMAT["RHO", NCOU + 1],
-                        NU=__TMAT["NU", NCOU + 1],
+                        NU=__TMAT["NU0", NCOU + 1],
                     )
                 )
 
@@ -5266,7 +5331,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                 tab.append(
                     {
                         "RHO": __TMAT["RHO", k],
-                        "NU": __TMAT["NU", k],
+                        "NU": __TMAT["NUfin", k],
                         "E": __TMAT["Efin", k],
                         "NUME_COUCHE": k,
                         "NUME_MATE": k,
@@ -5281,7 +5346,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                 tab.append(
                     {
                         "RHO": __TMAT["RHO", k],
-                        "NU": __TMAT["NU", k],
+                        "NU": __TMAT["NUfin", k],
                         "E": __TMAT["Efin", k],
                         "NUME_COUCHE": k,
                         "NUME_MATE": k,
@@ -5296,7 +5361,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
         tab.append(
             {
                 "RHO": __TMAT["RHO", ic],
-                "NU": __TMAT["NU", ic],
+                "NU": __TMAT["NU0", ic],
                 "E": __TMAT["E0", ic],
                 "NUME_COUCHE": ic,
                 "NUME_MATE": ic,
@@ -5310,7 +5375,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
         tab.append(
             {
                 "RHO": __TMAT["RHO", ic],
-                "NU": __TMAT["NU", ic],
+                "NU": __TMAT["NU0", ic],
                 "E": __TMAT["E0", ic],
                 "NUME_COUCHE": (ic + 1),
                 "NUME_MATE": ic,
@@ -5331,7 +5396,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5346,7 +5411,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5360,7 +5425,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5375,7 +5440,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5390,7 +5455,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5405,7 +5470,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5421,7 +5486,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5436,7 +5501,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5451,7 +5516,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5466,7 +5531,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5481,7 +5546,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5496,7 +5561,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                     tab.append(
                         {
                             "RHO": __TMAT["RHO", k],
-                            "NU": __TMAT["NU", k],
+                            "NU": __TMAT["NUfin", k],
                             "E": __TMAT["Efin", k],
                             "NUME_COUCHE": ic,
                             "NUME_MATE": k,
@@ -5513,7 +5578,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
             tab.append(
                 {
                     "RHO": __TMAT["RHO", k],
-                    "NU": __TMAT["NU", k],
+                    "NU": __TMAT["NUfin", k],
                     "E": __TMAT["Efin", k],
                     "NUME_COUCHE": ic,
                     "NUME_MATE": k,
@@ -5529,7 +5594,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
                 tab.append(
                     {
                         "RHO": __TMAT["RHO", k],
-                        "NU": __TMAT["NU", k],
+                        "NU": __TMAT["NUfin", k],
                         "E": __TMAT["Efin", k],
                         "NUME_COUCHE": ic,
                         "NUME_MATE": k,
@@ -5545,7 +5610,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
             tab.append(
                 {
                     "RHO": __TMAT["RHO", k],
-                    "NU": __TMAT["NU", k],
+                    "NU": __TMAT["NU0", k],
                     "E": __TMAT["E0", k],
                     "NUME_COUCHE": ic,
                     "NUME_MATE": k,
@@ -5562,7 +5627,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
             tab.append(
                 {
                     "RHO": __TMAT["RHO", k],
-                    "NU": __TMAT["NU", k],
+                    "NU": __TMAT["NU0", k],
                     "E": __TMAT["E0", k],
                     "NUME_COUCHE": ic,
                     "NUME_MATE": k,
@@ -5576,7 +5641,7 @@ def defi_sol_equi_ops(self, INFO=None, **args):
         tab.append(
             {
                 "RHO": __TMAT["RHO", k],
-                "NU": __TMAT["NU", k],
+                "NU": __TMAT["NU0", k],
                 "E": __TMAT["E0", k],
                 "NUME_COUCHE": (ic + 1),
                 "NUME_MATE": k,
