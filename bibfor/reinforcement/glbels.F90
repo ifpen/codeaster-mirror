@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -81,7 +81,6 @@ subroutine glbels(typco, cequi, effrts, ht, bw, &
 !
     implicit none
 #include "asterfort/bresels.h"
-#include "asterfort/cftels.h"
 !
     integer(kind=8) :: typco
     real(kind=8) :: cequi
@@ -218,168 +217,171 @@ subroutine glbels(typco, cequi, effrts, ht, bw, &
         sigmczs = sigczs
     end if
 
-    !1e calcul avec MFY et VZ
-    call cftels(typco, 1, effrts_fake, effmy, effn, efftz, effmt, &
-                dnszi, dnszs, &
-                sigmszi, sigmszs, sigmczi, sigmczs, alphaz, &
-                ht, bw, enrobzi, enrobzs, facier, fbeton, &
-                sigczi, sigczs, sigs, uc, um, &
-                compress, dnstraz, thetabz, akz, ukz, ierrz)
+    dnstra = -1
+    thetab = -1
 
-!               GESTION DES ALARMES EMISES POUR LE FERRAILLAGE TRANSVERSAL A L'ELS
-    if (ierrz .eq. 1) then
-!                   Béton trop cisaillé !
-!                   Alarme dans te0265 + on sort de la boucle + dnstra = -1 pour l'élément
-        ierrt = 1004
-    end if
+!     !1e calcul avec MFY et VZ
+!     call cftels(typco, 1, effrts_fake, effmy, effn, efftz, effmt, &
+!                 dnszi, dnszs, &
+!                 sigmszi, sigmszs, sigmczi, sigmczs, alphaz, &
+!                 ht, bw, enrobzi, enrobzs, facier, fbeton, &
+!                 sigczi, sigczs, sigs, uc, um, &
+!                 compress, dnstraz, thetabz, akz, ukz, ierrz)
 
-    !2e calcul avec MFZ et VY
-    call cftels(typco, 1, effrts_fake, effmz, effn, effty, effmt, &
-                dnsyi, dnsys, &
-                sigmsyi, sigmsys, sigmcyi, sigmcys, alphay, &
-                bw, ht, enrobyi, enrobys, facier, fbeton, &
-                sigcyi, sigcys, sigs, uc, um, &
-                compress, dnstray, thetaby, aky, uky, ierry)
+! !               GESTION DES ALARMES EMISES POUR LE FERRAILLAGE TRANSVERSAL A L'ELS
+!     if (ierrz .eq. 1) then
+! !                   Béton trop cisaillé !
+! !                   Alarme dans te0265 + on sort de la boucle + dnstra = -1 pour l'élément
+!         ierrt = 1004
+!     end if
 
-!               GESTION DES ALARMES EMISES POUR LE FERRAILLAGE TRANSVERSAL A L'ELS
-    if (ierry .eq. 1) then
-!                   Béton trop cisaillé !
-!                   Alarme dans te0265 + on sort de la boucle + dnstra = -1 pour l'élément
-        ierrt = 1004
-    end if
+!     !2e calcul avec MFZ et VY
+!     call cftels(typco, 1, effrts_fake, effmz, effn, effty, effmt, &
+!                 dnsyi, dnsys, &
+!                 sigmsyi, sigmsys, sigmcyi, sigmcys, alphay, &
+!                 bw, ht, enrobyi, enrobys, facier, fbeton, &
+!                 sigcyi, sigcys, sigs, uc, um, &
+!                 compress, dnstray, thetaby, aky, uky, ierry)
 
-    !Prise en compte de l'impact de l'effort tranchant sur le ferraillage longitudinal
-    !MFY et VZ
-    if ((ierrl .eq. 0) .and. (ierrz .eq. 0) .and. &
-        & (dnstraz .gt. 0) .and. (epucisa .eq. 1)) then
-        Asl = abs(efftz)/(tan(thetabz))
-        if (effmy .ge. 0) then
-            Calc = abs(sigmszi)
-            if (Calc .gt. epsilon(Calc)) then
-                Asl = Asl/Calc
-            else
-                Asl = Asl/sigs
-            end if
-            dnszi = dnszi+Asl
-        else
-            Calc = abs(sigmszs)
-            if (Calc .gt. epsilon(Calc)) then
-                Asl = Asl/Calc
-            else
-                Asl = Asl/sigs
-            end if
-            dnszs = dnszs+Asl
-        end if
-    end if
+! !               GESTION DES ALARMES EMISES POUR LE FERRAILLAGE TRANSVERSAL A L'ELS
+!     if (ierry .eq. 1) then
+! !                   Béton trop cisaillé !
+! !                   Alarme dans te0265 + on sort de la boucle + dnstra = -1 pour l'élément
+!         ierrt = 1004
+!     end if
 
-    !MFZ et VY
-    if ((ierrl .eq. 0) .and. (ierry .eq. 0) .and. &
-        & (dnstray .gt. 0) .and. (epucisa .eq. 1)) then
-        Asl = abs(effty)/(tan(thetaby))
-        if (effmz .ge. 0) then
-            Calc = abs(sigmsyi)
-            if (Calc .gt. epsilon(Calc)) then
-                Asl = Asl/Calc
-            else
-                Asl = Asl/sigs
-            end if
-            dnsyi = dnsyi+Asl
-        else
-            Calc = abs(sigmsys)
-            if (Calc .gt. epsilon(Calc)) then
-                Asl = Asl/Calc
-            else
-                Asl = Asl/sigs
-            end if
-            dnsys = dnsys+Asl
-        end if
-    end if
+!     !Prise en compte de l'impact de l'effort tranchant sur le ferraillage longitudinal
+!     !MFY et VZ
+!     if ((ierrl .eq. 0) .and. (ierrz .eq. 0) .and. &
+!         & (dnstraz .gt. 0) .and. (epucisa .eq. 1)) then
+!         Asl = abs(efftz)/(tan(thetabz))
+!         if (effmy .ge. 0) then
+!             Calc = abs(sigmszi)
+!             if (Calc .gt. epsilon(Calc)) then
+!                 Asl = Asl/Calc
+!             else
+!                 Asl = Asl/sigs
+!             end if
+!             dnszi = dnszi+Asl
+!         else
+!             Calc = abs(sigmszs)
+!             if (Calc .gt. epsilon(Calc)) then
+!                 Asl = Asl/Calc
+!             else
+!                 Asl = Asl/sigs
+!             end if
+!             dnszs = dnszs+Asl
+!         end if
+!     end if
 
-    !Choix final du ferraillage transversal
-    !Prise en compte de l'impact de la torsion sur le ferraillage longitudinal
+!     !MFZ et VY
+!     if ((ierrl .eq. 0) .and. (ierry .eq. 0) .and. &
+!         & (dnstray .gt. 0) .and. (epucisa .eq. 1)) then
+!         Asl = abs(effty)/(tan(thetaby))
+!         if (effmz .ge. 0) then
+!             Calc = abs(sigmsyi)
+!             if (Calc .gt. epsilon(Calc)) then
+!                 Asl = Asl/Calc
+!             else
+!                 Asl = Asl/sigs
+!             end if
+!             dnsyi = dnsyi+Asl
+!         else
+!             Calc = abs(sigmsys)
+!             if (Calc .gt. epsilon(Calc)) then
+!                 Asl = Asl/Calc
+!             else
+!                 Asl = Asl/sigs
+!             end if
+!             dnsys = dnsys+Asl
+!         end if
+!     end if
 
-    if ((ierry .eq. 0) .and. (ierrz .eq. 0)) then
+!     !Choix final du ferraillage transversal
+!     !Prise en compte de l'impact de la torsion sur le ferraillage longitudinal
 
-        if (dnstray .ge. dnstraz) then
-            dnstra = dnstray
-            thetab = thetaby
-            ak = aky
-            uk = uky
-        else
-            dnstra = dnstraz
-            thetab = thetabz
-            ak = akz
-            uk = ukz
-        end if
+!     if ((ierry .eq. 0) .and. (ierrz .eq. 0)) then
 
-        if ((epucisa .eq. 1) .and. (ierrl .eq. 0)) then
-            Asl = (abs(effmt)/(2*ak))*(1/(tan(thetab)))*uk
-            if ((abs(effmy) .gt. epsilon(effmy)) .and. (abs(effmz) .gt. epsilon(effmz))) then
-                Calc = abs(sigmsyi)
-                if (Calc .gt. epsilon(Calc)) then
-                    dnsyi = dnsyi+Asl/(4.0*Calc)
-                else
-                    dnsyi = dnsyi+Asl/(4.0*sigs)
-                end if
-                Calc = abs(sigmsys)
-                if (Calc .gt. epsilon(Calc)) then
-                    dnsys = dnsys+Asl/(4.0*Calc)
-                else
-                    dnsys = dnsys+Asl/(4.0*sigs)
-                end if
-                Calc = abs(sigmszi)
-                if (Calc .gt. epsilon(Calc)) then
-                    dnszi = dnszi+Asl/(4.0*Calc)
-                else
-                    dnszi = dnszi+Asl/(4.0*sigs)
-                end if
-                Calc = abs(sigmszs)
-                if (Calc .gt. epsilon(Calc)) then
-                    dnszs = dnszs+Asl/(4.0*Calc)
-                else
-                    dnszs = dnszs+Asl/(4.0*sigs)
-                end if
-            elseif (abs(effmy) .gt. epsilon(effmy)) then
-                Calc = abs(sigmszi)
-                if (Calc .gt. epsilon(Calc)) then
-                    dnszi = dnszi+Asl/(2.0*Calc)
-                else
-                    dnszi = dnszi+Asl/(2.0*sigs)
-                end if
-                Calc = abs(sigmszs)
-                if (Calc .gt. epsilon(Calc)) then
-                    dnszs = dnszs+Asl/(2.0*Calc)
-                else
-                    dnszs = dnszs+Asl/(2.0*sigs)
-                end if
-            elseif (abs(effmz) .gt. epsilon(effmz)) then
-                Calc = abs(sigmsyi)
-                if (Calc .gt. epsilon(Calc)) then
-                    dnsyi = dnsyi+Asl/(2.0*Calc)
-                else
-                    dnsyi = dnsyi+Asl/(2.0*sigs)
-                end if
-                Calc = abs(sigmsys)
-                if (Calc .gt. epsilon(Calc)) then
-                    dnsys = dnsys+Asl/(2.0*Calc)
-                else
-                    dnsys = dnsys+Asl/(2.0*sigs)
-                end if
-            else
-                Smoy = sigs
-                dnsyi = dnsyi+Asl/(4.0*Smoy)
-                dnsys = dnsys+Asl/(4.0*Smoy)
-                dnszi = dnszi+Asl/(4.0*Smoy)
-                dnszs = dnszs+Asl/(4.0*Smoy)
-            end if
-        end if
+!         if (dnstray .ge. dnstraz) then
+!             dnstra = dnstray
+!             thetab = thetaby
+!             ak = aky
+!             uk = uky
+!         else
+!             dnstra = dnstraz
+!             thetab = thetabz
+!             ak = akz
+!             uk = ukz
+!         end if
 
-    else
+!         if ((epucisa .eq. 1) .and. (ierrl .eq. 0)) then
+!             Asl = (abs(effmt)/(2*ak))*(1/(tan(thetab)))*uk
+!             if ((abs(effmy) .gt. epsilon(effmy)) .and. (abs(effmz) .gt. epsilon(effmz))) then
+!                 Calc = abs(sigmsyi)
+!                 if (Calc .gt. epsilon(Calc)) then
+!                     dnsyi = dnsyi+Asl/(4.0*Calc)
+!                 else
+!                     dnsyi = dnsyi+Asl/(4.0*sigs)
+!                 end if
+!                 Calc = abs(sigmsys)
+!                 if (Calc .gt. epsilon(Calc)) then
+!                     dnsys = dnsys+Asl/(4.0*Calc)
+!                 else
+!                     dnsys = dnsys+Asl/(4.0*sigs)
+!                 end if
+!                 Calc = abs(sigmszi)
+!                 if (Calc .gt. epsilon(Calc)) then
+!                     dnszi = dnszi+Asl/(4.0*Calc)
+!                 else
+!                     dnszi = dnszi+Asl/(4.0*sigs)
+!                 end if
+!                 Calc = abs(sigmszs)
+!                 if (Calc .gt. epsilon(Calc)) then
+!                     dnszs = dnszs+Asl/(4.0*Calc)
+!                 else
+!                     dnszs = dnszs+Asl/(4.0*sigs)
+!                 end if
+!             elseif (abs(effmy) .gt. epsilon(effmy)) then
+!                 Calc = abs(sigmszi)
+!                 if (Calc .gt. epsilon(Calc)) then
+!                     dnszi = dnszi+Asl/(2.0*Calc)
+!                 else
+!                     dnszi = dnszi+Asl/(2.0*sigs)
+!                 end if
+!                 Calc = abs(sigmszs)
+!                 if (Calc .gt. epsilon(Calc)) then
+!                     dnszs = dnszs+Asl/(2.0*Calc)
+!                 else
+!                     dnszs = dnszs+Asl/(2.0*sigs)
+!                 end if
+!             elseif (abs(effmz) .gt. epsilon(effmz)) then
+!                 Calc = abs(sigmsyi)
+!                 if (Calc .gt. epsilon(Calc)) then
+!                     dnsyi = dnsyi+Asl/(2.0*Calc)
+!                 else
+!                     dnsyi = dnsyi+Asl/(2.0*sigs)
+!                 end if
+!                 Calc = abs(sigmsys)
+!                 if (Calc .gt. epsilon(Calc)) then
+!                     dnsys = dnsys+Asl/(2.0*Calc)
+!                 else
+!                     dnsys = dnsys+Asl/(2.0*sigs)
+!                 end if
+!             else
+!                 Smoy = sigs
+!                 dnsyi = dnsyi+Asl/(4.0*Smoy)
+!                 dnsys = dnsys+Asl/(4.0*Smoy)
+!                 dnszi = dnszi+Asl/(4.0*Smoy)
+!                 dnszs = dnszs+Asl/(4.0*Smoy)
+!             end if
+!         end if
 
-        dnstra = -1
-        thetab = -1
+!     else
 
-    end if
+!         dnstra = -1
+!         thetab = -1
+
+!     end if
 
 !  -- VERIFICATION DU FERRAILLAGE MINIMUM :
 !  ----------------------------------------
@@ -433,10 +435,10 @@ subroutine glbels(typco, cequi, effrts, ht, bw, &
 
         ierr = ierrt
 
-        !AST
-        if ((dnstra .lt. (rhotmin*max(bw, ht))) .and. (ierr .eq. 0)) then
-            dnstra = rhotmin*max(bw, ht)
-        end if
+        ! !AST
+        ! if ((dnstra .lt. (rhotmin*max(bw, ht))) .and. (ierr .eq. 0)) then
+        !     dnstra = rhotmin*max(bw, ht)
+        ! end if
 
     end if
 
