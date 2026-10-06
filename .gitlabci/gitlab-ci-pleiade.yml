@@ -4,7 +4,7 @@ variables:
   GIT_DEPTH: 100
   MINIO_URL: https://minio.retd.edf.fr
   ROOT_URL: https://$GITLAB_TOKEN_NAME:$GITLAB_TOKEN@gitlab.pleiade.edf.fr/codeaster
-  PREREQ_VERSION: 20251026
+  PREREQ_VERSION: 20260923
   OSNAME: debian-12
   IMAGE_URL: ${DOCKER_NEXUS_URL}/codeaster-prerequisites:${PREREQ_VERSION}-${OSNAME}
   ASTER_BUILD: mpi

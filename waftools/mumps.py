@@ -79,9 +79,9 @@ def check_mumps(self):
         raise Errors.ConfigurationError("MUMPS disabled")
     self.check_mumps_headers()
     try:
-        self.check_mumps_version(("5.7", "5.6", "5.5", "5.4"))
+        self.check_mumps_version(("5.9", "5.8", "5.7", "5.6", "5.5", "5.4"))
     except Errors.ConfigurationError:
-        self.check_mumps_version(("5.8",), beta=True)
+        self.check_mumps_version(("5.10",), beta=True)
     self.check_sizeof_mumps_integer()
     if opts.mumps_libs is None:
         opts.mumps_libs = "dmumps zmumps smumps cmumps mumps_common pord"
@@ -178,14 +178,12 @@ def check_sizeof_mumps_integer(self):
     print *, sizeof(i)
     end
     """
-    fragment = "\n".join(
-        [
-            'include "dmumps_struc.h"',
-            "type(dmumps_struc) :: dmpsk",
-            "print *, sizeof(dmpsk%n)",
-            "end",
-        ]
-    )
+    fragment = "\n".join([
+        'include "dmumps_struc.h"',
+        "type(dmumps_struc) :: dmpsk",
+        "print *, sizeof(dmpsk%n)",
+        "end",
+    ])
     self.code_checker(
         "ASTER_MUMPS_INT_SIZE",
         self.check_fc,
