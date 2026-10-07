@@ -31,8 +31,8 @@ AFFE_MATERIAU = MACRO(
     regles=(AU_MOINS_UN("MAILLAGE", "MODELE"), UN_PARMI("AFFE", "CHAM_MATER")),
     MAILLAGE=SIMP(statut="f", typ=(maillage_sdaster, maillage_p)),
     MODELE=SIMP(statut="f", typ=modele_sdaster),
-    #  affectation du nom du matériau (par zone):
-    #  ----------------------------------------------
+    #  affectation du nom du matériau (par zone) :
+    #  -------------------------------------------
     AFFE=FACT(
         statut="f",
         max="**",
@@ -42,8 +42,11 @@ AFFE_MATERIAU = MACRO(
         MATER=SIMP(statut="o", typ=mater_sdaster, max=30),
     ),
     CHAM_MATER=SIMP(statut="f", typ=cham_mater),
-    #  affectation de comportement (multifibres pour l'instant):
-    #  ----------------------------------------------
+    #  affectation d'un champ d'orientation :
+    #  -------------------------------------
+    CHAM_ORIE=SIMP(statut="f", typ=cham_elem),
+    #  affectation de comportement (multifibres pour l'instant) :
+    #  ----------------------------------------------------------
     AFFE_COMPOR=FACT(
         statut="f",
         max="**",
@@ -53,7 +56,7 @@ AFFE_MATERIAU = MACRO(
         COMPOR=SIMP(statut="o", typ=compor_sdaster, max=1),
     ),
     #  affectation des variables de commande :
-    #  --------------------------------------------------
+    #  ---------------------------------------
     AFFE_VARC=C_AFFE_VARC(),
     INFO=SIMP(statut="f", typ="I", defaut=1, into=(1, 2)),
     translation={

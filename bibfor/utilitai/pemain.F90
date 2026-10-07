@@ -153,7 +153,7 @@ subroutine pemain(tablOutZ, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElemZ)
+                       nbFieldIn, caraElemZ, materFieldZ)
 
 ! - Set output field
     lpaout(1) = 'PMASSINE'

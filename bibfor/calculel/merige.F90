@@ -121,7 +121,7 @@ subroutine merige(modelZ, caraElemZ, sigm, strx, materElem, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materElem)
 
 ! - Add input XFEM fields if required
     if (lxfem) then

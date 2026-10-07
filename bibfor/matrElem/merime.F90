@@ -177,7 +177,7 @@ subroutine merime(modelz, nbLoad, listLoadK24, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materField)
 
 ! - Add input XFEM fields if required
     if (lXFEM) then

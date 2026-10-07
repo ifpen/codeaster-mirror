@@ -132,6 +132,14 @@ void exportMaterialFieldToPython( py::module_ &mod ) {
             )",
               py::arg( "model" ) )
 
+        .def( "setOrientationField", &MaterialField::setOrientationField, R"(
+            Set orientation field
+
+            Arguments:
+                chamorie (cham_elem): orientation field
+            )",
+              py::arg( "chamorie" ) )
+
         .def( "addExternalStateVariable", &MaterialField::addExternalStateVariable, R"(
             Add external state variable in material field
 

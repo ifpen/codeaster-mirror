@@ -110,7 +110,7 @@ subroutine vechmp(model, materField, materCode, caraElem, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materField)
 !
     call jedema()
 end subroutine

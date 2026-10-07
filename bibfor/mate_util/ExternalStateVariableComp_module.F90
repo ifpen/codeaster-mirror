@@ -217,7 +217,7 @@ contains
 
 ! ----- Add fields for orientation
         call setOrieFields(nbFieldInMax, lpain, lchin, &
-                           nbFieldIn, caraElemZ)
+                           nbFieldIn, caraElemZ, materFieldZ)
 
 ! ----- Add XFEM input fields
         if (lXFEM) then

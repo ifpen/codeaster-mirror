@@ -528,7 +528,7 @@ subroutine peingl(tablOutZ, &
 
 ! ----- Add fields for orientation
         call setOrieFields(nbFieldInMax, lpain, lchin, &
-                           nbFieldIn, caraElem)
+                           nbFieldIn, caraElem, materFieldZ)
 
 ! ----- Add input XFEM fields if required
         if (lXFEM .and. option .eq. "ENEL_ELEM") then

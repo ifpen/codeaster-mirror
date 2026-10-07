@@ -269,6 +269,6 @@ subroutine merimp(lXFEM, lDyna, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, ds_material%mater)
 !
 end subroutine

@@ -12502,6 +12502,13 @@ class MaterialField(DataStructure):
             model (Model): model
         """
 
+    def setOrientationField(self, chamorie):
+        """Set orientation field
+
+        Arguments:
+            chamorie (cham_elem): orientation field
+        """
+
     def updateInternalState(self):
         """Update the internal state of the datastructure.
 

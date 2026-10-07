@@ -26,6 +26,7 @@
 #include "astercxx.h"
 
 #include "DataFields/ConstantFieldOnCells.h"
+#include "DataFields/FieldOnCells.h"
 #include "DataStructures/DataStructure.h"
 #include "Materials/BehaviourDefinition.h"
 #include "Materials/ExternalStateVariables.h"
@@ -89,6 +90,9 @@ class MaterialField : public DataStructure {
 
     /** @brief Model */
     ModelPtr _model;
+
+    /** @brief Orientation field */
+    FieldOnCellsRealPtr _chamorie;
 
     /** @brief List of material parameters on mesh entities */
     listOfMaterialsOnMesh _materialsOnMeshEntities;
@@ -207,6 +211,9 @@ class MaterialField : public DataStructure {
         _model = model;
         _mesh = model->getMesh();
     };
+
+    /** @brief Set the orientation field */
+    void setOrientationField( FieldOnCellsRealPtr chamorie ) { _chamorie = chamorie; }
 
     /** @brief Function to know if external state variable are present */
     bool hasExternalStateVariable() const { return _extStateVariablesOnMeshEntities.size() != 0; }

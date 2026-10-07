@@ -33,6 +33,9 @@ module coorSyst_module
 #include "asterf_types.h"
 #include "asterfort/assert.h"
 #include "asterfort/tecach.h"
+#include "asterfort/jeexin.h"
+#include "asterfort/exisd.h"
+#include "asterfort/jeveuo.h"
 #include "jeveux.h"
 #include "MeshTypes_type.h"
 ! ==================================================================================================
@@ -46,7 +49,7 @@ contains
 !
 ! --------------------------------------------------------------------------------------------------
     subroutine setOrieFields(nbFieldInMax, lpain, lchin, &
-                             nbFieldIn, caraElemZ_, &
+                             nbFieldIn, caraElemZ_, materFieldZ_, &
                              caorienZ_, cacoqueZ_)
 !   ------------------------------------------------------------------------------------------------
 ! ----- Parameters
@@ -54,14 +57,17 @@ contains
         character(len=*), intent(inout) :: lpain(nbFieldInMax)
         character(len=*), intent(inout) :: lchin(nbFieldInMax)
         integer(kind=8), intent(inout) :: nbFieldIn
-        character(len=*), optional, intent(in) :: caraElemZ_
+        character(len=*), optional, intent(in) :: caraElemZ_, materFieldZ_
         character(len=*), optional, intent(in) :: caorienZ_, cacoqueZ_
 ! ----- Local
-        character(len=8) :: caraElem
-        integer(kind=8) :: nbFieldAdd
+        aster_logical :: lAffe, lCara
+        character(len=17) :: nochamo
+        character(len=8) :: caraElem, materField
+        integer(kind=8) :: nbFieldAdd, iret, jvRepere
 !   ------------------------------------------------------------------------------------------------
 !
         caraElem = caraElemZ_
+        materField = materFieldZ_
         nbFieldAdd = 3
         ASSERT(nbFieldIn+nbFieldAdd .le. nbFieldInMax)
         lpain(nbFieldIn+1) = 'PCAORIE'
@@ -77,7 +83,34 @@ contains
             lchin(nbFieldIn+2) = caraElem(1:8)//'.CARCOQUE'
         end if
         lpain(nbFieldIn+3) = 'PCAMASS'
+
         lchin(nbFieldIn+3) = caraElem(1:8)//'.CARMASSI'
+        nbFieldIn = nbFieldIn+nbFieldAdd
+        nochamo = ' '
+
+        call exisd('CHAMP_GD', caraElem(1:8)//'.CARMASSI', iret)
+        lCara = ASTER_FALSE
+        if (iret .ne. 0) then
+            nochamo = caraElem(1:8)//'.CARMASSI'
+            lCara = ASTER_TRUE
+        end if
+
+        call jeexin(materField//'.REPERE', iret)
+        lAffe = ASTER_FALSE
+        if (iret .ne. 0) then
+            call jeveuo(materField//'.REPERE', 'L', jvRepere)
+            nochamo = zk8(jvRepere)
+            lAffe = ASTER_TRUE
+        end if
+
+        print *, "AQUI", lAffe, lCara
+
+        if (lAffe .and. lCara) then
+!           Orientation field is repeated
+            ASSERT(.false.)
+        end if
+
+        lchin(nbFieldIn+3) = nochamo
         nbFieldIn = nbFieldIn+nbFieldAdd
 !
 !   ------------------------------------------------------------------------------------------------

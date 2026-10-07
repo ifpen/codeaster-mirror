@@ -133,7 +133,7 @@ subroutine nmextr_comp(field, field_disc, field_type, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElemZ)
+                       nbFieldIn, caraElemZ, ds_material%mater)
 
 ! - Set output field
     lpaout(1) = 'PDEFOPG'
