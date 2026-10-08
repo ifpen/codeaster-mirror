@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine vefnme_cplx(optionZ, jvBase, &
-                       model, materCode, caraElem, &
+                       model, materField, materCode, caraElem, &
                        comporZ, timePrev, timeCurr, nh, ligrelInZ, varcZ, &
                        sigmPrev, sigmZ, strxz, deplz, vectElemZ)
 !
@@ -53,6 +53,7 @@ subroutine vefnme_cplx(optionZ, jvBase, &
     character(len=8), intent(in) :: model
     real(kind=8), intent(in) :: timePrev, timeCurr
     character(len=8), intent(in) :: caraElem
+    character(len=8), intent(in) :: materField
     character(len=24), intent(in) :: materCode
     character(len=*), intent(in) :: ligrelInZ
     integer(kind=8), intent(in) :: nh
@@ -205,7 +206,7 @@ subroutine vefnme_cplx(optionZ, jvBase, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materField)
 
 ! - Add XFEM fields
     if (lXFEM) then

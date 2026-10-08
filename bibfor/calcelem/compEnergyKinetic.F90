@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine compEnergyKinetic(lModal, &
-                             modelZ, materCodeZ, caraElemZ, &
+                             modelZ, materFieldZ, materCodeZ, caraElemZ, &
                              dispZ, viteZ, chFreqZ, chgeomZ, &
                              chmasdZ, chvarcZ, &
                              ligrelZ, jvBaseZ, ecinElemZ, &
@@ -34,7 +34,7 @@ subroutine compEnergyKinetic(lModal, &
 #include "asterfort/utmess.h"
 !
     aster_logical, intent(in) :: lModal
-    character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ
+    character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ, materFieldZ
     character(len=*), intent(in) :: dispZ, viteZ, chgeomZ, chmasdZ
     character(len=*), intent(in) :: chFreqZ, chvarcZ
     character(len=*), intent(in) :: ligrelZ, jvBaseZ, ecinElemZ
@@ -98,7 +98,7 @@ subroutine compEnergyKinetic(lModal, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materFieldZ)
 
 ! - Set output field
     lchout(1) = chelem

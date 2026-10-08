@@ -17,12 +17,13 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine vefnme(optionz, modelz, materCode, caraElem, &
+    subroutine vefnme(optionz, modelz, materField, materCode, caraElem, &
                       compor, nh, ligrelInZ, &
                       varcz, sigmz, strxz, dispz, &
                       jvBase, vectElemZ)
         character(len=*), intent(in) :: optionz
         character(len=*), intent(in) :: modelz
+        character(len=8), intent(in) :: materField
         character(len=24), intent(in) :: caraElem, materCode
         character(len=19), intent(in) :: compor
         integer(kind=8), intent(in) :: nh

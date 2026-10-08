@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine nttcmv(model, materCode, caraElem, listLoad, nume_dof, &
+subroutine nttcmv(model, materField, materCode, caraElem, listLoad, nume_dof, &
                   solver, timeMap, tpsthe, tpsnp1, reasvt, &
                   reasmt, creas, vtemp, vtempm, vec2nd, &
                   matass, maprec, cndirp, cnchci, cnchtp)
@@ -43,7 +43,7 @@ subroutine nttcmv(model, materCode, caraElem, listLoad, nume_dof, &
 #include "asterfort/vechth.h"
 #include "asterfort/vedith.h"
 !
-    character(len=8), intent(in) :: model, caraElem
+    character(len=8), intent(in) :: model, caraElem, materField
     character(len=24), intent(in) :: materCode, listLoad
     character(len=24), intent(in) :: nume_dof
     character(len=19), intent(in) :: solver
@@ -178,12 +178,12 @@ subroutine nttcmv(model, materCode, caraElem, listLoad, nume_dof, &
 ! ----- Elementary matrix for transport (volumic and surfacic terms)
         creas = 'M'
         call mertth(model, loadNameJv, loadInfoJv, &
-                    caraElem, materCode, &
+                    caraElem, materField, materCode, &
                     timeMapMatr, timeMapMove, vtemp, vtempm, merigi)
 
 ! ----- Elementary matrix for boundary conditions
         call metnth(model, loadNameJv, loadInfoJv, &
-                    caraElem, materCode, &
+                    caraElem, materField, materCode, &
                     timeMap, vtempm, metrnl)
 !
         nbmat = 0

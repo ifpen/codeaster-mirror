@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine merxth(l_stat, &
-                  modelZ, caraElemZ, matecoZ, &
+                  modelZ, caraElemZ, materFieldZ, matecoZ, &
                   loadNameJvZ, loadInfoJvZ, &
                   tpsthe, timeMapZ, &
                   tempIterZ, comporTherZ, varcCurrZ, &
@@ -40,7 +40,7 @@ subroutine merxth(l_stat, &
 #include "LoadTypes_type.h"
 !
     aster_logical, intent(in) :: l_stat
-    character(len=*), intent(in) :: modelZ, caraElemZ, matecoZ
+    character(len=*), intent(in) :: modelZ, caraElemZ, materFieldZ, matecoZ
     character(len=*), intent(in) :: loadNameJvZ, loadInfoJvZ
     real(kind=8), intent(in) :: tpsthe(6)
     character(len=*), intent(in) :: comporTherZ, timeMapZ
@@ -124,7 +124,7 @@ subroutine merxth(l_stat, &
 
 ! - Tangent matrix - Compute material part (rigidity and mass)
     call ther_mtan(l_stat, &
-                   modelZ, caraElemZ, matecoZ, &
+                   modelZ, caraElemZ, materFieldZ, matecoZ, &
                    timePara, varcCurr, &
                    comporTherZ, tempIter, resuElem, &
                    matrElem, jvBase)

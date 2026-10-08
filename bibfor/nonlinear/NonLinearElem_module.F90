@@ -455,13 +455,13 @@ contains
 !
 ! --------------------------------------------------------------------------------------------------
     subroutine elemGeom(model, caraElem, &
-                        materialCoding, &
+                        materField, materialCoding, &
                         strx, sigm, &
                         geomElem)
 !   ------------------------------------------------------------------------------------------------
 ! - Parameters
         character(len=24), intent(in) :: model, caraElem
-        character(len=24), intent(in) :: materialCoding
+        character(len=24), intent(in) :: materialCoding, materField
         character(len=19), intent(in) :: strx, sigm
         character(len=24), intent(in) :: geomElem
 ! - Local
@@ -474,7 +474,7 @@ contains
             call utmess('I', 'MECANONLINE13_81')
         end if
         call merige(model, caraElem, sigm, strx, geomElem, &
-                    jvBase, 0, mateco=materialCoding)
+                    jvBase, 0, materField, materialCoding)
 !
 !   ------------------------------------------------------------------------------------------------
     end subroutine

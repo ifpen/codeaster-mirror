@@ -52,8 +52,8 @@ subroutine nxacmv(model, materField, materCode, caraElem, listLoad, nume_dof, &
 #include "asterfort/vtaxpy.h"
 #include "asterfort/vtzero.h"
 !
-    character(len=8), intent(in) :: model, materField, caraElem
-    character(len=24), intent(in) :: materCode, listLoad
+    character(len=8), intent(in) :: model, caraElem
+    character(len=24), intent(in) :: materCode, materField, listLoad
     character(len=24), intent(in) :: nume_dof
     character(len=19), intent(in) :: solver
     character(len=24), intent(in) :: timeMap
@@ -173,8 +173,8 @@ subroutine nxacmv(model, materField, materCode, caraElem, listLoad, nume_dof, &
 ! - Compute CHAR_THER_EVOLNI
 !
     if (.not. l_stat) then
-        call vetnth_nonl(model, caraElem, materCode, timeMap, comporTher, &
-                         tempIter, vhydr, &
+        call vetnth_nonl(model, caraElem, materField, materCode, timeMap, &
+                         comporTher, tempIter, vhydr, &
                          varcPrev, varcCurr, &
                          'V', vetntp, vetnti)
         call asasve(vetnti, nume_dof, 'R', 'D', vatnti)
@@ -251,7 +251,7 @@ subroutine nxacmv(model, materField, materCode, caraElem, listLoad, nume_dof, &
 
 ! - Tangent matrix (non-linear) - Material and loads
     call merxth(l_stat, &
-                model, caraElem, materCode, &
+                model, caraElem, materField, materCode, &
                 loadNameJv, loadInfoJv, &
                 timePara, timeMap, &
                 tempIter, comporTher, varcCurr, &

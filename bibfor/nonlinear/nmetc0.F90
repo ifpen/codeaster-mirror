@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-subroutine nmetc0(model, caraElem, compor, ds_inout)
+subroutine nmetc0(model, materField, caraElem, compor, ds_inout)
 !
     use coorSyst_module, only: setOrieFields
     use NonLin_Datastructure_type
@@ -29,6 +29,7 @@ subroutine nmetc0(model, caraElem, compor, ds_inout)
 !
 !
     character(len=24), intent(in) :: model
+    character(len=24), intent(in) :: materField
     character(len=24), intent(in) :: caraElem
     character(len=19), intent(in) :: compor
     type(NL_DS_InOut), intent(in) :: ds_inout
@@ -99,7 +100,7 @@ subroutine nmetc0(model, caraElem, compor, ds_inout)
         nbFieldIn = 0
 ! ----- Add fields for orientation
         call setOrieFields(nbFieldInMax, lpain, lchin, &
-                           nbFieldIn, caraElem)
+                           nbFieldIn, caraElem, materField)
 
         lpaout(1) = 'PSTRX_R'
         lchout(1) = strx_init(1:19)

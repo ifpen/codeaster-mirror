@@ -18,11 +18,11 @@
 !
 interface
     subroutine metnth(model, loadNameJv, loadInfoJv, &
-                      caraElem, materCodeZ, &
+                      caraElem, materFieldZ, materCodeZ, &
                       timeMap, tempPrev, matrElem)
         character(len=8), intent(in) :: model
         character(len=24), intent(in) :: loadNameJv, loadInfoJv
-        character(len=8), intent(in) :: caraElem
+        character(len=8), intent(in) :: caraElem, materFieldZ
         character(len=*), intent(in) :: materCodeZ
         character(len=24), intent(in) :: timeMap
         character(len=24), intent(in) :: tempPrev

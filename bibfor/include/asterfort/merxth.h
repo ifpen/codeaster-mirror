@@ -19,13 +19,13 @@
 #include "asterf_types.h"
 interface
     subroutine merxth(l_stat, &
-                      modelZ, caraElemZ, matecoZ, &
+                      modelZ, caraElemZ, materFieldZ, matecoZ, &
                       loadNameJvZ, loadInfoJvZ, &
                       tpsthe, timeMapZ, &
                       tempIterZ, comporTherZ, varcCurrZ, &
                       matrElemZ, jvBase)
         aster_logical, intent(in) :: l_stat
-        character(len=*), intent(in) :: modelZ, caraElemZ, matecoZ
+        character(len=*), intent(in) :: modelZ, caraElemZ, materFieldZ, matecoZ
         character(len=*), intent(in) :: loadNameJvZ, loadInfoJvZ
         real(kind=8), intent(in) :: tpsthe(6)
         character(len=*), intent(in) :: comporTherZ, timeMapZ

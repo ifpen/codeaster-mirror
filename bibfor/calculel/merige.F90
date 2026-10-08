@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine merige(modelZ, caraElemZ, sigm, strx, materElem, &
-                  jvBase, numeHarm, disp_, materCode_)
+                  jvBase, numeHarm, disp_, materField_, materCode_)
 !
     use HHO_precalc_module, only: hhoAddInputField
     use coorSyst_module, only: setOrieFields
@@ -45,7 +45,7 @@ subroutine merige(modelZ, caraElemZ, sigm, strx, materElem, &
     character(len=*), intent(in) :: modelZ
     character(len=*), intent(in) :: caraElemZ
     character(len=*), optional, intent(in) :: disp_
-    character(len=*), optional, intent(in) :: materCode_
+    character(len=*), optional, intent(in) :: materCode_, materField_
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -121,7 +121,7 @@ subroutine merige(modelZ, caraElemZ, sigm, strx, materElem, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem, materElem)
+                       nbFieldIn, caraElem, materField_)
 
 ! - Add input XFEM fields if required
     if (lxfem) then

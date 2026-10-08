@@ -17,11 +17,11 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine rigflu(modelZ, matecoZ, &
+    subroutine rigflu(modelZ, materFieldZ, matecoZ, &
                       nbLoad, loadNameZ, &
                       solverZ, numeDof, matrAsse)
         integer(kind=8), intent(in) :: nbLoad
-        character(len=*), intent(in) :: modelZ, loadNameZ, matecoZ, solverZ
+        character(len=*), intent(in) :: modelZ, loadNameZ, materFieldZ, matecoZ, solverZ
         character(len=14), intent(out) :: numeDof
         character(len=8), intent(out) :: matrAsse
     end subroutine rigflu

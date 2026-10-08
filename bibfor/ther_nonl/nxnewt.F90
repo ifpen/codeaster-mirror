@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 ! aslint: disable=W1504
 !
-subroutine nxnewt(model, mateco, caraElem, listLoad, nume_dof, &
+subroutine nxnewt(model, materField, mateco, caraElem, listLoad, nume_dof, &
                   solver, tpsthe, timeMap, matass, cn2mbr, &
                   maprec, cnchci, varc_curr, temp_prev, temp_iter, &
                   vtempp, vec2nd, mediri, conver, hydr_prev, &
@@ -61,7 +61,7 @@ subroutine nxnewt(model, mateco, caraElem, listLoad, nume_dof, &
 #include "asterfort/nxcvci.h"
 #include "asterfort/impcmp.h"
 !
-    character(len=8), intent(in) :: model, caraElem
+    character(len=8), intent(in) :: model, caraElem, materField
     character(len=24), intent(in) :: mateco
     character(len=24), intent(in) :: listLoad
     character(len=24), intent(in) :: nume_dof
@@ -132,7 +132,7 @@ subroutine nxnewt(model, mateco, caraElem, listLoad, nume_dof, &
 
 ! - Compute residual vector (non-linear) - Material and loads
     call verstp(l_stat, &
-                model, caraElem, mateco, &
+                model, caraElem, materField, mateco, &
                 loadNameJv, loadInfoJv, &
                 tpsthe, timeMap, temp_prev, temp_iter, &
                 varc_curr, comporTher, &
@@ -206,7 +206,7 @@ subroutine nxnewt(model, mateco, caraElem, listLoad, nume_dof, &
     if (reasma) then
 ! ----- Compute tangent matrix (non-linear) - Material and loads
         call merxth(l_stat, &
-                    model, caraElem, mateco, &
+                    model, caraElem, materField, mateco, &
                     loadNameJv, loadInfoJv, &
                     tpsthe, timeMap, &
                     temp_iter, comporTher, varc_curr, merigi, 'V')

@@ -17,9 +17,10 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine merith(modelZ, loadNameZ, materCodeZ, caraElemZ, &
+    subroutine merith(modelZ, loadNameZ, materFieldZ, materCodeZ, caraElemZ, &
                       timeMapZ, matrElemZ, jvBaseZ)
         character(len=*), intent(in) :: modelZ, loadNameZ, materCodeZ, caraElemZ, jvBaseZ, timeMapZ
+        character(len=*), intent(in) :: materFieldZ
         character(len=*), intent(inout) :: matrElemZ
     end subroutine merith
 end interface

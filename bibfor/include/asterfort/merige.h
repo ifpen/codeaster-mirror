@@ -20,7 +20,7 @@
 !
 interface
     subroutine merige(model_, cara_elem_, sigg, strx, matel,&
-                      base, nh, deplr, mateco)
+                      base, nh, deplr, materField, mateco)
         character(len=*) , intent(in) :: model_
         character(len=*) , intent(in) :: cara_elem_
         character(len=*) :: sigg
@@ -29,6 +29,6 @@ interface
         character(len=1) :: base
         integer(kind=8) :: nh
         character(len=*), optional, intent(in) :: deplr
-        character(len=*), optional, intent(in) :: mateco
+        character(len=*), optional, intent(in) :: mateco, materField
     end subroutine merige
 end interface

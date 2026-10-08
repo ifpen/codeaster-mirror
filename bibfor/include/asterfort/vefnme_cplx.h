@@ -18,7 +18,7 @@
 !
 interface
     subroutine vefnme_cplx(optionZ, jvBase, &
-                           model, materCode, caraElem, &
+                           model, materField, materCode, caraElem, &
                            comporZ, timePrev, timeCurr, nh, ligrelInZ, varcZ, &
                            sigmPrev, sigmZ, strxz, deplz, vectElemZ)
         character(len=*), intent(in) :: optionZ
@@ -26,6 +26,7 @@ interface
         character(len=8), intent(in) :: model
         real(kind=8), intent(in) :: timePrev, timeCurr
         character(len=8), intent(in) :: caraElem
+        character(len=8), intent(in) :: materField
         character(len=24), intent(in) :: materCode
         character(len=*), intent(in) :: ligrelInZ
         integer(kind=8), intent(in) :: nh

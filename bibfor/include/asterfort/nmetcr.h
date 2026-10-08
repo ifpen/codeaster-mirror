@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine nmetcr(ds_inout, model, compor, list_func_acti, sddyna, &
+    subroutine nmetcr(ds_inout, model, materField, compor, list_func_acti, sddyna, &
                       ds_contact, cara_elem, listLoad)
         use NonLin_Datastructure_type
         type(NL_DS_InOut), intent(inout) :: ds_inout
@@ -26,6 +26,7 @@ interface
         type(NL_DS_Contact), intent(in) :: ds_contact
         character(len=24), intent(in) :: compor
         character(len=19), intent(in) :: sddyna
+        character(len=24), intent(in) :: materField
         character(len=24), intent(in) :: cara_elem
         character(len=19), intent(in) :: listLoad
     end subroutine nmetcr

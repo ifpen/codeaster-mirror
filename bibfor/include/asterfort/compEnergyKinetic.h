@@ -18,12 +18,12 @@
 #include "asterf_types.h"
 !
 interface
-    subroutine compEnergyKinetic(lModal, modelZ, materCodeZ, caraElemZ, &
+    subroutine compEnergyKinetic(lModal, modelZ, materFieldZ, materCodeZ, caraElemZ, &
                                  dispZ, viteZ, chFreqZ, chgeomZ, &
                                  chmasdZ, chvarcZ, &
                                  ligrelZ, jvBaseZ, ecinElemZ, codret)
         aster_logical, intent(in) :: lModal
-        character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ
+        character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ, materFieldZ
         character(len=*), intent(in) :: dispZ, viteZ, chgeomZ, chmasdZ
         character(len=*), intent(in) :: chFreqZ, chvarcZ
         character(len=*), intent(in) :: ligrelZ, jvBaseZ, ecinElemZ

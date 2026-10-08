@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine compStrx(modelZ, materCodeZ, caraElemZ, comporZ, &
+subroutine compStrx(modelZ, materFieldZ, materCodeZ, caraElemZ, comporZ, &
                     dispZ, chgeomZ, &
                     chvarcZ, chvrefZ, &
                     lPoux, loadPres, coefMultR, &
@@ -36,7 +36,7 @@ subroutine compStrx(modelZ, materCodeZ, caraElemZ, comporZ, &
 #include "asterfort/setStructFields.h"
 #include "asterfort/utmess.h"
 !
-    character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ, comporZ
+    character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ, comporZ, materFieldZ
     character(len=*), intent(in) :: dispZ, chgeomZ
     character(len=*), intent(in) :: chvarcZ, chvrefZ
     aster_logical, intent(in) :: lPoux
@@ -119,7 +119,7 @@ subroutine compStrx(modelZ, materCodeZ, caraElemZ, comporZ, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materFieldZ)
 
 ! - Set output field
     lchout(1) = chelem

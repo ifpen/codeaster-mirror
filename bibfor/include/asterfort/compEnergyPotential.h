@@ -19,14 +19,14 @@
 !
 interface
     subroutine compEnergyPotential(optionZ, &
-                                   modelZ, materCodeZ, caraElemZ, comporZ, &
+                                   modelZ, materFieldZ, materCodeZ, caraElemZ, comporZ, &
                                    chdispZ, chharmZ, chgeomZ, &
                                    chtimeZ, chvarcZ, chvrefZ, &
                                    l_temp, chtempZ, &
                                    ligrelZ, jvBaseZ, epotElemZ, &
                                    codret)
         character(len=*), intent(in) :: optionZ
-        character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ, comporZ
+        character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ, comporZ, materFieldZ
         character(len=*), intent(in) :: chdispZ, chharmZ, chgeomZ, chtimeZ
         character(len=*), intent(in) :: chvarcZ, chvrefZ
         aster_logical, intent(in) :: l_temp

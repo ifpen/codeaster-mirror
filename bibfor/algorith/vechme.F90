@@ -152,9 +152,8 @@ subroutine vechme(stop, &
     end if
 
 ! - Preparing input fields
-    call prepGeneralFields(model, caraElemZ, matecoZ, &
-                           nharm, &
-                           varcCurr, dispPrev, dispCumuInst, &
+    call prepGeneralFields(model, caraElemZ, materFieldZ, matecoZ, &
+                           nharm, varcCurr, dispPrev, dispCumuInst, &
                            nbFieldInGene, lpain, lchin)
 
 ! - Computation

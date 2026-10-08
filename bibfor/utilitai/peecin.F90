@@ -326,7 +326,7 @@ subroutine peecin(tablOutZ, &
         end if
 
 ! ----- Compute kinetic energy
-        call compEnergyKinetic(l_modal, modelZ, materCodeZ, caraElemZ, &
+        call compEnergyKinetic(l_modal, modelZ, materFieldZ, materCodeZ, caraElemZ, &
                                chdisp, chvite, chFreq, chgeom, &
                                chmasd, chvarc, &
                                ligrel, jvBase, ecinElem, iret)

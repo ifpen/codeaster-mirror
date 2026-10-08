@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-subroutine vetnth_nonl(model, caraElem, materCode, time, comporTher, &
+subroutine vetnth_nonl(model, caraElem, materField, materCode, time, comporTher, &
                        tempIter, hydrPrev, &
                        varcPrev, varcCurr, &
                        jvBase, vectElemLine, vectElemNLin)
@@ -36,7 +36,7 @@ subroutine vetnth_nonl(model, caraElem, materCode, time, comporTher, &
 #include "asterfort/vemare.h"
 !
     character(len=8), intent(in) :: model, caraElem
-    character(len=24), intent(in) :: materCode, time, comporTher
+    character(len=24), intent(in) :: materField, materCode, time, comporTher
     character(len=24), intent(in) :: tempIter, hydrPrev
     character(len=19), intent(in) :: varcPrev, varcCurr
     character(len=1), intent(in) :: jvBase
@@ -122,7 +122,7 @@ subroutine vetnth_nonl(model, caraElem, materCode, time, comporTher, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materField)
 
 ! - Generate new RESU_ELEM name
     resuElemNLin = vectElemNLin(1:8)//'.0000000'

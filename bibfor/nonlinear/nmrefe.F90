@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine nmrefe(model, compor, materCode, caraElem, nume_dof, &
+subroutine nmrefe(model, compor, materField, materCode, caraElem, nume_dof, &
                   ds_conv, hatValinc, hatVeelem, hatVeasse)
 !
     use NonLin_Datastructure_type
@@ -43,6 +43,7 @@ subroutine nmrefe(model, compor, materCode, caraElem, nume_dof, &
     character(len=24), intent(in) :: model
     character(len=24), intent(in) :: compor
     character(len=24), intent(in) :: materCode
+    character(len=24), intent(in) :: materField
     character(len=24), intent(in) :: caraElem
     character(len=24), intent(in) :: nume_dof
     type(NL_DS_Conv), intent(in) :: ds_conv
@@ -83,7 +84,6 @@ subroutine nmrefe(model, compor, materCode, caraElem, nume_dof, &
 !
 ! --------------------------------------------------------------------------------------------------
 !
-
 ! - Initializations
     lpain = " "
     lpaout = " "
@@ -125,7 +125,7 @@ subroutine nmrefe(model, compor, materCode, caraElem, nume_dof, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materField)
 
 ! - Add XFEM fields
     if (lXFEM) then

@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine resi_ther(l_stat, &
-                     modelZ, caraElemZ, materCodeZ, &
+                     modelZ, caraElemZ, materFieldZ, materCodeZ, &
                      timePara, timeMapZ, varcCurrZ, &
                      comporTherZ, tempIterZ, &
                      tempPrevZ, hydrPrevZ, hydrCurrZ, &
@@ -36,7 +36,7 @@ subroutine resi_ther(l_stat, &
 #include "asterfort/reajre.h"
 !
     aster_logical, intent(in) :: l_stat
-    character(len=*), intent(in) :: modelZ, caraElemZ, materCodeZ
+    character(len=*), intent(in) :: modelZ, caraElemZ, materCodeZ, materFieldZ
     real(kind=8), intent(in) :: timePara(2)
     character(len=*), intent(in) :: tempIterZ, comporTherZ, varcCurrZ
     character(len=*), intent(in) :: tempPrevZ, hydrPrevZ, hydrCurrZ, timeMapZ
@@ -113,7 +113,7 @@ subroutine resi_ther(l_stat, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElemZ)
+                       nbFieldIn, caraElemZ, materFieldZ)
 
 ! - Add output fields
     lpaout(1) = 'PRESIDU'

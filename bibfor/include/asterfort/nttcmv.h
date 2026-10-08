@@ -18,11 +18,11 @@
 #include "asterf_types.h"
 !
 interface
-    subroutine nttcmv(model, mateco, caraElem, listLoad, nume_dof, &
+    subroutine nttcmv(model, materField, mateco, caraElem, listLoad, nume_dof, &
                       solver, timeMap, tpsthe, tpsnp1, reasvt, &
                       reasmt, creas, vtemp, vtempm, vec2nd, &
                       matass, maprec, cndirp, cnchci, cnchtp)
-        character(len=8), intent(in) :: model, caraElem
+        character(len=8), intent(in) :: model, caraElem, materField
         character(len=24), intent(in) :: mateco, listLoad
         character(len=24), intent(in) :: nume_dof
         character(len=19), intent(in) :: solver

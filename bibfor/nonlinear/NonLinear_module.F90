@@ -939,7 +939,7 @@ contains
         call nmchex(hval_incr, 'VALINC', 'STRPLU', strxCurr)
         call nmchex(hval_meelem, 'MEELEM', 'MEGEOM', geomElem)
         call elemGeom(model, caraElem, &
-                      ds_material%mateco, &
+                      ds_material%mater, ds_material%mateco, &
                       strxCurr, sigmCurr, &
                       geomElem)
 !

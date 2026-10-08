@@ -18,12 +18,12 @@
 #include "asterf_types.h"
 !
 interface
-    subroutine compStrx(modelZ, materCodeZ, caraElemZ, comporZ, &
+    subroutine compStrx(modelZ, materFieldZ, materCodeZ, caraElemZ, comporZ, &
                         dispZ, chgeomZ, &
                         chvarcZ, chvrefZ, &
                         lPoux, loadPres, coefMultR, &
                         ligrelZ, jvBaseZ, strxZ, codret)
-        character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ, comporZ
+        character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ, comporZ, materFieldZ
         character(len=*), intent(in) :: dispZ, chgeomZ
         character(len=*), intent(in) :: chvarcZ, chvrefZ
         aster_logical, intent(in) :: lPoux

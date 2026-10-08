@@ -96,17 +96,15 @@ subroutine nonlinNForceCompute(model, cara_elem, list_func_acti, &
 
 ! - Compute
     if (l_implex) then
-        call vefnme(option, model, ds_material%mateco, cara_elem, &
-                    ds_constitutive%compor, 0, ' ', &
+        call vefnme(option, model, ds_material%mater, ds_material%mateco, &
+                    cara_elem, ds_constitutive%compor, 0, ' ', &
                     varcAllPrev, sigm_extr, ' ', &
-                    disp_prev, &
-                    'V', ds_system%vefnod)
+                    disp_prev, 'V', ds_system%vefnod)
     else
-        call vefnme(option, model, ds_material%mateco, cara_elem, &
-                    ds_constitutive%compor, 0, ' ', &
+        call vefnme(option, model, ds_material%mater, ds_material%mateco, &
+                    cara_elem, ds_constitutive%compor, 0, ' ', &
                     varcAllPrev, sigm_prev, strx_prev, &
-                    disp_prev, &
-                    'V', ds_system%vefnod)
+                    disp_prev, 'V', ds_system%vefnod)
     end if
 
 ! - Stop timer

@@ -17,11 +17,11 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine merit1(modelZ, caraElemZ, materCodeZ, &
+    subroutine merit1(modelZ, caraElemZ, materFieldZ, materCodeZ, &
                       loadNameZ, &
                       timeMap, matrElem, resuElemPref, &
                       indxMatrElem, jvBase)
-        character(len=*), intent(in) :: modelZ, caraElemZ, materCodeZ
+        character(len=*), intent(in) :: modelZ, caraElemZ, materFieldZ, materCodeZ
         character(len=*), intent(in) :: loadNameZ
         character(len=24), intent(in) :: timeMap
         character(len=19), intent(in) :: matrElem, resuElemPref

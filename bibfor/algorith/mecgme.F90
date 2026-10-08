@@ -170,9 +170,8 @@ subroutine mecgme(stop, &
     end if
 
 ! - Preparing input fields
-    call prepGeneralFields(modelZ, caraElemZ, matecoZ, &
-                           nharm, &
-                           varcCurr, dispPrev, dispCumuInst, &
+    call prepGeneralFields(modelZ, caraElemZ, materFieldZ, matecoZ, &
+                           nharm, varcCurr, dispPrev, dispCumuInst, &
                            nbFieldIn, lpain, lchin)
 ! - Computation
     if (l_first_matr) then

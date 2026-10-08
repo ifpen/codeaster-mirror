@@ -303,7 +303,7 @@ subroutine nminit(mesh, model, mater, mateco, cara_elem, &
     call nmpro2(listFuncActi, numedd, numfix)
 
 ! - Create input/output datastructure
-    call nmetcr(ds_inout, model, ds_constitutive%compor, listFuncActi, sddyna, &
+    call nmetcr(ds_inout, model, mater, ds_constitutive%compor, listFuncActi, sddyna, &
                 ds_contact, cara_elem, list_load)
 
 ! - Read initial state
@@ -351,7 +351,7 @@ subroutine nminit(mesh, model, mater, mateco, cara_elem, &
 
 ! - Compute reference vector for RESI_REFE_RELA
     if (lrefe) then
-        call nmrefe(model, ds_constitutive%compor, mateco, cara_elem, numedd, &
+        call nmrefe(model, ds_constitutive%compor, mater, mateco, cara_elem, numedd, &
                     ds_conv, valinc, veelem, veasse)
     end if
 

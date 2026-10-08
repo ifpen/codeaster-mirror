@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine compStress(modelZ, modelLigrelZ, &
-                      materCodeZ, caraElemZ, comporZ, &
+                      materFieldZ, materCodeZ, caraElemZ, comporZ, &
                       chdispZ, chgeom, &
                       chtime, chharm, &
                       chvarc, chvref, &
@@ -39,7 +39,7 @@ subroutine compStress(modelZ, modelLigrelZ, &
 #include "asterfort/xajcin.h"
 !
     character(len=*), intent(in) :: modelZ, modelLigrelZ
-    character(len=*), intent(in) :: materCodeZ, caraElemZ, comporZ
+    character(len=*), intent(in) :: materCodeZ, caraElemZ, comporZ, materFieldZ
     character(len=*), intent(in) :: chdispZ, chgeom
     character(len=*), intent(in) :: chtime, chharm
     character(len=*), intent(in) :: chvarc, chvref
@@ -120,7 +120,7 @@ subroutine compStress(modelZ, modelLigrelZ, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materFieldZ)
 
 ! - Add XFEM fields
     if (lXFEM) then

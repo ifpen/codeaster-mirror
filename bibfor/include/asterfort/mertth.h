@@ -18,13 +18,13 @@
 !
 interface
     subroutine mertth(model, loadNameJv, loadInfoJv, &
-                      caraElem, materCode, &
+                      caraElem, materField, materCode, &
                       timeMapMatr, timeMapMove, &
                       tempPrev, tempIter, &
                       matrElem)
         character(len=8), intent(in) :: model
         character(len=24), intent(in) :: loadNameJv, loadInfoJv
-        character(len=8), intent(in) :: caraElem
+        character(len=8), intent(in) :: caraElem, materField
         character(len=24), intent(in) :: materCode
         character(len=24), intent(in) :: timeMapMatr, timeMapMove
         character(len=24), intent(in) :: tempPrev, tempIter

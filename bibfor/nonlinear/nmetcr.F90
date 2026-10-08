@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine nmetcr(ds_inout, model, compor, list_func_acti, sddyna, &
+subroutine nmetcr(ds_inout, model, materField, compor, list_func_acti, sddyna, &
                   ds_contact, cara_elem, listLoad)
 !
     use NonLin_Datastructure_type
@@ -43,6 +43,7 @@ subroutine nmetcr(ds_inout, model, compor, list_func_acti, sddyna, &
     character(len=24), intent(in) :: compor
     character(len=19), intent(in) :: sddyna
     character(len=24), intent(in) :: cara_elem
+    character(len=24), intent(in) :: materField
     character(len=19), intent(in) :: listLoad
 !
 ! --------------------------------------------------------------------------------------------------
@@ -97,7 +98,7 @@ subroutine nmetcr(ds_inout, model, compor, list_func_acti, sddyna, &
 !
 ! - Create initial state fields
 !
-    call nmetc0(model, cara_elem, compor, ds_inout)
+    call nmetc0(model, materField, cara_elem, compor, ds_inout)
 !
 ! - Check: fields have been defined in rscrsd.F90 ?
 !

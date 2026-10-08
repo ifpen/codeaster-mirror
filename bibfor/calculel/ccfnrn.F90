@@ -475,7 +475,7 @@ subroutine ccfnrn(option, resuin, resultOut, lisord, nbordr, &
 !
 !
 ! separation reel imag si dyna_harmo
-            call vefnme_cplx(option, 'V', model, mateco, caraElem, &
+            call vefnme_cplx(option, 'V', model, materField, mateco, caraElem, &
                              compor, time, time, nh, ligrel, chvarc, sigma, sigma, &
                              strx, chdepl, vfono)
 !       --- ASSEMBLAGE DES VECTEURS ELEMENTAIRES ---
