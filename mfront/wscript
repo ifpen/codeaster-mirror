@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -153,7 +152,7 @@ def check_mfront(self):
     tfel_config = self.env.TFEL_CONFIG[0]
     self.check_cfg(
         path=tfel_config,
-        msg="Checking for '{0}'".format(osp.basename(tfel_config)),
+        msg=f"Checking for '{osp.basename(tfel_config)}'",
         args="--cppflags --includes --oflags0 --libs --material --utilities --system",
         package="",
         uselib_store="MFRONT",
@@ -189,7 +188,7 @@ def check_mfront_version(self, minver=None):
     cmd = self.env.MFRONT + ["--version"]
     res = self.cmd_and_log(cmd)
     mfrver = "0.0.0"
-    regexp = re.compile(r"version *: *([0-9]+\.[0-9]+\..*) *", re.I | re.M)
+    regexp = re.compile(r"version *: *([0-9]+\.[0-9]+\..*) *", re.IGNORECASE | re.MULTILINE)
     mat = regexp.search(res.strip())
     if mat:
         mfrver = mat.group(1).strip()
@@ -198,14 +197,12 @@ def check_mfront_version(self, minver=None):
         return
     minver_str = ".".join(map(str, minver))
     result = compare_versions(mfrver, minver_str) >= 0
-    self.msg(
-        "Checking for mfront version >= %s" % minver_str, mfrver, result and "GREEN" or "YELLOW"
-    )
+    self.msg(f"Checking for mfront version >= {minver_str}", mfrver, result and "GREEN" or "YELLOW")
     if result:
         self.define("ASTER_MFRONT_VERSION", mfrver)
     else:
         raise Errors.ConfigurationError(
-            "The MFront version is too old, required >= %r" % minver_str
+            f"The MFront version is too old, required >= {minver_str!r}"
         )
 
 
@@ -271,7 +268,7 @@ def check_mfront_obsolete_source(self):
                 if ignore:
                     continue
                 if not osp.exists(osp.join(src, node + ".mfront")):
-                    Logs.warn("remove obsolete build: %s" % node)
+                    Logs.warn(f"remove obsolete build: {node}")
                     remove(osp.join(build, node))
 
 
@@ -291,17 +288,15 @@ def process_mfront(self, node):
     _nod = wrkdir.find_or_declare
     outputs = [_nod(osp.join("src", i + ".cxx")) for i in files]
     outputs.append(_nod(osp.join("include", "MFront", "GenericBehaviour", name + "-generic.hxx")))
-    outputs.extend(
-        [
-            _nod(osp.join("include", "TFEL", "Material", name + i + ".hxx"))
-            for i in ("", "BehaviourData", "IntegrationData")
-        ]
-    )
+    outputs.extend([
+        _nod(osp.join("include", "TFEL", "Material", name + i + ".hxx"))
+        for i in ("", "BehaviourData", "IntegrationData")
+    ])
     tsk = self.create_task("mfront2cxx", node, outputs)
     self.source.extend(tsk.outputs)
 
 
-RE_OUTPUT = re.compile("^//output *(.*?) *$", re.M)
+RE_OUTPUT = re.compile("^//output *(.*?) *$", re.MULTILINE)
 
 
 def getAdditionalOutputs(node):
@@ -314,7 +309,7 @@ class mfront2cxx(Task.Task):
     """Convert a MFront source file into C++"""
 
     color = "PINK"
-    ext_out = [".h", ".cxx"]
+    ext_out = (".h", ".cxx")
     # force sequential to avoid dead locks
     semaphore = Task.TaskSemaphore(1)
 
@@ -324,14 +319,10 @@ class mfront2cxx(Task.Task):
         mfrdir = self.inputs[0].parent
         wrknode = mfrdir.get_bld().find_or_declare(name)
         if len(name) > 16:
-            msg = "The behaviour name is too long, max. 16 characters: '%s'" % name
+            msg = f"The behaviour name is too long, max. 16 characters: '{name}'"
             raise Errors.WafError(msg)
         wrkdir = wrknode.abspath()
-        cmd = "%s --interface=generic --search-path=%s %s" % (
-            self.env.MFRONT[0],
-            mfrdir.get_src().abspath(),
-            self.inputs[0].abspath(),
-        )
+        cmd = f"{self.env.MFRONT[0]} --interface=generic --search-path={mfrdir.get_src().abspath()} {self.inputs[0].abspath()}"
         if self.env.ASTER_PLATFORM_MSYS2:
             # Temporary workaround for MSYS2
             cmd = cmd + " --debug"
@@ -343,12 +334,10 @@ class mfront2cxx(Task.Task):
 def check_mgis_headers(self):
     self.start_msg("Checking for headers from MGIS/Behaviour")
     incs = ["MGIS/Config-c.h"]
-    incs.extend(
-        [
-            osp.join("MGIS/Behaviour/", hxx)
-            for hxx in ("Behaviour.hxx", "BehaviourData.hxx", "Integrate.hxx")
-        ]
-    )
+    incs.extend([
+        osp.join("MGIS/Behaviour/", hxx)
+        for hxx in ("Behaviour.hxx", "BehaviourData.hxx", "Integrate.hxx")
+    ])
     try:
         for hxx in incs:
             self.check_cxx(header_name=hxx, uselib_store="MGIS", use="MGIS", mandatory=True)

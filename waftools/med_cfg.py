@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -19,7 +18,8 @@
 
 import os.path as osp
 from functools import partial
-from waflib import Configure, Utils, Errors
+
+from waflib import Configure, Errors, Utils
 
 
 def options(self):
@@ -153,7 +153,7 @@ def check_hdf5_headers(self):
     check = partial(self.check_cc, header_name="hdf5.h", uselib_store="HDF5", use="HDF5 Z")
     self.start_msg("Checking for header hdf5.h")
     try:
-        if not check(mandatory=False):
+        if not check(mandatory=False):  # noqa: SIM102
             if not check(includes=[osp.join(self.env.INCLUDEDIR, "hdf5")], mandatory=False):
                 check(includes=[osp.join(self.env.OLDINCLUDEDIR, "hdf5")], mandatory=True)
     except:
@@ -272,7 +272,7 @@ def check_med_headers(self):
     check = partial(self.check_cc, header_name="med.h", uselib_store="MED", use="MED HDF5 Z")
     self.start_msg("Checking for header med.h")
     try:
-        if not check(mandatory=False):
+        if not check(mandatory=False):  # noqa: SIM102
             if not check(includes=[osp.join(self.env.INCLUDEDIR, "med")], mandatory=False):
                 check(includes=[osp.join(self.env.OLDINCLUDEDIR, "med")], mandatory=True)
     except:

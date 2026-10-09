@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -79,11 +78,11 @@ def configure(self):
     key = "outputdir"
 
     fcfg = Path.home() / ".config" / "aster" / "config.yaml"
-    self.start_msg("Reading user prefs from %s" % fcfg)
+    self.start_msg(f"Reading user prefs from {fcfg}")
     if not fcfg.is_file() or not yaml:
         self.end_msg("not found")
         fcfg = fcfg.with_name("config.json")
-        self.start_msg("Reading user prefs from %s" % fcfg)
+        self.start_msg(f"Reading user prefs from {fcfg}")
     value = self.options.outputdir or ""
     if value:
         pass
@@ -99,7 +98,7 @@ def configure(self):
     else:
         self.end_msg("not found")
         fcfg = Path.home() / ".gitconfig"
-        self.start_msg("Reading user prefs from %s" % fcfg)
+        self.start_msg(f"Reading user prefs from {fcfg}")
         if fcfg.is_file():
             # strict=False will ignore duplicated sections (may at least occur with fetch)
             cfg = ConfigParser(strict=False)
@@ -109,7 +108,7 @@ def configure(self):
             self.end_msg("not found")
             self.start_msg("No resource file found, empty content")
 
-    dkey = "PREFS_{}".format(key.upper())
+    dkey = f"PREFS_{key.upper()}"
     self.env[dkey] = value
     if value:
         prefs[key] = value
@@ -130,15 +129,15 @@ def runtest(self):
         workdir = tempfile.mkdtemp(prefix="runtest_")
         args.extend(["--workdir", workdir])
     elif opts.exectool is not None:
-        args.append("--exectool=%s" % opts.exectool)
+        args.append(f"--exectool={opts.exectool}")
     if opts.time_limit:
-        args.append("--time_limit={0}".format(opts.time_limit))
+        args.append(f"--time_limit={opts.time_limit}")
     dtmp = opts.outputdir or self.env["PREFS_OUTPUTDIR"] or tempfile.mkdtemp(prefix="runtest_")
     try:
         os.makedirs(dtmp)
-    except (OSError, IOError):
+    except OSError:
         pass
-    Logs.info("destination of output files: %s" % dtmp)
+    Logs.info(f"destination of output files: {dtmp}")
     status = 0
     if not opts.testname:
         raise Errors.WafError("no testcase name provided, use the -n option")
@@ -150,12 +149,12 @@ def runtest(self):
         cmd = [run_aster, "--test"]
         cmd.extend(args)
         cmd.append(osp.abspath(exp[0]))
-        Logs.info("running %s in '%s'" % (test, self.variant))
+        Logs.info(f"running {test} in '{self.variant}'")
         ext = "." + osp.basename(self.env["PREFIX"]) + "." + self.variant
         out = osp.join(dtmp, osp.basename(test) + ext) + ".output"
         err = osp.join(dtmp, osp.basename(test) + ext) + ".error"
-        Logs.info("`- command: %s" % (" ".join(cmd)))
-        Logs.info("`- output in %s" % out)
+        Logs.info("`- command: {}".format(" ".join(cmd)))
+        Logs.info(f"`- output in {out}")
         # do not run from source directory to import installed files
         current = os.getcwd()
         os.chdir(dtmp)
@@ -173,7 +172,7 @@ def runtest(self):
         else:
             func = Logs.error
             status += 1
-        func("`- exit %s" % retcode)
+        func(f"`- exit {retcode}")
     if status != 0:
         raise Errors.WafError("testcase failed")
 

@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -20,7 +19,8 @@
 import os.path as osp
 import re
 from functools import partial
-from waflib import Configure, Utils, Errors
+
+from waflib import Configure, Errors, Utils
 
 
 def options(self):
@@ -112,7 +112,7 @@ def check_metis_headers(self):
     )
     self.start_msg("Checking for header metis.h")
     try:
-        if not check(mandatory=False):
+        if not check(mandatory=False):  # noqa: SIM102
             if not check(includes=[osp.join(self.env.INCLUDEDIR, "metis")], mandatory=False):
                 check(includes=[osp.join(self.env.OLDINCLUDEDIR, "metis")], mandatory=True)
     except:
@@ -192,7 +192,7 @@ int main(void){
         vers = (mat4 and mat4.group("vers")) or (mat5 and mat5.group("vers"))
         major = int(vers.split(".")[0])
         if major != 5:
-            self.end_msg("unsupported metis version: %s" % vers, "RED")
+            self.end_msg(f"unsupported metis version: {vers}", "RED")
             raise Errors.ConfigurationError
     except:
         self.end_msg("can not get version", "RED")

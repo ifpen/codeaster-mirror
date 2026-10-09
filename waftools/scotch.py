@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -19,7 +18,8 @@
 
 import os.path as osp
 from functools import partial
-from waflib import Configure, Utils, Errors
+
+from waflib import Configure, Errors, Utils
 
 
 def options(self):
@@ -93,7 +93,7 @@ def check_scotch(self):
     # code_aster v11.0.1: FICHE 016627
     if "scotchmetis" in opts.scotch_libs:
         raise Errors.ConfigurationError(
-            "scotchmetis variant library is not " "compatible with code_aster"
+            "scotchmetis variant library is not compatible with code_aster"
         )
 
     if opts.scotch_libs:
@@ -125,7 +125,7 @@ def check_scotch_headers(self):
             self.check, header_name=headers, uselib_store="SCOTCH", use="MPI", uselib="SCOTCH MPI"
         )
 
-        if not check(mandatory=False):
+        if not check(mandatory=False):  # noqa: SIM102
             if not check(includes=[osp.join(self.env.INCLUDEDIR, "scotch")], mandatory=False):
                 check(includes=[osp.join(self.env.OLDINCLUDEDIR, "scotch")], mandatory=True)
     except:
@@ -208,8 +208,7 @@ int main(void){
         vers = eval(ret)
         if vers[0] < required:
             self.end_msg(
-                "Scotch version >= {1} is required, unexpected version: {0}".format(ret, required),
-                "RED",
+                f"Scotch version >= {required} is required, unexpected version: {ret}", "RED"
             )
             raise Errors.ConfigurationError
     except:

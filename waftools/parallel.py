@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -192,7 +191,7 @@ def check_openmp(self):
         for x in ("-fopenmp", "-qopenmp", "-openmp", "-mp", "-xopenmp", "-omp", "-qsmp=omp"):
             try:
                 self.check_fc(
-                    msg="Checking for OpenMP flag %s" % x,
+                    msg=f"Checking for OpenMP flag {x}",
                     fragment="program main\n  call omp_get_num_threads()\nend program main",
                     fcflags=x,
                     fclinkflags=x,
@@ -220,18 +219,15 @@ def check_sizeof_mpi_int(self):
     """Check size of MPI_Fint"""
     if not self.get_define("ASTER_HAVE_MPI"):
         return
-    fragment = "\n".join(
-        [
-            "#include <stdio.h>",
-            '#include "mpi.h"',
-            "int main(void){",
-            "    MPI_Fint var;",
-            '    printf("%d", (int)sizeof(var));',
-            "    return 0;",
-            "}",
-            "",
-        ]
-    )
+    fragment = """
+        #include <stdio.h>
+        #include "mpi.h"
+        int main(void){
+            MPI_Fint var;
+            printf("%d", (int)sizeof(var));
+            return 0;
+        }
+    """
     self.code_checker(
         "ASTER_MPI_INT_SIZE",
         self.check_cc,
@@ -248,7 +244,7 @@ def check_mpi_fortran_interface(self):
     """Check mpi fortran module"""
     self.check_cc(header_name="mpi.h", use="MPI")
     # because use of mpif.h is deprecated (does not work with flang)
-    fragment = "\n".join(["program main", "use mpi_f08", "end program main", ""])
+    fragment = "program main\nuse mpi_f08\nend program main\n"
     self.check_fc(
         fragment=fragment,
         msg="Checking for mpi_f08 module",
@@ -273,7 +269,7 @@ def check_vmsize(self):
         raise Errors.ConfigurationError(
             "failed (memory consumption can not be estimated during the calculation)"
         )
-    self.end_msg("ok (%s)" % size)
+    self.end_msg(f"ok ({size})")
     self.check_require_mpiexec(prg)
 
 

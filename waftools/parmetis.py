@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -19,7 +18,8 @@
 
 import re
 from functools import partial
-from waflib import Configure, Utils, Errors
+
+from waflib import Configure, Errors, Utils
 
 
 def options(self):
@@ -158,7 +158,7 @@ int main(void) {
         vers = mat5 and mat5.group("vers")
         major = int(vers.split(".")[0])
         if major != 4:
-            self.end_msg("unsupported parmetis version: %s" % vers, "RED")
+            self.end_msg(f"unsupported parmetis version: {vers}", "RED")
             raise Errors.ConfigurationError
     except:
         self.end_msg("can not get version", "RED")

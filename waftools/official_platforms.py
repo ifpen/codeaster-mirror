@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -59,7 +58,7 @@ def check_prerequisites_package(self, prereq_dir, minvers):
             VERSION file.
         minvers (str): Minimal required version of the prerequisites package.
     """
-    self.start_msg("Checking prerequisites version >= {0}".format(minvers))
+    self.start_msg(f"Checking prerequisites version >= {minvers}")
 
     filename = osp.join(prereq_dir, "VERSION")
     if osp.isfile(filename):

@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -43,7 +42,7 @@ from waftools.wafutils import remove_previous
 top = "."
 out = "build"
 install_suffix = os.environ.get("WAF_DEFAULT_VARIANT") or os.environ.get("WAF_SUFFIX", "mpi")
-default_prefix = "../install/%s" % install_suffix
+default_prefix = f"../install/{install_suffix}"
 
 if sys.version_info < (3, 11):
     Logs.error("Python 3.11 or newer is required.")
@@ -66,20 +65,30 @@ def options(self):
             "  CXXFLAGS       : extra C++ compilation options",
             "  FCFLAGS        : extra Fortran compilation options",
             "  {C,CXX,FC}FLAGS_ASTER_DEBUG may be used to add options only in debug mode",
-            '  LIBPATH_x, LIB_x, INCLUDES_x, PYPATH_x : paths for component "x" for libs, '
-            "includes, python modules",
+            (
+                '  LIBPATH_x, LIB_x, INCLUDES_x, PYPATH_x : paths for component "x" for libs, '
+                "includes, python modules"
+            ),
             "  CONFIG_PARAMETERS_name=value: extra configuration parameters (for config.yaml/json)",
             "  WAFBUILD_ENV   : environment file to be included in runtime environment file",
-            "  PREFIX         : default installation prefix to be used, "
-            "if no --prefix option is given.",
-            "  ASTER_BLAS_INT_SIZE  : kind of integers to use in the fortran blas/lapack "
-            "calls (4 or 8, default is 4)",
-            "  ASTER_MUMPS_INT_SIZE : kind of integers to use in the fortran mumps calls "
-            " (4 or 8, default is 4)",
-            "  CATALO_CMD     : command line used to build the elements catalog. "
-            "It is just inserted before the executable "
-            "(may define additional environment variables or a wrapper that takes "
-            "all arguments, see catalo/wscript)",
+            (
+                "  PREFIX         : default installation prefix to be used, "
+                "if no --prefix option is given."
+            ),
+            (
+                "  ASTER_BLAS_INT_SIZE  : kind of integers to use in the fortran blas/lapack "
+                "calls (4 or 8, default is 4)"
+            ),
+            (
+                "  ASTER_MUMPS_INT_SIZE : kind of integers to use in the fortran mumps calls "
+                " (4 or 8, default is 4)"
+            ),
+            (
+                "  CATALO_CMD     : command line used to build the elements catalog. "
+                "It is just inserted before the executable "
+                "(may define additional environment variables or a wrapper that takes "
+                "all arguments, see catalo/wscript)"
+            ),
             "",
         ))
 
@@ -94,7 +103,7 @@ def options(self):
     # replace path in description
     new_descr = descr.replace("/usr/local", default_prefix)
     new_descr += (
-        ". Using 'waf_variant', '%s' will be automatically replaced by 'variant'." % install_suffix
+        f". Using 'waf_variant', '{install_suffix}' will be automatically replaced by 'variant'."
     )
     group.description = new_descr
     # change default value for '--prefix'
@@ -105,7 +114,7 @@ def options(self):
         "--prefix",
         dest="prefix",
         default=None,
-        help="installation prefix [default: %r]" % default_prefix,
+        help=f"installation prefix [default: {default_prefix!r}]",
     )
 
     group = self.get_option_group("Build and installation options")
@@ -294,7 +303,7 @@ def configure(self):
             setattr(opts, opt, True)
 
     self.env["CONFIG_PARAMETERS"] = {}
-    for key in os.environ.keys():
+    for key in os.environ:
         if not key.startswith("CONFIG_PARAMETERS_"):
             continue
         name = key.split("CONFIG_PARAMETERS_")[1]
@@ -427,7 +436,7 @@ def init(self):
     # default to release
     for y in _all:
 
-        class tmp(y):
+        class tmp(y):  # noqa: F811
             variant = os.environ.get("WAF_DEFAULT_VARIANT") or "release"
 
 
@@ -553,8 +562,7 @@ def check_platform(self):
     elif os_name == "win32":
         os_name = "mingw32"
     if "64" in self.env.DEST_CPU:
-        if os_name.endswith("32"):
-            os_name = os_name[:-2]
+        os_name = os_name.removesuffix("32")
         os_name += "64"
         self.define("ASTER_HAVE_64_BITS", 1)
     plt = "ASTER_PLATFORM_" + os_name.upper()
@@ -624,7 +632,7 @@ class ConfigHelper:
     def guard_begin(self):
         if self._lang in ("C", "Fortran"):
             guard = Utils.quote_define_name(self.filename)
-            return ["#ifndef {0}_".format(guard), self.define(guard).strip() + "_", ""]
+            return [f"#ifndef {guard}_", self.define(guard).strip() + "_", ""]
         elif self._lang == "Python":
             return ["config = dict("]
         return [""]
@@ -643,9 +651,7 @@ class ConfigHelper:
             # do not keep variables automatically set by waf/check_cfg
             return False
         # ASTER_C_* defines will be used if language='C', not 'Fortran'.
-        if self._lang != "C" and var.startswith("ASTER_C_"):
-            return False
-        return True
+        return not (self._lang != "C" and var.startswith("ASTER_C_"))
 
     def define(self, var, value=""):
         if self._lang == "Python":

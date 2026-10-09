@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -20,7 +19,6 @@
 import os
 import os.path as osp
 import shutil
-import sys
 
 from waflib import Configure, Errors, Logs, Utils
 
@@ -222,7 +220,7 @@ def run_autodoc(task):
         os.remove(res.abspath())
 
     env = os.environ.copy()
-    env.update(dict(AUTODOC_DESTDIR=tgt, ASTER_ELEMENTSDIR=tgt))
+    env.update({"AUTODOC_DESTDIR": tgt, "ASTER_ELEMENTSDIR": tgt})
 
     os.makedirs(tgt, exist_ok=True)
     exec_pyaster(task.generator.bld, script, args=[], cwd=task.cwd, env=env)

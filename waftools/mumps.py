@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -121,7 +120,7 @@ def check_mumps_headers(self):
                 self.end_msg(path, "YELLOW")
     for inc in headers:
         try:
-            self.start_msg("Checking for {0}".format(inc))
+            self.start_msg(f"Checking for {inc}")
             self.check_fc(
                 fragment=fragment.format(inc),
                 compile_filename="test.F",
@@ -155,14 +154,14 @@ int main(void){
         self.env["MUMPS_VERSION"] = ret
         vers = re.sub("(consortium|c| ) *$", "", ret)
         if vers[:3] not in expected_versions:
-            raise Errors.ConfigurationError("expected versions: {0}".format(expected_versions))
+            raise Errors.ConfigurationError(f"expected versions: {expected_versions}")
 
         self.define("ASTER_MUMPS_REDUCMPI", 1)
         if re.search("(consortium|c) *$", ret):
             self.define("ASTER_MUMPS_CONSORTIUM", 1)
     except:
         if vers:
-            vers = " (%s)" % self.env["MUMPS_VERSION"]
+            vers = " ({})".format(self.env["MUMPS_VERSION"])
         self.end_msg("no" + vers, "YELLOW")
         raise
     else:
@@ -178,12 +177,12 @@ def check_sizeof_mumps_integer(self):
     print *, sizeof(i)
     end
     """
-    fragment = "\n".join([
-        'include "dmumps_struc.h"',
-        "type(dmumps_struc) :: dmpsk",
-        "print *, sizeof(dmpsk%n)",
-        "end",
-    ])
+    fragment = """
+        include "dmumps_struc.h"
+        type(dmumps_struc) :: dmpsk
+        print *, sizeof(dmpsk%n)
+        end
+    """
     self.code_checker(
         "ASTER_MUMPS_INT_SIZE",
         self.check_fc,

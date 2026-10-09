@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -141,7 +140,7 @@ def check_petsc_headers(self, filename):
 
     self.start_msg("Checking for header " + filename)
     try:
-        if not check(mandatory=False):
+        if not check(mandatory=False):  # noqa: SIM102
             if not check(includes=[osp.join(self.env.INCLUDEDIR, "petsc")], mandatory=False):
                 check(includes=[osp.join(self.env.OLDINCLUDEDIR, "petsc")], mandatory=True)
     except:
@@ -186,7 +185,7 @@ int main(void){
         vers = f"{major}.{minor}.{sub}p{patch}"
         ok = major == 3 and minor >= 24
         if not ok:
-            self.end_msg("unsupported petsc version: {0} (expected >=3.24)".format(vers), "RED")
+            self.end_msg(f"unsupported petsc version: {vers} (expected >=3.24)", "RED")
             raise Errors.ConfigurationError
         self.define("ASTER_PETSC_VERSION", vers)
     except:
@@ -267,18 +266,18 @@ int main(void) {
 
 @Configure.conf
 def check_petsc_conf(self, petsc_var, aster_var):
-    fragment = r"""
+    fragment = rf"""
 #include <stdio.h>
 #include <petscconf.h>
 int main(void) {{
-#ifdef {name}
-    printf("%d", {name});
+#ifdef {petsc_var}
+    printf("%d", {petsc_var});
 #else
     printf("0");
     return 1;
 #endif
     return 0;
-}}""".format(name=petsc_var)
+}}"""
     self.code_checker(
         aster_var,
         self.check_cc,

@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -153,7 +152,7 @@ def _get_default_pythonpath(python):
     return system_path
 
 
-check_cfg_old = getattr(Configure.ConfigurationContext, "check_cfg")
+check_cfg_old = Configure.ConfigurationContext.check_cfg
 
 
 @Configure.conf
@@ -165,7 +164,7 @@ def check_cfg(self, *k, **kw):
     to_be_removed = ["-ffat-lto-objects", "-flto", "-flto-partition=none", "-fuse-linker-plugin"]
     if kw["uselib_store"] in ("PYEMBED", "PYEXT"):
         use = kw["uselib_store"]
-        keys = [i for i in self.env.keys() if use in i]
+        keys = [i for i in self.env if use in i]
         for key in keys:
             inval = Utils.to_list(self.env[key])
             Logs.debug(f"{key}: {inval}")
