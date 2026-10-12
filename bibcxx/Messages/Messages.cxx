@@ -31,6 +31,7 @@ void UTMESS( const std::string &typm, const std::string &idmess, const VectorStr
     if ( typm == "A" || typm == "I" ) {
         std::string typm2( typm ), idmess2( idmess );
         ASTERINTEGER nk( vk.size() ), ni( vi.size() ), nr( vr.size() );
+        // avoid to pass null size arrays
         nk = std::max( nk, (ASTERINTEGER)1 );
         ni = std::max( ni, (ASTERINTEGER)1 );
         nr = std::max( nr, (ASTERINTEGER)1 );
@@ -39,14 +40,19 @@ void UTMESS( const std::string &typm, const std::string &idmess, const VectorStr
         char *fname;
         fname = MakeBlankFStr( 1 );
         valk = MakeTabFStr( nk, VALK_SIZE );
-        for ( int i = 0; i < vk.size(); ++i ) {
-            SetTabFStr( valk, i, vk[i].data(), VALK_SIZE );
-        }
+        if ( vk.size() < 1 ) {
+            SetTabFStr( valk, 0, " ", VALK_SIZE );
+        } else
+            for ( int i = 0; i < vk.size(); ++i ) {
+                SetTabFStr( valk, i, vk[i].data(), VALK_SIZE );
+            }
         ASTERINTEGER vali[ni];
+        vali[0] = 0;
         for ( int i = 0; i < vi.size(); ++i ) {
             vali[i] = vi[i];
         }
         ASTERDOUBLE valr[nr];
+        valr[0] = 0.0;
         for ( int i = 0; i < vr.size(); ++i ) {
             valr[i] = vr[i];
         }
