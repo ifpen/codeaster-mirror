@@ -793,7 +793,7 @@ DiscreteComputation::getThermalLinearCouplingMatrix( const FieldOnCellsRealPtr &
                     const auto FEnames = fed->getFiniteElementNames();
 
                     for ( const auto &name : FEnames ) {
-                        if ( name.substr( 0, 4 ) == "PCN_" ) {
+                        if ( name.substr( 0, 4 ) == "TCN_" ) {
                             exiNitsche = true;
                             break;
                         }

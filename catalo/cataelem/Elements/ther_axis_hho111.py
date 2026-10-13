@@ -34,7 +34,9 @@ class THERAXQ9_HHO111(THER2DQ9_HHO111):
     )
     elrefe = (
         ElrefeLoc(
-            MT.QU9, gauss=("RIGI=FPG4", "FPG1=FPG1", "MASS=FPG4"), mater=("RIGI", "FPG1", "MASS")
+            MT.QU9,
+            gauss=("RIGI=FPG4", "FPG1=FPG1", "MASS=FPG4", "MTGA=FPG4"),
+            mater=("RIGI", "FPG1", "MASS", "MTGA"),
         ),
     )
 
@@ -47,6 +49,8 @@ class THERAXT7_HHO111(THERAXQ9_HHO111):
     nodes = (SetOfNodes("EN1", (4, 5, 6)), SetOfNodes("EN2", (1, 2, 3)), SetOfNodes("EN3", (7,)))
     elrefe = (
         ElrefeLoc(
-            MT.TR7, gauss=("RIGI=FPG4", "FPG1=FPG1", "MASS=FPG4"), mater=("RIGI", "FPG1", "MASS")
+            MT.TR7,
+            gauss=("RIGI=FPG4", "FPG1=FPG1", "MASS=FPG4", "MTGA=FPG4"),
+            mater=("RIGI", "FPG1", "MASS", "MTGA"),
         ),
     )

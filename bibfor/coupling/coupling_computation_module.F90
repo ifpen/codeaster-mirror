@@ -67,8 +67,10 @@ module coupling_computation_module
     public :: cplCmpPenaFEMHHOMatScal, cplCmpPenaFEMHHOMatVec
     public :: cplCmpPenaFEMFEMMatScal, cplCmpPenaFEMFEMMatVec
     public :: cplCmpLagrFEMFEMMatScal, cplCmpLagrFEMFEMMatVec
-    public :: cplCmpStressFEMHHOMat, cplCmpStrainLiftFEMHHOMatVec
+    public :: cplCmpStressFEMHHOMatVec, cplCmpStrainLiftFEMHHOMatVec
+    public :: cplCmpStressFEMHHOMatScal, cplCmpGradLiftFEMHHOMatScal
     private :: cplEvalElasParaFace, cplEvalElasParaCell
+    private :: cplEvalTherParaFace
     private :: cplEvalMatrHB, cplEvalMatrHBn
     private :: cplTensorizeFEMHHOMat
     private :: cplCmpProjFEM2HHOFaceScalRead
@@ -826,6 +828,394 @@ contains
 !
     end subroutine
 !
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+    subroutine cplCmpGradLiftFEMHHOMatScal(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                           FEQuadSl, hhoQuadMa, cplData, lhs)
+!
+        implicit none
+!
+        type(FE_Skin), intent(in) :: FEFaceSl
+        type(FE_Cell), intent(in) :: FECellSl
+        type(HHO_Face), intent(in) :: hhoFaceMa
+        type(HHO_Data), intent(in) :: hhoDataMa
+        type(FE_Quadrature), intent(in) :: FEQuadSl
+        type(HHO_Quadrature), intent(in) :: hhoQuadMa
+        type(CouplingData), intent(in) :: cplData
+        type(HHO_matrix), intent(out) :: lhs
+!
+!===================================================================================================
+!    FEM/HHO - Elastic energy of the local CG-side gradient lifting.
+!
+!    On a CG cell T adjacent to the coupling interface, define
+!
+!        R_T = G_T^{k,CG} - grad(u_CG)
+!
+!    through
+!
+!        (R_T, tau)_T = (u_F^HHO - Pi_F^k(u_CG), tau*n_TF)_F.
+!
+!    This routine computes for small-strain elasticity,
+!
+!        (C:sym(R_T(u)), sym(R_T(v)))_T.
+!
+!    The output ordering is the same as for cplCmpPenaFEMHHOMatVec:
+!      - CG face dofs are sorted by node, then by component;
+!      - HHO face dofs are sorted by component, then by polynomial basis.
+!
+!    The volume integrals are evaluated with the native HHO cell quadrature,
+!    exactly as for the HHO gradient reconstruction. The current implementation
+!    therefore assumes a straight-sided triangular or quadrilateral CG cell.
+!===================================================================================================
+!
+        type(HHO_Cell) :: hhoCellSl
+        type(HHO_basis_cell) :: hhoBasisCell
+        type(HHO_basis_face) :: hhoBasisFace
+        type(HHO_Quadrature) :: hhoQuadCellSl
+        type(FE_Basis) :: FEBasisFaceSl, FEBasisCellSl
+        type(HHO_massmat_cell) :: hhoMassMatCellSl
+        type(HHO_matrix) :: rhs
+        real(kind=8), dimension(MSIZE_FACE_SCAL, MAX_BS_CG) :: projFEM2HHO
+        real(kind=8), dimension(MSIZE_CELL_SCAL) :: BSCEvalGradSl
+        real(kind=8), dimension(MSIZE_FACE_SCAL) :: BSEvalFaceMa
+        real(kind=8), dimension(MAX_BS_CG) :: BSEvalFaceSlProj
+        real(kind=8), dimension(MAX_BS_CG) :: BSEvalCellSl
+        real(kind=8), dimension(6, MAX_BV_CG+MSIZE_FACE_VEC) :: strain, cstrain
+        real(kind=8) :: normalSl(3), coeff, weight
+        real(kind=8) :: E, nu, lambda, mu, trace
+        real(kind=8), parameter :: un_rac2 = 1.d0/sqrt(2.d0)
+        integer(kind=8), parameter ::  XX = 1, YY = 2, XY = 3, ZZ = 4, XZ = 5, YZ = 6
+        integer(kind=8) :: ndim, faceDegree, gradDegree, gbs
+        integer(kind=8) :: fbsCmp, nbDoFsFE
+        integer(kind=8) :: nbDoFs, ipg, i_gb, iBasis, iDoF, jDoF
+        integer(kind=8) :: colX, colY, rhsXX, rhsYY, rhsXY, nbSigm
+        integer(kind=8) :: colZ, rhsZZ, rhsXZ, rhsYZ
+        character(len=8) :: typema
+        blas_int :: b_n, b_nrhs, b_lda, b_ldb, info
+!
+        ndim = FECellSl%ndim
+        ASSERT(hhoFaceMa%ndim+1 == ndim)
+! Il faut implementer dans le cas du la thermique
+        ASSERT(ASTER_FALSE)
+        nbSigm = 0
+!
+        faceDegree = hhoDataMa%face_degree()
+        gradDegree = hhoDataMa%grad_degree()
+        ASSERT(faceDegree == gradDegree)
+        ASSERT(cplGetQuadOrderFEM(FEFaceSl%typemas) <= faceDegree+1)
+!
+        select case (FECellSl%typemas)
+        case ("TR3", "TR6", "TR7", "TR1")
+            typema = "TRIA7"
+        case ("QU4", "QU8", "QU9", "Q12")
+            typema = "QUAD9"
+        case ("HE8", "H20", "H27")
+            typema = "HEXA27"
+        case ("TE4", "T10", "T20")
+            typema = "TETRA15"
+        case default
+            ASSERT(ASTER_FALSE)
+        end select
+!
+        call hhoCellInit(typema, FECellSl%coorno, hhoCellSl)
+        call hhoQuadCellSl%getQuadCell(hhoCellSl, 2*gradDegree, param=ASTER_TRUE)
+!
+        call FEBasisFaceSl%initFace(FEFaceSl)
+        call FEBasisCellSl%initCell(FECellSl)
+!
+! ----- Use inertial basis since orthonormal does not exist for FEM side
+        call hhoBasisCell%initialize(hhoCellSl, BASIS_INERTIAL)
+        gbs = hhoBasisCell%BSSize(0, gradDegree)
+        ASSERT(gbs <= MSIZE_CELL_SCAL)
+!
+! ----- Compute mass matrix on FEM side
+        call hhoMassMatCellSl%compute(hhoCellSl, 0, gradDegree, &
+                                      hhoQuadCellSl, BASIS_INERTIAL)
+!
+        call hhoBasisFace%initialize(hhoFaceMa)
+        call hhoTherFaceDofs(hhoFaceMa, hhoDataMa, fbsCmp)
+        call cplCmpProjFEM2HHOFaceScalRead(FEFaceSl, hhoFaceMa, hhoDataMa, &
+                                           projFEM2HHO)
+        nbDoFsFE = FEBasisFaceSl%size
+        nbDoFs = ndim*(nbDoFsFE+fbsCmp)
+!
+        call rhs%initialize(gbs, nbSigm*nbDoFs, 0.d0)
+!
+        do ipg = 1, FEQuadSl%nbQuadPoints
+            call hhoBasisCell%BSEval(FEQuadSl%points(1:3, ipg), 0, gradDegree, &
+                                     BSCEvalGradSl)
+            call hhoBasisFace%BSEval(hhoQuadMa%points(1:3, ipg), 0, faceDegree, &
+                                     BSEvalFaceMa)
+!
+            BSEvalFaceSlProj = 0.d0
+            do iBasis = 1, nbDoFsFE
+                BSEvalFaceSlProj(iBasis) = dot_product(projFEM2HHO(1:fbsCmp, iBasis), &
+                                                       BSEvalFaceMa(1:fbsCmp))
+            end do
+!
+            normalSl = FEFaceSl%normal(FEQuadSl%points_param(1:3, ipg))
+            weight = FEQuadSl%weights(ipg)
+!
+! -------- CG contribution: -Pi_F^k(u_CG).
+!
+! CG dof ordering:
+!
+! 2D: ux_1, uy_1, ux_2, uy_2, ...
+! 3D: ux_1, uy_1, uz_1, ux_2, uy_2, uz_2, ...
+!
+            do iBasis = 1, nbDoFsFE
+
+                colX = ndim*(iBasis-1)+1
+                colY = ndim*(iBasis-1)+2
+
+                if (ndim == 3) then
+                    colZ = ndim*(iBasis-1)+3
+                end if
+
+                do i_gb = 1, gbs
+
+                    coeff = -weight &
+                            *BSCEvalGradSl(i_gb) &
+                            *BSEvalFaceSlProj(iBasis)
+
+! ---------------------------------------------------
+! Contribution of the x-component CG degree of freedom
+! ---------------------------------------------------
+
+                    rhsXX = (XX-1)*nbDoFs+colX
+
+                    rhs%m(i_gb, rhsXX) = rhs%m(i_gb, rhsXX) &
+                                         +coeff*normalSl(1)
+
+                    rhsXY = (XY-1)*nbDoFs+colX
+
+                    rhs%m(i_gb, rhsXY) = rhs%m(i_gb, rhsXY) &
+                                         +coeff*normalSl(2)*un_rac2
+
+                    if (ndim == 3) then
+                        rhsXZ = (XZ-1)*nbDoFs+colX
+
+                        rhs%m(i_gb, rhsXZ) = rhs%m(i_gb, rhsXZ) &
+                                             +coeff*normalSl(3)*un_rac2
+                    end if
+
+! ---------------------------------------------------
+! Contribution of the y-component CG degree of freedom
+! ---------------------------------------------------
+
+                    rhsYY = (YY-1)*nbDoFs+colY
+
+                    rhs%m(i_gb, rhsYY) = rhs%m(i_gb, rhsYY) &
+                                         +coeff*normalSl(2)
+
+                    rhsXY = (XY-1)*nbDoFs+colY
+
+                    rhs%m(i_gb, rhsXY) = rhs%m(i_gb, rhsXY) &
+                                         +coeff*normalSl(1)*un_rac2
+
+                    if (ndim == 3) then
+                        rhsYZ = (YZ-1)*nbDoFs+colY
+
+                        rhs%m(i_gb, rhsYZ) = rhs%m(i_gb, rhsYZ) &
+                                             +coeff*normalSl(3)*un_rac2
+                    end if
+
+! ---------------------------------------------------
+! Contribution of the z-component CG degree of freedom
+! ---------------------------------------------------
+
+                    if (ndim == 3) then
+                        rhsZZ = (ZZ-1)*nbDoFs+colZ
+
+                        rhs%m(i_gb, rhsZZ) = rhs%m(i_gb, rhsZZ) &
+                                             +coeff*normalSl(3)
+
+                        rhsXZ = (XZ-1)*nbDoFs+colZ
+
+                        rhs%m(i_gb, rhsXZ) = rhs%m(i_gb, rhsXZ) &
+                                             +coeff*normalSl(1)*un_rac2
+
+                        rhsYZ = (YZ-1)*nbDoFs+colZ
+
+                        rhs%m(i_gb, rhsYZ) = rhs%m(i_gb, rhsYZ) &
+                                             +coeff*normalSl(2)*un_rac2
+                    end if
+
+                end do
+            end do
+
+! -------- HHO contribution: +u_F^HHO.
+!
+! HHO face dof ordering:
+!
+! 2D:
+! ux_phi1, ..., ux_phiN,
+! uy_phi1, ..., uy_phiN
+!
+! 3D:
+! ux_phi1, ..., ux_phiN,
+! uy_phi1, ..., uy_phiN,
+! uz_phi1, ..., uz_phiN
+!
+            do iBasis = 1, fbsCmp
+
+! First HHO dof comes after all CG dofs.
+                colX = ndim*nbDoFsFE+iBasis
+                colY = ndim*nbDoFsFE+fbsCmp+iBasis
+
+                if (ndim == 3) then
+                    colZ = ndim*nbDoFsFE+2*fbsCmp+iBasis
+                end if
+
+                do i_gb = 1, gbs
+
+                    coeff = weight &
+                            *BSCEvalGradSl(i_gb) &
+                            *BSEvalFaceMa(iBasis)
+
+! ---------------------------------------------------
+! Contribution of the x-component HHO degree of freedom
+! ---------------------------------------------------
+
+                    rhsXX = (XX-1)*nbDoFs+colX
+
+                    rhs%m(i_gb, rhsXX) = rhs%m(i_gb, rhsXX) &
+                                         +coeff*normalSl(1)
+
+                    rhsXY = (XY-1)*nbDoFs+colX
+
+                    rhs%m(i_gb, rhsXY) = rhs%m(i_gb, rhsXY) &
+                                         +coeff*normalSl(2)*un_rac2
+
+                    if (ndim == 3) then
+                        rhsXZ = (XZ-1)*nbDoFs+colX
+
+                        rhs%m(i_gb, rhsXZ) = rhs%m(i_gb, rhsXZ) &
+                                             +coeff*normalSl(3)*un_rac2
+                    end if
+
+! ---------------------------------------------------
+! Contribution of the y-component HHO degree of freedom
+! ---------------------------------------------------
+
+                    rhsYY = (YY-1)*nbDoFs+colY
+
+                    rhs%m(i_gb, rhsYY) = rhs%m(i_gb, rhsYY) &
+                                         +coeff*normalSl(2)
+
+                    rhsXY = (XY-1)*nbDoFs+colY
+
+                    rhs%m(i_gb, rhsXY) = rhs%m(i_gb, rhsXY) &
+                                         +coeff*normalSl(1)*un_rac2
+
+                    if (ndim == 3) then
+                        rhsYZ = (YZ-1)*nbDoFs+colY
+
+                        rhs%m(i_gb, rhsYZ) = rhs%m(i_gb, rhsYZ) &
+                                             +coeff*normalSl(3)*un_rac2
+                    end if
+
+! ---------------------------------------------------
+! Contribution of the z-component HHO degree of freedom
+! ---------------------------------------------------
+
+                    if (ndim == 3) then
+                        rhsZZ = (ZZ-1)*nbDoFs+colZ
+
+                        rhs%m(i_gb, rhsZZ) = rhs%m(i_gb, rhsZZ) &
+                                             +coeff*normalSl(3)
+
+                        rhsXZ = (XZ-1)*nbDoFs+colZ
+
+                        rhs%m(i_gb, rhsXZ) = rhs%m(i_gb, rhsXZ) &
+                                             +coeff*normalSl(1)*un_rac2
+
+                        rhsYZ = (YZ-1)*nbDoFs+colZ
+
+                        rhs%m(i_gb, rhsYZ) = rhs%m(i_gb, rhsYZ) &
+                                             +coeff*normalSl(2)*un_rac2
+                    end if
+
+                end do
+            end do
+        end do
+!
+! --- Compute gradient reconstruction
+        if (.not. hhoMassMatCellSl%isIdentity) then
+            info = 0
+            b_n = to_blas_int(gbs)
+            b_nrhs = to_blas_int(nbSigm*nbDoFs)
+            b_lda = to_blas_int(hhoMassMatCellSl%max_nrows)
+            b_ldb = to_blas_int(rhs%max_nrows)
+            call dposv('U', b_n, b_nrhs, hhoMassMatCellSl%m, b_lda, rhs%m, b_ldb, info)
+            if (info /= 0) then
+                call utmess('F', 'HHO1_4')
+            end if
+        end if
+!
+!
+        strain = 0.d0
+        cstrain = 0.d0
+        call lhs%initialize(nbDoFs, nbDoFs, 0.d0)
+!
+        do ipg = 1, hhoQuadCellSl%nbQuadPoints
+            call hhoBasisCell%BSEval(hhoQuadCellSl%points(1:3, ipg), 0, gradDegree, &
+                                     BSCEvalGradSl)
+            strain = 0.d0
+            do iDoF = 1, nbDoFs
+                do i_gb = 1, gbs
+                    strain(XX, iDoF) = strain(XX, iDoF)+ &
+                                       BSCEvalGradSl(i_gb)*rhs%m(i_gb, (XX-1)*nbDoFs+iDoF)
+                    strain(YY, iDoF) = strain(YY, iDoF)+ &
+                                       BSCEvalGradSl(i_gb)*rhs%m(i_gb, (YY-1)*nbDoFs+iDoF)
+                    strain(XY, iDoF) = strain(XY, iDoF)+ &
+                                       BSCEvalGradSl(i_gb)*rhs%m(i_gb, (XY-1)*nbDoFs+iDoF)
+                    if (ndim == 3) then
+                        strain(ZZ, iDoF) = strain(ZZ, iDoF)+ &
+                                           BSCEvalGradSl(i_gb)*rhs%m(i_gb, (ZZ-1)*nbDoFs+iDoF)
+                        strain(XZ, iDoF) = strain(XZ, iDoF)+ &
+                                           BSCEvalGradSl(i_gb)*rhs%m(i_gb, (XZ-1)*nbDoFs+iDoF)
+                        strain(YZ, iDoF) = strain(YZ, iDoF)+ &
+                                           BSCEvalGradSl(i_gb)*rhs%m(i_gb, (YZ-1)*nbDoFs+iDoF)
+                    end if
+                end do
+            end do
+!
+! ------- Compute elastic parameters
+!
+            BSEvalCellSl = FEBasisCellSl%func(hhoQuadCellSl%points_param(1:3, ipg))
+            call cplEvalElasParaCell(cplData, FEBasisCellSl%size, BSEvalCellSl, E, nu, lambda, mu)
+!
+! ------- Compute elastic rigidity
+!
+            do iDoF = 1, nbDoFs
+                trace = strain(XX, iDoF)+strain(YY, iDoF)+strain(ZZ, iDoF)
+                cstrain(1:nbSigm, iDoF) = 2.d0*mu*strain(1:nbSigm, iDoF)
+                cstrain(XX, iDOF) = cstrain(XX, iDOF)+lambda*trace
+                cstrain(YY, iDOF) = cstrain(YY, iDOF)+lambda*trace
+!
+                if (ndim == 3) then
+                    cstrain(ZZ, iDOF) = cstrain(ZZ, iDOF)+lambda*trace
+                end if
+            end do
+!
+            weight = hhoQuadCellSl%weights(ipg)
+            do jDoF = 1, nbDoFs
+                do iDoF = 1, jDoF
+                    lhs%m(iDoF, jDoF) = lhs%m(iDoF, jDoF)+weight* &
+                                        dot_product(strain(1:nbSigm, iDoF), cstrain(1:nbSigm, jDoF))
+                end do
+            end do
+        end do
+!
+        call lhs%copySymU()
+        call rhs%free()
+!
+    end subroutine
+!
 !===================================================================================================
 !
 !===================================================================================================
@@ -1092,8 +1482,8 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplCmpStressFEMHHOMat(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
-                                     FEQuadSl, hhoQuadMa, cplMap, cplData, lhs)
+    subroutine cplCmpStressFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                        FEQuadSl, hhoQuadMa, cplMap, cplData, lhs)
 !
         implicit none
 !
@@ -1238,6 +1628,137 @@ contains
 !===================================================================================================
 !
 !
+    subroutine cplCmpStressFEMHHOMatScal(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                         FEQuadSl, hhoQuadMa, cplMap, cplData, lhs)
+!
+        implicit none
+!
+        type(FE_Skin), intent(in) :: FEFaceSl
+        type(FE_Cell), intent(in) :: FECellSl
+        type(HHO_Face), intent(in) :: hhoFaceMa
+        type(HHO_Data), intent(in) :: hhoDataMa
+        type(FE_Quadrature), intent(in) :: FEQuadSl
+        type(HHO_Quadrature), intent(in) :: hhoQuadMa
+        type(CouplingMap), intent(in) :: cplMap
+        type(CouplingData), intent(in) :: cplData
+        type(HHO_matrix), intent(out) :: lhs
+!
+!===================================================================================================
+!    FEM/HHO - Compute matrix: (sigma(u^s).n^s, v^s-v^m)
+!              unknowns (u^s, u^m)
+!===================================================================================================
+!
+        type(HHO_basis_face) :: hhoBasisFace
+        type(FE_Basis) :: FEBasisFaceSl, FEBasisCellSl
+        real(kind=8), dimension(MAX_BS_CG) :: BSEvalFaceSl, BSEvalFaceSlProj
+        real(kind=8), dimension(3, MAX_BS_CG) :: BSGEvalCellSl
+        real(kind=8), dimension(MSIZE_FACE_SCAL) :: BSEvalFaceMa
+        real(kind=8), dimension(MSIZE_FACE_SCAL, MAX_BS_CG) :: projFEM2HHO
+        real(kind=8) :: coor_qp_vo(3), normalSl(3), lambda
+        real(kind=8) :: stress_n, weight
+        integer(kind=8) :: nbDoFsFace, nbDoFsFEFaceSl, nbDoFsFECellSl
+        integer(kind=8) :: ndim, ipg, fbs, iBasis, iret, jCol, jBasis
+!
+! -- init face basis
+!
+        call FEBasisFaceSl%initFace(FEFaceSl)
+        call FEBasisCellSl%initCell(FECellSl)
+        call hhoBasisFace%initialize(hhoFaceMa)
+!
+! -- number of dofs
+!
+        ndim = FECellSl%ndim
+        call hhoTherFaceDofs(hhoFaceMa, hhoDataMa, fbs)
+        nbDoFsFECellSl = FEBasisCellSl%size
+        nbDoFsFEFaceSl = FEBasisFaceSl%size
+        nbDoFsFace = nbDoFsFEFaceSl+fbs
+!
+        call lhs%initialize(nbDoFsFECellSl, nbDoFsFace, 0.d0)
+!
+! -- Section 6 projected consistency term.
+!    The projection operator Pi_F^k is defined on the complete HHO face F,
+!    while the final elementary integration remains local to the current intersection S.
+!    Only the CG trace part in (v_CG - v_F) is replaced by Pi_F^k(v_CG).
+        if (USE_L2_HHO_PROJ) then
+            call cplCmpProjFEM2HHOFaceScalRead(FEFaceSl, hhoFaceMa, hhoDataMa, &
+                                               projFEM2HHO)
+        end if
+!
+        BSEvalFaceSlProj = 0.d0
+!
+! -- Loop on quadrature point
+        do ipg = 1, FEQuadSl%nbQuadPoints
+            weight = FEQuadSl%weights(ipg)
+!
+! ----- Projection of node on volumic slave cell (volumic parametric space)
+!
+            coor_qp_vo = 0.d0
+            call reereg('S', FECellSl%typemas, FECellSl%nbnodes, FECellSl%coorno, &
+                        FEQuadSl%points(1:3, ipg), ndim, coor_qp_vo, iret, &
+                        ndim_coor_=3)
+            ASSERT(iret == 0)
+!
+! ----- Eval basis function at the quadrature point
+! -------- Compute uh and grad(uh)
+!
+            BSGEvalCellSl = FEBasisCellSl%grad(coor_qp_vo)
+            BSEvalFaceSl = FEBasisFaceSl%func(FEQuadSl%points_param(1:3, ipg))
+!
+! -------- Compute uF
+!
+            call hhoBasisFace%BSEval(hhoQuadMa%points(1:3, ipg), 0, hhoDataMa%face_degree(), &
+                                     BSEvalFaceMa)
+!
+! -------- For the projected Nitsche term, evaluate Pi_F^k(phi_j^CG) at the
+!          current intersection quadrature point. The HHO part remains -v_F.
+            if (USE_L2_HHO_PROJ) then
+                do jBasis = 1, FEBasisFaceSl%size
+                    BSEvalFaceSlProj(jBasis) = dot_product(projFEM2HHO(1:fbs, jBasis), &
+                                                           BSEvalFaceMa(1:fbs))
+                end do
+            else
+                BSEvalFaceSlProj(1:FEBasisFaceSl%size) = BSEvalFaceSl(1:FEBasisFaceSl%size)
+            end if
+!
+! ------- Compute outward normal
+!
+            normalSl = FEFaceSl%normal(FEQuadSl%points_param(1:3, ipg))
+!
+! ------- Compute thermal parameters
+!
+            call cplEvalTherParaFace(cplData, cplMap, FEBasisFaceSl%size, BSEvalFaceSl, &
+                                     lambda)
+!
+! --------  Product (sigma(u^s).n^s, v^s-v^m), sigma = lambda * grad(u)
+!
+            do iBasis = 1, FEBasisCellSl%size
+! ------------- Compute normal component
+                stress_n = lambda*dot_product(BSGEvalCellSl(1:3, iBasis), normalSl)
+!
+! ------------- (sigma(u^s).n^s, v^s) - sorted by node
+                jCol = 0
+                do jBasis = 1, FEBasisFaceSl%size
+                    jCol = jCol+1
+                    lhs%m(iBasis, jCol) = lhs%m(iBasis, jCol)+ &
+                                          weight*stress_n*BSEvalFaceSlProj(jBasis)
+                end do
+!
+! ------------- (sigma(u^s).n^s, -v^m) - sorted by dimension
+                do jBasis = 1, fbs
+                    jCol = jCol+1
+                    lhs%m(iBasis, jCol) = lhs%m(iBasis, jCol)- &
+                                          weight*stress_n*BSEvalFaceMa(jBasis)
+                end do
+            end do
+        end do
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+!
     subroutine cplEvalElasParaCell(cplData, nbNodes, BSEvalCellSl, E, nu, lambda, mu)
 !
         implicit none
@@ -1298,6 +1819,36 @@ contains
 !
         lambda = E*nu/(1.d0+nu)/(1.d0-2.d0*nu)
         mu = 0.5d0*E/(1.d0+nu)
+!
+    end subroutine
+
+!===================================================================================================
+!
+!===================================================================================================
+!
+!
+    subroutine cplEvalTherParaFace(cplData, cplMap, nbNodes, BSEvalFaceSl, lambda)
+!
+        implicit none
+!
+        type(CouplingData), intent(in) :: cplData
+        type(CouplingMap), intent(in) :: cplMap
+        integer(kind=8), intent(in) :: nbNodes
+        real(kind=8), dimension(MAX_BS_CG), intent(in) :: BSEvalFaceSl
+        real(kind=8), intent(out) :: lambda
+!
+!===================================================================================================
+!    Evaluate thermal parameter by interpolation
+!===================================================================================================
+!
+        integer(kind=8) :: iNode, node
+!
+        lambda = 0.d0
+!
+        do iNode = 1, nbNodes
+            node = cplMap%face2cellSl(iNode)
+            lambda = lambda+cplData%lambda(node)*BSEvalFaceSl(iNode)
+        end do
 !
     end subroutine
 !

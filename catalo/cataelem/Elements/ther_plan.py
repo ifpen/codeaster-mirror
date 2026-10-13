@@ -45,8 +45,8 @@ class THPLQU4(Element):
     elrefe = (
         ElrefeLoc(
             MT.QU4,
-            gauss=("RIGI=FPG4", "MASS=FPG4", "FPG1=FPG1", "NOEU=NOEU"),
-            mater=("FPG1", "RIGI", "MASS"),
+            gauss=("RIGI=FPG4", "MASS=FPG4", "FPG1=FPG1", "NOEU=NOEU", "MTGA=FPG4"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
     )
     calculs = (
@@ -252,6 +252,24 @@ class THPLQU4(Element):
                 (OP.MASS_THER.PVARCPR, LC.ZVARCPG),
             ),
             para_out=((SP.PMATTTR, MMATTTR),),
+        ),
+        OP.MATE_ELGA(
+            te=142,
+            para_in=(
+                (SP.PMATERC, LC.CMATERC),
+                (SP.PGEOMER, LC.EGEOM2D),
+                (OP.MATE_ELGA.PVARCPR, LC.ZVARCPG),
+            ),
+            para_out=((OP.MATE_ELGA.PMATERR, LC.EGMATE_R),),
+        ),
+        OP.MATE_ELEM(
+            te=142,
+            para_in=(
+                (SP.PMATERC, LC.CMATERC),
+                (SP.PGEOMER, LC.EGEOM2D),
+                (OP.MATE_ELEM.PVARCPR, LC.ZVARCPG),
+            ),
+            para_out=((OP.MATE_ELEM.PMATERR, LC.EEMATE_R),),
         ),
         OP.META_ELNO(
             te=64,
@@ -466,8 +484,8 @@ class THPLQU8(THPLQU4):
     elrefe = (
         ElrefeLoc(
             MT.QU8,
-            gauss=("RIGI=FPG9", "MASS=FPG9", "FPG1=FPG1", "NOEU=NOEU"),
-            mater=("FPG1", "RIGI", "MASS"),
+            gauss=("RIGI=FPG9", "MASS=FPG9", "FPG1=FPG1", "NOEU=NOEU", "MTGA=FPG9"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
     )
 
@@ -480,8 +498,8 @@ class THPLQU9(THPLQU4):
     elrefe = (
         ElrefeLoc(
             MT.QU9,
-            gauss=("RIGI=FPG9", "MASS=FPG9", "FPG1=FPG1", "NOEU=NOEU"),
-            mater=("FPG1", "RIGI", "MASS"),
+            gauss=("RIGI=FPG9", "MASS=FPG9", "FPG1=FPG1", "NOEU=NOEU", "MTGA=FPG9"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
     )
 
@@ -495,8 +513,8 @@ class THPLQU12(THPLQU4):
     elrefe = (
         ElrefeLoc(
             MT.Q12,
-            gauss=("RIGI=FPG16", "MASS=FPG16", "FPG1=FPG1", "NOEU=NOEU"),
-            mater=("RIGI", "FPG1", "MASS"),
+            gauss=("RIGI=FPG16", "MASS=FPG16", "FPG1=FPG1", "NOEU=NOEU", "MTGA=FPG16"),
+            mater=("RIGI", "FPG1", "MASS", "MTGA"),
         ),
     )
 
@@ -509,8 +527,8 @@ class THPLTR3(THPLQU4):
     elrefe = (
         ElrefeLoc(
             MT.TR3,
-            gauss=("RIGI=FPG3", "MASS=FPG3", "FPG1=FPG1", "NOEU=NOEU"),
-            mater=("FPG1", "RIGI", "MASS"),
+            gauss=("RIGI=FPG3", "MASS=FPG3", "FPG1=FPG1", "NOEU=NOEU", "MTGA=FPG3"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
     )
 
@@ -523,8 +541,8 @@ class THPLTR6(THPLQU4):
     elrefe = (
         ElrefeLoc(
             MT.TR6,
-            gauss=("RIGI=FPG6", "MASS=FPG6", "FPG1=FPG1", "NOEU=NOEU"),
-            mater=("FPG1", "RIGI", "MASS"),
+            gauss=("RIGI=FPG6", "MASS=FPG6", "FPG1=FPG1", "NOEU=NOEU", "MTGA=FPG6"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
     )
 
@@ -538,7 +556,7 @@ class THPLTR10(THPLQU4):
     elrefe = (
         ElrefeLoc(
             MT.TR1,
-            gauss=("RIGI=FPG12", "MASS=FPG12", "FPG1=FPG1", "NOEU=NOEU"),
-            mater=("RIGI", "FPG1", "MASS"),
+            gauss=("RIGI=FPG12", "MASS=FPG12", "FPG1=FPG1", "NOEU=NOEU", "MTGA=FPG12"),
+            mater=("RIGI", "FPG1", "MASS", "MTGA"),
         ),
     )

@@ -65,7 +65,7 @@ module coupling_type
 !
         real(kind=8) :: coef_pena = 0.d0
 !
-        real(kind=8), dimension(MT_NNOMAX3D) :: E = 0.d0, nu = 0.d0
+        real(kind=8), dimension(MT_NNOMAX3D) :: E = 0.d0, nu = 0.d0, lambda = 0.0
     end type
 !
     public :: CouplingMap, CouplingData

@@ -41,5 +41,6 @@ MATE_ELGA = Option(
         CondCalcul("-", ((AT.PHENO, "ME"), (AT.MODELI, "2FA"))),
         CondCalcul("-", ((AT.PHENO, "ME"), (AT.MODELI, "FS2"))),
         CondCalcul("-", ((AT.PHENO, "ME"), (AT.MODELI, "FSA"))),
+        CondCalcul("+", ((AT.PHENO, "TH"), (AT.BORD, "0"))),
     ),
 )

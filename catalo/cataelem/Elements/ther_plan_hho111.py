@@ -72,7 +72,9 @@ class THER2DQ9_HHO111(Element):
     )
     elrefe = (
         ElrefeLoc(
-            MT.QU9, gauss=("RIGI=FPG4", "FPG1=FPG1", "MASS=FPG4"), mater=("RIGI", "FPG1", "MASS")
+            MT.QU9,
+            gauss=("RIGI=FPG4", "FPG1=FPG1", "MASS=FPG4", "MTGA=FPG4"),
+            mater=("RIGI", "FPG1", "MASS", "MTGA"),
         ),
     )
     calculs = (
@@ -251,6 +253,24 @@ class THER2DQ9_HHO111(Element):
             ),
             para_out=((SP.PRESIDU, MVECTTR),),
         ),
+        OP.MATE_ELGA(
+            te=142,
+            para_in=(
+                (SP.PMATERC, LC.CMATERC),
+                (SP.PGEOMER, LC.EGEOM2D),
+                (OP.MATE_ELGA.PVARCPR, LC.ZVARCPG),
+            ),
+            para_out=((OP.MATE_ELGA.PMATERR, LC.EGMATE_R),),
+        ),
+        OP.MATE_ELEM(
+            te=142,
+            para_in=(
+                (SP.PMATERC, LC.CMATERC),
+                (SP.PGEOMER, LC.EGEOM2D),
+                (OP.MATE_ELEM.PVARCPR, LC.ZVARCPG),
+            ),
+            para_out=((OP.MATE_ELEM.PMATERR, LC.EEMATE_R),),
+        ),
         OP.MTAN_THER_SOURNL(
             te=437,
             para_in=(
@@ -373,6 +393,8 @@ class THER2DT7_HHO111(THER2DQ9_HHO111):
     nodes = (SetOfNodes("EN1", (4, 5, 6)), SetOfNodes("EN2", (1, 2, 3)), SetOfNodes("EN3", (7,)))
     elrefe = (
         ElrefeLoc(
-            MT.TR7, gauss=("RIGI=FPG3", "FPG1=FPG1", "MASS=FPG3"), mater=("RIGI", "FPG1", "MASS")
+            MT.TR7,
+            gauss=("RIGI=FPG3", "FPG1=FPG1", "MASS=FPG3", "MTGA=FPG3"),
+            mater=("RIGI", "FPG1", "MASS", "MTGA"),
         ),
     )

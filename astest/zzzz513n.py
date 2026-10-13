@@ -213,7 +213,7 @@ def solve_on_mesh(mesh, order):
         LIAISON_MASSIF=_F(
             GROUP_MA_ESCL="LIAISON_Haut",
             GROUP_MA_MAIT="LIAISON_Bas",
-            METHODE="PENALISATION",
+            METHODE="NITSCHE",
             COEF_PENA=GAMMA_FACTOR * E,
             APPARIEMENT="MORTAR",
             TYPE_APPA="FORCEBRUTE",
@@ -276,7 +276,7 @@ def solve_on_mesh(mesh, order):
         LIAISON_MASSIF=_F(
             GROUP_MA_ESCL="LIAISON_Haut",
             GROUP_MA_MAIT="LIAISON_Bas",
-            METHODE="PENALISATION",
+            METHODE="NITSCHE",
             COEF_PENA=2.0 * GAMMA_FACTOR * E,
             APPARIEMENT="MORTAR",
             TYPE_APPA="FORCEBRUTE",
