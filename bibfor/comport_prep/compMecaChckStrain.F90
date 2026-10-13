@@ -19,7 +19,7 @@
 subroutine compMecaChckStrain(iComp, &
                               model, fullElemField, &
                               lAllCellAffe, cellAffe, nbCellAffe, &
-                              lTotalStrain, lMfront, exteDefo, &
+                              lTotalStrain, lMfront, lNeedDeborst, exteDefo, &
                               defoComp, defoCompPY, &
                               relaComp, relaCompPY)
 !
@@ -49,7 +49,7 @@ subroutine compMecaChckStrain(iComp, &
     aster_logical, intent(in) :: lAllCellAffe
     character(len=24), intent(in) :: cellAffe
     integer(kind=8), intent(in) :: nbCellAffe
-    aster_logical, intent(in) :: lMfront, lTotalStrain
+    aster_logical, intent(in) :: lMfront, lNeedDeborst, lTotalStrain
     integer(kind=8), intent(in) :: exteDefo
     character(len=16), intent(in) :: defoComp, defoCompPY
     character(len=16), intent(in) :: relaComp, relaCompPY
@@ -123,7 +123,7 @@ subroutine compMecaChckStrain(iComp, &
     end if
 
 ! - Only mechanical strains with MFront, except META_LEMA_ANI
-    if (lMFront .and. lTotalStrain .and. relaComp .ne. 'CZM_MFRONT') then
+    if (lMfront .and. lTotalStrain .and. relaComp .ne. 'CZM_MFRONT') then
         if (relaComp .eq. "META_LEMA_ANI") then
             call utmess('A', 'MGIS1_3')
         else
@@ -215,6 +215,11 @@ subroutine compMecaChckStrain(iComp, &
                 else
                     ASSERT(.false.)
                 end if
+            end if
+
+! --------- Check for MFront: De Borst and shell or beam not allowed
+            if (lMfront .and. lNeedDeborst .and. (lShell .or. lBeam)) then
+                call utmess('F', 'MGIS1_4')
             end if
 
 ! --------- Generic checks

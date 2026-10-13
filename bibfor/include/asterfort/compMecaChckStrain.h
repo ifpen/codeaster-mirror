@@ -21,7 +21,7 @@ interface
     subroutine compMecaChckStrain(iComp, &
                                   model, fullElemField, &
                                   lAllCellAffe, cellAffe, nbCellAffe, &
-                                  lTotalStrain, lMfront, exteDefo, &
+                                  lTotalStrain, lMfront, lNeedDeborst, exteDefo, &
                                   defoComp, defoCompPY, &
                                   relaComp, relaCompPY)
         integer(kind=8), intent(in) :: iComp
@@ -30,7 +30,7 @@ interface
         aster_logical, intent(in) :: lAllCellAffe
         character(len=24), intent(in) :: cellAffe
         integer(kind=8), intent(in) :: nbCellAffe
-        aster_logical, intent(in) :: lTotalStrain, lMfront
+        aster_logical, intent(in) :: lTotalStrain, lMfront, lNeedDeborst
         integer(kind=8), intent(in) :: exteDefo
         character(len=16), intent(in) :: defoComp, defoCompPY
         character(len=16), intent(in) :: relaComp, relaCompPY
