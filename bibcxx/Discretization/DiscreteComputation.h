@@ -550,6 +550,16 @@ class DiscreteComputation {
     ElementaryMatrixDisplacementRealPtr
     getMechanicalLinearCouplingMatrix( const FieldOnCellsRealPtr &externVar = nullptr ) const;
 
+    FieldOnNodesRealPtr getThermalCouplingForces( const FieldOnNodesRealPtr temp_curr,
+                                                  const ASTERDOUBLE &time_curr ) const;
+
+    ElementaryMatrixTemperatureRealPtr
+    getThermalCouplingMatrix( const FieldOnNodesRealPtr temp_curr,
+                              const ASTERDOUBLE &time_curr ) const;
+
+    ElementaryMatrixTemperatureRealPtr
+    getThermalLinearCouplingMatrix( const FieldOnCellsRealPtr &externVar = nullptr ) const;
+
     /**
      * @brief Compute residual reference (for RESI_REFE_RELA)
      */

@@ -28,6 +28,6 @@ PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base loc
 
 HHO_CALC_PROJ = Option(
     para_in=(SP.PGEOMER, SP.PPAIRR, PCHHOBS),
-    para_out=(SP.PMATUNS,),
+    para_out=(SP.PMATUNS, SP.PMATTSR),
     condition=(CondCalcul("+", ((AT.RACCORD, "OUI"), (AT.HHO, "OUI"))),),
 )

@@ -48,8 +48,8 @@ subroutine te0521(option, nomte)
 
     type(CouplingMap) :: cplPenaMap
     type(CouplingData) :: cplPenaData
-    real(kind=8) :: rhs(MSIZE_CPL_PENA_FEM)
-    real(kind=8) :: lhs(MSIZE_CPL_PENA_FEM, MSIZE_CPL_PENA_FEM)
+    real(kind=8) :: rhs(MSIZE_CPL_PENA_FEM_V)
+    real(kind=8) :: lhs(MSIZE_CPL_PENA_FEM_V, MSIZE_CPL_PENA_FEM_V)
 !
 ! --- Initialize topologie
 !
@@ -73,8 +73,8 @@ subroutine te0521(option, nomte)
 !
 ! --- Compute coupling residual
 !
-        call cplPenaRhsFEMFEM(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, &
-                              cplPenaData, rhs)
+        call cplPenaRhsFEMFEMVec(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, &
+                                 cplPenaData, rhs)
 !
 ! --- Write vector
 !
@@ -84,8 +84,8 @@ subroutine te0521(option, nomte)
 !
 ! --- Compute coupling matrix
 !
-        call cplPenaLhsFEMFEM(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, &
-                              cplPenaData, lhs)
+        call cplPenaLhsFEMFEMVec(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, &
+                                 cplPenaData, lhs)
 !
 ! - Write matrix
 !

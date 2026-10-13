@@ -16,9 +16,89 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-subroutine te0560(option, nomte)
+subroutine te0560(nomopt, nomte)
+!
+    use coupling_computation_module
+    use coupling_penalisation_module
+    use coupling_quadrature_module
+    use coupling_nitsche_module
+    use coupling_type
+    use FE_quadrature_module
+    use FE_topo_module
+    use HHO_matrix_module
+    use HHO_quadrature_module
+    use HHO_type
+!
     implicit none
-#include "asterfort/utmess.h"
-    character(len=16) :: nomte, option
-    call utmess('F', 'FERMETUR_8')
+!
+#include "jeveux.h"
+#include "asterf_types.h"
+#include "asterfort/assert.h"
+#include "asterfort/coupling_type.h"
+#include "asterfort/HHO_size_module.h"
+#include "FE_module.h"
+!
+    character(len=16) :: nomte, nomopt
+!
+!===================================================================================================
+!
+!  Option: HHO_EXTR_PROJ
+!  Coupling FEM/HHO with Nitsche or Penalization
+!  Extract scalar projection matrix.
+!
+!===================================================================================================
+!
+    type(FE_Cell):: FECellSl
+    type(FE_Skin):: FEFaceSl
+    type(HHO_Face):: hhoFaceMa
+    type(HHO_Data):: hhoDataMa
+    type(CouplingMap) :: cplMap
+    type(HHO_matrix) :: lhs, projFEM2HHO
+    integer(kind=8) :: iFe, irow, jFE, jcol
+    if (nomte(1:3) == 'TCP') then
+!
+! --- Initialize topologie
+!
+        call cplPenaInitTopoFEMHHO(FEFaceSl, hhoFaceMa, hhoDataMa)
+!
+! --- Initialize mapping
+!
+        call cplPenaInitMapFEMHHOScal(FEFaceSl, hhoFaceMa, hhoDataMa, cplMap)
+!
+    elseif (nomte(1:3) == 'TCN') then
+!
+! --- Initialize topologie
+!
+        call cplNitsInitTopoFEMHHO(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa)
+!
+! --- Initialize mapping
+!
+        call cplNitsInitMapFEMHHOScal(FECellSl, hhoFaceMa, hhoDataMa, cplMap)
+!
+    else
+        ASSERT(ASTER_FALSE)
+    end if
+!
+! - Read matrix
+!
+    call lhs%initialize(cplMap%nbDoFs, cplMap%nbDoFs, 0.d0)
+    call lhs%read("PMTELNS1", ASTER_FALSE)
+!
+! - Extract matrix - scalar valued
+!
+    call projFEM2HHO%initialize(cplMap%nbDoFshhoFaceMa, cplMap%nbDoFsFEFaceSl)
+!
+    do jFE = 1, cplMap%nbDoFsFEFaceSl
+        jcol = cplMap%mapDoFsFEFaceSl(jFE)
+        do iFE = 1, cplMap%nbDoFshhoFaceMa
+            irow = cplMap%mapDoFshhoFaceMa(iFE)
+            projFEM2HHO%m(iFE, jFE) = lhs%m(irow, jcol)
+        end do
+    end do
+!
+    call projFEM2HHO%write("PMPHHOR", ASTER_FALSE)
+!
+    call projFEM2HHO%free()
+    call lhs%free()
+!
 end subroutine

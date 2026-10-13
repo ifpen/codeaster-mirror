@@ -6978,6 +6978,96 @@ phen.add(
     ),
 )
 
+# -- Define COUPLING FEM/HHO elements for PENALISATION method
+
+phen.add(
+    "TCP_PEN_H1_EL_2D",
+    Modelisation(
+        dim=(1, 2),
+        code="TP2",
+        attrs=(
+            (AT.HHO, "OUI"),
+            (AT.FORMULATION, "HHO_LINE"),
+            (AT.TYPMOD2, "HHO"),
+            (AT.RACCORD, "OUI"),
+        ),
+        elements=(
+            (MT.SEG23, EL.TCP_S2S3_HHO1),
+            (MT.SEG33, EL.TCP_S3S3_HHO1),
+            (MT.SEG43, EL.TCP_S4S3_HHO1),
+        ),
+    ),
+)
+
+phen.add(
+    "TCP_PEN_H2_EL_2D",
+    Modelisation(
+        dim=(1, 2),
+        code="TP3",
+        attrs=(
+            (AT.HHO, "OUI"),
+            (AT.FORMULATION, "HHO_QUAD"),
+            (AT.TYPMOD2, "HHO"),
+            (AT.RACCORD, "OUI"),
+        ),
+        elements=(
+            (MT.SEG23, EL.TCP_S2S3_HHO2),
+            (MT.SEG33, EL.TCP_S3S3_HHO2),
+            (MT.SEG43, EL.TCP_S4S3_HHO2),
+        ),
+    ),
+)
+
+
+# -- Define COUPLING FEM/HHO elements for NITSCHE method
+
+phen.add(
+    "TCP_NIT_H1_EL_2D",
+    Modelisation(
+        dim=(1, 2),
+        code="TN1",
+        attrs=(
+            (AT.HHO, "OUI"),
+            (AT.FORMULATION, "HHO_LINE"),
+            (AT.TYPMOD2, "HHO"),
+            (AT.RACCORD, "OUI"),
+        ),
+        elements=(
+            (MT.TR3SE3, EL.TCN_T3S3_HHO1),
+            (MT.TR6SE3, EL.TCN_T6S3_HHO1),
+            (MT.T10SE3, EL.TCN_T10S3_HHO1),
+            (MT.QU4SE3, EL.TCN_Q4S3_HHO1),
+            (MT.QU8SE3, EL.TCN_Q8S3_HHO1),
+            (MT.QU9SE3, EL.TCN_Q9S3_HHO1),
+            (MT.Q12SE3, EL.TCN_Q12S3_HHO1),
+        ),
+    ),
+)
+
+phen.add(
+    "TCP_NIT_H2_EL_2D",
+    Modelisation(
+        dim=(1, 2),
+        code="TN2",
+        attrs=(
+            (AT.HHO, "OUI"),
+            (AT.FORMULATION, "HHO_QUAD"),
+            (AT.TYPMOD2, "HHO"),
+            (AT.RACCORD, "OUI"),
+        ),
+        elements=(
+            (MT.TR3SE3, EL.TCN_T3S3_HHO2),
+            (MT.TR6SE3, EL.TCN_T6S3_HHO2),
+            (MT.T10SE3, EL.TCN_T10S3_HHO2),
+            (MT.QU4SE3, EL.TCN_Q4S3_HHO2),
+            (MT.QU8SE3, EL.TCN_Q8S3_HHO2),
+            (MT.QU9SE3, EL.TCN_Q9S3_HHO2),
+            (MT.Q12SE3, EL.TCN_Q12S3_HHO2),
+        ),
+    ),
+)
+
+
 ############################################################
 # Pour le phenomene : ACOUSTIQUE :
 ############################################################

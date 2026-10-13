@@ -27,14 +27,15 @@
 
 #include "Discretization/Calcul.h"
 #include "Discretization/DiscreteComputation.h"
+#include "LinearAlgebra/ElementaryMatrixConverter.h"
 #include "Loads/DirichletBC.h"
-#include "Loads/MechanicalLoad.h"
 #include "Loads/ThermalLoad.h"
 #include "Materials/MaterialField.h"
 #include "MemoryManager/JeveuxVector.h"
 #include "Modeling/HHO.h"
 #include "Modeling/Model.h"
 #include "Modeling/XfemModel.h"
+#include "PostProcessing/PostProcessing.h"
 #include "Utilities/Tools.h"
 
 ElementaryMatrixTemperatureRealPtr DiscreteComputation::getLinearConductivityMatrix(
@@ -624,3 +625,213 @@ ElementaryMatrixTemperatureRealPtr DiscreteComputation::getThermalTangentNonLine
     elemMatr->build();
     return elemMatr;
 };
+
+ElementaryMatrixTemperatureRealPtr
+DiscreteComputation::getThermalCouplingMatrix( const FieldOnNodesRealPtr temp_curr,
+                                               const ASTERDOUBLE &time_curr ) const {
+
+    // Select option for matrix
+    std::string option = "RIGI_CPL";
+
+    const auto model = _phys_problem->getModel();
+
+    AS_ASSERT( model->isThermal() );
+
+    auto elemMatr = std::make_shared< ElementaryMatrixTemperatureReal >( model, option );
+
+    const auto isHPC = model->getMesh()->isParallel();
+
+    auto getFED = []( const auto &load ) {
+#ifdef ASTER_HAVE_MPI
+        if constexpr ( std::is_same_v< std::decay_t< decltype( load ) >,
+                                       ParallelThermalLoadRealPtr > ) {
+            return load->getParallelCouplingFEDescriptor()->getSupportFiniteElementDescriptor();
+        } else
+#endif
+        {
+            return load->getPairingField()->getDescription();
+        }
+    };
+
+    auto addET = []( const auto &load, const ElementaryTermRealPtr &ET ) {
+#ifdef ASTER_HAVE_MPI
+        if constexpr ( std::is_same_v< std::decay_t< decltype( load ) >,
+                                       ParallelThermalLoadRealPtr > ) {
+            return transfertToParallelFEDesc( ET, load->getParallelCouplingFEDescriptor() );
+        }
+#endif
+        return ET;
+    };
+
+    auto transfertField = []( const auto &load, const FieldOnNodesRealPtr &field ) {
+#ifdef ASTER_HAVE_MPI
+        if constexpr ( std::is_same_v< std::decay_t< decltype( load ) >,
+                                       ParallelThermalLoadRealPtr > ) {
+            const auto cMesh = std::dynamic_pointer_cast< ConnectionMesh >(
+                load->getParallelCouplingFEDescriptor()
+                    ->getSupportFiniteElementDescriptor()
+                    ->getMesh() );
+            return transferToConnectionMesh( field, cMesh );
+        }
+#endif
+        return field;
+    };
+
+    auto impl = [&]( auto loads ) {
+        for ( const auto &load : loads ) {
+
+            const auto pairing = load->getPairingField();
+            if ( pairing && pairing->exists() ) {
+
+                const auto fed = getFED( load );
+
+                // Prepare computing
+                CalculPtr calcul = std::make_unique< Calcul >( option );
+                calcul->setFiniteElementDescriptor( fed );
+
+                // Set input field
+                calcul->addInputField( "PGEOMER", fed->getMesh()->getCoordinates() );
+                calcul->addInputField( "PTEMPEI", transfertField( load, temp_curr ) );
+                calcul->addInputField( "PPAIRR", pairing );
+                calcul->addInputField( "PMPHHOR", load->getHHOProjector() );
+                calcul->addHHOField( model );
+
+                // Add time fields
+                calcul->addTimeField( "PINSTR", time_curr );
+
+                // Add output elementary
+                calcul->addOutputElementaryTerm( "PMATTTR",
+                                                 std::make_shared< ElementaryTermReal >() );
+
+                // Computation
+                calcul->compute();
+                if ( calcul->hasOutputElementaryTerm( "PMATTTR" ) ) {
+                    elemMatr->addElementaryTerm(
+                        addET( load, calcul->getOutputElementaryTermReal( "PMATTTR" ) ) );
+                }
+            }
+        }
+    };
+
+    const auto listOfLoads = _phys_problem->getListOfLoads();
+
+    if ( isHPC ) {
+#ifdef ASTER_HAVE_MPI
+        impl( listOfLoads->getParallelThermalLoadsReal() );
+#endif
+    } else {
+        impl( listOfLoads->getThermalLoadsReal() );
+    }
+
+    elemMatr->build();
+
+    return elemMatr;
+}
+
+ElementaryMatrixTemperatureRealPtr
+DiscreteComputation::getThermalLinearCouplingMatrix( const FieldOnCellsRealPtr &externVar ) const {
+
+    // Select option for matrix
+    std::string option = "RIGI_THER_CPL";
+
+    const auto model = _phys_problem->getModel();
+
+    AS_ASSERT( model->isThermal() );
+
+    auto elemMatr = std::make_shared< ElementaryMatrixTemperatureReal >( model, option );
+
+    const auto isHPC = model->getMesh()->isParallel();
+
+    auto getFED = []( const auto &load ) {
+#ifdef ASTER_HAVE_MPI
+        if constexpr ( std::is_same_v< std::decay_t< decltype( load ) >,
+                                       ParallelThermalLoadRealPtr > ) {
+            return load->getParallelCouplingFEDescriptor()->getSupportFiniteElementDescriptor();
+        } else
+#endif
+        {
+            return load->getPairingField()->getDescription();
+        }
+    };
+
+    auto addET = []( const auto &load, const ElementaryTermRealPtr &ET ) {
+#ifdef ASTER_HAVE_MPI
+        if constexpr ( std::is_same_v< std::decay_t< decltype( load ) >,
+                                       ParallelThermalLoadRealPtr > ) {
+            return transfertToParallelFEDesc( ET, load->getParallelCouplingFEDescriptor() );
+        }
+#endif
+        return ET;
+    };
+
+    auto impl = [&]( auto loads ) {
+        for ( const auto &load : loads ) {
+
+            FieldOnNodesRealPtr mate_noeu = nullptr;
+
+            const auto pairing = load->getPairingField();
+            if ( pairing && pairing->exists() ) {
+
+                const auto fed = getFED( load );
+
+                // Prepare computing
+                CalculPtr calcul = std::make_unique< Calcul >( option );
+                calcul->setFiniteElementDescriptor( fed );
+
+                // Set input field
+                calcul->addInputField( "PGEOMER", fed->getMesh()->getCoordinates() );
+                calcul->addInputField( "PPAIRR", pairing );
+                calcul->addInputField( "PMPHHOR", load->getHHOProjector() );
+                calcul->addHHOField( model );
+
+                // Check if MATE_ELGA has to computed
+
+                if ( !mate_noeu ) {
+
+                    bool exiNitsche = false;
+
+                    const auto FEnames = fed->getFiniteElementNames();
+
+                    for ( const auto &name : FEnames ) {
+                        if ( name.substr( 0, 4 ) == "PCN_" ) {
+                            exiNitsche = true;
+                            break;
+                        }
+                    }
+
+                    if ( exiNitsche ) {
+                        const auto post = std::make_shared< PostProcessing >( _phys_problem );
+                        const auto mate_elga = post->computeMaterial( "ELGA", externVar );
+                        mate_noeu = toFieldOnNodes( mate_elga );
+                    }
+                }
+                calcul->addInputField( "PMATERR", mate_noeu );
+
+                // Add output elementary
+                calcul->addOutputElementaryTerm( "PMATTTR",
+                                                 std::make_shared< ElementaryTermReal >() );
+
+                // Computation
+                calcul->compute();
+                if ( calcul->hasOutputElementaryTerm( "PMATTTR" ) ) {
+                    elemMatr->addElementaryTerm(
+                        addET( load, calcul->getOutputElementaryTermReal( "PMATTTR" ) ) );
+                }
+            }
+        }
+    };
+
+    const auto listOfLoads = _phys_problem->getListOfLoads();
+
+    if ( isHPC ) {
+#ifdef ASTER_HAVE_MPI
+        impl( listOfLoads->getParallelThermalLoadsReal() );
+#endif
+    } else {
+        impl( listOfLoads->getThermalLoadsReal() );
+    }
+
+    elemMatr->build();
+
+    return elemMatr;
+}

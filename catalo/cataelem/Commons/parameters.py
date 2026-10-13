@@ -1734,6 +1734,11 @@ PMATTTC = OutputParameter(phys=PHY.MPRE_C, type="RESL", comment="""""")
 
 PMATTTR = OutputParameter(phys=PHY.MTEM_R, type="RESL")
 
+PMATTSR = OutputParameter(phys=PHY.MTNS_R, type="RESL")
+
+PMTELNS1 = InputParameter(phys=PHY.MTNS_R, comment="""Elementary matrix to combine (for HHO)""")
+
+
 PMATUN1 = OutputParameter(
     phys=PHY.MZNS_R,
     type="RESL",

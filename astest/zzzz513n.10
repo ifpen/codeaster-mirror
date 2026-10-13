@@ -1,0 +1,7 @@
+{
+    "H1": {
+        "LINEAIRE": 1.0,
+        "QUADRATIQUE": 2.0
+    },
+    "number_of_refinements": 6
+}

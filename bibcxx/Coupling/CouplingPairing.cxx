@@ -62,6 +62,42 @@ const std::map< std::pair< std::string, std::string >, std::string > cplMkCellNi
     { { "MECA_HEXA27", "MECA3DTR7_HHO2_F" }, "MCN_H27TR7_HHO2" },
 };
 
+const std::map< std::pair< std::string, std::string >, std::string > cplThCellNits {
+    { { "THPLTR3", "THER_2D_HHO0_F" }, "TCN_T3S3_HHO0" },
+    { { "THPLTR6", "THER_2D_HHO0_F" }, "TCN_T6S3_HHO0" },
+    { { "THPLTR10", "THER_2D_HHO0_F" }, "TCN_T10S3_HHO0" },
+    { { "THPLQU4", "THER_2D_HHO0_F" }, "TCN_Q4S3_HHO0" },
+    { { "THPLQU8", "THER_2D_HHO0_F" }, "TCN_Q8S3_HHO0" },
+    { { "THPLQU9", "THER_2D_HHO0_F" }, "TCN_Q9S3_HHO" },
+    { { "THPLQU12", "THER_2D_HHO0_F" }, "TCN_Q12S3_HHO0" },
+    { { "THPLTR3", "THER_2D_HHO1_F" }, "TCN_T3S3_HHO1" },
+    { { "THPLTR6", "THER_2D_HHO1_F" }, "TCN_T6S3_HHO1" },
+    { { "THPLTR10", "THER_2D_HHO1_F" }, "TCN_T10S3_HHO1" },
+    { { "THPLQU4", "THER_2D_HHO1_F" }, "TCN_Q4S3_HHO1" },
+    { { "THPLQU8", "THER_2D_HHO1_F" }, "TCN_Q8S3_HHO1" },
+    { { "THPLQU9", "THER_2D_HHO1_F" }, "TCN_Q9S3_HHO1" },
+    { { "THPLQU12", "THER_2D_HHO1_F" }, "TCN_Q12S3_HHO1" },
+    { { "THPLTR3", "THER_2D_HHO2_F" }, "TCN_T3S3_HHO2" },
+    { { "THPLTR6", "THER_2D_HHO2_F" }, "TCN_T6S3_HHO2" },
+    { { "THPLTR10", "THER_2D_HHO2_F" }, "TCN_T10S3_HHO2" },
+    { { "THPLQU4", "THER_2D_HHO2_F" }, "TCN_Q4S3_HHO2" },
+    { { "THPLQU8", "THER_2D_HHO2_F" }, "TCN_Q8S3_HHO2" },
+    { { "THPLQU9", "THER_2D_HHO2_F" }, "TCN_Q9S3_HHO2" },
+    { { "THPLQU12", "THER_2D_HHO2_F" }, "TCN_Q12S3_HHO2" },
+    { { "THER_TETRA4", "THER3DTR7_HHO1_F" }, "TCN_TE4TR7_HHO1" },
+    { { "THER_TETRA10", "THER3DTR7_HHO1_F" }, "TCN_T10TR7_HHO1" },
+    { { "THER_TETRA20", "THER3DTR7_HHO1_F" }, "TCN_T20TR7_HHO1" },
+    { { "THER_HEXA8", "THER3DTR7_HHO1_F" }, "TCN_HE8TR7_HHO1" },
+    { { "THER_HEXA20", "THER3DTR7_HHO1_F" }, "TCN_H20TR7_HHO1" },
+    { { "THER_HEXA27", "THER3DTR7_HHO1_F" }, "TCN_H27TR7_HHO1" },
+    { { "THER_TETRA4", "THER3DTR7_HHO2_F" }, "TCN_TE4TR7_HHO2" },
+    { { "THER_TETRA10", "THER3DTR7_HHO2_F" }, "TCN_T10TR7_HHO2" },
+    { { "THER_TETRA20", "THER3DTR7_HHO2_F" }, "TCN_T20TR7_HHO2" },
+    { { "THER_HEXA8", "THER3DTR7_HHO2_F" }, "TCN_HE8TR7_HHO2" },
+    { { "THER_HEXA20", "THER3DTR7_HHO2_F" }, "TCN_H20TR7_HHO2" },
+    { { "THER_HEXA27", "THER3DTR7_HHO2_F" }, "TCN_H27TR7_HHO2" },
+};
+
 const std::map< std::pair< std::string, std::string >, std::string > cplMkCellPena {
     { { "MEPLSE2", "MECA_2D_HHO1_F" }, "MCP_S2S3_HHO1" },
     { { "MEPLSE3", "MECA_2D_HHO1_F" }, "MCP_S3S3_HHO1" },
@@ -124,6 +160,68 @@ const std::map< std::pair< std::string, std::string >, std::string > cplMkCellPe
     { { "MECA_FACE6", "MECA_FACE6" }, "MCP_T6T6" },
 };
 
+const std::map< std::pair< std::string, std::string >, std::string > cplThCellPena {
+    { { "THPLSE2", "THER_2D_HHO1_F" }, "TCP_S2S3_HHO1" },
+    { { "THPLSE3", "THER_2D_HHO1_F" }, "TCP_S3S3_HHO1" },
+    { { "THPLSE4", "THER_2D_HHO1_F" }, "TCP_S4S3_HHO1" },
+    { { "THPLSE2", "THER_2D_HHO2_F" }, "TCP_S2S3_HHO2" },
+    { { "THPLSE3", "THER_2D_HHO2_F" }, "TCP_S3S3_HHO2" },
+    { { "THPLSE4", "THER_2D_HHO2_F" }, "TCP_S4S3_HHO2" },
+    { { "THPLSE2", "THER_2D_HHO3_F" }, "TCP_S2S3_HHO3" },
+    { { "THPLSE3", "THER_2D_HHO3_F" }, "TCP_S3S3_HHO3" },
+    { { "THER_FACE4", "MECA3DQU9_HHO1_F" }, "TCP_Q4Q9_HHO1" },
+    { { "THER_FACE8", "MECA3DQU9_HHO1_F" }, "TCP_Q8Q9_HHO1" },
+    { { "THER_FACE9", "MECA3DQU9_HHO1_F" }, "TCP_Q9Q9_HHO1" },
+    { { "THER_FACE3", "MECA3DQU9_HHO1_F" }, "TCP_T3Q9_HHO1" },
+    { { "THER_FACE6", "MECA3DQU9_HHO1_F" }, "TCP_T6Q9_HHO1" },
+    { { "THER_FACE4", "MECA3DTR7_HHO1_F" }, "TCP_Q4T7_HHO1" },
+    { { "THER_FACE8", "MECA3DTR7_HHO1_F" }, "TCP_Q8T7_HHO1" },
+    { { "THER_FACE9", "MECA3DTR7_HHO1_F" }, "TCP_Q9T7_HHO1" },
+    { { "THER_FACE3", "MECA3DTR7_HHO1_F" }, "TCP_T3T7_HHO1" },
+    { { "THER_FACE6", "MECA3DTR7_HHO1_F" }, "TCP_T6T7_HHO1" },
+    { { "THER_FACE4", "MECA3DQU9_HHO2_F" }, "TCP_Q4Q9_HHO2" },
+    { { "THER_FACE8", "MECA3DQU9_HHO2_F" }, "TCP_Q8Q9_HHO2" },
+    { { "THER_FACE9", "MECA3DQU9_HHO2_F" }, "TCP_Q9Q9_HHO2" },
+    { { "THER_FACE3", "MECA3DQU9_HHO2_F" }, "TCP_T3Q9_HHO2" },
+    { { "THER_FACE6", "MECA3DQU9_HHO2_F" }, "TCP_T6Q9_HHO2" },
+    { { "THER_FACE4", "MECA3DTR7_HHO2_F" }, "TCP_Q4T7_HHO2" },
+    { { "THER_FACE8", "MECA3DTR7_HHO2_F" }, "TCP_Q8T7_HHO2" },
+    { { "THER_FACE9", "MECA3DTR7_HHO2_F" }, "TCP_Q9T7_HHO2" },
+    { { "THER_FACE3", "MECA3DTR7_HHO2_F" }, "TCP_T3T7_HHO2" },
+    { { "THER_FACE6", "MECA3DTR7_HHO2_F" }, "TCP_T6T7_HHO2" },
+    { { "THPLSE2", "THPLSE2" }, "TCP_S2S2" },
+    { { "THPLSE2", "THPLSE3" }, "TCP_S2S3" },
+    { { "THPLSE3", "THPLSE2" }, "TCP_S3S2" },
+    { { "THPLSE3", "THPLSE3" }, "TCP_S3S3" },
+    { { "THPLSE4", "THPLSE4" }, "TCP_S4S4" },
+    { { "THPLSE4", "THPLSE4" }, "TCP_S4S3" },
+    { { "THER_FACE4", "THER_FACE8" }, "TCP_Q4Q8" },
+    { { "THER_FACE4", "THER_FACE9" }, "TCP_Q4Q9" },
+    { { "THER_FACE4", "THER_FACE3" }, "TCP_Q4T3" },
+    { { "THER_FACE4", "THER_FACE6" }, "TCP_Q4T6" },
+    { { "THER_FACE8", "THER_FACE4" }, "TCP_Q8Q4" },
+    { { "THER_FACE8", "THER_FACE9" }, "TCP_Q8Q9" },
+    { { "THER_FACE8", "THER_FACE3" }, "TCP_Q8T3" },
+    { { "THER_FACE8", "THER_FACE6" }, "TCP_Q8T6" },
+    { { "THER_FACE9", "THER_FACE4" }, "TCP_Q9Q4" },
+    { { "THER_FACE9", "THER_FACE8" }, "TCP_Q9Q8" },
+    { { "THER_FACE9", "THER_FACE3" }, "TCP_Q9T3" },
+    { { "THER_FACE9", "THER_FACE6" }, "TCP_Q9T6" },
+    { { "THER_FACE4", "THER_FACE4" }, "TCP_Q4Q4" },
+    { { "THER_FACE8", "THER_FACE8" }, "TCP_Q8Q8" },
+    { { "THER_FACE9", "THER_FACE9" }, "TCP_Q9Q9" },
+    { { "THER_FACE3", "THER_FACE4" }, "TCP_T3Q4" },
+    { { "THER_FACE3", "THER_FACE8" }, "TCP_T3Q8" },
+    { { "THER_FACE3", "THER_FACE9" }, "TCP_T3Q9" },
+    { { "THER_FACE3", "THER_FACE6" }, "TCP_T3T6" },
+    { { "THER_FACE6", "THER_FACE4" }, "TCP_T6Q4" },
+    { { "THER_FACE6", "THER_FACE8" }, "TCP_T6Q8" },
+    { { "THER_FACE6", "THER_FACE9" }, "TCP_T6Q9" },
+    { { "THER_FACE6", "THER_FACE3" }, "TCP_T6T3" },
+    { { "THER_FACE3", "THER_FACE3" }, "TCP_T3T3" },
+    { { "THER_FACE6", "THER_FACE6" }, "TCP_T6T6" },
+};
+
 const std::map< std::pair< std::string, std::string >, std::string > cplMkCellLagr {
     { { "MEPLSE2", "MEPLSE2" }, "MCL_S2S2" },       { { "MEPLSE2", "MEPLSE3" }, "MCL_S2S3" },
     { { "MEPLSE3", "MEPLSE2" }, "MCL_S3S2" },       { { "MEPLSE3", "MEPLSE3" }, "MCL_S3S3" },
@@ -142,6 +240,26 @@ const std::map< std::pair< std::string, std::string >, std::string > cplMkCellLa
     { { "MECA_FACE6", "MECA_FACE3" }, "MCL_T6T3" }, { { "MECA_FACE3", "MECA_FACE3" }, "MCL_T3T3" },
     { { "MECA_FACE6", "MECA_FACE6" }, "MCL_T6T6" }, { { "MCL_POI2D", "NO" }, "MCL_POI2D" },
     { { "MCL_POI3D", "NO" }, "MCL_POI3D" },
+};
+
+const std::map< std::pair< std::string, std::string >, std::string > cplThCellLagr {
+    { { "THPLSE2", "THPLSE2" }, "TCL_S2S2" },       { { "THPLSE2", "THPLSE3" }, "TCL_S2S3" },
+    { { "THPLSE3", "THPLSE2" }, "TCL_S3S2" },       { { "THPLSE3", "THPLSE3" }, "TCL_S3S3" },
+    { { "THPLSE4", "THPLSE4" }, "TCL_S4S4" },       { { "THPLSE4", "THPLSE3" }, "TCL_S4S3" },
+    { { "THER_FACE4", "THER_FACE8" }, "TCL_Q4Q8" }, { { "THER_FACE4", "THER_FACE9" }, "TCL_Q4Q9" },
+    { { "THER_FACE4", "THER_FACE3" }, "TCL_Q4T3" }, { { "THER_FACE4", "THER_FACE6" }, "TCL_Q4T6" },
+    { { "THER_FACE8", "THER_FACE4" }, "TCL_Q8Q4" }, { { "THER_FACE8", "THER_FACE9" }, "TCL_Q8Q9" },
+    { { "THER_FACE8", "THER_FACE3" }, "TCL_Q8T3" }, { { "THER_FACE8", "THER_FACE6" }, "TCL_Q8T6" },
+    { { "THER_FACE9", "THER_FACE4" }, "TCL_Q9Q4" }, { { "THER_FACE9", "THER_FACE8" }, "TCL_Q9Q8" },
+    { { "THER_FACE9", "THER_FACE3" }, "TCL_Q9T3" }, { { "THER_FACE9", "THER_FACE6" }, "TCL_Q9T6" },
+    { { "THER_FACE4", "THER_FACE4" }, "TCL_Q4Q4" }, { { "THER_FACE8", "THER_FACE8" }, "TCL_Q8Q8" },
+    { { "THER_FACE9", "THER_FACE9" }, "TCL_Q9Q9" }, { { "THER_FACE3", "THER_FACE4" }, "TCL_T3Q4" },
+    { { "THER_FACE3", "THER_FACE8" }, "TCL_T3Q8" }, { { "THER_FACE3", "THER_FACE9" }, "TCL_T3Q9" },
+    { { "THER_FACE3", "THER_FACE6" }, "TCL_T3T6" }, { { "THER_FACE6", "THER_FACE4" }, "TCL_T6Q4" },
+    { { "THER_FACE6", "THER_FACE8" }, "TCL_T6Q8" }, { { "THER_FACE6", "THER_FACE9" }, "TCL_T6Q9" },
+    { { "THER_FACE6", "THER_FACE3" }, "TCL_T6T3" }, { { "THER_FACE3", "THER_FACE3" }, "TCL_T3T3" },
+    { { "THER_FACE6", "THER_FACE6" }, "TCL_T6T6" }, { { "TCL_POI2D", "NO" }, "TCL_POI2D" },
+    { { "TCL_POI3D", "NO" }, "TCL_POI3D" },
 };
 
 // Update also coupling_type.h
@@ -232,6 +350,11 @@ ASTERINTEGER CouplingPairing::getCplCellType( const CouplingMethod algo,
             if ( it != cplMkCellNits.end() ) {
                 cplTypeName = it->second;
             }
+        } else if ( _model->isThermal() ) {
+            auto it = cplThCellNits.find( key );
+            if ( it != cplThCellNits.end() ) {
+                cplTypeName = it->second;
+            }
         } else {
             throw std::runtime_error( "Physic not implemented" );
         }
@@ -241,6 +364,11 @@ ASTERINTEGER CouplingPairing::getCplCellType( const CouplingMethod algo,
             if ( it != cplMkCellPena.end() ) {
                 cplTypeName = it->second;
             }
+        } else if ( _model->isThermal() ) {
+            auto it = cplThCellPena.find( key );
+            if ( it != cplThCellPena.end() ) {
+                cplTypeName = it->second;
+            }
         } else {
             throw std::runtime_error( "Physic not implemented" );
         }
@@ -248,6 +376,11 @@ ASTERINTEGER CouplingPairing::getCplCellType( const CouplingMethod algo,
         if ( _model->isMechanical() ) {
             auto it = cplMkCellLagr.find( key );
             if ( it != cplMkCellLagr.end() ) {
+                cplTypeName = it->second;
+            }
+        } else if ( _model->isThermal() ) {
+            auto it = cplThCellLagr.find( key );
+            if ( it != cplThCellLagr.end() ) {
                 cplTypeName = it->second;
             }
         } else {
@@ -325,15 +458,15 @@ void CouplingPairing::createVirtualElemForOrphelanNodesForCoupling(
 
                         if ( _model->isMechanical() ) {
                             if ( modelDim == 3 ) {
-                                slavCellTypeName = "TCL_POI3D";
-                            } else {
-                                slavCellTypeName = "TCL_POI2D";
-                            }
-                        } else {
-                            if ( modelDim == 3 ) {
                                 slavCellTypeName = "MCL_POI3D";
                             } else {
                                 slavCellTypeName = "MCL_POI2D";
+                            }
+                        } else {
+                            if ( modelDim == 3 ) {
+                                slavCellTypeName = "TCL_POI3D";
+                            } else {
+                                slavCellTypeName = "TCL_POI2D";
                             }
                         }
 
@@ -587,7 +720,14 @@ FieldOnCellsRealPtr CouplingPairing::getPairingField() const {
     CALL_JEMARQ();
 
     // Field for intersection points and other thing ...
-    auto data = FieldOnCellsPtrBuilder< ASTERDOUBLE >( _fed, "RIGI_ELAS_CPL", "PPAIRR" );
+    std::string option = "";
+
+    if ( _model->isMechanical() ) {
+        option = "RIGI_ELAS_CPL";
+    } else {
+        option = "RIGI_THER_CPL";
+    }
+    auto data = FieldOnCellsPtrBuilder< ASTERDOUBLE >( _fed, option, "PPAIRR" );
 
     // CALL_JEDEMA();
 
@@ -705,6 +845,13 @@ ElementaryTermRealPtr CouplingPairing::getHHOProjector( const FieldOnCellsRealPt
 
         const std::string option( "HHO_CALC_PROJ" );
 
+        std::string resuName = "";
+        if ( _model->isMechanical() ) {
+            resuName = "PMATUNS";
+        } else {
+            resuName = "PMATTSR";
+        }
+
         auto calcul = std::make_unique< Calcul >( option );
         calcul->setFiniteElementDescriptor( _fed );
 
@@ -713,12 +860,12 @@ ElementaryTermRealPtr CouplingPairing::getHHOProjector( const FieldOnCellsRealPt
         calcul->addHHOField( _model );
 
         // Add output elementary
-        calcul->addOutputElementaryTerm( "PMATUNS", std::make_shared< ElementaryTermReal >() );
+        calcul->addOutputElementaryTerm( resuName, std::make_shared< ElementaryTermReal >() );
 
         // Computation
         calcul->compute();
-        if ( calcul->hasOutputElementaryTerm( "PMATUNS" ) ) {
-            return calcul->getOutputElementaryTermReal( "PMATUNS" );
+        if ( calcul->hasOutputElementaryTerm( resuName ) ) {
+            return calcul->getOutputElementaryTermReal( resuName );
         }
     }
 
@@ -731,6 +878,12 @@ CouplingPairing::getHHOProjectorField( const FieldOnCellsRealPtr pairing,
 
     if ( resu_elem ) {
         const std::string option( "HHO_EXTR_PROJ" );
+        std::string resuName = "";
+        if ( _model->isMechanical() ) {
+            resuName = "PMAELNS1";
+        } else {
+            resuName = "PMTELNS1";
+        }
 
         auto calcul = std::make_unique< Calcul >( option );
         calcul->setFiniteElementDescriptor( _fed );
@@ -738,7 +891,7 @@ CouplingPairing::getHHOProjectorField( const FieldOnCellsRealPtr pairing,
         calcul->addInputField( "PGEOMER", _fed->getMesh()->getCoordinates() );
         calcul->addInputField( "PPAIRR", pairing );
 
-        calcul->addInputElementaryTerm( "PMAELNS1", resu_elem );
+        calcul->addInputElementaryTerm( resuName, resu_elem );
 
         auto exitField = std::make_shared< FieldOnCellsReal >( _fed );
         calcul->addOutputField( "PMPHHOR", exitField );

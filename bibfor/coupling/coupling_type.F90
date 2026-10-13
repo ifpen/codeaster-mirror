@@ -53,15 +53,15 @@ module coupling_type
     type CouplingData
 !
         integer(kind=8) :: nbDoFs = 0
-        real(kind=8) :: disp_prev(MSIZE_FACE_VEC+MAX_BV_CG) = 0.d0
-        real(kind=8) :: dispFECellSl_prev(MAX_BV_CG) = 0.d0
-        real(kind=8) :: dispFEFaceSl_prev(MAX_BV_CG) = 0.d0
-        real(kind=8) :: disphhoFaceMa_prev(MSIZE_FACE_VEC) = 0.d0
+        real(kind=8) :: u_prev(MSIZE_FACE_VEC+MAX_BV_CG) = 0.d0
+        real(kind=8) :: uFECellSl_prev(MAX_BV_CG) = 0.d0
+        real(kind=8) :: uFEFaceSl_prev(MAX_BV_CG) = 0.d0
+        real(kind=8) :: uhhoFaceMa_prev(MSIZE_FACE_VEC) = 0.d0
 !
-        real(kind=8) :: disp_curr(MSIZE_FACE_VEC+MAX_BV_CG) = 0.d0
-        real(kind=8) :: dispFECellSl_curr(MAX_BV_CG) = 0.d0
-        real(kind=8) :: dispFEFaceSl_curr(MAX_BV_CG) = 0.d0
-        real(kind=8) :: disphhoFaceMa_curr(MSIZE_FACE_VEC) = 0.d0
+        real(kind=8) :: u_curr(MSIZE_FACE_VEC+MAX_BV_CG) = 0.d0
+        real(kind=8) :: uFECellSl_curr(MAX_BV_CG) = 0.d0
+        real(kind=8) :: uFEFaceSl_curr(MAX_BV_CG) = 0.d0
+        real(kind=8) :: uhhoFaceMa_curr(MSIZE_FACE_VEC) = 0.d0
 !
         real(kind=8) :: coef_pena = 0.d0
 !

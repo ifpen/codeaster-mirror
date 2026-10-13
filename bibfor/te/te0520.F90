@@ -53,7 +53,7 @@ subroutine te0520(option, nomte)
     type(HHO_Quadrature) :: hhoQuadMa
     type(CouplingMap) :: cplPenaMap
     type(CouplingData) :: cplPenaData
-    real(kind=8) :: rhs(MSIZE_CPL_PENA)
+    real(kind=8) :: rhs(MSIZE_CPL_PENA_V)
     type(HHO_matrix) :: lhs
 !
 ! --- Initialize topologie
@@ -78,8 +78,8 @@ subroutine te0520(option, nomte)
 !
 ! --- Compute coupling residual
 !
-        call cplPenaRhsFEMHHO(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuadMa, &
-                              cplPenaData, rhs)
+        call cplPenaRhsFEMHHOVec(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuadMa, &
+                                 cplPenaData, rhs)
 !
 ! --- Write vector
 !
@@ -89,8 +89,8 @@ subroutine te0520(option, nomte)
 !
 ! --- Compute coupling matrix
 !
-        call cplPenaLhsFEMHHO(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuadMa, &
-                              cplPenaData, lhs)
+        call cplPenaLhsFEMHHOVec(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuadMa, &
+                                 cplPenaData, lhs)
 !
 ! - Write matrix
 !

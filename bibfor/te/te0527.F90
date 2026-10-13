@@ -44,7 +44,7 @@ subroutine te0527(nomopt, nomte)
 !
 !  Option: HHO_CALC_PROJ
 !  Coupling FEM/HHO with Nitsche or Penalization
-!  Compute RHS of L2-projector from FEM to HHO
+!  Compute restricted L2-projector from FEM to HHO
 !
 !===================================================================================================
 !
@@ -86,8 +86,7 @@ subroutine te0527(nomopt, nomte)
 !
     call cplGetQuadFEMHHO(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuadMa)
 !
-! ----- Compute RHS of Pi_F^k(phi_i^CG) on the intersection and
-!       the whole HHO face F.
+! ----- Compute Pi_F^k(phi_i^CG) on the intersection.
 !
     call cplCmpProjFEM2HHOFaceResVec(FEFaceSl, hhoFaceMa, hhoDataMa, &
                                      FEQuadSl, hhoQuadMa, projFEM2HHO)

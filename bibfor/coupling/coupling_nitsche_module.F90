@@ -53,8 +53,8 @@ module coupling_nitsche_module
 !
 !
     public :: cplNitsInitTopoFEMHHO, cplNitsInitMapFEMHHOVec, cplNitsInitData
-    public :: cplNitsLhsFEMHHO, cplNitsInitMapFEMHHOScal
-    private :: readNitSlavMap, cplNitsAssLhsFEMHHO
+    public :: cplNitsLhsFEMHHOVec, cplNitsInitMapFEMHHOScal
+    private :: readNitSlavMap, cplNitsAssLhsFEMHHOVec
 !
 contains
 !
@@ -178,7 +178,7 @@ contains
             cplMap%mapDoFsFace(cplMap%nbDoFsFace) = cplMap%nbDoFs
         end do
 !
-        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_NITS)
+        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_NITS_V)
 !
     end subroutine
 !
@@ -241,7 +241,7 @@ contains
             cplMap%mapDoFsFace(cplMap%nbDoFsFace) = cplMap%nbDoFs
         end do
 !
-        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_NITS)
+        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_NITS_V)
 !
     end subroutine
 !
@@ -270,10 +270,14 @@ contains
 !
         call jevech('PMATERR', 'L', jmater)
 !
-        do iNode = 1, FECellSl%nbnodes
-            cplData%E(iNode) = zr(jmater-1+nbPara*(iNode-1)+4)
-            cplData%nu(iNode) = zr(jmater-1+nbPara*(iNode-1)+5)
-        end do
+        if (option == "RIGI_ELAS_CPL") then
+            do iNode = 1, FECellSl%nbnodes
+                cplData%E(iNode) = zr(jmater-1+nbPara*(iNode-1)+4)
+                cplData%nu(iNode) = zr(jmater-1+nbPara*(iNode-1)+5)
+            end do
+        else
+            ASSERT(ASTER_FALSE)
+        end if
 !
     end subroutine
 !
@@ -282,8 +286,8 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplNitsLhsFEMHHO(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
-                                FEQuadSl, hhoQuadMa, cplMap, cplData, lhs)
+    subroutine cplNitsLhsFEMHHOVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                   FEQuadSl, hhoQuadMa, cplMap, cplData, lhs)
 !
         implicit none
 !
@@ -309,10 +313,10 @@ contains
         call cplCmpStressFEMHHOMat(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuadMa, &
                                    cplMap, cplData, lhs_stress)
 !
-        call cplCmpGradLiftFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
-                                        FEQuadSl, hhoQuadMa, cplData, lhs_gradlift)
+        call cplCmpStrainLiftFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                          FEQuadSl, hhoQuadMa, cplData, lhs_gradlift)
 !
-        call cplNitsAssLhsFEMHHO(cplMap, lhs_pena, lhs_stress, lhs_gradlift, lhs)
+        call cplNitsAssLhsFEMHHOVec(cplMap, lhs_pena, lhs_stress, lhs_gradlift, lhs)
 !
         call lhs_pena%free()
         call lhs_stress%free()
@@ -325,7 +329,7 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplNitsAssLhsFEMHHO(cplMap, lhs_pena, lhs_stress, lhs_gradlift, lhs)
+    subroutine cplNitsAssLhsFEMHHOVec(cplMap, lhs_pena, lhs_stress, lhs_gradlift, lhs)
 !
         implicit none
 !

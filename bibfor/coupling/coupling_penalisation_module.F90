@@ -55,8 +55,10 @@ module coupling_penalisation_module
 !
     public :: cplPenaInitTopoFEMHHO, cplPenaInitMapFEMHHOVec, cplPenaInitData
     public :: cplPenaInitTopoFEMFEM, cplPenaInitMapFEMFEMVec
-    public :: cplPenaRhsFEMHHO, cplPenaLhsFEMHHO
-    public :: cplPenaRhsFEMFEM, cplPenaLhsFEMFEM
+    public :: cplPenaRhsFEMHHOVec, cplPenaLhsFEMHHOVec
+    public :: cplPenaRhsFEMHHOScal, cplPenaLhsFEMHHOScal
+    public :: cplPenaRhsFEMFEMVec, cplPenaLhsFEMFEMVec
+    public :: cplPenaRhsFEMFEMScal, cplPenaLhsFEMFEMScal
     public :: cplPenaInitMapFEMHHOScal
 !
 contains
@@ -149,7 +151,7 @@ contains
             cplMap%mapDoFshhoFaceMa(cplMap%nbDoFshhoFaceMa) = cplMap%nbDoFs
         end do
 !
-        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_PENA)
+        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_PENA_V)
 !
     end subroutine
 !
@@ -196,7 +198,7 @@ contains
             cplMap%mapDoFshhoFaceMa(cplMap%nbDoFshhoFaceMa) = cplMap%nbDoFs
         end do
 !
-        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_PENA)
+        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_PENA_V)
 !
     end subroutine
 !
@@ -245,7 +247,7 @@ contains
             end do
         end do
 !
-        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_PENA_FEM)
+        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_PENA_FEM_V)
 !
     end subroutine
 !
@@ -270,9 +272,11 @@ contains
 !
         cplData%nbDoFs = cplMap%nbDoFs
         if (option == "CHAR_MECA_CPL") then
-            call readVector('PDEPLMR', cplMap%nbDoFs, cplData%disp_prev)
-            call readVector('PDEPLPR', cplMap%nbDoFs, cplData%disp_curr)
-            call daxpy_1(cplMap%nbDoFs, 1.d0, cplData%disp_prev, cplData%disp_curr)
+            call readVector('PDEPLMR', cplMap%nbDoFs, cplData%u_prev)
+            call readVector('PDEPLPR', cplMap%nbDoFs, cplData%u_curr)
+            call daxpy_1(cplMap%nbDoFs, 1.d0, cplData%u_prev, cplData%u_curr)
+        else if (option == "CHAR_THER_CPL") then
+            call readVector('PTEMPEI', cplMap%nbDoFs, cplData%u_curr)
         end if
 !
         call jevech('PPAIRR', 'L', jpair)
@@ -285,7 +289,7 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplPenaRhsFEMHHO(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuad, cplData, rhs)
+    subroutine cplPenaRhsFEMHHOVec(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuad, cplData, rhs)
 !
         implicit none
 !
@@ -295,7 +299,7 @@ contains
         type(FE_Quadrature), intent(in) :: FEQuadSl
         type(HHO_Quadrature), intent(in) :: hhoQuad
         type(CouplingData), intent(in) :: cplData
-        real(kind=8), intent(inout) :: rhs(MSIZE_CPL_PENA)
+        real(kind=8), intent(inout) :: rhs(MSIZE_CPL_PENA_V)
 !
 !===================================================================================================
 !    PENALISATION - FEM/HHO - Compute residual
@@ -307,7 +311,7 @@ contains
 !
         call cplCmpPenaFEMHHOMatVec(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuad, &
                                     cplData%coef_pena, mat)
-        call mat%dot(cplData%disp_curr, rhs)
+        call mat%dot(cplData%u_curr, rhs)
         call mat%free()
 !
     end subroutine
@@ -317,7 +321,7 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplPenaLhsFEMHHO(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuad, cplData, lhs)
+    subroutine cplPenaLhsFEMHHOVec(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuad, cplData, lhs)
 !
         implicit none
 !
@@ -343,20 +347,20 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplPenaRhsFEMFEM(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, cplData, rhs)
+    subroutine cplPenaRhsFEMFEMVec(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, cplData, rhs)
 !
         implicit none
 !
         type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa
         type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
         type(CouplingData), intent(in) :: cplData
-        real(kind=8), intent(inout) :: rhs(MSIZE_CPL_PENA_FEM)
+        real(kind=8), intent(inout) :: rhs(MSIZE_CPL_PENA_FEM_V)
 !
 !===================================================================================================
 !    PENALISATION - FEM/FEM - Compute residual
 !===================================================================================================
 !
-        real(kind=8) :: mat(MSIZE_CPL_PENA_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8) :: mat(MSIZE_CPL_PENA_FEM_V, MSIZE_CPL_PENA_FEM_V)
         blas_int :: b_n, b_lda
         blas_int, parameter :: b_one = to_blas_int(1)
 !
@@ -366,8 +370,8 @@ contains
                                     cplData%coef_pena, mat)
 !
         b_n = to_blas_int(cplData%nbDoFs)
-        b_lda = to_blas_int(MSIZE_CPL_PENA_FEM)
-        call dsymv("U", b_n, 1.d0, mat, b_lda, cplData%disp_curr, b_one, 0.d0, rhs, b_one)
+        b_lda = to_blas_int(MSIZE_CPL_PENA_FEM_V)
+        call dsymv("U", b_n, 1.d0, mat, b_lda, cplData%u_curr, b_one, 0.d0, rhs, b_one)
 !
     end subroutine
 !
@@ -376,14 +380,14 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplPenaLhsFEMFEM(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, cplData, lhs)
+    subroutine cplPenaLhsFEMFEMVec(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, cplData, lhs)
 !
         implicit none
 !
         type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa
         type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
         type(CouplingData), intent(in) :: cplData
-        real(kind=8), intent(inout) :: lhs(MSIZE_CPL_PENA_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8), intent(inout) :: lhs(MSIZE_CPL_PENA_FEM_V, MSIZE_CPL_PENA_FEM_V)
 !
 !===================================================================================================
 !    PENALISATION - FEM/FEM - Compute matrix
@@ -391,6 +395,120 @@ contains
 !
         call cplCmpPenaFEMFEMMatVec(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, &
                                     cplData%coef_pena, lhs)
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+!
+    subroutine cplPenaRhsFEMHHOScal(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuad, cplData, rhs)
+!
+        implicit none
+!
+        type(FE_Skin), intent(in) :: FEFaceSl
+        type(HHO_Face), intent(in) :: hhoFaceMa
+        type(HHO_Data), intent(in) :: hhoDataMa
+        type(FE_Quadrature), intent(in) :: FEQuadSl
+        type(HHO_Quadrature), intent(in) :: hhoQuad
+        type(CouplingData), intent(in) :: cplData
+        real(kind=8), intent(inout) :: rhs(MSIZE_CPL_PENA_S)
+!
+!===================================================================================================
+!    PENALISATION - FEM/HHO - Compute residual
+!===================================================================================================
+!
+        type(HHO_matrix) :: mat
+!
+        rhs = 0.d0
+!
+        call cplCmpPenaFEMHHOMatScal(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuad, &
+                                     cplData%coef_pena, mat)
+        call mat%dot(cplData%u_curr, rhs)
+        call mat%free()
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+!
+    subroutine cplPenaLhsFEMHHOScal(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuad, cplData, lhs)
+!
+        implicit none
+!
+        type(FE_Skin), intent(in) :: FEFaceSl
+        type(HHO_Face), intent(in) :: hhoFaceMa
+        type(HHO_Data), intent(in) :: hhoDataMa
+        type(FE_Quadrature), intent(in) :: FEQuadSl
+        type(HHO_Quadrature), intent(in) :: hhoQuad
+        type(CouplingData), intent(in) :: cplData
+        type(HHO_matrix), intent(inout) :: lhs
+!
+!===================================================================================================
+!    PENALISATION - FEM/HHO - Compute matrix
+!===================================================================================================
+!
+        call cplCmpPenaFEMHHOMatScal(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuad, &
+                                     cplData%coef_pena, lhs)
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+!
+    subroutine cplPenaRhsFEMFEMScal(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, cplData, rhs)
+!
+        implicit none
+!
+        type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa
+        type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
+        type(CouplingData), intent(in) :: cplData
+        real(kind=8), intent(inout) :: rhs(MSIZE_CPL_PENA_FEM_S)
+!
+!===================================================================================================
+!    PENALISATION - FEM/FEM - Compute residual
+!===================================================================================================
+!
+        real(kind=8) :: mat(MSIZE_CPL_PENA_FEM_S, MSIZE_CPL_PENA_FEM_S)
+        blas_int :: b_n, b_lda
+        blas_int, parameter :: b_one = to_blas_int(1)
+!
+        rhs = 0.d0
+!
+        call cplCmpPenaFEMFEMMatScal(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, &
+                                     cplData%coef_pena, mat)
+!
+        b_n = to_blas_int(cplData%nbDoFs)
+        b_lda = to_blas_int(MSIZE_CPL_PENA_FEM_S)
+        call dsymv("U", b_n, 1.d0, mat, b_lda, cplData%u_curr, b_one, 0.d0, rhs, b_one)
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+!
+    subroutine cplPenaLhsFEMFEMScal(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, cplData, lhs)
+!
+        implicit none
+!
+        type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa
+        type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
+        type(CouplingData), intent(in) :: cplData
+        real(kind=8), intent(inout) :: lhs(MSIZE_CPL_PENA_FEM_S, MSIZE_CPL_PENA_FEM_S)
+!
+!===================================================================================================
+!    PENALISATION - FEM/FEM - Compute matrix
+!===================================================================================================
+!
+        call cplCmpPenaFEMFEMMatScal(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, &
+                                     cplData%coef_pena, lhs)
 !
     end subroutine
 !

@@ -48,6 +48,7 @@ AFFE_CHAR_THER = OPER(
         ),
     ),
     MODELE=SIMP(statut="o", typ=(modele_sdaster)),
+    VERI_NORM=SIMP(statut="f", typ="TXM", defaut="OUI", into=("OUI", "NON")),
     DOUBLE_LAGRANGE=SIMP(statut="f", typ="TXM", into=("OUI", "NON"), defaut="OUI"),
     EVOL_CHAR=SIMP(
         statut="f",

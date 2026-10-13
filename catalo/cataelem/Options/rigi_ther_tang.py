@@ -36,8 +36,6 @@ PCHHOST = InputParameter(phys=PHY.N1360R, comment=""" HHO - matrice de la stabil
 
 PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
 
-PMATTSR = OutputParameter(phys=PHY.MTNS_R, type="RESL")
-
 RIGI_THER_TANG = Option(
     para_in=(
         PCOMPOR,
@@ -50,6 +48,6 @@ RIGI_THER_TANG = Option(
         PCHHOST,
         PCHHOBS,
     ),
-    para_out=(SP.PMATTTR, PMATTSR),
+    para_out=(SP.PMATTTR, SP.PMATTSR),
     condition=(CondCalcul("+", ((AT.PHENO, "TH"), (AT.BORD, "0"))),),
 )

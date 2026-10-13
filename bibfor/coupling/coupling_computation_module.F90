@@ -67,7 +67,7 @@ module coupling_computation_module
     public :: cplCmpPenaFEMHHOMatScal, cplCmpPenaFEMHHOMatVec
     public :: cplCmpPenaFEMFEMMatScal, cplCmpPenaFEMFEMMatVec
     public :: cplCmpLagrFEMFEMMatScal, cplCmpLagrFEMFEMMatVec
-    public :: cplCmpStressFEMHHOMat, cplCmpGradLiftFEMHHOMatVec
+    public :: cplCmpStressFEMHHOMat, cplCmpStrainLiftFEMHHOMatVec
     private :: cplEvalElasParaFace, cplEvalElasParaCell
     private :: cplEvalMatrHB, cplEvalMatrHBn
     private :: cplTensorizeFEMHHOMat
@@ -441,8 +441,8 @@ contains
 !
 !===================================================================================================
 !
-    subroutine cplCmpGradLiftFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
-                                          FEQuadSl, hhoQuadMa, cplData, lhs)
+    subroutine cplCmpStrainLiftFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                            FEQuadSl, hhoQuadMa, cplData, lhs)
 !
         implicit none
 !
@@ -876,7 +876,7 @@ contains
         type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa
         type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
         real(kind=8), intent(in) :: coef_pena
-        real(kind=8), intent(out) :: lhs(MSIZE_CPL_PENA_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8), intent(out) :: lhs(MSIZE_CPL_PENA_FEM_S, MSIZE_CPL_PENA_FEM_S)
 !
 !===================================================================================================
 !    FEM/FEM - Compute matrix: gamma/hF*(uh1-uh2, vh1-vh2)
@@ -901,7 +901,7 @@ contains
         nbDoFs = nbDoFsFESl+nbDoFsFEMa
 !
         b_n = to_blas_int(nbDoFs)
-        b_lda = to_blas_int(MSIZE_CPL_PENA_FEM)
+        b_lda = to_blas_int(MSIZE_CPL_PENA_FEM_S)
 !
         hF = FEFaceSl%diameter()
 !
@@ -937,14 +937,14 @@ contains
         type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa
         type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
         real(kind=8), intent(in) :: coef_pena
-        real(kind=8), intent(out) :: lhs(MSIZE_CPL_PENA_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8), intent(out) :: lhs(MSIZE_CPL_PENA_FEM_V, MSIZE_CPL_PENA_FEM_V)
 !
 !===================================================================================================
 !    FEM/FEM - Compute matrix: gamma/hF*(uh1-uh2, vh1-vh2)
 !              unknowns (uh1, uh2)
 !===================================================================================================
 !
-        real(kind=8) :: lhs_scal(MSIZE_CPL_PENA_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8) :: lhs_scal(MSIZE_CPL_PENA_FEM_S, MSIZE_CPL_PENA_FEM_S)
         integer(kind=8) :: ndim, ndofsSl_scal, ndofsMa_scal, ndofs_scal
         integer(kind=8) :: idim, i, j, deca_row, deca_col, ndofs
 
@@ -988,7 +988,7 @@ contains
 !
         type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa, FEFaceLagSl
         type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
-        real(kind=8), intent(out) :: lhs(MSIZE_LAGR_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8), intent(out) :: lhs(MSIZE_LAGR_FEM_S, MSIZE_CPL_PENA_FEM_S)
 !
 !===================================================================================================
 !    FEM/FEM - Compute matrix: (mu^s, u^s-u^m)
@@ -1016,7 +1016,7 @@ contains
 !
         b_n = to_blas_int(nbDoFs)
         b_m = to_blas_int(nbDoFsFELagSl)
-        b_lda = to_blas_int(MSIZE_LAGR_FEM)
+        b_lda = to_blas_int(MSIZE_LAGR_FEM_S)
 !
         lhs = 0.d0
 !
@@ -1050,14 +1050,14 @@ contains
 !
         type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa, FEFaceLagSl
         type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
-        real(kind=8), intent(out) :: lhs(MSIZE_LAGR_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8), intent(out) :: lhs(MSIZE_LAGR_FEM_V, MSIZE_CPL_PENA_FEM_V)
 !
 !===================================================================================================
 !    FEM/FEM - Compute matrix: (mu^s, u^s-u^m)
 !              unknowns ((u^s, lag^s), u^m)
 !===================================================================================================
 !
-        real(kind=8) :: lhs_scal(MSIZE_LAGR_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8) :: lhs_scal(MSIZE_LAGR_FEM_S, MSIZE_CPL_PENA_FEM_S)
         integer(kind=8) :: ndim, ndofsSl_scal, ndofsMa_scal, ndofs_scal, ndofsLagSl_scal
         integer(kind=8) :: idim, i, j, deca_row, deca_col, ndofs
 
