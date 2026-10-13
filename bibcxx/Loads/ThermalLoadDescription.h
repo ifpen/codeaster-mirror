@@ -25,6 +25,7 @@
 
 #include "astercxx.h"
 
+#include "Coupling/CouplingPairingData.h"
 #include "DataFields/ConstantFieldOnCells.h"
 #include "DataFields/FieldOnCells.h"
 #include "Modeling/FiniteElementDescriptor.h"
@@ -79,6 +80,10 @@ class ThermalLoadDescription : public DataStructure {
     FieldOnCellsRealPtr _sourc;
     /** @brief Carte '.T_EXT' */
     ConstantFieldOnCellsTypePtr _tExt;
+    /** @brief Field '.PAIRS' for LIAISON_MASSIF */
+    FieldOnCellsRealPtr _pairingPts;
+    /** @brief Field '.MPHHO' for LIAISON_MASSIF */
+    FieldOnCellsRealPtr _hhoProj;
 
   public:
     ThermalLoadDescription( void ) = delete;
@@ -104,7 +109,9 @@ class ThermalLoadDescription : public DataStructure {
           _sounl( std::make_shared< ConstantFieldOnCellsType >( getName() + ".SOUNL", _FEDesc ) ),
           _soure( std::make_shared< ConstantFieldOnCellsType >( getName() + ".SOURE", _FEDesc ) ),
           _sourc( std::make_shared< FieldOnCellsReal >( getName() + ".SOURC" ) ),
-          _tExt( std::make_shared< ConstantFieldOnCellsType >( getName() + ".T_EXT", _FEDesc ) ) {};
+          _tExt( std::make_shared< ConstantFieldOnCellsType >( getName() + ".T_EXT", _FEDesc ) ),
+          _pairingPts( std::make_shared< FieldOnCellsReal >( getName() + ".PAIRS" ) ),
+          _hhoProj( std::make_shared< FieldOnCellsReal >( getName() + ".MPHHO" ) ) {};
 
     /**
      * @brief Get the finite element descriptor
@@ -138,7 +145,11 @@ class ThermalLoadDescription : public DataStructure {
             return _flunl && _flunl->exists();
         else if ( name == "RAYO" )
             return _rayo && _rayo->exists();
-        else
+        else if ( name == "PAIRS" ) {
+            return ( _pairingPts && _pairingPts->exists() );
+        } else if ( name == "MPHHO" ) {
+            return ( _hhoProj && _hhoProj->exists() );
+        } else
             throw std::runtime_error( "Invalid load name : " + name );
     }
 
@@ -177,6 +188,21 @@ class ThermalLoadDescription : public DataStructure {
     }
 
     bool hasLoadResult() const { return _evolChar->exists(); }
+
+    FieldOnCellsRealPtr getPairingField() const { return _pairingPts; }
+    FieldOnCellsRealPtr getHHOProjector() const { return _hhoProj; }
+
+    void setPairingData( const CouplingPairingDataPtr data ) {
+        const auto pair = data->getPairingField();
+        *_pairingPts = *pair;
+        const auto hhoProj = data->getHHOProjector();
+        if ( hhoProj && hhoProj->exists() ) {
+            *_hhoProj = *hhoProj;
+        }
+
+        // Add virtual cells
+        _FEDesc->addVirtualCells( *( pair->getDescription() ) );
+    }
 
     std::string getLoadResultName() const {
         AS_ASSERT( this->hasLoadResult() );

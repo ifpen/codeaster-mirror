@@ -17,6 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
+
 from cataelem.Tools.base_objects import LocatedComponents, ArrayOfComponents, SetOfNodes, ElrefeLoc
 from cataelem.Tools.base_objects import Calcul, Element
 import cataelem.Commons.physical_quantities as PHY
@@ -25,7 +26,13 @@ import cataelem.Commons.parameters as SP
 import cataelem.Commons.mesh_types as MT
 from cataelem.Options.options import OP
 
-# ELEMENTARY TREATMENT OF 3D PENALIZATION FRICTIONLESS ELEMENT WITH DEFI_CONTACT OPERATOR
+
+# ELEMENTARY TREATMENT OF 3D COUPLING FEM-HHO
+# NITSCHE FORMULATION
+
+# Convention:
+# EN1: Slave nodes - FEM
+# EN2: Master nodes - HHO
 
 # ----------------
 # Modes locaux :
@@ -45,6 +52,7 @@ DDL_MECA = LocatedComponents(
     ),
 )
 
+
 CHHOBS = LocatedComponents(
     phys=PHY.N3600R,
     type="ELNO",
@@ -61,32 +69,20 @@ MMATUNS = ArrayOfComponents(phys=PHY.MDNS_R, locatedComponents=DDL_MECA)
 
 
 # ------------------------------------------------------------
-class CP_Q4Q9_HHO1(Element):
+class MCN_TE4TR7_HHO1(Element):
     """
-    THE CMQ4Q4 CLASS ELEMENT : SEG2/SEG2 (3D Edge / 3D edge )
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
+    THE MCN_TE4TR7_HHO1 CLASS ELEMENT : TETRA4/TRIA7
+    LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.QU4QU9
+    meshType = MT.TE4TR7
     nodes = (
         SetOfNodes("EN1", (1, 2, 3, 4)),
-        SetOfNodes("EN2", (5, 6, 7, 8, 9, 10, 11, 12)),
-        SetOfNodes("EN3", (13,)),
+        SetOfNodes("EN2", (5, 6, 7, 8, 9, 10)),
+        SetOfNodes("EN3", (11,)),
     )
     calculs = (
-        OP.CHAR_MECA_CPL(
-            te=520,
-            para_in=(
-                (SP.PDEPLMR, DDL_MECA),
-                (SP.PDEPLPR, DDL_MECA),
-                (SP.PGEOMER, LC.EGEOM3D),
-                (SP.PPAIRR, LC.CPAIRR),
-                (OP.CHAR_MECA_CPL.PCHHOBS, CHHOBS),
-                (OP.CHAR_MECA_CPL.PMPHHOR, LC.CMPHHOR),
-            ),
-            para_out=((SP.PVECTUR, MVECTUR),),
-        ),
         OP.HHO_CALC_PROJ(
             te=527,
             para_in=(
@@ -101,22 +97,13 @@ class CP_Q4Q9_HHO1(Element):
             para_in=((SP.PGEOMER, LC.EGEOM3D), (SP.PMAELNS1, MMATUNS), (SP.PPAIRR, LC.CPAIRR)),
             para_out=((OP.HHO_EXTR_PROJ.PMPHHOR, LC.CMPHHOR),),
         ),
-        OP.RIGI_CPL(
-            te=520,
-            para_in=(
-                (SP.PGEOMER, LC.EGEOM3D),
-                (SP.PPAIRR, LC.CPAIRR),
-                (OP.RIGI_CPL.PCHHOBS, CHHOBS),
-                (OP.RIGI_CPL.PMPHHOR, LC.CMPHHOR),
-            ),
-            para_out=((SP.PMATUUR, MMATUUR),),
-        ),
         OP.RIGI_ELAS_CPL(
-            te=520,
+            te=519,
             para_in=(
                 (SP.PGEOMER, LC.EGEOM3D),
                 (SP.PPAIRR, LC.CPAIRR),
                 (OP.RIGI_ELAS_CPL.PCHHOBS, CHHOBS),
+                (OP.RIGI_ELAS_CPL.PMATERR, LC.ENMATE_R),
                 (OP.RIGI_ELAS_CPL.PMPHHOR, LC.CMPHHOR),
             ),
             para_out=((SP.PMATUUR, MMATUUR),),
@@ -144,94 +131,46 @@ class CP_Q4Q9_HHO1(Element):
 
 
 # ------------------------------------------------------------
-class CP_Q8Q9_HHO1(CP_Q4Q9_HHO1):
+class MCN_T10TR7_HHO1(MCN_TE4TR7_HHO1):
     """
-    THE COT3T3 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA3/TRIA3 (3D Face / 3D Face )
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
+    MCN_T10TR7_HHO1 DERIVED FROM THE MCN_TE4TR7_HHO1 CLASS ELEMENT : SEG3/SEG2
+    LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.QU8QU9
+    meshType = MT.T10TR7
     nodes = (
-        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8)),
-        SetOfNodes("EN2", (9, 10, 11, 12, 13, 14, 15, 16)),
+        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)),
+        SetOfNodes("EN2", (11, 12, 13, 14, 15, 16)),
         SetOfNodes("EN3", (17,)),
     )
 
 
 # ------------------------------------------------------------
-class CP_Q9Q9_HHO1(CP_Q4Q9_HHO1):
+class MCN_T20TR7_HHO1(MCN_TE4TR7_HHO1):
     """
-    THE COQ4T3 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD4/TRIA3 (3D Face / 3D Face )
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
+    MCN_T10TR7_HHO1 DERIVED FROM THE MCN_TE4TR7_HHO1 CLASS ELEMENT : SEG3/SEG2
+    LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.QUAD99
+    meshType = MT.T20TR7
     nodes = (
-        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8, 9)),
-        SetOfNodes("EN2", (10, 11, 12, 13, 14, 15, 16, 17)),
-        SetOfNodes("EN3", (18,)),
+        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20)),
+        SetOfNodes("EN2", (21, 22, 23, 24, 25, 26)),
+        SetOfNodes("EN3", (27,)),
     )
 
 
 # ------------------------------------------------------------
-class CP_T3Q9_HHO1(CP_Q4Q9_HHO1):
+class MCN_HE8TR7_HHO1(MCN_TE4TR7_HHO1):
     """
-    THE COT3Q4 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA3/QUAD4 (3D Face / 3D Face )
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
+    MCN_T10TR7_HHO1 DERIVED FROM THE MCN_TE4TR7_HHO1 CLASS ELEMENT : SEG3/SEG2
+    LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.TR3QU9
-    nodes = (
-        SetOfNodes("EN1", (1, 2, 3)),
-        SetOfNodes("EN2", (4, 5, 6, 7, 8, 9, 10, 11)),
-        SetOfNodes("EN3", (12,)),
-    )
-
-
-# ------------------------------------------------------------
-class CP_T6Q9_HHO1(CP_Q4Q9_HHO1):
-    """
-    THE COT6T3 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA6/TRIA3 (3D Face / 3D Face )
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
-        Coupling FEM/HHO Element in 3D : elementary treatments
-    """
-
-    meshType = MT.TR6QU9
-    nodes = (
-        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6)),
-        SetOfNodes("EN2", (7, 8, 9, 10, 11, 12, 13, 14)),
-        SetOfNodes("EN3", (15,)),
-    )
-
-
-# ------------------------------------------------------------
-class CP_Q4T7_HHO1(CP_Q4Q9_HHO1):
-    """
-    THE COT3T6 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA3/TRIA6 (3D Face / 3D Face )
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
-        Coupling FEM/HHO Element in 3D : elementary treatments
-    """
-
-    meshType = MT.QU4TR7
-    nodes = (
-        SetOfNodes("EN1", (1, 2, 3, 4)),
-        SetOfNodes("EN2", (5, 6, 7, 8, 9, 10)),
-        SetOfNodes("EN3", (11,)),
-    )
-
-
-# ------------------------------------------------------------
-class CP_Q8T7_HHO1(CP_Q4Q9_HHO1):
-    """
-    THE COT6Q4 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA6/QUAD4 (3D Face / 3D Face )
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
-        Coupling FEM/HHO Element in 3D : elementary treatments
-    """
-
-    meshType = MT.QU8TR7
+    meshType = MT.HE8TR7
     nodes = (
         SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8)),
         SetOfNodes("EN2", (9, 10, 11, 12, 13, 14)),
@@ -240,48 +179,63 @@ class CP_Q8T7_HHO1(CP_Q4Q9_HHO1):
 
 
 # ------------------------------------------------------------
-class CP_Q9T7_HHO1(CP_Q4Q9_HHO1):
+class MCN_H20TR7_HHO1(MCN_TE4TR7_HHO1):
     """
-    THE COQ4T6 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD4/TRIA6 (3D Face / 3D Face )
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
+    MCN_T10TR7_HHO1 DERIVED FROM THE MCN_TE4TR7_HHO1 CLASS ELEMENT : SEG3/SEG2
+    LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.QU9TR7
+    meshType = MT.H20TR7
     nodes = (
-        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8, 9)),
-        SetOfNodes("EN2", (10, 11, 12, 13, 14, 15)),
-        SetOfNodes("EN3", (16,)),
+        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20)),
+        SetOfNodes("EN2", (21, 22, 23, 24, 25, 26)),
+        SetOfNodes("EN3", (27,)),
     )
 
 
 # ------------------------------------------------------------
-class CP_T3T7_HHO1(CP_Q4Q9_HHO1):
+class MCN_H27TR7_HHO1(MCN_TE4TR7_HHO1):
     """
-    THE COT6Q8 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA6/QUAD8 (3D Face / 3D Face )
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
+    MCN_T10TR7_HHO1 DERIVED FROM THE MCN_TE4TR7_HHO1 CLASS ELEMENT : SEG3/SEG2
+    LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.TR3TR7
+    meshType = MT.H27TR7
     nodes = (
-        SetOfNodes("EN1", (1, 2, 3)),
-        SetOfNodes("EN2", (4, 5, 6, 7, 8, 9)),
-        SetOfNodes("EN3", (10,)),
-    )
-
-
-# ------------------------------------------------------------
-class CP_T6T9_HHO1(CP_Q4Q9_HHO1):
-    """
-    THE COQ8T6 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD8/TRIA6 (3D Face / 3D Face )
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
-        Coupling FEM/HHO Element in 3D : elementary treatments
-    """
-
-    meshType = MT.TR6TR7
-    nodes = (
-        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6)),
-        SetOfNodes("EN2", (7, 8, 9, 10, 11, 12)),
-        SetOfNodes("EN3", (13,)),
+        SetOfNodes(
+            "EN1",
+            (
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+            ),
+        ),
+        SetOfNodes("EN2", (28, 29, 30, 31, 32, 33)),
+        SetOfNodes("EN3", (34,)),
     )

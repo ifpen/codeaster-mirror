@@ -379,5 +379,20 @@ bool ListOfLoads::hasPairingField() const {
     }
 #endif
 
+    for ( auto &load : _listOfThermalLoadsReal ) {
+        const auto pairing = load->getPairingField();
+        if ( pairing && pairing->exists() ) {
+            return true;
+        }
+    }
+#ifdef ASTER_HAVE_MPI
+    for ( auto &load : _listOfParallelThermalLoadsReal ) {
+        const auto pairing = load->getPairingField();
+        if ( pairing && pairing->exists() ) {
+            return true;
+        }
+    }
+#endif
+
     return false;
 };

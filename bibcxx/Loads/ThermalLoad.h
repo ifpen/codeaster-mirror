@@ -149,6 +149,13 @@ class ThermalLoad : public DataStructure {
 
     JeveuxVectorChar8 getType() const { return _type; }
 
+    void setPairingData( const CouplingPairingDataPtr data ) {
+        _therLoadDesc->setPairingData( data );
+    };
+
+    FieldOnCellsRealPtr getPairingField() const { return _therLoadDesc->getPairingField(); };
+    FieldOnCellsRealPtr getHHOProjector() const { return _therLoadDesc->getHHOProjector(); };
+
     /**
      * @brief Mise a jour des pointeurs Jeveux
      * @return true si la mise a jour s'est bien deroulee, false sinon

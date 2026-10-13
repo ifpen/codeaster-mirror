@@ -19,7 +19,18 @@
 
 
 from ..Cata.Language.SyntaxObjects import FactorKeyword
-from ..Objects import ThermalLoadReal, ParallelThermalLoadReal, ConnectionMesh, Model
+from ..Objects import (
+    ThermalLoadReal,
+    ParallelThermalLoadReal,
+    ConnectionMesh,
+    Model,
+    CouplingPairing,
+    CouplingZonePairing,
+    PairingAlgo,
+    PairingMethod,
+    PairingParameter,
+    CouplingMethod,
+)
 from ..Supervis import ExecuteCommand
 from ..Utilities import force_list
 
@@ -101,11 +112,59 @@ class ThermalLoadDefinition(ExecuteCommand):
                     )
                 else:
                     self._result = ThermalLoadReal(model)
+            if "LIAISON_MASSIF" in keywords.keys():
+                if l_neum or l_diri:
+                    raise TypeError(
+                        "LIAISON_MASSIF has to be the only \
+                                            loading in the same parallel AFFE_CHAR_THER"
+                    )
 
     def exec_(self, keywords):
         """Override default _exec in case of parallel load"""
         if isinstance(self._result, ThermalLoadReal):
             super(ThermalLoadDefinition, self).exec_(keywords)
+
+            if "LIAISON_MASSIF" in keywords.keys():
+                assert len(keywords["LIAISON_MASSIF"]) == 1
+                _cpl_method = {
+                    "LAGRANGIEN": CouplingMethod.Lagrangian,
+                    "PENALISATION": CouplingMethod.Penalization,
+                    "NITSCHE": CouplingMethod.Nitsche,
+                }
+                _pair_method = {
+                    "RAPIDE": PairingMethod.Fast,
+                    "FORCEBRUTE": PairingMethod.BrutForce,
+                    "PANG": PairingMethod.Legacy,
+                }
+
+                _algo_pair = {"MORTAR": PairingAlgo.Mortar}
+
+                cpl = CouplingPairing(keywords["MODELE"], keywords["INFO"])
+                for item in keywords["LIAISON_MASSIF"]:
+                    zone = CouplingZonePairing(keywords["MODELE"].getMesh(), keywords["INFO"])
+                    zone.setCoefficient(item["COEF_PENA"])
+                    zone.setMethod(_cpl_method[item["METHODE"]])
+                    zone.setSlaveGroupsOfCells(item["GROUP_MA_ESCL"])
+                    zone.setMasterGroupsOfCells(item["GROUP_MA_MAIT"])
+
+                    # pairing parameters
+                    pairParam = PairingParameter()
+                    pairParam.setAlgorithm(_algo_pair[item["APPARIEMENT"]])
+
+                    if item["APPARIEMENT"] == "MORTAR":
+                        pairParam.setPairingTolerance(item["APPA_TOLE"])
+                        pairParam.setAreaIntersectionTolerance(item["AIRE_TOLE"])
+                        pairParam.setPairingMethod(_pair_method[item["TYPE_APPA"]])
+
+                    zone.setPairingParameters(pairParam)
+                    zone.build()
+
+                    if keywords["VERI_NORM"] == "OUI":
+                        zone.check(keywords["MODELE"])
+
+                    cpl.addZone(zone)
+                cpl.compute()
+                self._result.setPairingData(cpl.getData())
         else:
             model = keywords.pop("MODELE")
             nodeGroups, cellGroups = _getGroups(self._cata, keywords)
@@ -176,7 +235,7 @@ def _getGroups(cata, keywords):
                 _addGroup(mcf, nodeGroups, ("GROUP_NO_1", "GROUP_NO_2", "SANS_GROUP_NO"))
                 _addGroup(mcf, cellGroups, ("GROUP_MA_1", "GROUP_MA_2"))
                 _excludeGroup(mcf, ("NOEUD_1", "NOEUD_2", "SANS_NOEUD", "MAILLE_1"))
-        elif key in ("LIAISON_MAIL",):
+        elif key in ("LIAISON_MAIL", "LIAISON_MASSIF"):
             for mcf in keywords[key]:
                 _addGroup(mcf, nodeGroups, ("GROUP_NO_ESCL",))
                 _addGroup(mcf, cellGroups, ("GROUP_MA_MAIT", "GROUP_MA_ESCL"))

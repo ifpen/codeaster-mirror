@@ -3719,7 +3719,7 @@ phen.add(
 # -- Define COUPLING FEM/HHO elements for PENALISATION method
 
 phen.add(
-    "CPL_PEN_H1_EL_2D",
+    "MCP_PEN_H1_EL_2D",
     Modelisation(
         dim=(1, 2),
         code="HP2",
@@ -3730,15 +3730,15 @@ phen.add(
             (AT.RACCORD, "OUI"),
         ),
         elements=(
-            (MT.SEG23, EL.CP_S2S3_HHO1),
-            (MT.SEG33, EL.CP_S3S3_HHO1),
-            (MT.SEG43, EL.CP_S4S3_HHO1),
+            (MT.SEG23, EL.MCP_S2S3_HHO1),
+            (MT.SEG33, EL.MCP_S3S3_HHO1),
+            (MT.SEG43, EL.MCP_S4S3_HHO1),
         ),
     ),
 )
 
 phen.add(
-    "CPL_PEN_H2_EL_2D",
+    "MCP_PEN_H2_EL_2D",
     Modelisation(
         dim=(1, 2),
         code="HP2",
@@ -3749,15 +3749,15 @@ phen.add(
             (AT.RACCORD, "OUI"),
         ),
         elements=(
-            (MT.SEG23, EL.CP_S2S3_HHO2),
-            (MT.SEG33, EL.CP_S3S3_HHO2),
-            (MT.SEG43, EL.CP_S4S3_HHO2),
+            (MT.SEG23, EL.MCP_S2S3_HHO2),
+            (MT.SEG33, EL.MCP_S3S3_HHO2),
+            (MT.SEG43, EL.MCP_S4S3_HHO2),
         ),
     ),
 )
 
 phen.add(
-    "CPL_PEN_H1_EL_3D",
+    "MCP_PEN_H1_EL_3D",
     Modelisation(
         dim=(2, 3),
         code="H31",
@@ -3768,22 +3768,22 @@ phen.add(
             (AT.RACCORD, "OUI"),
         ),
         elements=(
-            (MT.QU4QU9, EL.CP_Q4Q9_HHO1),
-            (MT.QU8QU9, EL.CP_Q8Q9_HHO1),
-            (MT.QUAD99, EL.CP_Q9Q9_HHO1),
-            (MT.TR3QU9, EL.CP_T3Q9_HHO1),
-            (MT.TR6QU9, EL.CP_T6Q9_HHO1),
-            (MT.QU4TR7, EL.CP_Q4T7_HHO1),
-            (MT.QU8TR7, EL.CP_Q8T7_HHO1),
-            (MT.QU9TR7, EL.CP_Q9T7_HHO1),
-            (MT.TR3TR7, EL.CP_T3T7_HHO1),
-            (MT.TR6TR7, EL.CP_T6T9_HHO1),
+            (MT.QU4QU9, EL.MCP_Q4Q9_HHO1),
+            (MT.QU8QU9, EL.MCP_Q8Q9_HHO1),
+            (MT.QUAD99, EL.MCP_Q9Q9_HHO1),
+            (MT.TR3QU9, EL.MCP_T3Q9_HHO1),
+            (MT.TR6QU9, EL.MCP_T6Q9_HHO1),
+            (MT.QU4TR7, EL.MCP_Q4T7_HHO1),
+            (MT.QU8TR7, EL.MCP_Q8T7_HHO1),
+            (MT.QU9TR7, EL.MCP_Q9T7_HHO1),
+            (MT.TR3TR7, EL.MCP_T3T7_HHO1),
+            (MT.TR6TR7, EL.MCP_T6T9_HHO1),
         ),
     ),
 )
 
 phen.add(
-    "CPL_PEN_H2_EL_3D",
+    "MCP_PEN_H2_EL_3D",
     Modelisation(
         dim=(2, 3),
         code="H32",
@@ -3794,16 +3794,16 @@ phen.add(
             (AT.RACCORD, "OUI"),
         ),
         elements=(
-            (MT.QU4QU9, EL.CP_Q4Q9_HHO2),
-            (MT.QU8QU9, EL.CP_Q8Q9_HHO2),
-            (MT.QUAD99, EL.CP_Q9Q9_HHO2),
-            (MT.TR3QU9, EL.CP_T3Q9_HHO2),
-            (MT.TR6QU9, EL.CP_T6Q9_HHO2),
-            (MT.QU4TR7, EL.CP_Q4T7_HHO2),
-            (MT.QU8TR7, EL.CP_Q8T7_HHO2),
-            (MT.QU9TR7, EL.CP_Q9T7_HHO2),
-            (MT.TR3TR7, EL.CP_T3T7_HHO2),
-            (MT.TR6TR7, EL.CP_T6T9_HHO2),
+            (MT.QU4QU9, EL.MCP_Q4Q9_HHO2),
+            (MT.QU8QU9, EL.MCP_Q8Q9_HHO2),
+            (MT.QUAD99, EL.MCP_Q9Q9_HHO2),
+            (MT.TR3QU9, EL.MCP_T3Q9_HHO2),
+            (MT.TR6QU9, EL.MCP_T6Q9_HHO2),
+            (MT.QU4TR7, EL.MCP_Q4T7_HHO2),
+            (MT.QU8TR7, EL.MCP_Q8T7_HHO2),
+            (MT.QU9TR7, EL.MCP_Q9T7_HHO2),
+            (MT.TR3TR7, EL.MCP_T3T7_HHO2),
+            (MT.TR6TR7, EL.MCP_T6T9_HHO2),
         ),
     ),
 )
@@ -3811,54 +3811,54 @@ phen.add(
 # -- Define COUPLING FEM/FEM elements for PENALISATION method
 
 phen.add(
-    "CPL_PEN_EL_2D",
+    "MCP_PEN_EL_2D",
     Modelisation(
         dim=(1, 2),
         code="CP2",
         attrs=((AT.RACCORD, "OUI"),),
         elements=(
-            (MT.SEG22, EL.CP_S2S2),
-            (MT.SEG23, EL.CP_S2S3),
-            (MT.SEG32, EL.CP_S3S2),
-            (MT.SEG33, EL.CP_S3S3),
-            (MT.SEG44, EL.CP_S4S4),
-            (MT.SEG43, EL.CP_S4S3),
+            (MT.SEG22, EL.MCP_S2S2),
+            (MT.SEG23, EL.MCP_S2S3),
+            (MT.SEG32, EL.MCP_S3S2),
+            (MT.SEG33, EL.MCP_S3S3),
+            (MT.SEG44, EL.MCP_S4S4),
+            (MT.SEG43, EL.MCP_S4S3),
         ),
     ),
 )
 
 phen.add(
-    "CPL_PEN_EL_3D",
+    "MCP_PEN_EL_3D",
     Modelisation(
         dim=(2, 3),
         code="CP3",
         attrs=((AT.RACCORD, "OUI"),),
         elements=(
-            (MT.QU4QU8, EL.CP_Q4Q8),
-            (MT.QU4QU9, EL.CP_Q4Q9),
-            (MT.QU4TR3, EL.CP_Q4T3),
-            (MT.QU4TR6, EL.CP_Q4T6),
-            (MT.QU8QU4, EL.CP_Q8Q4),
-            (MT.QU8QU9, EL.CP_Q8Q9),
-            (MT.QU8TR3, EL.CP_Q8T3),
-            (MT.QU8TR6, EL.CP_Q8T6),
-            (MT.QU9QU4, EL.CP_Q9Q4),
-            (MT.QU9QU8, EL.CP_Q9Q8),
-            (MT.QU9TR3, EL.CP_Q9T3),
-            (MT.QU9TR6, EL.CP_Q9T6),
-            (MT.QUAD44, EL.CP_Q4Q4),
-            (MT.QUAD88, EL.CP_Q8Q8),
-            (MT.QUAD99, EL.CP_Q9Q9),
-            (MT.TR3QU4, EL.CP_T3Q4),
-            (MT.TR3QU8, EL.CP_T3Q8),
-            (MT.TR3QU9, EL.CP_T3Q9),
-            (MT.TR3TR6, EL.CP_T3T6),
-            (MT.TR6QU4, EL.CP_T6Q4),
-            (MT.TR6QU8, EL.CP_T6Q8),
-            (MT.TR6QU9, EL.CP_T6Q9),
-            (MT.TR6TR3, EL.CP_T6T3),
-            (MT.TRIA33, EL.CP_T3T3),
-            (MT.TRIA66, EL.CP_T6T6),
+            (MT.QU4QU8, EL.MCP_Q4Q8),
+            (MT.QU4QU9, EL.MCP_Q4Q9),
+            (MT.QU4TR3, EL.MCP_Q4T3),
+            (MT.QU4TR6, EL.MCP_Q4T6),
+            (MT.QU8QU4, EL.MCP_Q8Q4),
+            (MT.QU8QU9, EL.MCP_Q8Q9),
+            (MT.QU8TR3, EL.MCP_Q8T3),
+            (MT.QU8TR6, EL.MCP_Q8T6),
+            (MT.QU9QU4, EL.MCP_Q9Q4),
+            (MT.QU9QU8, EL.MCP_Q9Q8),
+            (MT.QU9TR3, EL.MCP_Q9T3),
+            (MT.QU9TR6, EL.MCP_Q9T6),
+            (MT.QUAD44, EL.MCP_Q4Q4),
+            (MT.QUAD88, EL.MCP_Q8Q8),
+            (MT.QUAD99, EL.MCP_Q9Q9),
+            (MT.TR3QU4, EL.MCP_T3Q4),
+            (MT.TR3QU8, EL.MCP_T3Q8),
+            (MT.TR3QU9, EL.MCP_T3Q9),
+            (MT.TR3TR6, EL.MCP_T3T6),
+            (MT.TR6QU4, EL.MCP_T6Q4),
+            (MT.TR6QU8, EL.MCP_T6Q8),
+            (MT.TR6QU9, EL.MCP_T6Q9),
+            (MT.TR6TR3, EL.MCP_T6T3),
+            (MT.TRIA33, EL.MCP_T3T3),
+            (MT.TRIA66, EL.MCP_T6T6),
         ),
     ),
 )
@@ -3866,56 +3866,56 @@ phen.add(
 # -- Define COUPLING FEM/FEM elements for LAGRANGIAN method
 
 phen.add(
-    "CPL_LAG_EL_2D",
+    "MCP_LAG_EL_2D",
     Modelisation(
         dim=(1, 2),
         code="CL2",
         attrs=((AT.RACCORD, "OUI"),),
         elements=(
-            (MT.SEG22, EL.CL_S2S2),
-            (MT.SEG23, EL.CL_S2S3),
-            (MT.SEG32, EL.CL_S3S2),
-            (MT.SEG33, EL.CL_S3S3),
-            (MT.SEG44, EL.CL_S4S4),
-            (MT.SEG43, EL.CL_S4S3),
-            (MT.POI1, EL.CL_POI2D),
+            (MT.SEG22, EL.MCL_S2S2),
+            (MT.SEG23, EL.MCL_S2S3),
+            (MT.SEG32, EL.MCL_S3S2),
+            (MT.SEG33, EL.MCL_S3S3),
+            (MT.SEG44, EL.MCL_S4S4),
+            (MT.SEG43, EL.MCL_S4S3),
+            (MT.POI1, EL.MCL_POI2D),
         ),
     ),
 )
 
 phen.add(
-    "CPL_LAG_EL_3D",
+    "MCP_LAG_EL_3D",
     Modelisation(
         dim=(2, 3),
         code="CL3",
         attrs=((AT.RACCORD, "OUI"),),
         elements=(
-            (MT.QU4QU8, EL.CL_Q4Q8),
-            (MT.QU4QU9, EL.CL_Q4Q9),
-            (MT.QU4TR3, EL.CL_Q4T3),
-            (MT.QU4TR6, EL.CL_Q4T6),
-            (MT.QU8QU4, EL.CL_Q8Q4),
-            (MT.QU8QU9, EL.CL_Q8Q9),
-            (MT.QU8TR3, EL.CL_Q8T3),
-            (MT.QU8TR6, EL.CL_Q8T6),
-            (MT.QU9QU4, EL.CL_Q9Q4),
-            (MT.QU9QU8, EL.CL_Q9Q8),
-            (MT.QU9TR3, EL.CL_Q9T3),
-            (MT.QU9TR6, EL.CL_Q9T6),
-            (MT.QUAD44, EL.CL_Q4Q4),
-            (MT.QUAD88, EL.CL_Q8Q8),
-            (MT.QUAD99, EL.CL_Q9Q9),
-            (MT.TR3QU4, EL.CL_T3Q4),
-            (MT.TR3QU8, EL.CL_T3Q8),
-            (MT.TR3QU9, EL.CL_T3Q9),
-            (MT.TR3TR6, EL.CL_T3T6),
-            (MT.TR6QU4, EL.CL_T6Q4),
-            (MT.TR6QU8, EL.CL_T6Q8),
-            (MT.TR6QU9, EL.CL_T6Q9),
-            (MT.TR6TR3, EL.CL_T6T3),
-            (MT.TRIA33, EL.CL_T3T3),
-            (MT.TRIA66, EL.CL_T6T6),
-            (MT.POI1, EL.CL_POI3D),
+            (MT.QU4QU8, EL.MCL_Q4Q8),
+            (MT.QU4QU9, EL.MCL_Q4Q9),
+            (MT.QU4TR3, EL.MCL_Q4T3),
+            (MT.QU4TR6, EL.MCL_Q4T6),
+            (MT.QU8QU4, EL.MCL_Q8Q4),
+            (MT.QU8QU9, EL.MCL_Q8Q9),
+            (MT.QU8TR3, EL.MCL_Q8T3),
+            (MT.QU8TR6, EL.MCL_Q8T6),
+            (MT.QU9QU4, EL.MCL_Q9Q4),
+            (MT.QU9QU8, EL.MCL_Q9Q8),
+            (MT.QU9TR3, EL.MCL_Q9T3),
+            (MT.QU9TR6, EL.MCL_Q9T6),
+            (MT.QUAD44, EL.MCL_Q4Q4),
+            (MT.QUAD88, EL.MCL_Q8Q8),
+            (MT.QUAD99, EL.MCL_Q9Q9),
+            (MT.TR3QU4, EL.MCL_T3Q4),
+            (MT.TR3QU8, EL.MCL_T3Q8),
+            (MT.TR3QU9, EL.MCL_T3Q9),
+            (MT.TR3TR6, EL.MCL_T3T6),
+            (MT.TR6QU4, EL.MCL_T6Q4),
+            (MT.TR6QU8, EL.MCL_T6Q8),
+            (MT.TR6QU9, EL.MCL_T6Q9),
+            (MT.TR6TR3, EL.MCL_T6T3),
+            (MT.TRIA33, EL.MCL_T3T3),
+            (MT.TRIA66, EL.MCL_T6T6),
+            (MT.POI1, EL.MCL_POI3D),
         ),
     ),
 )
@@ -3923,7 +3923,7 @@ phen.add(
 # -- Define COUPLING FEM/HHO elements for NITSCHE method
 
 phen.add(
-    "CPL_NIT_H1_EL_2D",
+    "MCP_NIT_H1_EL_2D",
     Modelisation(
         dim=(1, 2),
         code="HN1",
@@ -3934,19 +3934,19 @@ phen.add(
             (AT.RACCORD, "OUI"),
         ),
         elements=(
-            (MT.TR3SE3, EL.CN_T3S3_HHO1),
-            (MT.TR6SE3, EL.CN_T6S3_HHO1),
-            (MT.T10SE3, EL.CN_T10S3_HHO1),
-            (MT.QU4SE3, EL.CN_Q4S3_HHO1),
-            (MT.QU8SE3, EL.CN_Q8S3_HHO1),
-            (MT.QU9SE3, EL.CN_Q9S3_HHO1),
-            (MT.Q12SE3, EL.CN_Q12S3_HHO1),
+            (MT.TR3SE3, EL.MCN_T3S3_HHO1),
+            (MT.TR6SE3, EL.MCN_T6S3_HHO1),
+            (MT.T10SE3, EL.MCN_T10S3_HHO1),
+            (MT.QU4SE3, EL.MCN_Q4S3_HHO1),
+            (MT.QU8SE3, EL.MCN_Q8S3_HHO1),
+            (MT.QU9SE3, EL.MCN_Q9S3_HHO1),
+            (MT.Q12SE3, EL.MCN_Q12S3_HHO1),
         ),
     ),
 )
 
 phen.add(
-    "CPL_NIT_H2_EL_2D",
+    "MCP_NIT_H2_EL_2D",
     Modelisation(
         dim=(1, 2),
         code="HN2",
@@ -3957,19 +3957,19 @@ phen.add(
             (AT.RACCORD, "OUI"),
         ),
         elements=(
-            (MT.TR3SE3, EL.CN_T3S3_HHO2),
-            (MT.TR6SE3, EL.CN_T6S3_HHO2),
-            (MT.T10SE3, EL.CN_T10S3_HHO2),
-            (MT.QU4SE3, EL.CN_Q4S3_HHO2),
-            (MT.QU8SE3, EL.CN_Q8S3_HHO2),
-            (MT.QU9SE3, EL.CN_Q9S3_HHO2),
-            (MT.Q12SE3, EL.CN_Q12S3_HHO2),
+            (MT.TR3SE3, EL.MCN_T3S3_HHO2),
+            (MT.TR6SE3, EL.MCN_T6S3_HHO2),
+            (MT.T10SE3, EL.MCN_T10S3_HHO2),
+            (MT.QU4SE3, EL.MCN_Q4S3_HHO2),
+            (MT.QU8SE3, EL.MCN_Q8S3_HHO2),
+            (MT.QU9SE3, EL.MCN_Q9S3_HHO2),
+            (MT.Q12SE3, EL.MCN_Q12S3_HHO2),
         ),
     ),
 )
 
 phen.add(
-    "CPL_NIT_H1_EL_3D",
+    "MCP_NIT_H1_EL_3D",
     Modelisation(
         dim=(2, 3),
         code="HN6",
@@ -3980,18 +3980,18 @@ phen.add(
             (AT.RACCORD, "OUI"),
         ),
         elements=(
-            (MT.TE4TR7, EL.CN_TE4TR7_HHO1),
-            (MT.T10TR7, EL.CN_T10TR7_HHO1),
-            (MT.T20TR7, EL.CN_T20TR7_HHO1),
-            (MT.HE8TR7, EL.CN_HE8TR7_HHO1),
-            (MT.H20TR7, EL.CN_H20TR7_HHO1),
-            (MT.H27TR7, EL.CN_H27TR7_HHO1),
+            (MT.TE4TR7, EL.MCN_TE4TR7_HHO1),
+            (MT.T10TR7, EL.MCN_T10TR7_HHO1),
+            (MT.T20TR7, EL.MCN_T20TR7_HHO1),
+            (MT.HE8TR7, EL.MCN_HE8TR7_HHO1),
+            (MT.H20TR7, EL.MCN_H20TR7_HHO1),
+            (MT.H27TR7, EL.MCN_H27TR7_HHO1),
         ),
     ),
 )
 
 phen.add(
-    "CPL_NIT_H2_EL_3D",
+    "MCP_NIT_H2_EL_3D",
     Modelisation(
         dim=(2, 3),
         code="HN7",
@@ -4002,12 +4002,12 @@ phen.add(
             (AT.RACCORD, "OUI"),
         ),
         elements=(
-            (MT.TE4TR7, EL.CN_TE4TR7_HHO2),
-            (MT.T10TR7, EL.CN_T10TR7_HHO2),
-            (MT.T20TR7, EL.CN_T20TR7_HHO2),
-            (MT.HE8TR7, EL.CN_HE8TR7_HHO2),
-            (MT.H20TR7, EL.CN_H20TR7_HHO2),
-            (MT.H27TR7, EL.CN_H27TR7_HHO2),
+            (MT.TE4TR7, EL.MCN_TE4TR7_HHO2),
+            (MT.T10TR7, EL.MCN_T10TR7_HHO2),
+            (MT.T20TR7, EL.MCN_T20TR7_HHO2),
+            (MT.HE8TR7, EL.MCN_HE8TR7_HHO2),
+            (MT.H20TR7, EL.MCN_H20TR7_HHO2),
+            (MT.H27TR7, EL.MCN_H27TR7_HHO2),
         ),
     ),
 )
@@ -4017,14 +4017,20 @@ phen.add(
 #  * Forces nodales
 # ------------------------------------------------------------------------------------
 
-phen.add("CL_FNOD2", Modelisation(dim=(0, 2), code="CL3", elements=((MT.POI1, EL.FORCE_NOD_2DDL),)))
-
-phen.add("CL_FNOD3", Modelisation(dim=(0, 3), code="CL4", elements=((MT.POI1, EL.FORCE_NOD_3DDL),)))
-
-phen.add("CL_FNOD6", Modelisation(dim=(0, 3), code="CL5", elements=((MT.POI1, EL.FORCE_NOD_6DDL),)))
+phen.add(
+    "MCL_FNOD2", Modelisation(dim=(0, 2), code="CL3", elements=((MT.POI1, EL.FORCE_NOD_2DDL),))
+)
 
 phen.add(
-    "CL_FNODCQ2", Modelisation(dim=(0, 2), code="CL6", elements=((MT.POI1, EL.FORCE_NOD_COQ2D),))
+    "MCL_FNOD3", Modelisation(dim=(0, 3), code="CL4", elements=((MT.POI1, EL.FORCE_NOD_3DDL),))
+)
+
+phen.add(
+    "MCL_FNOD6", Modelisation(dim=(0, 3), code="CL5", elements=((MT.POI1, EL.FORCE_NOD_6DDL),))
+)
+
+phen.add(
+    "MCL_FNODCQ2", Modelisation(dim=(0, 2), code="CL6", elements=((MT.POI1, EL.FORCE_NOD_COQ2D),))
 )
 
 # ------------------------------------------------------------------------------------
@@ -6544,7 +6550,7 @@ phen.add(
 #  * conditions d'echange thermique entre deux parois
 
 phen.add(
-    "CL_ECHANGE1",
+    "MCL_ECHANGE1",
     Modelisation(
         dim=(2, 3),
         code="CL1",
@@ -6559,7 +6565,7 @@ phen.add(
 )
 
 phen.add(
-    "CL_ECHANGE2",
+    "MCL_ECHANGE2",
     Modelisation(
         dim=(1, 2),
         code="CL2",

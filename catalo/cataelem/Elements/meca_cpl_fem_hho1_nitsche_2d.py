@@ -69,9 +69,9 @@ MMATUNS = ArrayOfComponents(phys=PHY.MDNS_R, locatedComponents=DDL_MECA)
 
 
 # ------------------------------------------------------------
-class CN_T3S3_HHO1(Element):
+class MCN_T3S3_HHO1(Element):
     """
-    THE CN_T3S3_HHO1 CLASS ELEMENT : TRIA3/SEG2
+    THE MCN_T3S3_HHO1 CLASS ELEMENT : TRIA3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -127,9 +127,9 @@ class CN_T3S3_HHO1(Element):
 
 
 # ------------------------------------------------------------
-class CN_T6S3_HHO1(CN_T3S3_HHO1):
+class MCN_T6S3_HHO1(MCN_T3S3_HHO1):
     """
-    CN_T6S3_HHO1 DERIVED FROM THE CN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
+    MCN_T6S3_HHO1 DERIVED FROM THE MCN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -143,9 +143,9 @@ class CN_T6S3_HHO1(CN_T3S3_HHO1):
 
 
 # ------------------------------------------------------------
-class CN_T10S3_HHO1(CN_T3S3_HHO1):
+class MCN_T10S3_HHO1(MCN_T3S3_HHO1):
     """
-    CN_T6S3_HHO1 DERIVED FROM THE CN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
+    MCN_T6S3_HHO1 DERIVED FROM THE MCN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -159,9 +159,9 @@ class CN_T10S3_HHO1(CN_T3S3_HHO1):
 
 
 # ------------------------------------------------------------
-class CN_Q4S3_HHO1(CN_T3S3_HHO1):
+class MCN_Q4S3_HHO1(MCN_T3S3_HHO1):
     """
-    CN_T6S3_HHO1 DERIVED FROM THE CN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
+    MCN_T6S3_HHO1 DERIVED FROM THE MCN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -173,9 +173,9 @@ class CN_Q4S3_HHO1(CN_T3S3_HHO1):
 # ------------------------------------------------------------
 
 
-class CN_Q8S3_HHO1(CN_T3S3_HHO1):
+class MCN_Q8S3_HHO1(MCN_T3S3_HHO1):
     """
-    CN_T6S3_HHO1 DERIVED FROM THE CN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
+    MCN_T6S3_HHO1 DERIVED FROM THE MCN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -191,9 +191,9 @@ class CN_Q8S3_HHO1(CN_T3S3_HHO1):
 # ------------------------------------------------------------
 
 
-class CN_Q9S3_HHO1(CN_T3S3_HHO1):
+class MCN_Q9S3_HHO1(MCN_T3S3_HHO1):
     """
-    CN_T6S3_HHO1 DERIVED FROM THE CN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
+    MCN_T6S3_HHO1 DERIVED FROM THE MCN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -206,9 +206,9 @@ class CN_Q9S3_HHO1(CN_T3S3_HHO1):
     )
 
 
-class CN_Q12S3_HHO1(CN_T3S3_HHO1):
+class MCN_Q12S3_HHO1(MCN_T3S3_HHO1):
     """
-    CN_T6S3_HHO1 DERIVED FROM THE CN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
+    MCN_T6S3_HHO1 DERIVED FROM THE MCN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """

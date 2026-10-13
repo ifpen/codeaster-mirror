@@ -110,10 +110,8 @@ class ParallelMechanicalLoad : public DataStructure {
 
     void allocateFields( const MechanicalLoadPtr< ConstantFieldOnCellsType > &load ) {
 
-        transferConstantFieldOnCells( load->getMechanicalLoadDescription()->getImposedField(),
-                                      _cimpo );
-        transferConstantFieldOnCells(
-            load->getMechanicalLoadDescription()->getMultiplicativeField(), _cmult );
+        transferConstantFieldOnCells( load->getImposedField(), _cimpo );
+        transferConstantFieldOnCells( load->getMultiplicativeField(), _cmult );
     };
 
     void buildParallelCouplingFED( const MechanicalLoadPtr< ConstantFieldOnCellsType > &load ) {
@@ -223,8 +221,8 @@ class ParallelMechanicalLoad : public DataStructure {
 
         if ( pairing && pairing->exists() ) {
             // Can not mixed LIAISON_MASSIF with loads
-            AS_ASSERT( !load->getMechanicalLoadDescription()->getImposedField()->exists() );
-            AS_ASSERT( !load->getMechanicalLoadDescription()->getMultiplicativeField()->exists() );
+            AS_ASSERT( !load->getImposedField()->exists() );
+            AS_ASSERT( !load->getMultiplicativeField()->exists() );
 
             buildParallelCouplingFED( load );
         } else {

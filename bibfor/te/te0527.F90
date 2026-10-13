@@ -58,7 +58,7 @@ subroutine te0527(nomopt, nomte)
     type(HHO_matrix) :: lhs, projFEM2HHO
     integer(kind=8) :: iFe, irow, jFE, jcol
 !
-    if (nomte(1:2) == 'CP') then
+    if (nomte(1:3) == 'MCP') then
 !
 ! --- Initialize topologie
 !
@@ -68,7 +68,7 @@ subroutine te0527(nomopt, nomte)
 !
         call cplPenaInitMapFEMHHOVec(FEFaceSl, hhoFaceMa, hhoDataMa, cplMap)
 !
-    elseif (nomte(1:2) == 'CN') then
+    elseif (nomte(1:3) == 'MCN') then
 !
 ! --- Initialize topologie
 !

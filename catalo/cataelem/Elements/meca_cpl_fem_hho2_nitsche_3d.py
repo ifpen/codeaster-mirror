@@ -27,7 +27,7 @@ import cataelem.Commons.mesh_types as MT
 from cataelem.Options.options import OP
 
 
-# ELEMENTARY TREATMENT OF 2D COUPLING FEM-HHO
+# ELEMENTARY TREATMENT OF 3D COUPLING FEM-HHO
 # NITSCHE FORMULATION
 
 # Convention:
@@ -45,10 +45,10 @@ DDL_MECA = LocatedComponents(
     diff=True,
     components=(
         # Slave nodes - FEM
-        ("EN1", ("DX", "DY")),
+        ("EN1", ("DX", "DY", "DZ")),
         # Master nodes - HHO
         ("EN2", ()),
-        ("EN3", ("HHO_FX[3]", "HHO_FY[3]")),
+        ("EN3", ("HHO_FX[6]", "HHO_FY[6]", "HHO_FZ[6]")),
     ),
 )
 
@@ -57,7 +57,7 @@ CHHOBS = LocatedComponents(
     phys=PHY.N3600R,
     type="ELNO",
     diff=True,
-    components=(("EN1", ()), ("EN2", ()), ("EN3", ("X[6]",))),
+    components=(("EN1", ()), ("EN2", ()), ("EN3", ("X[21]",))),
 )
 
 
@@ -69,20 +69,24 @@ MMATUNS = ArrayOfComponents(phys=PHY.MDNS_R, locatedComponents=DDL_MECA)
 
 
 # ------------------------------------------------------------
-class CN_T3S3_HHO2(Element):
+class MCN_TE4TR7_HHO2(Element):
     """
-    THE CN_T3S3_HHO2 CLASS ELEMENT : TRIA3/SEG2
+    THE MCN_TE4TR7_HHO2 CLASS ELEMENT : TETRA4/TRIA7
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
-        Coupling FEM/HHO Element in 2D : elementary treatments
+        Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.TR3SE3
-    nodes = (SetOfNodes("EN1", (1, 2, 3)), SetOfNodes("EN2", (4, 5)), SetOfNodes("EN3", (6,)))
+    meshType = MT.TE4TR7
+    nodes = (
+        SetOfNodes("EN1", (1, 2, 3, 4)),
+        SetOfNodes("EN2", (5, 6, 7, 8, 9, 10)),
+        SetOfNodes("EN3", (11,)),
+    )
     calculs = (
         OP.HHO_CALC_PROJ(
             te=527,
             para_in=(
-                (SP.PGEOMER, LC.EGEOM2D),
+                (SP.PGEOMER, LC.EGEOM3D),
                 (SP.PPAIRR, LC.CPAIRR),
                 (OP.HHO_CALC_PROJ.PCHHOBS, CHHOBS),
             ),
@@ -90,13 +94,13 @@ class CN_T3S3_HHO2(Element):
         ),
         OP.HHO_EXTR_PROJ(
             te=547,
-            para_in=((SP.PGEOMER, LC.EGEOM2D), (SP.PMAELNS1, MMATUNS), (SP.PPAIRR, LC.CPAIRR)),
+            para_in=((SP.PGEOMER, LC.EGEOM3D), (SP.PMAELNS1, MMATUNS), (SP.PPAIRR, LC.CPAIRR)),
             para_out=((OP.HHO_EXTR_PROJ.PMPHHOR, LC.CMPHHOR),),
         ),
         OP.RIGI_ELAS_CPL(
             te=519,
             para_in=(
-                (SP.PGEOMER, LC.EGEOM2D),
+                (SP.PGEOMER, LC.EGEOM3D),
                 (SP.PPAIRR, LC.CPAIRR),
                 (OP.RIGI_ELAS_CPL.PCHHOBS, CHHOBS),
                 (OP.RIGI_ELAS_CPL.PMATERR, LC.ENMATE_R),
@@ -107,7 +111,7 @@ class CN_T3S3_HHO2(Element):
         OP.TOU_INI_ELEM(
             te=99,
             para_out=(
-                (OP.TOU_INI_ELEM.PGEOM_R, LC.CGEOM2D),
+                (OP.TOU_INI_ELEM.PGEOM_R, LC.CGEOM3D),
                 (OP.TOU_INI_ELEM.PTEMP_R, LC.CTEMPER),
                 (SP.PNEUT_F, LC.CNTINIF),
                 (SP.PNEUT_R, LC.CNTINIR),
@@ -117,7 +121,7 @@ class CN_T3S3_HHO2(Element):
         OP.TOU_INI_ELNO(
             te=99,
             para_out=(
-                (OP.TOU_INI_ELNO.PGEOM_R, LC.EGEOM2D),
+                (OP.TOU_INI_ELNO.PGEOM_R, LC.EGEOM3D),
                 (OP.TOU_INI_ELNO.PNEUT_F, LC.ENTINIF),
                 (OP.TOU_INI_ELNO.PNEUT_R, LC.ENTINIR),
                 (OP.TOU_INI_ELNO.PNEUT_I, LC.ENTINII),
@@ -127,95 +131,111 @@ class CN_T3S3_HHO2(Element):
 
 
 # ------------------------------------------------------------
-class CN_T6S3_HHO2(CN_T3S3_HHO2):
+class MCN_T10TR7_HHO2(MCN_TE4TR7_HHO2):
     """
-    CN_T6S3_HHO2 DERIVED FROM THE CN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
+    MCN_T10TR7_HHO2 DERIVED FROM THE MCN_TE4TR7_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
-        Coupling FEM/HHO Element in 2D : elementary treatments
+        Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.TR6SE3
-    nodes = (
-        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6)),
-        SetOfNodes("EN2", (7, 8)),
-        SetOfNodes("EN3", (9,)),
-    )
-
-
-# ------------------------------------------------------------
-class CN_T10S3_HHO2(CN_T3S3_HHO2):
-    """
-    CN_T6S3_HHO1 DERIVED FROM THE CN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
-    LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
-        Coupling FEM/HHO Element in 2D : elementary treatments
-    """
-
-    meshType = MT.T10SE3
+    meshType = MT.T10TR7
     nodes = (
         SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)),
-        SetOfNodes("EN2", (11, 12)),
-        SetOfNodes("EN3", (13,)),
+        SetOfNodes("EN2", (11, 12, 13, 14, 15, 16)),
+        SetOfNodes("EN3", (17,)),
     )
 
 
 # ------------------------------------------------------------
-class CN_Q4S3_HHO2(CN_T3S3_HHO2):
+class MCN_T20TR7_HHO2(MCN_TE4TR7_HHO2):
     """
-    CN_T6S3_HHO2 DERIVED FROM THE CN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
+    MCN_T10TR7_HHO2 DERIVED FROM THE MCN_TE4TR7_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
-        Coupling FEM/HHO Element in 2D : elementary treatments
+        Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.QU4SE3
-    nodes = (SetOfNodes("EN1", (1, 2, 3, 4)), SetOfNodes("EN2", (5, 6)), SetOfNodes("EN3", (7,)))
+    meshType = MT.T20TR7
+    nodes = (
+        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20)),
+        SetOfNodes("EN2", (21, 22, 23, 24, 25, 26)),
+        SetOfNodes("EN3", (27,)),
+    )
 
 
 # ------------------------------------------------------------
-
-
-class CN_Q8S3_HHO2(CN_T3S3_HHO2):
+class MCN_HE8TR7_HHO2(MCN_TE4TR7_HHO2):
     """
-    CN_T6S3_HHO2 DERIVED FROM THE CN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
+    MCN_T10TR7_HHO2 DERIVED FROM THE MCN_TE4TR7_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
-        Coupling FEM/HHO Element in 2D : elementary treatments
+        Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.QU8SE3
+    meshType = MT.HE8TR7
     nodes = (
         SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8)),
-        SetOfNodes("EN2", (9, 10)),
-        SetOfNodes("EN3", (11,)),
+        SetOfNodes("EN2", (9, 10, 11, 12, 13, 14)),
+        SetOfNodes("EN3", (15,)),
     )
 
 
 # ------------------------------------------------------------
-
-
-class CN_Q9S3_HHO2(CN_T3S3_HHO2):
+class MCN_H20TR7_HHO2(MCN_TE4TR7_HHO2):
     """
-    CN_T6S3_HHO2 DERIVED FROM THE CN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
+    MCN_T10TR7_HHO2 DERIVED FROM THE MCN_TE4TR7_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
-        Coupling FEM/HHO Element in 2D : elementary treatments
+        Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.QU9SE3
+    meshType = MT.H20TR7
     nodes = (
-        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8, 9)),
-        SetOfNodes("EN2", (10, 11)),
-        SetOfNodes("EN3", (12,)),
+        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20)),
+        SetOfNodes("EN2", (21, 22, 23, 24, 25, 26)),
+        SetOfNodes("EN3", (27,)),
     )
 
 
-class CN_Q12S3_HHO2(CN_T3S3_HHO2):
+# ------------------------------------------------------------
+class MCN_H27TR7_HHO2(MCN_TE4TR7_HHO2):
     """
-    CN_T6S3_HHO1 DERIVED FROM THE CN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
+    MCN_T10TR7_HHO2 DERIVED FROM THE MCN_TE4TR7_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
-        Coupling FEM/HHO Element in 2D : elementary treatments
+        Coupling FEM/HHO Element in 3D : elementary treatments
     """
 
-    meshType = MT.Q12SE3
+    meshType = MT.H27TR7
     nodes = (
-        SetOfNodes("EN1", (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)),
-        SetOfNodes("EN2", (13, 14)),
-        SetOfNodes("EN3", (15,)),
+        SetOfNodes(
+            "EN1",
+            (
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+            ),
+        ),
+        SetOfNodes("EN2", (28, 29, 30, 31, 32, 33)),
+        SetOfNodes("EN3", (34,)),
     )

@@ -58,9 +58,9 @@ MMATUUR = ArrayOfComponents(phys=PHY.MDEP_R, locatedComponents=DDL_MECA)
 
 
 # ------------------------------------------------------------
-class CL_S2S3(Element):
+class MCL_S2S3(Element):
     """
-    THE CL_S2S3 CLASS ELEMENT : SEG2/SEG3
+    THE MCL_S2S3 CLASS ELEMENT : SEG2/SEG3
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
         Coupling FEM/FEM Element in 2D : elementary treatments
     """
@@ -111,9 +111,9 @@ class CL_S2S3(Element):
 
 
 # ------------------------------------------------------------
-class CL_S3S3(CL_S2S3):
+class MCL_S3S3(MCL_S2S3):
     """
-    CL_S3S3 DERIVED FROM THE CL_S2S3 CLASS ELEMENT : SEG3/SEG3
+    MCL_S3S3 DERIVED FROM THE MCL_S2S3 CLASS ELEMENT : SEG3/SEG3
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
         Coupling FEM/FEM Element in 2D : elementary treatments
     """
@@ -123,9 +123,9 @@ class CL_S3S3(CL_S2S3):
 
 
 # ------------------------------------------------------------
-class CL_S3S2(CL_S2S3):
+class MCL_S3S2(MCL_S2S3):
     """
-    CL_S3S3 DERIVED FROM THE CL_S2S3 CLASS ELEMENT : SEG3/SEG2
+    MCL_S3S3 DERIVED FROM THE MCL_S2S3 CLASS ELEMENT : SEG3/SEG2
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
         Coupling FEM/FEM Element in 2D : elementary treatments
     """
@@ -135,9 +135,9 @@ class CL_S3S2(CL_S2S3):
 
 
 # ------------------------------------------------------------
-class CL_S2S2(CL_S2S3):
+class MCL_S2S2(MCL_S2S3):
     """
-    CL_S3S3 DERIVED FROM THE CL_S2S2 CLASS ELEMENT : SEG2/SEG2
+    MCL_S3S3 DERIVED FROM THE MCL_S2S2 CLASS ELEMENT : SEG2/SEG2
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
         Coupling FEM/FEM Element in 2D : elementary treatments
     """
@@ -147,9 +147,9 @@ class CL_S2S2(CL_S2S3):
 
 
 # ------------------------------------------------------------
-class CL_S4S4(CL_S2S3):
+class MCL_S4S4(MCL_S2S3):
     """
-    CL_S3S3 DERIVED FROM THE CL_S2S2 CLASS ELEMENT : SEG2/SEG2
+    MCL_S3S3 DERIVED FROM THE MCL_S2S2 CLASS ELEMENT : SEG2/SEG2
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
         Coupling FEM/FEM Element in 2D : elementary treatments
     """
@@ -159,9 +159,9 @@ class CL_S4S4(CL_S2S3):
 
 
 # ------------------------------------------------------------
-class CL_S4S3(CL_S2S3):
+class MCL_S4S3(MCL_S2S3):
     """
-    CL_S3S3 DERIVED FROM THE CL_S2S2 CLASS ELEMENT : SEG2/SEG2
+    MCL_S3S3 DERIVED FROM THE MCL_S2S2 CLASS ELEMENT : SEG2/SEG2
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
         Coupling FEM/FEM Element in 2D : elementary treatments
     """
@@ -171,9 +171,9 @@ class CL_S4S3(CL_S2S3):
 
 
 # ------------------------------------------------------------
-class CL_POI2D(CL_S2S3):
+class MCL_POI2D(MCL_S2S3):
     """
-    CL_S3S3 DERIVED FROM THE CL_S2S2 CLASS ELEMENT : SEG2/SEG2
+    MCL_S3S3 DERIVED FROM THE MCL_S2S2 CLASS ELEMENT : SEG2/SEG2
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
         Coupling FEM/FEM Element in 2D : elementary treatments
     """

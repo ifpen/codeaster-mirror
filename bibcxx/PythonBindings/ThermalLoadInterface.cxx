@@ -48,7 +48,21 @@ void exportThermalLoadToPython( py::module_ &mod ) {
             )" )
         .def( "getMesh", &ThermalLoadReal::getMesh )
         .def( "getModel", &ThermalLoadReal::getModel )
-        .def( "getThermalLoadDescription", &ThermalLoadReal::getThermalLoadDescription );
+        .def( "getThermalLoadDescription", &ThermalLoadReal::getThermalLoadDescription )
+        .def( "setPairingData", &ThermalLoadReal::setPairingData, R"(
+Set pairing data.
+
+Arguments:
+    data (CouplingPairingData): pairing data.
+
+        )",
+              py::arg( "data" ) )
+        .def( "getPairingField", &ThermalLoadReal::getPairingField, R"(
+Return pairing intersection.
+
+Returns:
+    FieldOnCellsReal: pairing intersection.
+        )" );
 
     py::class_< ThermalLoadFunction, ThermalLoadFunctionPtr, DataStructure >(
         mod, "ThermalLoadFunction" )

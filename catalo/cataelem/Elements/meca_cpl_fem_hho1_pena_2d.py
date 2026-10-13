@@ -27,12 +27,12 @@ import cataelem.Commons.mesh_types as MT
 from cataelem.Options.options import OP
 
 
-# ELEMENTARY TREATMENT OF 2D COUPLING FEM-FEM
+# ELEMENTARY TREATMENT OF 2D COUPLING FEM-HHO
 # PENALISATION FORMULATION
 
 # Convention:
 # EN1: Slave nodes - FEM
-# EN2: Master nodes - FEM
+# EN2: Master nodes - HHO
 
 # ----------------
 # Modes locaux :
@@ -46,9 +46,18 @@ DDL_MECA = LocatedComponents(
     components=(
         # Slave nodes - FEM
         ("EN1", ("DX", "DY")),
-        # Master nodes - FEM
-        ("EN2", ("DX", "DY")),
+        # Master nodes - HHO
+        ("EN2", ()),
+        ("EN3", ("HHO_FX[2]", "HHO_FY[2]")),
     ),
+)
+
+
+CHHOBS = LocatedComponents(
+    phys=PHY.N3600R,
+    type="ELNO",
+    diff=True,
+    components=(("EN1", ()), ("EN2", ()), ("EN3", ("X[3]",))),
 )
 
 
@@ -56,36 +65,64 @@ MVECTUR = ArrayOfComponents(phys=PHY.VDEP_R, locatedComponents=DDL_MECA)
 
 MMATUUR = ArrayOfComponents(phys=PHY.MDEP_R, locatedComponents=DDL_MECA)
 
+MMATUNS = ArrayOfComponents(phys=PHY.MDNS_R, locatedComponents=DDL_MECA)
+
 
 # ------------------------------------------------------------
-class CP_S2S3(Element):
+class MCP_S2S3_HHO1(Element):
     """
-    THE CP_S2S3 CLASS ELEMENT : SEG2/SEG2
+    THE MCP_S2S3_HHO1 CLASS ELEMENT : TRIA3/SEG2
     LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
-        Coupling FEM/FEM Element in 2D : elementary treatments
+        Coupling FEM/HHO Element in 2D : elementary treatments
     """
 
     meshType = MT.SEG23
-    nodes = (SetOfNodes("EN1", (1, 2)), SetOfNodes("EN2", (3, 4, 5)))
+    nodes = (SetOfNodes("EN1", (1, 2)), SetOfNodes("EN2", (3, 4)), SetOfNodes("EN3", (5,)))
     calculs = (
         OP.CHAR_MECA_CPL(
-            te=521,
+            te=520,
             para_in=(
                 (SP.PDEPLMR, DDL_MECA),
                 (SP.PDEPLPR, DDL_MECA),
                 (SP.PGEOMER, LC.EGEOM2D),
                 (SP.PPAIRR, LC.CPAIRR),
+                (OP.CHAR_MECA_CPL.PCHHOBS, CHHOBS),
+                (OP.CHAR_MECA_CPL.PMPHHOR, LC.CMPHHOR),
             ),
             para_out=((SP.PVECTUR, MVECTUR),),
         ),
+        OP.HHO_CALC_PROJ(
+            te=527,
+            para_in=(
+                (SP.PGEOMER, LC.EGEOM2D),
+                (SP.PPAIRR, LC.CPAIRR),
+                (OP.HHO_CALC_PROJ.PCHHOBS, CHHOBS),
+            ),
+            para_out=((SP.PMATUNS, MMATUNS),),
+        ),
+        OP.HHO_EXTR_PROJ(
+            te=547,
+            para_in=((SP.PGEOMER, LC.EGEOM2D), (SP.PMAELNS1, MMATUNS), (SP.PPAIRR, LC.CPAIRR)),
+            para_out=((OP.HHO_EXTR_PROJ.PMPHHOR, LC.CMPHHOR),),
+        ),
         OP.RIGI_CPL(
-            te=521,
-            para_in=((SP.PGEOMER, LC.EGEOM2D), (SP.PPAIRR, LC.CPAIRR)),
+            te=520,
+            para_in=(
+                (SP.PGEOMER, LC.EGEOM2D),
+                (SP.PPAIRR, LC.CPAIRR),
+                (OP.RIGI_CPL.PCHHOBS, CHHOBS),
+                (OP.RIGI_CPL.PMPHHOR, LC.CMPHHOR),
+            ),
             para_out=((SP.PMATUUR, MMATUUR),),
         ),
         OP.RIGI_ELAS_CPL(
-            te=521,
-            para_in=((SP.PGEOMER, LC.EGEOM2D), (SP.PPAIRR, LC.CPAIRR)),
+            te=520,
+            para_in=(
+                (SP.PGEOMER, LC.EGEOM2D),
+                (SP.PPAIRR, LC.CPAIRR),
+                (OP.RIGI_ELAS_CPL.PCHHOBS, CHHOBS),
+                (OP.RIGI_ELAS_CPL.PMPHHOR, LC.CMPHHOR),
+            ),
             para_out=((SP.PMATUUR, MMATUUR),),
         ),
         OP.TOU_INI_ELEM(
@@ -111,60 +148,24 @@ class CP_S2S3(Element):
 
 
 # ------------------------------------------------------------
-class CP_S3S3(CP_S2S3):
+class MCP_S3S3_HHO1(MCP_S2S3_HHO1):
     """
-    CP_S3S3 DERIVED FROM THE CP_S2S3 CLASS ELEMENT : SEG3/SEG3
+    MCP_S3S3_HHO1 DERIVED FROM THE MCP_S2S3_HHO1 CLASS ELEMENT : SEG3/SEG2
     LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
-        Coupling FEM/FEM Element in 2D : elementary treatments
+        Coupling FEM/HHO Element in 2D : elementary treatments
     """
 
     meshType = MT.SEG33
-    nodes = (SetOfNodes("EN1", (1, 2, 3)), SetOfNodes("EN2", (4, 5, 6)))
+    nodes = (SetOfNodes("EN1", (1, 2, 3)), SetOfNodes("EN2", (4, 5)), SetOfNodes("EN3", (6,)))
 
 
 # ------------------------------------------------------------
-class CP_S3S2(CP_S2S3):
+class MCP_S4S3_HHO1(MCP_S2S3_HHO1):
     """
-    CP_S3S3 DERIVED FROM THE CP_S2S3 CLASS ELEMENT : SEG3/SEG2
+    MCP_S3S3_HHO2 DERIVED FROM THE MCP_S2S3_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
-        Coupling FEM/FEM Element in 2D : elementary treatments
-    """
-
-    meshType = MT.SEG32
-    nodes = (SetOfNodes("EN1", (1, 2, 3)), SetOfNodes("EN2", (4, 5)))
-
-
-# ------------------------------------------------------------
-class CP_S2S2(CP_S2S3):
-    """
-    CP_S3S3 DERIVED FROM THE CP_S2S2 CLASS ELEMENT : SEG2/SEG2
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
-        Coupling FEM/FEM Element in 2D : elementary treatments
-    """
-
-    meshType = MT.SEG22
-    nodes = (SetOfNodes("EN1", (1, 2)), SetOfNodes("EN2", (3, 4)))
-
-
-# ------------------------------------------------------------
-class CP_S4S4(CP_S2S3):
-    """
-    CP_S3S3 DERIVED FROM THE CP_S2S2 CLASS ELEMENT : SEG2/SEG2
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
-        Coupling FEM/FEM Element in 2D : elementary treatments
-    """
-
-    meshType = MT.SEG44
-    nodes = (SetOfNodes("EN1", (1, 2, 3, 4)), SetOfNodes("EN2", (5, 6, 7, 8)))
-
-
-# ------------------------------------------------------------
-class CP_S4S3(CP_S2S3):
-    """
-    CP_S3S3 DERIVED FROM THE CP_S2S2 CLASS ELEMENT : SEG2/SEG2
-    LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
-        Coupling FEM/FEM Element in 2D : elementary treatments
+        Coupling FEM/HHO Element in 2D : elementary treatments
     """
 
     meshType = MT.SEG43
-    nodes = (SetOfNodes("EN1", (1, 2, 3, 4)), SetOfNodes("EN2", (5, 6, 7)))
+    nodes = (SetOfNodes("EN1", (1, 2, 3, 4)), SetOfNodes("EN2", (5, 6)), SetOfNodes("EN3", (7,)))
