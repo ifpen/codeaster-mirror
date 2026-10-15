@@ -4,7 +4,7 @@ import numpy
 import numpy.typing
 import os
 import typing
-__all__: list[str] = ['AXIS_FLUIDE', 'AXIS_FLUI_ABSO', 'AXIS_FLUI_STRU', 'AXIS_FOURIER', 'AXIS_GRAD_INCO', 'AXIS_GRAD_VARI', 'AXIS_HH2D', 'AXIS_HH2MD', 'AXIS_HH2MS', 'AXIS_HH2S', 'AXIS_HHD', 'AXIS_HHM', 'AXIS_HHMD', 'AXIS_HHMS', 'AXIS_HHS', 'AXIS_HM', 'AXIS_HMD', 'AXIS_HMS', 'AXIS_INCO_UP', 'AXIS_INCO_UPG', 'AXIS_INCO_UPO', 'AXIS_INTERFACE', 'AXIS_INTERFACE_S', 'AXIS_JHMS', 'AXIS_JOINT', 'AXIS_SECH', 'AXIS_SECH_DIAG', 'AXIS_SI', 'AXIS_THH2D', 'AXIS_THH2MD', 'AXIS_THH2MS', 'AXIS_THH2S', 'AXIS_THHD', 'AXIS_THHMD', 'AXIS_THHMS', 'AXIS_THHS', 'AXIS_THM', 'AXIS_THMD', 'AXIS_THMS', 'AXIS_THVD', 'AXIS_THVS', 'Acoustic', 'AcousticDirichletBC', 'AcousticLoadComplex', 'AcousticModeResult', 'AllMeshEntities', 'AllMeshEntitiesType', 'Analytical', 'AssemblyMatrixDisplacementComplex', 'AssemblyMatrixDisplacementReal', 'AssemblyMatrixEliminatedReal', 'AssemblyMatrixPressureComplex', 'AssemblyMatrixPressureReal', 'AssemblyMatrixTemperatureComplex', 'AssemblyMatrixTemperatureReal', 'AsterError', 'AsterToMedWriter', 'Axisymmetrical', 'BARRE', 'BARRE_2D_NL', 'BARRE_3D_NL', 'BaseAssemblyMatrix', 'BaseDOFNumbering', 'BaseElementaryMatrix', 'BaseElementaryVector', 'BaseFunction', 'BaseMesh', 'BehaviourDefinition', 'BehaviourProperty', 'Bilateral', 'BrutForce', 'BucklingModeResult', 'CABLE', 'CABLE_GAINE', 'CABLE_POULIE', 'COQUE_3D', 'COQUE_AXIS', 'COQUE_SOLIDE', 'C_PLAN_SI', 'CellType', 'Centralized', 'Classic', 'CodedMaterial', 'CombinedFourierResult', 'CommGraph', 'ConcreteDrying', 'ConcreteHydration', 'ConnectionMesh', 'ConstantFieldOnCellsChar16', 'ConstantFieldOnCellsLong', 'ConstantFieldOnCellsReal', 'ConstantFieldValuesReal', 'Contact', 'ContactAlgo', 'ContactComputation', 'ContactError', 'ContactNew', 'ContactPairing', 'ContactParameter', 'ContactType', 'ContactVariant', 'ContactZone', 'ConvergenceError', 'CoordinatesSpace', 'Corrosion', 'Coulomb', 'CouplingMethod', 'CouplingPairing', 'CouplingZonePairing', 'Crack', 'CrackShape', 'CraigBampton', 'CyclicSymmetryMode', 'DIL_3D', 'DIS_T', 'DIS_TR', 'DIS_TR_2D', 'DIS_T_2D', 'DKT', 'DKTG', 'DOFNumbering', 'DST', 'DSWithCppPickling', 'D_PLAN_2DG', 'D_PLAN_ABSO', 'D_PLAN_DIL', 'D_PLAN_GRAD_HHO', 'D_PLAN_GRAD_INCO', 'D_PLAN_GRAD_SIGM', 'D_PLAN_GRAD_VARI', 'D_PLAN_HH2D', 'D_PLAN_HH2MD', 'D_PLAN_HH2MS', 'D_PLAN_HH2MS_DIL', 'D_PLAN_HH2M_SI', 'D_PLAN_HH2S', 'D_PLAN_HH2SUDA', 'D_PLAN_HHD', 'D_PLAN_HHM', 'D_PLAN_HHMD', 'D_PLAN_HHMS', 'D_PLAN_HHO', 'D_PLAN_HHS', 'D_PLAN_HM', 'D_PLAN_HMD', 'D_PLAN_HMS', 'D_PLAN_HMS_DIL', 'D_PLAN_HM_SI', 'D_PLAN_HM_SI_DIL', 'D_PLAN_HS', 'D_PLAN_INCO_UP', 'D_PLAN_INCO_UPG', 'D_PLAN_INCO_UPO', 'D_PLAN_MIX_STA', 'D_PLAN_SI', 'D_PLAN_THH2D', 'D_PLAN_THH2MD', 'D_PLAN_THH2MS', 'D_PLAN_THH2S', 'D_PLAN_THHD', 'D_PLAN_THHMD', 'D_PLAN_THHMS', 'D_PLAN_THHS', 'D_PLAN_THM', 'D_PLAN_THMD', 'D_PLAN_THMS', 'D_PLAN_THMS_DIL', 'D_PLAN_THVD', 'D_PLAN_THVS', 'DataField', 'DataStructure', 'Dil', 'DilInco', 'DirichletBC', 'DiscreteComputation', 'DisplacementReal', 'DistributedHeatFluxReal', 'DistributedHydraulicFluxReal', 'DistributedPressure', 'DistributedPressureReal', 'Drx', 'Dry', 'DryingResult', 'Drz', 'Dx', 'Dy', 'DynamicMacroElement', 'Dz', 'ElasticFourierResult', 'ElasticResult', 'Elembased', 'ElementaryCharacteristics', 'ElementaryMatrixDisplacementComplex', 'ElementaryMatrixDisplacementReal', 'ElementaryMatrixPressureComplex', 'ElementaryMatrixTemperatureReal', 'ElementaryTermComplex', 'ElementaryTermReal', 'ElementaryVectorComplex', 'ElementaryVectorDisplacementReal', 'ElementaryVectorPressureComplex', 'ElementaryVectorReal', 'ElementaryVectorTemperatureReal', 'EmpiricalModeResult', 'Empty', 'EntityType', 'EquationNumbering', 'EvolutionParameter', 'ExternalStateVariable', 'ExternalStateVariablesResult', 'ExternalVariableTraits', 'F1', 'F2', 'F3', 'FAISCEAU_3D', 'FALSE', 'FLUIDE_2D', 'FLUIDE_3D', 'FLUI_ABSO_2D', 'FLUI_ABSO_3D', 'FLUI_PESA_2D', 'FLUI_STRU', 'FLUI_STRU_2D', 'Fast', 'FiberGeometry', 'FieldCharacteristics', 'FieldOnCellsChar8', 'FieldOnCellsComplex', 'FieldOnCellsLong', 'FieldOnCellsReal', 'FieldOnNodesChar8', 'FieldOnNodesComplex', 'FieldOnNodesLong', 'FieldOnNodesReal', 'FiniteElementDescriptor', 'FluidStructureInteraction', 'FluidStructureModalBasis', 'Flun', 'FlunHydr1', 'FlunHydr2', 'ForceOnBeam', 'ForceOnEdge', 'ForceOnEdgeReal', 'ForceOnFace', 'ForceOnFaceReal', 'ForceOnShell', 'ForceReal', 'Formula', 'Formulation', 'FrictionAlgo', 'FrictionNew', 'FrictionParameter', 'FrictionType', 'FullHarmonicAcousticResult', 'FullHarmonicResult', 'FullResult', 'FullTransientResult', 'Function', 'Function2D', 'FunctionComplex', 'Fx', 'Fy', 'Fz', 'GRAD_HHO_3D', 'GRAD_INCO_3D', 'GRAD_VARI_3D', 'GRILLE_EXCENTRE', 'GRILLE_MEMBRANE', 'GcpcSolver', 'GeneralizedAssemblyMatrix', 'GeneralizedAssemblyMatrixComplex', 'GeneralizedAssemblyMatrixReal', 'GeneralizedAssemblyVector', 'GeneralizedAssemblyVectorComplex', 'GeneralizedAssemblyVectorReal', 'GeneralizedDOFNumbering', 'GeneralizedLoad', 'GeneralizedModeResult', 'GeneralizedModel', 'GeneralizedResultComplex', 'GeneralizedResultReal', 'GenericFunction', 'GenericModalBasis', 'Geometry', 'Global', 'Glossary', 'GraphPartitioner', 'Grid', 'GroupOfCells', 'GroupOfCellsType', 'GroupOfNodesType', 'HH2D_3D', 'HH2MD_3D', 'HH2MS_3D', 'HH2MS_DIL_3D', 'HH2M_SI_3D', 'HH2SUDA_3D', 'HH2S_3D', 'HHD_3D', 'HHMD_3D', 'HHMS_3D', 'HHM_3D', 'HHO', 'HHO_3D', 'HHS_3D', 'HMD_3D', 'HMS_3D', 'HMS_DIL_3D', 'HM_3D', 'HM_SI_3D', 'HM_SI_DIL_3D', 'HS_3D', 'HarmoGeneralizedResult', 'HarmonicCraigBampton', 'HeatFluxReal', 'HydraulicFluxReal', 'INCO_UPG_3D', 'INCO_UPO_3D', 'INCO_UP_3D', 'INTERFACE_3D', 'INTERFACE_S_3D', 'Impe', 'ImpedanceReal', 'ImposedDisplacementReal', 'ImposedDoF', 'ImposedPressureReal', 'IncompleteMesh', 'InitialState', 'IntegrationError', 'IntegrationType', 'InterfaceType', 'InternalForce', 'InternalForceReal', 'Interpenetrated', 'InterspectralMatrix', 'Irradiation', 'IrreversibleStrain', 'JOINT_3D', 'JOINT_HYME_3D', 'JacobianType', 'Lagrangian', 'LdltSolver', 'Legacy', 'Linear', 'LinearSolver', 'LineicForce', 'LineicForceReal', 'ListOfFloats', 'ListOfIntegers', 'ListOfLoads', 'LoadResult', 'Loads', 'LocalBeamForceReal', 'LocalForceOnBeamReal', 'LocalForceOnShellReal', 'LocalShellForceReal', 'MEMBRANE', 'MGISBehaviour', 'MIX_STA_3D', 'MacNeal', 'Material', 'MaterialField', 'MatrixStorage', 'MechanicalDirichletBC', 'MechanicalLoadComplex', 'MechanicalLoadDescriptionReal', 'MechanicalLoadFunction', 'MechanicalLoadReal', 'Mechanics', 'MedCreate', 'MedFamily', 'MedField', 'MedFileAccessType', 'MedFileReader', 'MedMesh', 'MedReadOnly', 'MedReadWrite', 'MedToAsterReader', 'MedVector', 'Mesh', 'MeshBalancer', 'MeshConnectionGraph', 'MeshCoordinatesField', 'MeshEntity', 'MeshPairing', 'MeshesMapping', 'Metis', 'Mf1', 'Mf2', 'Mfy', 'Mfz', 'MiddleTemp', 'ModeResult', 'ModeResultComplex', 'Model', 'ModelSplitingMethod', 'Modelings', 'MorseStorage', 'Mortar', 'Mt', 'MultFrontSolver', 'MultipleElasticResult', 'MumpsSolver', 'Mx', 'My', 'Mz', 'N', 'NONE', 'Neutral1', 'Neutral2', 'Neutral3', 'Nitsche', 'No', 'NoFormulation', 'NoType', 'NodalForce', 'NodalForceReal', 'NodalStructuralForceReal', 'Node', 'NodeType', 'NonLinearResult', 'NormalSpeedOnFace', 'NormalSpeedOnFaceReal', 'NormalSpeedReal', 'NumberOfExternVarTypes', 'ObjectBalancer', 'PLAN_INTERFACE', 'PLAN_INTERFACE_S', 'PLAN_JHMS', 'PLAN_JOINT', 'PLAN_JOINT_HYME', 'PLAQ_MITC', 'POU_D_E', 'POU_D_EM', 'POU_D_SQUE', 'POU_D_T', 'POU_D_TG', 'POU_D_TGM', 'POU_D_T_GD', 'POU_FLUI_STRU', 'PairingAlgo', 'PairingMethod', 'PairingParameter', 'ParMetisPartitioner', 'ParallelContactFEDescriptor', 'ParallelContactNew', 'ParallelContactPairing', 'ParallelDOFNumbering', 'ParallelEquationNumbering', 'ParallelFiniteElementDescriptor', 'ParallelFrictionNew', 'ParallelMechanicalLoadFunction', 'ParallelMechanicalLoadReal', 'ParallelMesh', 'ParallelThermalLoadFunction', 'ParallelThermalLoadReal', 'PartOfMaterialField', 'Penalization', 'Perturbation', 'PetscSolver', 'PhysicalProblem', 'PhysicalQuantityComponent', 'PhysicalQuantityManager', 'PhysicalSolutionRestitutor', 'Physics', 'Planar', 'PlanarBar', 'PlaneStrain', 'PlaneStress', 'PostProcessing', 'Pres', 'PressureOnPipe', 'PressureOnPipeReal', 'PressureOnShellReal', 'PressureReal', 'PrestressingCable', 'PtScotchPartitioner', 'PythonBool', 'Q4G', 'Q4GG', 'Quadratic', 'Result', 'ResultManager', 'ResultNaming', 'RitzBasis', 'Robust', 'SECH_3D', 'SECH_3D_DIAG', 'SI_3D', 'Scotch', 'Segbased', 'SimpleFieldOnCellsReal', 'SimpleFieldOnNodesComplex', 'SimpleFieldOnNodesReal', 'Skeleton', 'Slave', 'SolverError', 'Sta', 'StaInco', 'StandardModalBasis', 'StaticMacroElement', 'SteelPhases', 'Stick', 'StructuralForceOnBeamReal', 'StructuralForceOnEdgeReal', 'StructuralForceOnShellReal', 'StructuralForceReal', 'StructureInterface', 'SubDomain', 'SuperMesh', 'Symetric', 'SyntaxSaver', 'THH2D_3D', 'THH2MD_3D', 'THH2MS_3D', 'THH2S_3D', 'THHD_3D', 'THHMD_3D', 'THHMS_3D', 'THHM_3D', 'THHS_3D', 'THMD_3D', 'THMFlux', 'THMS_3D', 'THMS_DIL_3D', 'THM_3D', 'THVD_3D', 'THVS_3D', 'TRUE', 'TUYAU_3M', 'TUYAU_6M', 'Table', 'TableContainer', 'TableOfFunctions', 'Temp', 'Temperature', 'Thermal', 'ThermalDirichletBC', 'ThermalFourierResult', 'ThermalLoadDescriptionReal', 'ThermalLoadFunction', 'ThermalLoadReal', 'ThermalResult', 'TimeLimitError', 'TimesList', 'TotalFluidPressure', 'TransientGeneralizedResult', 'TransientResult', 'Tresca', 'Tridimensional', 'TridimensionalAbsorbingBoundary', 'TurbulentSpectrum', 'UP', 'UPPhi', 'UPsi', 'Undefined', 'Unilateral', 'Unknown', 'Unset', 'Vnor', 'VolumetricStrain', 'Vy', 'Vz', 'WavePressureOnFace', 'WavePressureOnFaceReal', 'Without', 'XfemCrack', 'Yes', 'ZircaloyPhases', 'affich', 'applyBalancingStrategy', 'applyFactorOnSubBlocks', 'asmpi_free', 'asmpi_get', 'asmpi_info', 'asmpi_set', 'asmpi_split', 'assemblyMatrixToPetsc', 'call_oper', 'call_oper_init', 'cmd_ctxt_enter', 'cmd_ctxt_exit', 'createEnthalpy', 'debugJeveuxContent', 'debugJeveuxExists', 'deleteCachedObjects', 'deleteTemporaryObjects', 'externVarEnumInt', 'fe_invalid', 'getGlossary', 'getMedCouplingConversionData', 'getModelings', 'jeveux_delete', 'jeveux_finalize', 'jeveux_init', 'jeveux_status', 'matfpe', 'onFatalError', 'petscFinalize', 'petscInitialize', 'projectionAlongDirection', 'raiseAsterError', 'redistributePetscMat', 'resetFortranLoggingLevel', 'reset_tpmax', 'setFortranLoggingLevel', 'use_count', 'write']
+__all__: list[str] = ['AXIS_FLUIDE', 'AXIS_FLUI_ABSO', 'AXIS_FLUI_STRU', 'AXIS_FOURIER', 'AXIS_GRAD_INCO', 'AXIS_GRAD_VARI', 'AXIS_HH2D', 'AXIS_HH2MD', 'AXIS_HH2MS', 'AXIS_HH2S', 'AXIS_HHD', 'AXIS_HHM', 'AXIS_HHMD', 'AXIS_HHMS', 'AXIS_HHS', 'AXIS_HM', 'AXIS_HMD', 'AXIS_HMS', 'AXIS_INCO_UP', 'AXIS_INCO_UPG', 'AXIS_INCO_UPO', 'AXIS_INTERFACE', 'AXIS_INTERFACE_S', 'AXIS_JHMS', 'AXIS_JOINT', 'AXIS_SECH', 'AXIS_SECH_DIAG', 'AXIS_SI', 'AXIS_THH2D', 'AXIS_THH2MD', 'AXIS_THH2MS', 'AXIS_THH2S', 'AXIS_THHD', 'AXIS_THHMD', 'AXIS_THHMS', 'AXIS_THHS', 'AXIS_THM', 'AXIS_THMD', 'AXIS_THMS', 'AXIS_THVD', 'AXIS_THVS', 'Acoustic', 'AcousticDirichletBC', 'AcousticLoadComplex', 'AcousticModeResult', 'AllMeshEntities', 'AllMeshEntitiesType', 'Analytical', 'AssemblyMatrixDisplacementComplex', 'AssemblyMatrixDisplacementReal', 'AssemblyMatrixEliminatedReal', 'AssemblyMatrixPressureComplex', 'AssemblyMatrixPressureReal', 'AssemblyMatrixTemperatureComplex', 'AssemblyMatrixTemperatureReal', 'AsterError', 'AsterToMedWriter', 'Axisymmetrical', 'BARRE', 'BARRE_2D_NL', 'BARRE_3D_NL', 'BaseAssemblyMatrix', 'BaseDOFNumbering', 'BaseElementaryMatrix', 'BaseElementaryVector', 'BaseFunction', 'BaseMesh', 'BehaviourDefinition', 'BehaviourProperty', 'Bilateral', 'BrutForce', 'BucklingModeResult', 'CABLE', 'CABLE_GAINE', 'CABLE_POULIE', 'COQUE_3D', 'COQUE_AXIS', 'COQUE_SOLIDE', 'C_PLAN_SI', 'CellType', 'Centralized', 'Classic', 'CodedMaterial', 'CombinedFourierResult', 'CommGraph', 'ConcreteDrying', 'ConcreteHydration', 'ConnectionMesh', 'ConstantFieldOnCellsChar16', 'ConstantFieldOnCellsLong', 'ConstantFieldOnCellsReal', 'ConstantFieldValuesReal', 'Contact', 'ContactAlgo', 'ContactComputation', 'ContactError', 'ContactNew', 'ContactPairing', 'ContactParameter', 'ContactType', 'ContactVariant', 'ContactZone', 'ConvergenceError', 'CoordinatesSpace', 'Corrosion', 'Coulomb', 'CouplingMethod', 'CouplingPairing', 'CouplingPairingData', 'CouplingZonePairing', 'Crack', 'CrackShape', 'CraigBampton', 'CyclicSymmetryMode', 'DIL_3D', 'DIS_T', 'DIS_TR', 'DIS_TR_2D', 'DIS_T_2D', 'DKT', 'DKTG', 'DOFNumbering', 'DST', 'DSWithCppPickling', 'D_PLAN_2DG', 'D_PLAN_ABSO', 'D_PLAN_DIL', 'D_PLAN_GRAD_HHO', 'D_PLAN_GRAD_INCO', 'D_PLAN_GRAD_SIGM', 'D_PLAN_GRAD_VARI', 'D_PLAN_HH2D', 'D_PLAN_HH2MD', 'D_PLAN_HH2MS', 'D_PLAN_HH2MS_DIL', 'D_PLAN_HH2M_SI', 'D_PLAN_HH2S', 'D_PLAN_HH2SUDA', 'D_PLAN_HHD', 'D_PLAN_HHM', 'D_PLAN_HHMD', 'D_PLAN_HHMS', 'D_PLAN_HHO', 'D_PLAN_HHS', 'D_PLAN_HM', 'D_PLAN_HMD', 'D_PLAN_HMS', 'D_PLAN_HMS_DIL', 'D_PLAN_HM_SI', 'D_PLAN_HM_SI_DIL', 'D_PLAN_HS', 'D_PLAN_INCO_UP', 'D_PLAN_INCO_UPG', 'D_PLAN_INCO_UPO', 'D_PLAN_MIX_STA', 'D_PLAN_SI', 'D_PLAN_THH2D', 'D_PLAN_THH2MD', 'D_PLAN_THH2MS', 'D_PLAN_THH2S', 'D_PLAN_THHD', 'D_PLAN_THHMD', 'D_PLAN_THHMS', 'D_PLAN_THHS', 'D_PLAN_THM', 'D_PLAN_THMD', 'D_PLAN_THMS', 'D_PLAN_THMS_DIL', 'D_PLAN_THVD', 'D_PLAN_THVS', 'DataField', 'DataStructure', 'Dil', 'DilInco', 'DirichletBC', 'DiscreteComputation', 'DisplacementReal', 'DistributedHeatFluxReal', 'DistributedHydraulicFluxReal', 'DistributedPressure', 'DistributedPressureReal', 'Drx', 'Dry', 'DryingResult', 'Drz', 'Dx', 'Dy', 'DynamicMacroElement', 'Dz', 'ElasticFourierResult', 'ElasticResult', 'Elembased', 'ElementaryCharacteristics', 'ElementaryMatrixDisplacementComplex', 'ElementaryMatrixDisplacementReal', 'ElementaryMatrixPressureComplex', 'ElementaryMatrixTemperatureReal', 'ElementaryTermComplex', 'ElementaryTermReal', 'ElementaryVectorComplex', 'ElementaryVectorDisplacementReal', 'ElementaryVectorPressureComplex', 'ElementaryVectorReal', 'ElementaryVectorTemperatureReal', 'EmpiricalModeResult', 'Empty', 'EntityType', 'EquationNumbering', 'EvolutionParameter', 'ExternalStateVariable', 'ExternalStateVariablesResult', 'ExternalVariableTraits', 'F1', 'F2', 'F3', 'FAISCEAU_3D', 'FALSE', 'FLUIDE_2D', 'FLUIDE_3D', 'FLUI_ABSO_2D', 'FLUI_ABSO_3D', 'FLUI_PESA_2D', 'FLUI_STRU', 'FLUI_STRU_2D', 'Fast', 'FiberGeometry', 'FieldCharacteristics', 'FieldOnCellsChar8', 'FieldOnCellsComplex', 'FieldOnCellsLong', 'FieldOnCellsReal', 'FieldOnNodesChar8', 'FieldOnNodesComplex', 'FieldOnNodesLong', 'FieldOnNodesReal', 'FiniteElementDescriptor', 'FluidStructureInteraction', 'FluidStructureModalBasis', 'Flun', 'FlunHydr1', 'FlunHydr2', 'ForceOnBeam', 'ForceOnEdge', 'ForceOnEdgeReal', 'ForceOnFace', 'ForceOnFaceReal', 'ForceOnShell', 'ForceReal', 'Formula', 'Formulation', 'FrictionAlgo', 'FrictionNew', 'FrictionParameter', 'FrictionType', 'FullHarmonicAcousticResult', 'FullHarmonicResult', 'FullResult', 'FullTransientResult', 'Function', 'Function2D', 'FunctionComplex', 'Fx', 'Fy', 'Fz', 'GRAD_HHO_3D', 'GRAD_INCO_3D', 'GRAD_VARI_3D', 'GRILLE_EXCENTRE', 'GRILLE_MEMBRANE', 'GcpcSolver', 'GeneralizedAssemblyMatrix', 'GeneralizedAssemblyMatrixComplex', 'GeneralizedAssemblyMatrixReal', 'GeneralizedAssemblyVector', 'GeneralizedAssemblyVectorComplex', 'GeneralizedAssemblyVectorReal', 'GeneralizedDOFNumbering', 'GeneralizedLoad', 'GeneralizedModeResult', 'GeneralizedModel', 'GeneralizedResultComplex', 'GeneralizedResultReal', 'GenericFunction', 'GenericModalBasis', 'Geometry', 'Global', 'Glossary', 'GraphPartitioner', 'Grid', 'GroupOfCells', 'GroupOfCellsType', 'GroupOfNodesType', 'HH2D_3D', 'HH2MD_3D', 'HH2MS_3D', 'HH2MS_DIL_3D', 'HH2M_SI_3D', 'HH2SUDA_3D', 'HH2S_3D', 'HHD_3D', 'HHMD_3D', 'HHMS_3D', 'HHM_3D', 'HHO', 'HHO_3D', 'HHS_3D', 'HMD_3D', 'HMS_3D', 'HMS_DIL_3D', 'HM_3D', 'HM_SI_3D', 'HM_SI_DIL_3D', 'HS_3D', 'HarmoGeneralizedResult', 'HarmonicCraigBampton', 'HeatFluxReal', 'HydraulicFluxReal', 'INCO_UPG_3D', 'INCO_UPO_3D', 'INCO_UP_3D', 'INTERFACE_3D', 'INTERFACE_S_3D', 'Impe', 'ImpedanceReal', 'ImposedDisplacementReal', 'ImposedDoF', 'ImposedPressureReal', 'IncompleteMesh', 'InitialState', 'IntegrationError', 'IntegrationType', 'InterfaceType', 'InternalForce', 'InternalForceReal', 'Interpenetrated', 'InterspectralMatrix', 'Irradiation', 'IrreversibleStrain', 'JOINT_3D', 'JOINT_HYME_3D', 'JacobianType', 'Lagrangian', 'LdltSolver', 'Legacy', 'Linear', 'LinearSolver', 'LineicForce', 'LineicForceReal', 'ListOfFloats', 'ListOfIntegers', 'ListOfLoads', 'LoadResult', 'Loads', 'LocalBeamForceReal', 'LocalForceOnBeamReal', 'LocalForceOnShellReal', 'LocalShellForceReal', 'MEMBRANE', 'MGISBehaviour', 'MIX_STA_3D', 'MacNeal', 'Material', 'MaterialField', 'MatrixStorage', 'MechanicalDirichletBC', 'MechanicalLoadComplex', 'MechanicalLoadDescriptionReal', 'MechanicalLoadFunction', 'MechanicalLoadReal', 'Mechanics', 'MedCreate', 'MedFamily', 'MedField', 'MedFileAccessType', 'MedFileReader', 'MedMesh', 'MedReadOnly', 'MedReadWrite', 'MedToAsterReader', 'MedVector', 'Mesh', 'MeshBalancer', 'MeshConnectionGraph', 'MeshCoordinatesField', 'MeshEntity', 'MeshPairing', 'MeshesMapping', 'Metis', 'Mf1', 'Mf2', 'Mfy', 'Mfz', 'MiddleTemp', 'ModeResult', 'ModeResultComplex', 'Model', 'ModelSplitingMethod', 'Modelings', 'MorseStorage', 'Mortar', 'Mt', 'MultFrontSolver', 'MultipleElasticResult', 'MumpsSolver', 'Mx', 'My', 'Mz', 'N', 'NONE', 'Neutral1', 'Neutral2', 'Neutral3', 'Nitsche', 'No', 'NoFormulation', 'NoType', 'NodalForce', 'NodalForceReal', 'NodalStructuralForceReal', 'Node', 'NodeType', 'NonLinearResult', 'NormalSpeedOnFace', 'NormalSpeedOnFaceReal', 'NormalSpeedReal', 'NumberOfExternVarTypes', 'ObjectBalancer', 'PLAN_INTERFACE', 'PLAN_INTERFACE_S', 'PLAN_JHMS', 'PLAN_JOINT', 'PLAN_JOINT_HYME', 'PLAQ_MITC', 'POU_D_E', 'POU_D_EM', 'POU_D_SQUE', 'POU_D_T', 'POU_D_TG', 'POU_D_TGM', 'POU_D_T_GD', 'POU_FLUI_STRU', 'PairingAlgo', 'PairingMethod', 'PairingParameter', 'ParMetisPartitioner', 'ParallelContactFEDescriptor', 'ParallelContactNew', 'ParallelContactPairing', 'ParallelDOFNumbering', 'ParallelEquationNumbering', 'ParallelFiniteElementDescriptor', 'ParallelFrictionNew', 'ParallelMechanicalLoadFunction', 'ParallelMechanicalLoadReal', 'ParallelMesh', 'ParallelThermalLoadFunction', 'ParallelThermalLoadReal', 'PartOfMaterialField', 'Penalization', 'Perturbation', 'PetscSolver', 'PhysicalProblem', 'PhysicalQuantityComponent', 'PhysicalQuantityManager', 'PhysicalSolutionRestitutor', 'Physics', 'Planar', 'PlanarBar', 'PlaneStrain', 'PlaneStress', 'PostProcessing', 'Pres', 'PressureOnPipe', 'PressureOnPipeReal', 'PressureOnShellReal', 'PressureReal', 'PrestressingCable', 'PtScotchPartitioner', 'PythonBool', 'Q4G', 'Q4GG', 'Quadratic', 'Result', 'ResultManager', 'ResultNaming', 'RitzBasis', 'Robust', 'SECH_3D', 'SECH_3D_DIAG', 'SI_3D', 'Scotch', 'Segbased', 'SimpleFieldOnCellsReal', 'SimpleFieldOnNodesComplex', 'SimpleFieldOnNodesReal', 'Skeleton', 'Slave', 'SolverError', 'Sta', 'StaInco', 'StandardModalBasis', 'StaticMacroElement', 'SteelPhases', 'SteelTemperPhases', 'Stick', 'StructuralForceOnBeamReal', 'StructuralForceOnEdgeReal', 'StructuralForceOnShellReal', 'StructuralForceReal', 'StructureInterface', 'SubDomain', 'SuperMesh', 'Symetric', 'SyntaxSaver', 'THH2D_3D', 'THH2MD_3D', 'THH2MS_3D', 'THH2S_3D', 'THHD_3D', 'THHMD_3D', 'THHMS_3D', 'THHM_3D', 'THHS_3D', 'THMD_3D', 'THMFlux', 'THMS_3D', 'THMS_DIL_3D', 'THM_3D', 'THVD_3D', 'THVS_3D', 'TRUE', 'TUYAU_3M', 'TUYAU_6M', 'Table', 'TableContainer', 'TableOfFunctions', 'Temp', 'Temperature', 'Thermal', 'ThermalDirichletBC', 'ThermalFourierResult', 'ThermalLoadDescriptionReal', 'ThermalLoadFunction', 'ThermalLoadReal', 'ThermalResult', 'TimeLimitError', 'TimesList', 'TotalFluidPressure', 'TransientGeneralizedResult', 'TransientResult', 'Tresca', 'Tridimensional', 'TridimensionalAbsorbingBoundary', 'TurbulentSpectrum', 'UP', 'UPPhi', 'UPsi', 'Undefined', 'Unilateral', 'Unknown', 'Unset', 'Vnor', 'VolumetricStrain', 'Vy', 'Vz', 'WavePressureOnFace', 'WavePressureOnFaceReal', 'Without', 'XfemCrack', 'Yes', 'ZircaloyPhases', 'affich', 'applyBalancingStrategy', 'applyFactorOnSubBlocks', 'asmpi_free', 'asmpi_get', 'asmpi_info', 'asmpi_set', 'asmpi_split', 'assemblyMatrixToPetsc', 'call_oper', 'call_oper_init', 'cmd_ctxt_enter', 'cmd_ctxt_exit', 'createEnthalpy', 'debugJeveuxContent', 'debugJeveuxExists', 'deleteCachedObjects', 'deleteTemporaryObjects', 'externVarEnumInt', 'fe_invalid', 'getAsterToMedConnectivity', 'getAsterToMedTypes', 'getGlossary', 'getMedCouplingConversionData', 'getMedToAsterConnectivity', 'getMedToAsterTypes', 'getModelings', 'getQuadratureDict', 'jeveux_delete', 'jeveux_finalize', 'jeveux_init', 'jeveux_status', 'matfpe', 'onFatalError', 'petscFinalize', 'petscInitialize', 'projectionAlongDirection', 'raiseAsterError', 'redistributePetscMat', 'resetFortranLoggingLevel', 'reset_tpmax', 'setFortranLoggingLevel', 'use_count', 'write']
 class AsterError(Exception):
     pass
 class ConvergenceError(AsterError):
@@ -167,7 +167,20 @@ class PhysicalQuantityManager:
     def getNumberOfEncodedInteger(arg0: typing.SupportsInt | typing.SupportsIndex) -> int:
         ...
     @staticmethod
+    @typing.overload
+    def getPhysicalQuantityId(arg0: str) -> int:
+        ...
+    @staticmethod
+    @typing.overload
+    def getPhysicalQuantityId(arg0: str, arg1: str) -> int:
+        ...
+    @staticmethod
+    @typing.overload
     def getPhysicalQuantityName(arg0: typing.SupportsInt | typing.SupportsIndex) -> str:
+        ...
+    @staticmethod
+    @typing.overload
+    def getPhysicalQuantityName(arg0: str, arg1: str) -> str:
         ...
     @staticmethod
     def hasQuantityOfName(arg0: str) -> bool:
@@ -347,6 +360,13 @@ class BaseMesh(DataStructure):
         
         Returns:
             str : name of the cell type (stripped)
+        """
+    def getCellsType(self) -> JeveuxVector:
+        """
+        Return the Aster type of each cell.
+        
+        Returns:
+            list[int]: List of Aster types.
         """
     def getConnectivity(self) -> list[list[int]]:
         """
@@ -1154,7 +1174,7 @@ class DiscreteComputation:
         """
     def getMechanicalCouplingForces(self, displ_prev: ..., displ_step: ..., time_prev: typing.SupportsFloat | typing.SupportsIndex, time_step: typing.SupportsFloat | typing.SupportsIndex) -> ...:
         """
-                    Compute coupling for LIAISON_MASSIF.
+                    Compute coupling load for LIAISON_MASSIF.
         
                     Arguments:
                         displ_prev (FieldOnNodes): displacement field at begin of current time
@@ -1167,7 +1187,7 @@ class DiscreteComputation:
         """
     def getMechanicalCouplingMatrix(self, displ_prev: ..., displ_step: ..., time_prev: typing.SupportsFloat | typing.SupportsIndex, time_step: typing.SupportsFloat | typing.SupportsIndex) -> ...:
         """
-                    Compute coupling for LIAISON_MASSIF.
+                    Compute coupling matrix for LIAISON_MASSIF.
         
                     Arguments:
                         displ_prev (FieldOnNodes): displacement field at begin of current time
@@ -1216,7 +1236,7 @@ class DiscreteComputation:
         """
     def getMechanicalLinearCouplingMatrix(self, varc_curr: ... = None) -> ...:
         """
-                    Compute coupling for LIAISON_MASSIF.
+                    Compute coupling matrix for LIAISON_MASSIF.
         
               Arguments:
                     varc_curr (FieldOnCellsReal): external state variables for Nitsche method.
@@ -1415,6 +1435,28 @@ class DiscreteComputation:
                         error code flag (int),
                         elementary tangent matrix (ElementaryMatrixDisplacementReal)
         """
+    def getThermalCouplingForces(self, temp_curr: ..., time_curr: typing.SupportsFloat | typing.SupportsIndex) -> ...:
+        """
+                    Compute coupling load for LIAISON_MASSIF.
+        
+                    Arguments:
+                        temp_curr (FieldOnNodesReal): thermal field at current time
+                        time_curr (float): current time
+        
+                    Returns:
+                        FieldOnNodesReal: coupling forces
+        """
+    def getThermalCouplingMatrix(self, temp_curr: ..., time_curr: typing.SupportsFloat | typing.SupportsIndex) -> ...:
+        """
+                    Compute coupling matrix for LIAISON_MASSIF.
+        
+                    Arguments:
+                        temp_curr (FieldOnNodesReal): thermal field at current time
+                        time_curr (float): current time
+        
+                    Returns:
+                        ElementaryMatrixThermalReal: coupling elementary matrix.
+        """
     def getThermalDirichletBC(self, time_curr: typing.SupportsFloat | typing.SupportsIndex = 0.0) -> ...:
         """
                     Return the imposed thermal vector used to remove imposed DDL
@@ -1457,6 +1499,16 @@ class DiscreteComputation:
         
               Returns:
                     ElementaryVectorThermalReal: imposed dual vector
+        """
+    def getThermalLinearCouplingMatrix(self, varc_curr: ... = None) -> ...:
+        """
+                    Compute coupling matrix for LIAISON_MASSIF.
+        
+              Arguments:
+                    varc_curr (FieldOnCellsReal): external state variables for Nitsche method.
+        
+              Returns:
+                    ElementaryMatrixThermalReal: coupling elementary matrix.
         """
     def getThermalNeumannForces(self, time_curr: typing.SupportsFloat | typing.SupportsIndex = 0.0, assembly: bool = True) -> ... | ...:
         """
@@ -3469,18 +3521,6 @@ class SimpleFieldOnCellsReal(DataField):
         Returns:
             FieldOnNodesReal: field converted
         """
-    def toNumpy(self) -> typing.Any:
-        """
-        Returns two numpy arrays with shape ( number_of_cells_with_components, number_of_components )
-        The first array contains the field values while the second one is a mask
-        which is `True` if the corresponding value exists, `False` otherwise.
-        
-        Where the mask is `False` the corresponding value is set to zero.
-        
-        Returns:
-            ndarray (float): Field values.
-            ndarray (bool): Mask for the field values.
-        """
     def toSimpleFieldOnNodes(self) -> ...:
         """
         Convert to SimpleFieldOnNodes
@@ -3687,18 +3727,6 @@ class SimpleFieldOnNodesReal(DataField):
         Returns:
             FieldOnNodesReal: field converted
         """
-    def toNumpy(self) -> typing.Any:
-        """
-        Returns two numpy arrays with shape ( number_of_components, space_dimension )
-        The first array contains the field values while the second one is a mask
-        which is `True` if the corresponding value exists, `False` otherwise.
-        
-        Where the mask is `False` the corresponding value is set to zero.
-        
-        Returns:
-            ndarray (float): Field values.
-            ndarray (bool): Mask for the field values.
-        """
     def updateValuePointers(self) -> None:
         ...
 class SimpleFieldOnNodesComplex(DataField):
@@ -3734,18 +3762,6 @@ class SimpleFieldOnNodesComplex(DataField):
         ...
     def hasComponent(self, arg0: str) -> bool:
         ...
-    def toNumpy(self) -> typing.Any:
-        """
-        Returns two numpy arrays with shape ( number_of_components, space_dimension )
-        The first array contains the field values while the second one is a mask
-        which is `True` if the corresponding value exists, `False` otherwise.
-        
-        Where the mask is `False` the corresponding value is set to zero.
-        
-        Returns:
-            ndarray (complex): Field values.
-            ndarray (bool): Mask for the field values.
-        """
     def updateValuePointers(self) -> None:
         ...
 class Table(DataStructure):
@@ -5887,6 +5903,16 @@ class ContactComputation:
         Returns:
             int: level of verbosity
         """
+    def hasVirtualCells(self, pairing: ContactPairing) -> bool:
+        """
+        Detect if virtual cells has been created
+        
+        Arguments:
+            pairing (ContactPairing): pairing object
+        
+        Returns:
+            bool: surfaces have been paired
+        """
     def setVerbosity(self, level: typing.SupportsInt | typing.SupportsIndex) -> None:
         """
         Set level of verbosity
@@ -6000,9 +6026,39 @@ class CouplingZonePairing(DataStructure):
         Arguments:
             verbosity [float]: verbosity level.
         """
+class CouplingPairingData(DataStructure):
+    """
+    Object to store coupling pairing.
+    """
+    def __init__(self, arg0: FieldOnCellsReal, arg1: FieldOnCellsReal) -> None:
+        ...
+    def getFiniteElementDescriptor(self) -> FiniteElementDescriptor:
+        """
+        Return Finite Element Descriptor for virtual cells from pairing.
+        
+        Returns:
+            FiniteElementDescriptor: finite element for virtual cells
+        """
+    def getHHOProjector(self) -> FieldOnCellsReal:
+        """
+        Get HHO L2-projector
+        
+        Argument:
+            pairing [FieldOnCellsReal]: pairing.
+        
+        Returns:
+            FieldOnCellsRealPtr: L2-projector.
+        """
+    def getPairingField(self) -> FieldOnCellsReal:
+        """
+        Get intersection points
+        
+        Returns:
+            FieldOnCellsReal: intersection points.
+        """
 class CouplingPairing(DataStructure):
     """
-    Object to create contact pairing.
+    Object to create coupling pairing.
     """
     def __init__(self, arg0: Model, arg1: typing.SupportsInt | typing.SupportsIndex) -> None:
         ...
@@ -6019,6 +6075,15 @@ class CouplingPairing(DataStructure):
         
         Returns:
             bool: True if the pairing quantities are updated appropriately
+        """
+    def getData(self) -> CouplingPairingData:
+        """
+        Get data from pairing - pairing info and HHO projector.
+        
+        Returns:
+        CouplingPairingData: Object containing the pairing field and the HHO
+        projector field. The HHO projector field is None when no HHO
+        elements are present.
         """
     def getFiniteElementDescriptor(self) -> FiniteElementDescriptor:
         """
@@ -6040,13 +6105,6 @@ class CouplingPairing(DataStructure):
         
         Returns:
             int: number of pairs
-        """
-    def getPairingField(self) -> FieldOnCellsReal:
-        """
-        Get intersection points
-        
-        Returns:
-            FieldOnCellsReal: intersection points.
         """
 class BaseAssemblyMatrix(DataStructure):
     @typing.overload
@@ -6168,6 +6226,19 @@ class AssemblyMatrixDisplacementReal(BaseAssemblyMatrix):
         """
     def __add__(self, arg0: AssemblyMatrixDisplacementReal) -> AssemblyMatrixDisplacementReal:
         ...
+    def __getitem__(self, indices: tuple[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex]) -> float:
+        """
+        Return one matrix coefficient.
+        
+        Only supports Morse storage. A coefficient absent from the profile is zero.
+        UpdateValuePointers() has to be called first.
+        
+        Arguments:
+            indices (int, int): Local row and column DOF indices (i_row, j_col), both zero-based.
+        
+        Returns:
+            float: value of the matritx at (i_row, j_col)
+        """
     def __iadd__(self, arg0: AssemblyMatrixDisplacementReal) -> AssemblyMatrixDisplacementReal:
         ...
     def __imul__(self, arg0: typing.SupportsFloat | typing.SupportsIndex) -> AssemblyMatrixDisplacementReal:
@@ -6247,6 +6318,18 @@ class AssemblyMatrixDisplacementReal(BaseAssemblyMatrix):
         ...
     def defineSolver(self) -> None:
         ...
+    def extractSubMatrix(self, fed: FiniteElementDescriptor, option: str, parameter: str) -> ...:
+        """
+        Extract a sub-matrix.
+        
+        Arguments:
+            fed [FiniteElementDescriptor] extract sub-matrix for element of fed.
+            option [str] Option to known which dofs to extract.
+            parameter [str] parameter of the option to known which dofs to extract.
+        
+        Returns:
+            [ElementaryMatrixReal]: elementary matrix extracted.
+        """
     def getLowerValues(self) -> list[float]:
         ...
     def getUpperValues(self) -> list[float]:
@@ -6279,6 +6362,10 @@ class AssemblyMatrixDisplacementReal(BaseAssemblyMatrix):
         Arguments:
             local (bool) local or global size
         """
+    def updateValuePointers(self) -> None:
+        """
+        Update pointers.
+        """
 class AssemblyMatrixEliminatedReal(AssemblyMatrixDisplacementReal):
     @typing.overload
     def __init__(self) -> None:
@@ -6306,6 +6393,19 @@ class AssemblyMatrixDisplacementComplex(BaseAssemblyMatrix):
                         Arguments:
                             elemMatrix (ElementaryMatrixReal) : elementary matrix to assemble.
                             dirichlet (DirichletBC) : dirichlet BC to impose.
+        """
+    def __getitem__(self, indices: tuple[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex]) -> complex:
+        """
+        Return one matrix coefficient.
+        
+        Only supports Morse storage. A coefficient absent from the profile is zero.
+        UpdateValuePointers() has to be called first.
+        
+        Arguments:
+            indices ([int, int]): Local row and column DOF indices (i_row, j_col), both zero-based.
+        
+        Returns:
+            cmplx: value of the matritx at (i_row, j_col)
         """
     def __imul__(self, arg0: typing.SupportsFloat | typing.SupportsIndex) -> AssemblyMatrixDisplacementComplex:
         ...
@@ -6372,6 +6472,18 @@ class AssemblyMatrixDisplacementComplex(BaseAssemblyMatrix):
         ...
     def defineSolver(self) -> None:
         ...
+    def extractSubMatrix(self, fed: FiniteElementDescriptor, option: str, parameter: str) -> ...:
+        """
+        Extract a sub-matrix.
+        
+        Arguments:
+            fed [FiniteElementDescriptor] extract sub-matrix for element of fed.
+            option [str] Option to known which dofs to extract.
+            parameter [str] parameter of the option to known which dofs to extract.
+        
+        Returns:
+            [ElementaryMatrixComplex]: elementary matrix extracted.
+        """
     def getLowerValues(self) -> list[complex]:
         ...
     def getUpperValues(self) -> list[complex]:
@@ -6391,6 +6503,10 @@ class AssemblyMatrixDisplacementComplex(BaseAssemblyMatrix):
         """
     def transposeConjugate(self) -> None:
         ...
+    def updateValuePointers(self) -> None:
+        """
+        Update pointers.
+        """
 class AssemblyMatrixTemperatureReal(BaseAssemblyMatrix):
     @staticmethod
     @typing.overload
@@ -6414,6 +6530,19 @@ class AssemblyMatrixTemperatureReal(BaseAssemblyMatrix):
         """
     def __add__(self, arg0: AssemblyMatrixTemperatureReal) -> AssemblyMatrixTemperatureReal:
         ...
+    def __getitem__(self, indices: tuple[typing.SupportsInt | typing.SupportsIndex, typing.SupportsInt | typing.SupportsIndex]) -> float:
+        """
+        Return one matrix coefficient.
+        
+        Only supports Morse storage. A coefficient absent from the profile is zero.
+        UpdateValuePointers() has to be called first.
+        
+        Arguments:
+            indices (int, int): Local row and column DOF indices (i_row, j_col), both zero-based.
+        
+        Returns:
+            float: value of the matritx at (i_row, j_col)
+        """
     def __iadd__(self, arg0: AssemblyMatrixTemperatureReal) -> AssemblyMatrixTemperatureReal:
         ...
     def __imul__(self, arg0: typing.SupportsFloat | typing.SupportsIndex) -> AssemblyMatrixTemperatureReal:
@@ -6490,6 +6619,18 @@ class AssemblyMatrixTemperatureReal(BaseAssemblyMatrix):
         ...
     def defineSolver(self) -> None:
         ...
+    def extractSubMatrix(self, fed: FiniteElementDescriptor, option: str, parameter: str) -> ...:
+        """
+        Extract a sub-matrix.
+        
+        Arguments:
+            fed [FiniteElementDescriptor] extract sub-matrix for element of fed.
+            option [str] Option to known which dofs to extract.
+            parameter [str] parameter of the option to known which dofs to extract.
+        
+        Returns:
+            [ElementaryMatrixReal]: elementary matrix extracted.
+        """
     def getLowerValues(self) -> list[float]:
         ...
     def getUpperValues(self) -> list[float]:
@@ -6521,6 +6662,10 @@ class AssemblyMatrixTemperatureReal(BaseAssemblyMatrix):
         
         Arguments:
             local (bool) local or global size
+        """
+    def updateValuePointers(self) -> None:
+        """
+        Update pointers.
         """
 class AssemblyMatrixTemperatureComplex(BaseAssemblyMatrix):
     @staticmethod
@@ -6799,7 +6944,7 @@ class ElementaryTermReal(DataField):
                     Returns:
                         FiniteElementDescriptor: finite element descriptor
         """
-    def getLocalMode(self) -> str:
+    def getLocatedComponent(self) -> str:
         """
                     Return the local mode.
         
@@ -6855,7 +7000,7 @@ class ElementaryTermComplex(DataField):
                     Returns:
                         FiniteElementDescriptor: finite element descriptor
         """
-    def getLocalMode(self) -> str:
+    def getLocatedComponent(self) -> str:
         """
                     Return the local mode.
         
@@ -6884,8 +7029,6 @@ class ElementaryTermComplex(DataField):
                         str: name of the physical quantity
         """
 class BaseElementaryMatrix(DataStructure):
-    def getMesh(self) -> BaseMesh:
-        ...
     def getModel(self) -> Model:
         ...
     def setModel(self, arg0: Model) -> None:
@@ -6914,6 +7057,8 @@ class ElementaryMatrixDisplacementReal(BaseElementaryMatrix):
         ...
     def getFiniteElementDescriptors(self) -> list[FiniteElementDescriptor]:
         ...
+    def getMesh(self) -> BaseMesh:
+        ...
     def getNumberOfElementaryTerms(self) -> int:
         ...
     def hasElementaryTerms(self) -> bool:
@@ -6939,6 +7084,8 @@ class ElementaryMatrixDisplacementComplex(BaseElementaryMatrix):
     def getElementaryTerms(self) -> list[ElementaryTermComplex]:
         ...
     def getFiniteElementDescriptors(self) -> list[FiniteElementDescriptor]:
+        ...
+    def getMesh(self) -> BaseMesh:
         ...
     def getNumberOfElementaryTerms(self) -> int:
         ...
@@ -6968,6 +7115,8 @@ class ElementaryMatrixTemperatureReal(BaseElementaryMatrix):
         ...
     def getFiniteElementDescriptors(self) -> list[FiniteElementDescriptor]:
         ...
+    def getMesh(self) -> BaseMesh:
+        ...
     def getNumberOfElementaryTerms(self) -> int:
         ...
     def hasElementaryTerms(self) -> bool:
@@ -6993,6 +7142,8 @@ class ElementaryMatrixPressureComplex(BaseElementaryMatrix):
     def getElementaryTerms(self) -> list[ElementaryTermComplex]:
         ...
     def getFiniteElementDescriptors(self) -> list[FiniteElementDescriptor]:
+        ...
+    def getMesh(self) -> BaseMesh:
         ...
     def getNumberOfElementaryTerms(self) -> int:
         ...
@@ -7666,12 +7817,12 @@ class MechanicalLoadReal(DSWithCppPickling, DataStructure):
         """
     def hasLoadField(self, arg0: str) -> bool:
         ...
-    def setPairingField(self, pairs: FieldOnCellsReal) -> None:
+    def setPairingData(self, data: CouplingPairingData) -> None:
         """
-        Set pairing intersection.
+        Set pairing data.
         
         Arguments:
-            pairs (FieldOnCellsReal): pairing intersection.
+            data (CouplingPairingData): pairing data.
         """
     def updateValuePointers(self) -> None:
         ...
@@ -8245,6 +8396,13 @@ class ThermalLoadReal(DataStructure):
         ...
     def getModel(self) -> Model:
         ...
+    def getPairingField(self) -> FieldOnCellsReal:
+        """
+        Return pairing intersection.
+        
+        Returns:
+            FieldOnCellsReal: pairing intersection.
+        """
     def getThermalLoadDescription(self) -> ...:
         ...
     def hasLoadField(self, arg0: str) -> bool:
@@ -8263,6 +8421,13 @@ class ThermalLoadReal(DataStructure):
         
                     Returns:
                         bool: field exists
+        """
+    def setPairingData(self, data: CouplingPairingData) -> None:
+        """
+        Set pairing data.
+        
+        Arguments:
+            data (CouplingPairingData): pairing data.
         """
 class ThermalLoadFunction(DataStructure):
     @typing.overload
@@ -8537,6 +8702,13 @@ class MaterialField(DataStructure):
         
                     Arguments:
                         model (Model): model
+        """
+    def setOrientationField(self, chamorie: FieldOnCellsReal) -> None:
+        """
+                    Set orientation field
+        
+                    Arguments:
+                        chamorie (cham_elem): orientation field
         """
     def updateInternalState(self) -> bool:
         """
@@ -11101,13 +11273,6 @@ class MeshCoordinatesField(DataStructure):
         Returns:
             FieldOnNodesReal: the corresponding field
         """
-    def toNumpy(self) -> numpy.typing.NDArray[numpy.float64]:
-        """
-        Return a numpy array view (no-copy) of values of the coordinates with shape (number of nodes, 3).
-        
-        Returns:
-            np.ndarray: Array view of coordinates with shape=(number of nodes, 3).
-        """
     def updateValuePointers(self) -> None:
         """
         Update values of internal pointer.
@@ -11890,7 +12055,7 @@ class ParallelThermalLoadReal(DataStructure):
     @typing.overload
     def __init__(self, arg0: str, arg1: ThermalLoadReal, arg2: Model) -> None:
         ...
-    def getFiniteElementDescriptor(self) -> ParallelFiniteElementDescriptor:
+    def getFiniteElementDescriptor(self) -> FiniteElementDescriptor:
         ...
     def getModel(self) -> Model:
         ...
@@ -11910,7 +12075,7 @@ class ParallelThermalLoadFunction(DataStructure):
     @typing.overload
     def __init__(self, arg0: str, arg1: ThermalLoadFunction, arg2: Model) -> None:
         ...
-    def getFiniteElementDescriptor(self) -> ParallelFiniteElementDescriptor:
+    def getFiniteElementDescriptor(self) -> FiniteElementDescriptor:
         ...
     def getModel(self) -> Model:
         ...
@@ -11994,6 +12159,20 @@ class ConnectionMesh(BaseMesh):
         Returns:
             list[int]: Indexes of the cells of the local group.
         """
+    def getCellsLocalNumbering(self) -> JeveuxVector:
+        """
+        Return a list ConnectionMesh nodes local numbering in ParallelMesh
+        
+        Returns:
+            list[int]: node local numbering list
+        """
+    def getCellsOwner(self) -> JeveuxVector:
+        """
+        Return a list with owner processor number for each cells
+        
+        Returns:
+            list[int]: list with owner processor number for each cells
+        """
     def getGroupsOfCells(self, local: bool = False) -> list[str]:
         """
         Return the list of the existing groups of cells.
@@ -12007,6 +12186,19 @@ class ConnectionMesh(BaseMesh):
         
         Returns:
             list[str]: List of groups names (stripped).
+        """
+    def getNodes(self, group_name: collections.abc.Sequence[str] = [], localNumbering: bool = False, same_rank: typing.SupportsInt | typing.SupportsIndex = ...) -> list[int]:
+        """
+        Return the list of the indexes of the nodes that belong to groups of nodes.
+        * For internal use only *
+        
+        Arguments:
+            group_name (list[str]): Name of groups (default: "").
+            localNumbering (bool): not used (for compatibilty with ParallelMesh)
+            same_rank (bool): not used (for compatibilty with ParallelMesh)
+        
+        Returns:
+            list[int]: Indexes of the nodes of groups.
         """
     def getNodesGlobalNumbering(self) -> JeveuxVector:
         """
@@ -12023,6 +12215,13 @@ class ConnectionMesh(BaseMesh):
         
         Returns:
             tuple[int]: list of nodes with local numbering
+        """
+    def getNodesOwner(self) -> JeveuxVector:
+        """
+        Return a list with owner processor number for each nodes
+        
+        Returns:
+            list[int]: list with owner processor number for each nodes
         """
     def getParallelMesh(self) -> ParallelMesh:
         """
@@ -12237,6 +12436,7 @@ class externVarEnumInt:
     Neutral3: typing.ClassVar[externVarEnumInt]
     NumberOfExternVarTypes: typing.ClassVar[externVarEnumInt]
     SteelPhases: typing.ClassVar[externVarEnumInt]
+    SteelTemperPhases: typing.ClassVar[externVarEnumInt]
     Temperature: typing.ClassVar[externVarEnumInt]
     TotalFluidPressure: typing.ClassVar[externVarEnumInt]
     Unknown: typing.ClassVar[externVarEnumInt]
@@ -13607,6 +13807,14 @@ class ResultManager:
         Argument:
             result (Result): result to enrich
         """
+def _coordinatesToNumpy(arg0: MeshCoordinatesField) -> numpy.typing.NDArray[numpy.float64]:
+    ...
+def _simpleFieldOnCellsToNumpyReal(arg0: ...) -> tuple:
+    ...
+def _simpleFieldOnNodesToNumpyComplex(arg0: ...) -> tuple:
+    ...
+def _simpleFieldOnNodesToNumpyReal(arg0: ...) -> tuple:
+    ...
 def affich(code: str, text: str) -> None:
     """
     Print a string using the fortran subroutine on an internal file.
@@ -13792,6 +14000,20 @@ def fe_invalid(value: typing.SupportsInt | typing.SupportsIndex) -> None:
     Arguments:
         value (int): -1 to disable the interception, 1 to enable detection.
     """
+def getAsterToMedConnectivity() -> dict[int, list[int]]:
+    """
+    Retrieves the node renumbering map from MED to Code_Aster.
+    
+    Returns:
+        dict[int, list[int]]: TypeMED -> [nodes].
+    """
+def getAsterToMedTypes() -> dict[int, int]:
+    """
+    Retrieves the mapping between Code_Aster and MED element types.
+    
+    Returns:
+        dict[int, int]: TypeA -> TypeB.
+    """
 def getGlossary() -> Glossary:
     ...
 def getMedCouplingConversionData(mesh: BaseMesh) -> typing.Any:
@@ -13815,8 +14037,48 @@ def getMedCouplingConversionData(mesh: BaseMesh) -> typing.Any:
     Returns:
         tuple (cells, groups_c, groups_n) : The data to create the equivalent MedCoupling mesh.
     """
+def getMedToAsterConnectivity() -> dict[int, list[int]]:
+    """
+    Retrieves the node renumbering map from MED to Code_Aster.
+    
+    Returns:
+        dict[int, list[int]]: TypeMED -> [nodes].
+    """
+def getMedToAsterTypes() -> dict[int, int]:
+    """
+    Retrieves the mapping between MED and Code_Aster element types.
+    
+    Returns:
+        dict[int, int]: TypeA -> TypeB.
+    """
 def getModelings() -> dict:
     ...
+def getQuadratureDict(field: ...) -> dict:
+    """
+    Extracts quadrature integration data from a field.
+    
+    Iterates through cells to retrieve detailed information about their
+    integration rules, including element type, node counts, Gauss point
+    coordinates, and weights.
+    
+    Arguments:
+        aster_field (SimpleFieldOnCellsRealPtr): field object containing cell information.
+    
+     Returns:
+        dict[dict]: A dictionary where each key represents a unique cell's ID and maps to
+        its quadrature data. Each quadrature data dictionary includes:
+            - 'QUADRATURE_FAMILY' (str): Integration family (e.g., 'FPG27').
+            - 'REF_ELEMENT' (str): Reference element identifier.
+            - 'REF_DIM' (int): Reference element dimension.
+            - 'CELL' (str): Cell identifier.
+            - 'NB_CORNER_NODES' (int): Number of corner nodes.
+            - 'NB_TOTAL_NODES' (int): Total number of nodes.
+            - 'NB_GAUSS_POINTS' (int): Number of Gauss integration points.
+            - 'DIM' (int): Element dimension.
+            - 'REF_COOR' (list of float): Gauss point coordinates in reference space.
+            - 'GAUSS_COOR' (list of float): Gauss point coordinates in global space.
+            - 'GAUSS_WEIGHTS' (list of float): Gauss point weights.
+    """
 def jeveux_delete(prefix: str) -> None:
     """
     Force manual deletion of Jeveux objects.
@@ -14238,6 +14500,7 @@ Slave: CoordinatesSpace
 Sta: Formulation
 StaInco: Formulation
 SteelPhases: externVarEnumInt
+SteelTemperPhases: externVarEnumInt
 Stick: FrictionType
 SubDomain: ModelSplitingMethod
 Symetric: ContactVariant

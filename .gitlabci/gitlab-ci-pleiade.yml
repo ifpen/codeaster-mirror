@@ -106,6 +106,7 @@ doc_html:
     - .gitlabci/doc_html.sh
   artifacts:
     paths:
+      - doc/_automatic_/libaster.pyi
       - install/share/doc/html/*
     expire_in: 3 days
   rules:
