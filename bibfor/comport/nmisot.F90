@@ -93,7 +93,7 @@ subroutine nmisot(fami, kpg, ksp, ndim, typmod, &
     real(kind=8) :: sechm, sechp, sref, tp, defam(6), defap(6)
     integer(kind=8) :: ndimsi, jprolm, jvalem, nbvalm, jprol2, jvale2, nbval2
     integer(kind=8) :: imate2, jprolp, jvalep, nbvalp, k, l, niter, ibid
-    integer(kind=8) :: iret2, iret3, iret4, iret5
+    integer(kind=8) :: iret1, iret2, iret3, iret4, iret5
     integer(kind=8) :: icodre(3)
     character(len=16) :: nomres(3)
     character(len=8) :: nompar(3), para_type
@@ -174,11 +174,11 @@ subroutine nmisot(fami, kpg, ksp, ndim, typmod, &
     valpap(1) = tp
 !
     call rcvarc(' ', 'HYDR', '-', fami, kpg, &
-                ksp, hydrm, iret2)
-    if (iret2 .ne. 0) hydrm = 0.d0
+                ksp, hydrm, iret1)
+    if (iret1 .ne. 0) hydrm = 0.d0
     call rcvarc(' ', 'HYDR', '+', fami, kpg, &
-                ksp, hydrp, iret2)
-    if (iret2 .ne. 0) hydrp = 0.d0
+                ksp, hydrp, iret1)
+    if (iret1 .ne. 0) hydrp = 0.d0
     call rcvarc(' ', 'SECH', '-', fami, kpg, &
                 ksp, sechm, iret2)
     if (iret2 .ne. 0) sechm = 0.d0
@@ -338,10 +338,12 @@ subroutine nmisot(fami, kpg, ksp, ndim, typmod, &
         call rctype(imate, 3, nompar, valpam, para_vale, &
                     para_type)
 !
-        if ((para_type .eq. 'TEMP') .and. (iret3 .eq. 1)) then
+        if (((para_type .eq. 'TEMP') .and. (iret3 .eq. 1)) .or. &
+            ((para_type .eq. 'SECH') .and. (iret2 .eq. 1)) .or. &
+            ((para_type .eq. 'HYDR') .and. (iret1 .eq. 1))) then
             call utmess('F', 'COMPOR5_5', sk=para_type)
         end if
-        call rctrac(imate, 1, 'SIGM', tm, jprolm, &
+        call rctrac(imate, 1, 'SIGM', para_vale, jprolm, &
                     jvalem, nbvalm, em)
 !
 !        CRIT_RUPT VMIS_ISOT_TRAC
@@ -365,7 +367,9 @@ subroutine nmisot(fami, kpg, ksp, ndim, typmod, &
         valpap(3) = hydrp
         call rctype(imate, 3, nompar, valpap, para_vale, &
                     para_type)
-        if ((para_type .eq. 'TEMP') .and. (iret4 .eq. 1)) then
+        if (((para_type .eq. 'TEMP') .and. (iret3 .eq. 1)) .or. &
+            ((para_type .eq. 'SECH') .and. (iret2 .eq. 1)) .or. &
+            ((para_type .eq. 'HYDR') .and. (iret1 .eq. 1))) then
             call utmess('F', 'COMPOR5_5', sk=para_type)
         end if
         call rctrac(imate, 1, 'SIGM', para_vale, jprolp, &
