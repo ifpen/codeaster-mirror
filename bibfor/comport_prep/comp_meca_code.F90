@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine comp_meca_code(rela_comp, defo_comp, type_cpla, kit_comp, &
+subroutine comp_meca_code(rela_comp, defo_compIn, type_cpla, kit_comp, &
                           post_iter, regu_visc, post_incr, &
                           comp_code_py)
 !
@@ -25,7 +25,7 @@ subroutine comp_meca_code(rela_comp, defo_comp, type_cpla, kit_comp, &
 #include "asterf_types.h"
 #include "asterc/lccree.h"
 !
-    character(len=16), intent(in) :: rela_comp, defo_comp, type_cpla, kit_comp(4)
+    character(len=16), intent(in) :: rela_comp, defo_compIn, type_cpla, kit_comp(4)
     character(len=16), intent(in) :: post_iter, regu_visc, post_incr
     character(len=16), intent(out) :: comp_code_py
 !
@@ -52,11 +52,20 @@ subroutine comp_meca_code(rela_comp, defo_comp, type_cpla, kit_comp, &
     character(len=16), parameter :: NoKitComp(4) = (/'VIDE', 'VIDE', 'VIDE', 'VIDE'/)
     integer(kind=8) :: nb_comp_elem, ikit
     character(len=16) :: comp_elem(20)
+    character(len=16) :: defoComp
 !
 ! --------------------------------------------------------------------------------------------------
 !
     nb_comp_elem = 0
     comp_elem(1:20) = 'VIDE'
+
+! - Select strain model
+    defoComp = defo_compIn
+    if (relaComp .eq. 'KIT_META') then
+        if (defoCompIn .eq. "SIMO_MIEHE") then
+            defoComp = "SIMO_MIEHE_META"
+        end if
+    end if
 
 ! - Create composite behaviour
     nb_comp_elem = nb_comp_elem+1
