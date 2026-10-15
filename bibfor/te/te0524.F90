@@ -42,9 +42,9 @@ subroutine te0524(nomopt, nomte)
     real(kind=8) :: rhs(6), disp_prev(6), disp_curr(6)
     real(kind=8) :: lhs(6, 6)
 !
-    if (nomte == "CL_POI2D") then
+    if (nomte == "MCL_POI2D") then
         ndim = 2
-    elseif (nomte == "CL_POI3D") then
+    elseif (nomte == "MCL_POI3D") then
         ndim = 3
     else
         ASSERT(ASTER_FALSE)
