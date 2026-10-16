@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2024 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -17,7 +17,6 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-# person_in_charge: mickael.abbas at edf.fr
 
 from .cata_comportement import LoiComportement
 
@@ -30,7 +29,7 @@ loi = LoiComportement(
     nb_vari=0,
     nom_vari=None,
     mc_mater=("UMAT",),
-    modelisation=("3D", "AXIS", "D_PLAN"),
+    modelisation=("3D", "AXIS", "D_PLAN", "C_PLAN"),
     deformation=("PETIT", "PETIT_REAC", "GDEF_LOG", "SIMO_MIEHE", "GREEN_LAGRANGE"),
     algo_inte=("SANS_OBJET",),
     type_matr_tang=("PERTURBATION", "VERIFICATION"),
