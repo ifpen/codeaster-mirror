@@ -258,8 +258,10 @@ DiscreteComputation::getExternalStateVariablesForces(
             }
             if ( currElemChara ) {
                 calcul->addElementaryCharacteristicsField( currElemChara );
-                calcul->addOrientationField( currElemChara );
             }
+
+            // Add orientation field
+            calcul->addOrientationField( currElemChara, currMater );
 
             calcul->addTimeField( "PINSTR", time_curr );
             if ( currExternVarRefe ) {

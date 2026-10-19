@@ -215,6 +215,9 @@ class MaterialField : public DataStructure {
     /** @brief Set the orientation field */
     void setOrientationField( FieldOnCellsRealPtr chamorie ) { _chamorie = chamorie; }
 
+    /** @brief Get the orientation field */
+    FieldOnCellsRealPtr const getOrientationField() { return _chamorie; }
+
     /** @brief Function to know if external state variable are present */
     bool hasExternalStateVariable() const { return _extStateVariablesOnMeshEntities.size() != 0; }
 

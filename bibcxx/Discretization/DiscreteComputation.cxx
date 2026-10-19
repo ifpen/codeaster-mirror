@@ -121,8 +121,11 @@ CalculPtr DiscreteComputation::createCalculForNonLinear( const std::string optio
     calcul->addInputField( "PGEOMER", currModel->getMesh()->getCoordinates() );
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
+
     calcul->addXFEMField( currModel );
     calcul->addBehaviourField( currBehaviour );
 

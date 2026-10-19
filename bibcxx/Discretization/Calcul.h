@@ -168,7 +168,8 @@ class Calcul {
     void addElementaryCharacteristicsField( const ElementaryCharacteristicsPtr elemChara );
 
     /** @brief Add input fields for orientation */
-    void addOrientationField( const ElementaryCharacteristicsPtr elemChara );
+    void addOrientationField( const ElementaryCharacteristicsPtr elemChara = nullptr,
+                              const MaterialFieldPtr materField = nullptr );
 
     /** @brief Create and add input field for Fourier */
     void addFourierModeField( const ASTERINTEGER &nh );
