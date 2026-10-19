@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -15,7 +15,6 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-! person_in_charge: mickael.abbas at edf.fr
 !
 subroutine comp_read_typmod(mesh, v_model_elem, elem_type, &
                             keywf, i_comp, rela_comp, type_cpla_in, &
@@ -70,7 +69,7 @@ subroutine comp_read_typmod(mesh, v_model_elem, elem_type, &
     integer(kind=8) :: elem_type_nume, codret
     aster_logical :: l_affe_all, l_mfront_cp
     character(len=24) :: list_elem_affe
-    character(len=16) :: elem_type_name
+    character(len=16) :: elem_type_name, cplaMGISSave
     integer(kind=8), pointer :: v_elem_affe(:) => null()
 !
 ! --------------------------------------------------------------------------------------------------
@@ -126,6 +125,7 @@ subroutine comp_read_typmod(mesh, v_model_elem, elem_type, &
             if (model_mfront .ne. MGIS_MODEL_UNSET) then
                 if (model_save .eq. MGIS_MODEL_UNSET) then
                     model_save = model_mfront
+                    cplaMGISSave = type_cpla_out
                 else
                     if ((model_save .ne. model_mfront)) then
                         codret = 1
@@ -147,5 +147,6 @@ subroutine comp_read_typmod(mesh, v_model_elem, elem_type, &
 ! - Final model for MFront
 !
     model_mfront = model_save
+    type_cpla_out = cplaMGISSave
 !
 end subroutine
