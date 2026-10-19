@@ -223,8 +223,8 @@ subroutine glbpou(typcmb, typco, cequi, effrts, ht, bw, &
 !
     if ((rhoacier .gt. 0) .and. (ierrl .eq. 0) .and. (ierrt .eq. 0)) then
         dnsvol = rhoacier*(dnsits(1)+dnsits(2)+dnsits(3)+dnsits(4)+dnsits(5)*max(ht, bw))/(ht*bw)
-        if (dnsits(5) .eq. -1.d0 ) then
-        dnsvol = rhoacier*(dnsits(1)+dnsits(2)+dnsits(3)+dnsits(4))/(ht*bw)
+        if (dnsits(5) .eq. -1.d0) then
+            dnsvol = rhoacier*(dnsits(1)+dnsits(2)+dnsits(3)+dnsits(4))/(ht*bw)
         end if
     else
         dnsvol = -1.d0
@@ -240,8 +240,8 @@ subroutine glbpou(typcmb, typco, cequi, effrts, ht, bw, &
         stirrups = astirr*dnsits(5)*(ht-enrobys-enrobyi)*(bw-enrobzs-enrobzi)/(datcrit*lcrit)
         if (stirrups .lt. 0.d0) stirrups = 0.d0
         construc = (reinf+shear+stirrups)/(areinf+ashear+astirr)
-        if (dnsits(5) .eq. -1.d0 ) then
-        construc = (reinf)/(areinf)
+        if (dnsits(5) .eq. -1.d0) then
+            construc = (reinf)/(areinf)
         end if
 
     else

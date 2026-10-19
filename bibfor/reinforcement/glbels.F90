@@ -220,7 +220,6 @@ subroutine glbels(typco, cequi, effrts, ht, bw, &
     dnstra = -1
     thetab = -1
 
-
 !     !1e calcul avec MFY et VZ
 !     call cftels(typco, 1, effrts_fake, effmy, effn, efftz, effmt, &
 !                 dnszi, dnszs, &
