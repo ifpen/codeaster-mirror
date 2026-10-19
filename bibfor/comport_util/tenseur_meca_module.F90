@@ -74,6 +74,8 @@ module tenseur_meca_module
     !
     private :: tenseur2_transpose
     !
+    private :: tenseur2_maxi_reel
+    !
     private :: tenseur2_basepropre, passage_vers_base_propre, retour_vers_base_initiale
     !
     private :: tenseur2_TracComp
@@ -126,6 +128,10 @@ module tenseur_meca_module
         module procedure tenseur4_divise_reel
     end interface
 
+    interface max
+        module procedure tenseur2_maxi_reel
+    end interface
+
     interface Trace
         module procedure tenseur2_trace
     end interface
@@ -141,7 +147,7 @@ module tenseur_meca_module
     interface BaseVecteurPropre
         module procedure tenseur2_basepropre
     end interface
-    interface VersBasePrope
+    interface VersBasePropre
         module procedure passage_vers_base_propre
     end interface
     interface VersBaseInitiale
@@ -670,6 +676,21 @@ contains
         end do
     end function tenseur2_transpose
     !
+
+    ! ------------------------------------------------------------------------------------------
+    ! maximum entre un tenseur(ordre=2) et un réel
+    type(tenseur2) function tenseur2_maxi_reel(T2, r) result(X)
+        type(tenseur2), intent(in) :: T2
+        real(kind=8), intent(in)   :: r
+        integer(kind=8) :: ii, jj
+
+        do ii = 1, dimspace
+            do jj = 1, dimspace
+                X%tens(ii, jj) = max(T2%tens(ii, jj), r)
+            end do
+        end do
+    end function tenseur2_maxi_reel
+
     ! ------------------------------------------------------------------------------------------
     ! Tenseur valeur propre, base propre : Méthode de Jacobi
     type(basepropre) function tenseur2_basepropre(T2, Coeff) result(X)

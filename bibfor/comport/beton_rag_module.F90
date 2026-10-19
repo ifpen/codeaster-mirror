@@ -165,7 +165,7 @@ contains
     !
     !   Utilisation
     !       KElasD = beton_rag_raideur(young, nu, UnMoinsD)     Tenseur base endommagement
-    !       EpsiD  = VersBasePrope(SigmaRP, Epsi)               EpsiD   base endommagement
+    !       EpsiD  = VersBasePropre(SigmaRP, Epsi)               EpsiD   base endommagement
     !       SigmaD = ContractT4T2(KElasD, EpsiD)                SigmaD  base endommagement
     !       Sigma  = VersBaseInitiale(SigmaRP, SigmaD)          Sigma   base initiale
 
@@ -223,7 +223,6 @@ contains
         vaux1 = max(0.0, mater_br%gel%a0*mater_br%gel%vg+mater_br%gel%bg*vaux1)
         vaux1 = max(0.0, Avc*mater_br%gel%vg-vaux1)
         ! Contrainte effective du gel : *bg
-        ! X%Pgel = mater_br%gel%mg*vaux1
         X%Pgel = mater_br%gel%bg*(mater_br%gel%mg*vaux1)
         ! Calcul de la pression capillaire !! Elle est <=0.
         if (Sr >= BR_SECHAGE_MAXI) then
@@ -246,13 +245,14 @@ contains
         end if
     end function pow
 
-    subroutine ldc_beton_rag(epsm, deps, sigm, vim, mater_br, param_br, &
+    subroutine ldc_beton_rag(epsm, deps, vim, mater_br, param_br, &
                              sigp, vip, dsidep, iret)
         implicit none
         !
 #include "asterfort/assert.h"
+#include "asterfort/Behaviour_type.h"
         !
-        real(kind=8), intent(in)               :: epsm(6), deps(6), sigm(6), vim(*)
+        real(kind=8), intent(in)               :: epsm(6), deps(6), vim(*)
         type(beton_rag_materiau), intent(in)   :: mater_br
         type(beton_rag_parametres), intent(in) :: param_br
         integer(kind=8), intent(inout)         :: iret
@@ -268,7 +268,7 @@ contains
         !
         ! ------------------------------------------------------------------------------------------
         !
-        iret = 0
+        iret = LDC_ERROR_NONE
         epsmeca(:) = 0.d0
         epsflua(:) = 0.d0
         epsanel(:) = 0.d0
@@ -303,7 +303,6 @@ contains
             ASSERT(ASTER_FALSE)
         end if
     end subroutine ldc_beton_rag
-
     subroutine BR_Mecanique(epsm, deps, vim, mater_br, param_br, grd_press, &
                             sigp, vip, dsidep)
         implicit none
@@ -325,7 +324,8 @@ contains
         type(vecteur)    :: UnMoinsDt
         type(basepropre) :: SigmaB, SigmaRP
         type(TracComp)   :: SigmaTC
-        type(tenseur2)   :: TEpsiVRAG
+        type(tenseur2) :: TEpsiVRAG, TEpsiVRAGprec
+        real(kind=8)   :: DefoRAG(3)
         !
         real(kind=8)     :: nu, young, sigut, mt, siguc, mc, delthom, NormSigm
         real(kind=8)     :: b1, b2, b3, sigceq, sigdp, UnMoinsDc
@@ -355,8 +355,8 @@ contains
         sigdp = vim(BR_VARI_SEUIL_ENDOMMAGEMENT+6)
         ! Endommagement de RAG : d/(1-d)
         Dommage_Rag(1:3) = vim(BR_VARI_RAG_ENDOMMAGEMENT:BR_VARI_RAG_ENDOMMAGEMENT+2)
-        EpsiVRAG(1:6) = vim(BR_VARI_EPSI_VISC_RAG:BR_VARI_EPSI_VISC_RAG+5)
-        !
+        !EpsiVRAG(1:6) = vim(BR_VARI_EPSI_VISC_RAG:BR_VARI_EPSI_VISC_RAG+5)
+        EpsiVRAG(1:6) = grd_press%EpsiVRAG
         KElas0 = beton_rag_raideur(young, nu)
         ! Tenseur des déformations
         TEpsi = epsm+deps
@@ -372,56 +372,81 @@ contains
         EpsiComp = ((1.0d0+nu)*SigmaTC%compress-nu*trace(SigmaTC%compress)*Identite())/young
         !
         ! ---------------------------------------------------------------- Traction
+        ! SigmaRB : Passage de SigmaR dans la base propre des contraintes
+        if (.not. perturb) then
+            SigmaRB = VersBasePropre(SigmaB, SigmaR)
+            ! Le sup
+            SigmaRB%tens(1, 1) = max(SigmaRB%tens(1, 1), SigmaTC%valept%vect(1))
+            SigmaRB%tens(2, 2) = max(SigmaRB%tens(2, 2), SigmaTC%valept%vect(2))
+            SigmaRB%tens(3, 3) = max(SigmaRB%tens(3, 3), SigmaTC%valept%vect(3))
+            ! Passage de SigmaRB dans la base initiale des contraintes
+            SigmaR = VersBaseInitiale(SigmaB, SigmaRB)
+        end if
+        ! SigmaRP : tenseur propre et base propre du tenseur d'endommagement
+        SigmaRP = basevecteurpropre(SigmaR, NormSigm)
+        ! Calcul des bi. On se protège des VP légèrement négatives, numériquement possible
+        if (isendomtrac) then
+            xx1 = (max(0.0, SigmaRP%valep%vect(1)/sigut)**mt)/mt
+            xx2 = (max(0.0, SigmaRP%valep%vect(2)/sigut)**mt)/mt
+            xx3 = (max(0.0, SigmaRP%valep%vect(3)/sigut)**mt)/mt
+            ! On protège contre un argument trop grand, on limite donc l'endommagement.
+            ! Avec 10 c'est d <= 0.999955
+            b1 = exp(min(10.0, xx1)); b2 = exp(min(10.0, xx2)); b3 = exp(min(10.0, xx3))
+        else
+            b1 = 1.0d0; b2 = 1.0d0; b3 = 1.0d0
+        end if
+        UnMoinsDt = [b1, b2, b3]
+
+        ! Dans le cas d'un calcul avec RAG
+
+        if ((param_br%loi_integre == BR_LOI_RAG_FLIN) .or. &
+            (param_br%loi_integre == BR_LOI_RAG_FNL)) then
+            xx1 = (max(0.0, grd_press%Pgel/sigut)**mt)/mt
+            bgel = exp(min(10.0, xx1))
+            ! Le abs() c'est par prudence : En théorie bi, bgel >= 1
+
+            Dommage_Rag(1) = abs(1.0-max(1./b1, 1./bgel))
+            Dommage_Rag(2) = abs(1.0-max(1./b2, 1./bgel))
+            Dommage_Rag(3) = abs(1.0-max(1./b3, 1./bgel))
+
+            ! Version base des endommagements
+            ! Calcul de la déformation anélastique de RAG : epsi0*d/(1-d)
+            DefoRAG = mater_br%gel%epsi0*Dommage_Rag/(1.-Dommage_Rag)
+
+            ! La déformation visqueuse ne peut être supérieure à 0.03
+            DefoRAG = min(DefoRAG, 0.03)
+
+            ! On transforme en tenseur
+            TEpsiVRAG = [DefoRAG(1), DefoRAG(2), DefoRAG(3)]
+            TEpsiVRAGprec = EpsiVRAG(:)
+
+            ! Modèle visqueux :
+            ! dérivée de TEpsiVRAG = (commande - valeur_actuelle)/temps_de_reponse
+            ! Divisé par 5. (jours), c'est temporaire !
+            ! Si restitution : mettre un paramètre supplémentaire (temps de réponse viscosité)
+            TEpsiVRAG = (TEpsiVRAG-VersBasePropre(SigmaRP, TEpsiVRAGprec))/5.
+
+            ! en pratique, il vaut mieux le faire, mais en théorie, ce n'est pas nécessaire
+            TEpsiVRAG = max(TEpsiVRAG, 0.0d0)
+
+            ! Si le béton est confiné, alors pas d'évolution de la déformation anélastique
+            ! due à la RAG. Donc dérivée nulle
+            if ((TEpsiVRAG%tens(1, 1)*SigmaB%valep%vect(1) &
+                 +TEpsiVRAG%tens(2, 2)*SigmaB%valep%vect(2) &
+                 +TEpsiVRAG%tens(3, 3)*SigmaB%valep%vect(3)) <= 0) then
+                TEpsiVRAG = 0.
+            end if
+
+            ! Passage de TEpsiVRAGloc dans le repère initial des contraintes
+            EpsiVRAG = TenseurVecteur(VersBaseInitiale(SigmaRP, TEpsiVRAG))
+
+            ! Fin version base des endommagements
+        end if
         if (SigmaTC%istraction) then
-            ! SigmaRB : Passage de SigmaR dans la base propre des contraintes
-            if (.not. perturb) then
-                SigmaRB = VersBasePrope(SigmaB, SigmaR)
-                ! Le sup
-                SigmaRB%tens(1, 1) = max(SigmaRB%tens(1, 1), SigmaTC%valept%vect(1))
-                SigmaRB%tens(2, 2) = max(SigmaRB%tens(2, 2), SigmaTC%valept%vect(2))
-                SigmaRB%tens(3, 3) = max(SigmaRB%tens(3, 3), SigmaTC%valept%vect(3))
-                ! Passage de SigmaRB dans la base initiale des contraintes
-                SigmaR = VersBaseInitiale(SigmaB, SigmaRB)
-            end if
-            ! SigmaRP : tenseur propre et base propre du tenseur d'endommagement
-            SigmaRP = basevecteurpropre(SigmaR, NormSigm)
-            ! Calcul des bi. On se protège des VP légèrement négatives, numériquement possible
-            if (isendomtrac) then
-                xx1 = (max(0.0, SigmaRP%valep%vect(1)/sigut)**mt)/mt
-                xx2 = (max(0.0, SigmaRP%valep%vect(2)/sigut)**mt)/mt
-                xx3 = (max(0.0, SigmaRP%valep%vect(3)/sigut)**mt)/mt
-                ! On protège contre un argument trop grand, on limite donc l'endommagement.
-                ! Avec 10 c'est d <= 0.999955
-                b1 = exp(min(10.0, xx1)); b2 = exp(min(10.0, xx2)); b3 = exp(min(10.0, xx3))
-            else
-                b1 = 1.0d0; b2 = 1.0d0; b3 = 1.0d0
-            end if
-            UnMoinsDt = [b1, b2, b3]
-
-            ! Dans le cas d'un calcul avec RAG
-
-            if ((param_br%loi_integre == BR_LOI_RAG_FLIN) .or. &
-                (param_br%loi_integre == BR_LOI_RAG_FNL)) then
-                ! xx1  = (max( 0.0, mater_br%gel%bg*grd_press%Pgel/sigut )**mt)/mt
-                xx1 = (max(0.0, grd_press%Pgel/sigut)**mt)/mt
-                bgel = exp(min(10.0, xx1))
-                ! max ou pas
-!                 Dommage_Rag(1) = max(Dommage_Rag(1), min(b1, bgel)-1.0)
-!                 Dommage_Rag(2) = max(Dommage_Rag(2), min(b2, bgel)-1.0)
-!                 Dommage_Rag(3) = max(Dommage_Rag(3), min(b3, bgel)-1.0)
-                ! Le abs() c'est par prudence : En théorie bi, bgel >= 1
-                Dommage_Rag(1) = abs(min(b1, bgel)-1.0)
-                Dommage_Rag(2) = abs(min(b2, bgel)-1.0)
-                Dommage_Rag(3) = abs(min(b3, bgel)-1.0)
-                TEpsiVRAG = [Dommage_Rag(1), Dommage_Rag(2), Dommage_Rag(3)]
-                ! Passage de TEpsiVRAGloc dans le repère initial des contraintes
-                TEpsiVRAG = VersBaseInitiale(SigmaRP, TEpsiVRAG)
-                EpsiVRAG = mater_br%gel%epsi0*TenseurVecteur(TEpsiVRAG)
-            end if
             ! Tenseur élastique endommagé
             KElasD = beton_rag_raideur(young, nu, UnMoinsDt)
             ! EpsiTracRP : EpsiTrac dans la base des endommagements
-            EpsiTracRP = VersBasePrope(SigmaRP, EpsiTrac)
+            EpsiTracRP = VersBasePropre(SigmaRP, EpsiTrac)
             SigmaTracDRP = ContractT4T2(KElasD, EpsiTracRP)
             ! SigmaTracD : Contrainte de traction, base initiale
             SigmaTracD = VersBaseInitiale(SigmaRP, SigmaTracDRP)
@@ -472,9 +497,8 @@ contains
                 ! Variables internes pour la mécanique
                 vip(BR_VARI_SEUIL_ENDOMMAGEMENT:BR_VARI_SEUIL_ENDOMMAGEMENT+5) = SigmaR
                 vip(BR_VARI_SEUIL_ENDOMMAGEMENT+6) = sigdp
+
                 vip(BR_VARI_RAG_ENDOMMAGEMENT:BR_VARI_RAG_ENDOMMAGEMENT+2) = Dommage_Rag
-                vip(BR_VARI_EPSI_VISC_RAG:BR_VARI_EPSI_VISC_RAG+5) = EpsiVRAG(1:6)
-                !
                 vip(BR_VARI_LOI_INTEGRE) = max(float(param_br%loi_integre), &
                                                vim(BR_VARI_LOI_INTEGRE))
             end if
@@ -600,7 +624,7 @@ contains
     end subroutine BR_Mecanique_Fluage
 
     subroutine beton_rag_mecanique_fluage(mater_br, param_br, grd_press, vim, &
-                                          dt, yy0, dy0, dyy, decoup)
+                                          yy0, dy0, dyy)
         implicit none
 #include "asterc/r8t0.h"
 #include "asterf_types.h"
@@ -609,11 +633,9 @@ contains
         type(beton_rag_parametres), intent(in)  :: param_br
         type(beton_rag_pression), intent(inout) :: grd_press
         real(kind=8), intent(in)     :: vim(*)
-        real(kind=8), intent(in)     :: dt
         real(kind=8), intent(in)     :: yy0(*)
         real(kind=8), intent(in)     :: dy0(*)
         real(kind=8), intent(out)    :: dyy(*)
-        aster_logical, intent(inout) :: decoup
         !
         ! ------------------------------------------------------------------------------------------
         !
@@ -622,7 +644,6 @@ contains
         real(kind=8)   :: epsmeca(6), epsanel(6), epsvrag(6)
         real(kind=8)   :: kappa, ni, nr, kr, sigma_sph, vaux1, xx1, epsi_eq, T0Kelvin
         type(SpheDev)  :: TSpheDev
-        type(tenseur2) :: eps_flu_itot, deps_flu_itot
         type(beton_rag_parametres) :: param_br_loc
         integer(kind=8), parameter :: iflu = 10
         aster_logical              :: nofluag, flua_NL
@@ -654,6 +675,8 @@ contains
         epsvrag(1:6) = yy0(25:30)
         ! Pression de gel et pression capillaire
         grd_press = beton_rag_grd(yy0(1:6), mater_br, yy0(24), yy0(9))
+        grd_press%EpsiVRAG = epsvrag
+        ! Grâce au schéma RK, epsmeca contient déjà deps, d'où deps = 0.
         ! Déformation mécanique
         epsmeca = yy0(1:6)+epsanel-epsflua-epsvrag
         deps = 0.0d0
@@ -664,14 +687,10 @@ contains
         ! Déformation visqueuse de la RAG
         dyy(25:30) = 0.0d0
         if ((param_br%loi_integre == BR_LOI_RAG_FLIN) .or. &
-            (param_br%loi_integre .eq. BR_LOI_RAG_FLIN)) then
-            ! Calcul de EpsiVRAG par perturbation de la déformation
+            (param_br%loi_integre .eq. BR_LOI_RAG_FNL)) then
+            ! Version base des endommagements
             epsvrag = grd_press%EpsiVRAG
-            ! La perturbation est dans la direction de l'incrément de déformation
-            deps(1:6) = BRSigne(1.0d-06, dy0(1:6))
-            call BR_Mecanique(epsmeca, deps, vimloc, mater_br, param_br_loc, grd_press, &
-                              sigma_m, vip, dsidep)
-            dyy(25:30) = abs(grd_press%EpsiVRAG-epsvrag)/1.0D-06
+            dyy(25:30) = epsvrag(:)
         end if
         !
         TSpheDev = DeviaSpher(VecteurAsterVecteur(sigma_m))
@@ -819,6 +838,7 @@ contains
         ! ------------------------------------------------------------------------------------------
         implicit none
 #include "asterf_types.h"
+#include "asterfort/Behaviour_type.h"
         integer(kind=8) :: nbeq
         type(beton_rag_materiau), intent(in)    :: mater_br
         type(beton_rag_parametres), intent(in)  :: param_br
@@ -860,13 +880,13 @@ contains
         !
         ! dépassement du nombre d'itération maximum ==> découpage global
         if (nbbou .gt. param_br%nbdecp) then
-            iret = 1
+            iret = LDC_ERROR_NCVG
             goto 999
         end if
         decoup = ASTER_FALSE
 
         call BR_rk5app(nbeq, mater_br, param_br, grd_press, vim, dt9, y9, dy0, solu, decoup)
-        nbbou = nbbou+1
+
         ! découpage forcé
         if (decoup) then
             dt9 = cforce*dt9
@@ -890,10 +910,12 @@ contains
             ! on ne converge pas ==> diminution du pas de temps
             xbid1 = creduc*dt9*(erreur**pumoin)
             dt9 = max(0.10d0*dt9, xbid1)
+
+            ! On augmente la valeur de nbbou, qui retrace le nombre de subdivisions RK
+            nbbou = nbbou+1
             goto 100
         else if (abs(t9+dt9-param_br%instam-param_br%dtemps) .gt. precis) then
             ! on a converge ==> augmentation du pas de temps
-            nbbou = 0
             ! temps convergé
             t9 = t9+dt9
             ! solution convergée
@@ -959,9 +981,7 @@ contains
         real(kind=8) :: yy(nbeq), rr(nbeq, nivrk)
         ! tables de cash-karp
         real(kind=8) :: tabc(nivrk), tabe(nivrk), tabb(nivrk, nivrk)
-        !
         ! initialisation des tables de cash-karp
-        ! taba : ( 0.0 , 0.2 , 0.3, 0.6, 1.0 , 7/8 ). remarque  taba(i)= somme( tabb(i,:) )
         tabc = [9.78835978835978781642524d-02, 0.0d0, 4.02576489533011283583619d-01, &
                 2.10437710437710451261140d-01, 0.0d0, 2.89102202145680386990989d-01]
         tabe = [1.02177372685185188783130d-01, 0.0d0, 3.83907903439153430635855d-01, &
@@ -976,6 +996,7 @@ contains
                          /110592.0d0, 253.0d0/4096.0d0/)
 
         yy(nbeq) = yinit(nbeq)
+
         !
         ! niveaux de RK
         do niv = 1, nivrk
@@ -986,8 +1007,8 @@ contains
                 end do
             end do
 
-            call beton_rag_mecanique_fluage(mater_br, param_br, grd_press, vim, dtemps, &
-                                            yy, dyinit, rr(:, niv), decoup)
+            call beton_rag_mecanique_fluage(mater_br, param_br, grd_press, vim, &
+                                            yy, dyinit, rr(:, niv))
 
             if (decoup) goto 999
         end do

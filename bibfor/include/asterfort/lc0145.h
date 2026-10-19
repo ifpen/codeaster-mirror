@@ -18,15 +18,13 @@
 #include "asterfort/Behaviour_type.h"
 !
 interface
-    subroutine lc0145(fami, kpg, ksp, ndim, imate, &
+    subroutine lc0145(fami, kpg, ksp, imate, &
                       carcri, instam, instap, epsm, &
                       deps, sigm, nvi, vim, option, &
-                      sigp, vip, typmod, &
-                      dsidep, codret)
+                      sigp, vip, dsidep, codret)
         character(len=*), intent(in)  :: fami
         integer(kind=8), intent(in)  :: kpg
         integer(kind=8), intent(in)  :: ksp
-        integer(kind=8), intent(in)  :: ndim
         integer(kind=8), intent(in)  :: imate, nvi
         real(kind=8), intent(in) :: carcri(CARCRI_SIZE)
         real(kind=8), intent(in)  :: instam
@@ -36,7 +34,6 @@ interface
         real(kind=8), intent(in)  :: sigm(6)
         real(kind=8), intent(in)  :: vim(nvi)
         character(len=16), intent(in)  :: option
-        character(len=8), intent(in)  :: typmod(*)
         real(kind=8), intent(out) :: sigp(6)
         real(kind=8), intent(out) :: vip(nvi)
         real(kind=8), intent(out) :: dsidep(6, 6)
