@@ -118,6 +118,9 @@ subroutine peenca2(champ, long, vr, nbmail, nummai, &
                     inum = inum+nel+1
 42                  continue
                 end do
+                ! Si on arrive ici, la maille n'a pas été trouvée.
+                ! On incrémente ind pour laisser un vide dans le cache.
+                ind = ind+1
 40              continue
             end do
 !
@@ -204,12 +207,12 @@ subroutine peenca2(champ, long, vr, nbmail, nummai, &
             do im = 1, nbmail
                 j = zi(jad+2*(ind-1))
                 k = zi(jad+2*(ind-1)+1)
+                ind = ind+1
 ! On teste au cas ou afin de ne pas oublier des mailles.
 ! Visiblement cest acceptee pour cette option (cf. MA99 avec ssla200a)
                 if (j <= 0 .or. k <= 0) then
                     cycle
                 end if
-                ind = ind+1
                 iaux = celd(4+j)+2
                 mode = celd(iaux)
                 longt = digdel(mode)*icoef
@@ -235,12 +238,12 @@ subroutine peenca2(champ, long, vr, nbmail, nummai, &
         do im = 1, nbmail
             j = zi(jad+2*(ind-1))
             k = zi(jad+2*(ind-1)+1)
+            ind = ind+1
 ! On teste au cas ou afin de ne pas oublier des mailles.
 ! Visiblement cest acceptee pour cette option (cf. MA99 avec ssla200a)
             if (j <= 0 .or. k <= 0) then
                 cycle
             end if
-            ind = ind+1
             iaux = celd(4+j)+2
             mode = celd(iaux)
             longt = digdel(mode)*icoef

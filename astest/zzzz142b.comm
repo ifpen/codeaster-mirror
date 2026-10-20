@@ -1,0 +1,87 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+from code_aster.Commands import *
+from code_aster import CA
+
+DEBUT(CODE="OUI")
+
+MA = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+MO = AFFE_MODELE(
+    MAILLAGE=MA,
+    AFFE=(
+        _F(GROUP_MA=("LOWER", "UPPER"), PHENOMENE="MECANIQUE", MODELISATION="POU_D_E"),
+        _F(GROUP_MA="AUX", PHENOMENE="MECANIQUE", MODELISATION="3D"),
+    ),
+)
+CE = AFFE_CARA_ELEM(
+    MODELE=MO,
+    POUTRE=_F(
+        GROUP_MA=("LOWER", "UPPER"), SECTION="RECTANGLE", CARA=("HY", "HZ"), VALE=(0.05, 0.05)
+    ),
+    ORIENTATION=_F(GROUP_MA=("LOWER", "UPPER"), CARA="VECT_Y", VALE=(1, 0, 0)),
+)
+MAT = DEFI_MATERIAU(ELAS=_F(E=2.1e11, NU=0.3, RHO=7850))
+MT = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(GROUP_MA=("LOWER", "UPPER"), MATER=MAT))
+CL = AFFE_CHAR_MECA(MODELE=MO, DDL_IMPO=_F(GROUP_NO="FIX", DX=0, DY=0, DZ=0, DRX=0, DRY=0, DRZ=0))
+LOAD = AFFE_CHAR_MECA(MODELE=MO, FORCE_NODALE=_F(NOEUD="N3", FX=1000))
+STEPS = DEFI_LIST_REEL(VALE=(0, 1))
+RES = MECA_STATIQUE(
+    MODELE=MO, CARA_ELEM=CE, CHAM_MATER=MT, EXCIT=(_F(CHARGE=CL), _F(CHARGE=LOAD)), LIST_INST=STEPS
+)
+CALC_CHAMP(reuse=RES, RESULTAT=RES, ENERGIE="EPOT_ELEM", TOUT_ORDRE="OUI")
+
+TABLE_REF = POST_ELEM(RESULTAT=RES, ENER_POT=_F(GROUP_MA=("LOWER", "UPPER")))
+tab_ref = TABLE_REF.EXTR_TABLE().values()
+values_ref = {
+    l: [t for x, t in zip(tab_ref["LIEU"], tab_ref["TOTALE"]) if x == l]
+    for l in set(tab_ref["LIEU"])
+} | {"INST": list(set(tab_ref["INST"]))}
+
+
+TABLE_PERM1 = POST_ELEM(RESULTAT=RES, ENER_POT=_F(GROUP_MA=("AUX", "LOWER", "UPPER")))
+tab_perm1 = TABLE_PERM1.EXTR_TABLE().values()
+values_perm1 = {
+    l: [t for x, t in zip(tab_perm1["LIEU"], tab_perm1["TOTALE"]) if x == l]
+    for l in set(tab_perm1["LIEU"])
+} | {"INST": list(set(tab_perm1["INST"]))}
+
+
+TABLE_PERM2 = POST_ELEM(RESULTAT=RES, ENER_POT=_F(GROUP_MA=("LOWER", "UPPER", "AUX")))
+tab_perm2 = TABLE_PERM2.EXTR_TABLE().values()
+values_perm2 = {
+    l: [t for x, t in zip(tab_perm2["LIEU"], tab_perm2["TOTALE"]) if x == l]
+    for l in set(tab_perm2["LIEU"])
+} | {"INST": list(set(tab_perm2["INST"]))}
+
+test = CA.TestCase()
+for i, v in enumerate(values_ref["UPPER"]):
+    test.assertAlmostEqual(v, values_perm1["UPPER"][i], msg=f"UPPER {i}")
+    test.assertAlmostEqual(v, values_perm2["UPPER"][i], msg=f"UPPER {i}")
+
+for i, v in enumerate(values_ref["LOWER"]):
+    test.assertAlmostEqual(v, values_perm1["LOWER"][i], msg=f"LOWER {i}")
+    test.assertAlmostEqual(v, values_perm2["LOWER"][i], msg=f"LOWER {i}")
+
+for i, v in enumerate(values_perm1["AUX"]):
+    test.assertAlmostEqual(v, values_perm2["AUX"][i], msg=f"AUX {i}")
+
+test.printSummary()
+
+FIN()
