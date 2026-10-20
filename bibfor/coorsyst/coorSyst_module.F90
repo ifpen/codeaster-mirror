@@ -49,7 +49,7 @@ contains
 ! Get orientation field name
 !
 ! --------------------------------------------------------------------------------------------------
-    subroutine getOrientationdName(caraElemZ, materFieldZ,  nochamo)
+    subroutine getOrientationdName(caraElemZ, materFieldZ, nochamo)
 !   ------------------------------------------------------------------------------------------------
 ! ------ Parameters
         character(len=*), intent(in) :: caraElemZ, materFieldZ
