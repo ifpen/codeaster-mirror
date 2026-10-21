@@ -74,19 +74,22 @@ prop_eltc = DEFI_MATER_GC(
         GF=b_gf,
         COEF_ECRO_TRAC=b_p,
         DIST_FISSURE=b_dist_fiss,
+        TAU_VISC_ELAS=b_tau_reguvisc,
+        RIGI_VISC_ELAS=b_coeff_rigi_regu_visc * b_young,
     )
 )
 
 beton = DEFI_MATERIAU(
     ELAS=_F(E=b_young, NU=b_nu, RHO=b_rho, ALPHA=alpha, K_DESSIC=kdessic),
-    VISC_ELAS=_F(TAU=b_tau_reguvisc, K=b_coeff_rigi_regu_visc * b_young),
     ENDO_LOCA_TC=_F(
         FC=prop_eltc.getValueReal("ENDO_LOCA_TC", "FC"),
         SIGM_COMP_SEUIL=prop_eltc.getValueReal("ENDO_LOCA_TC", "SIGM_COMP_SEUIL"),
         FT=prop_eltc.getValueReal("ENDO_LOCA_TC", "FT"),
         ENER_TRAC_RUPT_N=prop_eltc.getValueReal("ENDO_LOCA_TC", "ENER_TRAC_RUPT_N"),
         COEF_ECRO_TRAC=prop_eltc.getValueReal("ENDO_LOCA_TC", "COEF_ECRO_TRAC"),
-        TAU_REGU_VISC=b_tau_reguvisc,
+        TAU_VISC_ENDO=b_tau_reguvisc,
+        TAU_VISC_ELAS=prop_eltc.getValueReal("ENDO_LOCA_TC", "TAU_VISC_ELAS"),
+        RIGI_VISC_ELAS=prop_eltc.getValueReal("ENDO_LOCA_TC", "RIGI_VISC_ELAS"),
     ),
 )
 
@@ -117,7 +120,7 @@ evol_me = CALC_ENDO(
     MODELE=mo_me,
     CHAM_MATER=mate_me,
     EXCIT=(_F(CHARGE=charge_me, FONC_MULT=fonction_charge), _F(CHARGE=liaison_me)),
-    COMPORTEMENT=(_F(TOUT="OUI", RELATION="ENDO_LOCA_TC", REGU_VISC="OUI"),),
+    COMPORTEMENT=(_F(TOUT="OUI", RELATION="ENDO_LOCA_TC"),),
     INCREMENT=_F(LIST_INST=inst_me, INST_FIN=0.2),
     NEWTON=_F(MATRICE="TANGENTE"),
     SOLVEUR=_F(ELIM_LAGR="NON"),
@@ -143,7 +146,7 @@ evol_me = CALC_ENDO(
     CHAM_MATER=mate_me,
     ETAT_INIT=_F(EVOL_NOLI=evol_me),
     EXCIT=(_F(CHARGE=charge_me_2, TYPE_CHARGE="DIDI"), _F(CHARGE=liaison_me)),
-    COMPORTEMENT=(_F(TOUT="OUI", RELATION="ENDO_LOCA_TC", REGU_VISC="OUI"),),
+    COMPORTEMENT=(_F(TOUT="OUI", RELATION="ENDO_LOCA_TC"),),
     INCREMENT=_F(LIST_INST=inst_me, INST_FIN=0.4),
     NEWTON=_F(MATRICE="TANGENTE"),
     SOLVEUR=_F(ELIM_LAGR="NON"),
@@ -174,7 +177,7 @@ evol_me = CALC_ENDO(
         _F(CHARGE=charge_me_3, TYPE_CHARGE="DIDI", FONC_MULT=fonction_charge_3),
         _F(CHARGE=liaison_me),
     ),
-    COMPORTEMENT=(_F(TOUT="OUI", RELATION="ENDO_LOCA_TC", REGU_VISC="OUI"),),
+    COMPORTEMENT=(_F(TOUT="OUI", RELATION="ENDO_LOCA_TC"),),
     INCREMENT=_F(LIST_INST=inst_me),
     NEWTON=_F(MATRICE="TANGENTE"),
     SOLVEUR=_F(ELIM_LAGR="NON"),

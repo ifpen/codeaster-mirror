@@ -1686,7 +1686,12 @@ DEFI_MATERIAU = MACRO(
         FT=SIMP(statut="o", typ="R", val_min=0.0),
         SIGM_COMP_SEUIL=SIMP(statut="o", typ="R", val_min=0.0),
         FC=SIMP(statut="o", typ="R", val_min=1.0),
-        TAU_REGU_VISC=SIMP(statut="f", typ="R", val_min=0.0, defaut=0.0),
+        TAU_VISC_ENDO=SIMP(statut="f", typ="R", val_min=0.0, defaut=0.0),
+        RIGI_VISC_ELAS=SIMP(statut="f", typ="R", fr="Rigidité visco-élastique"),
+        TAU_VISC_ELAS=SIMP(
+            statut="f", typ="R", fr="Temps caractéristique de la viscosité élastique"
+        ),
+        regles=(PRESENT_PRESENT("TAU_VISC_ELAS", "RIGI_VISC_ELAS"),),
     ),
     ENDO_LOCA_TC_FO=FACT(
         statut="f",
@@ -1695,7 +1700,12 @@ DEFI_MATERIAU = MACRO(
         FT=SIMP(statut="o", typ=(fonction_sdaster, nappe_sdaster, formule)),
         SIGM_COMP_SEUIL=SIMP(statut="o", typ=(fonction_sdaster, nappe_sdaster, formule)),
         FC=SIMP(statut="o", typ=(fonction_sdaster, nappe_sdaster, formule)),
-        TAU_REGU_VISC=SIMP(statut="f", typ="R", val_min=0.0, defaut=0.0),
+        TAU_VISC_ENDO=SIMP(statut="f", typ="R", val_min=0.0, defaut=0.0),
+        RIGI_VISC_ELAS=SIMP(statut="f", typ="R", fr="Rigidité visqueuse"),
+        TAU_VISC_ELAS=SIMP(
+            statut="f", typ="R", fr="Temps caractéristique de la viscosité élastique"
+        ),
+        regles=(PRESENT_PRESENT("TAU_VISC_ELAS", "RIGI_VISC_ELAS"),),
     ),
     ENDO_FISS_EXP=FACT(
         statut="f",

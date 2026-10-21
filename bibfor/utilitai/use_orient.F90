@@ -20,6 +20,7 @@
 function use_orient(vect, size, epsilon)
     implicit none
 #include "asterc/r8maem.h"
+#include "asterc/r8nnem.h"
 #include "asterc/r8prem.h"
 #include "asterf_types.h"
 !
@@ -50,7 +51,7 @@ function use_orient(vect, size, epsilon)
 
     bool = ASTER_FALSE
     do i = 1, size
-        if (isnan(vect(i)) .or. vect(i) .eq. r8maem()) then
+        if (isnan(vect(i)) .or. vect(i) .eq. r8nnem() .or. vect(i) .eq. r8maem()) then
             exit
         end if
         if (abs(vect(i)) .gt. eps) then

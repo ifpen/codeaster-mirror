@@ -23,7 +23,7 @@ module endo_loca_tc_module
         utnewt
 
     use tenseur_dime_module, only: &
-        kron, proten
+        kron, proten, identity, voigt
 
     use eigmax_reg_module, only: &
         EIGMAX_REG
@@ -62,6 +62,9 @@ module endo_loca_tc_module
     integer(kind=8), parameter:: ENERCOMP = 7
     integer(kind=8), parameter:: SIGMVISC = 8
     integer(kind=8), parameter:: ENDOTOT = 9
+    integer(kind=8), parameter:: SIV_CMP = 10
+    integer(kind=8), parameter:: VISCELAS = 16
+    integer(kind=8), parameter:: VISCDISS = 17
 
     ! Damage states
     integer(kind=8), parameter:: ELASTIC = 0
@@ -85,6 +88,8 @@ module endo_loca_tc_module
         real(kind=8)   :: beta
         real(kind=8)   :: crit_p
         real(kind=8)   :: coef_v
+        real(kind=8)   :: tau_ve = 0.d0
+        real(kind=8)   :: k_ve = 0.d0
         type(UNIL_MAT) :: unil
     end type MATERIAL
 
@@ -105,6 +110,7 @@ module endo_loca_tc_module
     type ENDO_LOCA_TC
         aster_logical     :: elas, rigi, vari, pilo, pred, visc
         aster_logical     :: corr_poisson = ASTER_TRUE
+        aster_logical     :: visc_elas = ASTER_FALSE
         integer(kind=8)   :: ndimsi, itemax
         real(kind=8)      :: deltat
         type(PRECISION)   :: prec
@@ -117,6 +123,7 @@ module endo_loca_tc_module
         procedure, pass, public:: Init
         procedure, pass, public:: Integrate
         procedure, pass, public:: Modify_Poisson
+        procedure, pass, private:: ViscoElasticity
     end type ENDO_LOCA_TC
 
     ! Post-treatment results
@@ -189,22 +196,24 @@ contains
 !  INTEGRATION OF ENDO_LOCA_TC (MAIN ROUTINE)
 ! ==================================================================================================
 
-    function Integrate(self, eps, vim, sig, vip, dsde) result(codret)
+    function Integrate(self, eps, deps, vim, sig, vip, dsde) result(codret)
 
         implicit none
 
         class(ENDO_LOCA_TC), intent(inout):: self
-        real(kind=8), intent(in)    :: eps(:), vim(:)
+        real(kind=8), intent(in)    :: eps(:), deps(:), vim(:)
         real(kind=8), intent(out)    :: sig(:), vip(:), dsde(:, :)
         integer(kind=8):: codret
 ! ----------------------------------------------------------------------
 ! eps   current strain
+! deps  strain increment (for viscoelasticity)
 ! vim   internal variables at the beginning of the time step
 ! sig   stress at the end of the time step
 ! vip   internal variables at the end of the time step
 ! dsde  tangent matrix (ndimsi,ndimsi)
 ! --------------------------------------------------------------------------------------------------
         real(kind=8)        :: am, cmaxm, a, cmax
+        real(kind=8):: sivm(self%ndimsi), sivp(self%ndimsi), enerElas, incrEnerDiss, enerDiss_m
         type(POST_TREATMENT):: post
 ! --------------------------------------------------------------------------------------------------
 
@@ -241,6 +250,21 @@ contains
             vip(ENDOTOT) = min(1.d0, max(0.d0, 1.d0-post%tens_stf*post%comp_stf))
         end if
 
+!       Viscoelastic regularisation
+        if (self%visc_elas) then
+            sivm = vim(SIV_CMP:SIV_CMP+self%ndimsi-1)*voigt(self%ndimsi)
+            enerDiss_m = vim(VISCDISS)
+
+            call self%ViscoElasticity(deps, sivm, sig, dsde, sivp, enerElas, incrEnerDiss)
+
+            if (self%vari) then
+                vip(SIV_CMP:SIV_CMP+5) = 0
+                vip(SIV_CMP:SIV_CMP+self%ndimsi-1) = sivp/voigt(self%ndimsi)
+                vip(VISCELAS) = enerElas
+                vip(VISCDISS) = enerDiss_m+incrEnerDiss
+            end if
+        end if
+
 999     continue
     end function Integrate
 
@@ -264,17 +288,18 @@ contains
 ! imate     material pointer
 ! precvg    required precision
 ! --------------------------------------------------------------------------------------------------
-        integer(kind=8), parameter:: nbel = 2, nben = 5, nbrg = 1
+        integer(kind=8), parameter:: nbel = 2, nben = 5, nbrg = 1, nbve = 2
 ! --------------------------------------------------------------------------------------------------
-        integer(kind=8) :: iokel(nbel), ioken(nben), iokrg(nbrg)
-        real(kind=8) :: valel(nbel), valen(nben), valrg(nbrg)
-        character(len=16) :: nomel(nbel), nomen(nben), nomrg(nbrg)
+        integer(kind=8) :: iokel(nbel), ioken(nben), iokrg(nbrg), iokve(nbve)
+        real(kind=8) :: valel(nbel), valen(nben), valrg(nbrg), valve(nbve)
+        character(len=16) :: nomel(nbel), nomen(nben), nomrg(nbrg), nomve(nbve)
         real(kind=8):: pi
         real(kind=8):: cvsig, coef_trac, coef_comp
 ! --------------------------------------------------------------------------------------------------
         data nomel/'E', 'NU'/
         data nomen/'ENER_TRAC_RUPT_N', 'COEF_ECRO_TRAC', 'FT', 'SIGM_COMP_SEUIL', 'FC'/
-        data nomrg/'TAU_REGU_VISC'/
+        data nomrg/'TAU_VISC_ENDO'/
+        data nomve/'TAU_VISC_ELAS', 'RIGI_VISC_ELAS'/
 ! --------------------------------------------------------------------------------------------------
 
         pi = r8pi()
@@ -287,11 +312,15 @@ contains
         call rcvalb(fami, kpg, ksp, '+', imate, ' ', 'ENDO_LOCA_TC', 0, ' ', [0.d0], &
                     nben, nomen, valen, ioken, 2)
 
-!   Regularisation parameters
+!   Viscous damage Regularisation parameters
         call rcvalb(fami, kpg, ksp, '+', imate, ' ', 'ENDO_LOCA_TC', 0, ' ', [0.d0], &
                     nbrg, nomrg, valrg, iokrg, 2)
 
-        ! Potentielle modification du coefficient de Poisson (dans une classe héritée)
+!   Viscous damage Regularisation parameters
+        call rcvalb(fami, kpg, ksp, '+', imate, ' ', 'ENDO_LOCA_TC', 0, ' ', [0.d0], &
+                    nbve, nomve, valve, iokve, 0)
+
+! Potentielle modification du coefficient de Poisson (dans une classe héritée)
         call self%Modify_Poisson(valel(2))
 
         mat%lambda = valel(1)*valel(2)/((1+valel(2))*(1-2*valel(2)))
@@ -320,6 +349,13 @@ contains
                 call utmess('F', 'COMPOR1_96', sr=self%deltat/valrg(1))
             end if
             mat%coef_v = valrg(1)/self%deltat
+        end if
+
+        ! Visco-elasticity
+        self%visc_elas = iokve(1) .eq. 0
+        if (self%visc_elas) then
+            mat%tau_ve = valve(1)
+            mat%k_ve = valve(2)
         end if
 
         mat%unil%lambda = mat%lambda
@@ -911,5 +947,48 @@ contains
 
     end function Dcmax_FC
 ! --------------------------------------------------------------------------------------------------
+
+! ==================================================================================================
+!  Viscoelastic regularisation
+! ==================================================================================================
+
+    subroutine ViscoElasticity(self, deps, sivm, sig, dsde, sivp, enerElas, incrEnerDiss)
+
+        implicit none
+        class(ENDO_LOCA_TC), intent(inout):: self
+        real(kind=8), intent(in)    :: deps(:), sivm(:)
+        real(kind=8), intent(inout) :: sig(:), dsde(:, :)
+        real(kind=8), intent(out)   :: sivp(:), enerElas, incrEnerDiss
+        ! ------------------------------------------------------------------------------------------
+        ! deps          strain increment
+        ! sivm          viscoelastic stress at the beginning of the time-step
+        ! sig           updated stress at the end of the time step
+        ! dsde          updated tangent matrix (ndimsi,ndimsi)
+        ! sivp          viscoelastic stress at the end of the time-step
+        ! enerElas      viscoelastic strain energy
+        ! incrEnerDiss  viscoelastic dissipated energy during the time-step
+        ! ------------------------------------------------------------------------------------------
+        real(kind=8):: a, b, sivi(self%ndimsi)
+        ! ------------------------------------------------------------------------------------------
+
+        ! Integration scheme parameters
+        a = exp(-self%deltat/self%mat%tau_ve)
+        b = self%mat%k_ve*self%mat%tau_ve/self%deltat*(1-a)
+
+        ! Viscous stress update
+        sivp = a*sivm+b*deps
+
+        ! Post-treatment
+        sivi = 0.5d0*(sivm+sivp)
+        enerElas = dot_product(sivp, sivp)/(2*self%mat%k_ve)
+        incrEnerDiss = dot_product(sivi, sivi)/(self%mat%k_ve*self%mat%tau_ve)*self%deltat
+
+        ! Stress update
+        sig = sig+sivp
+
+        ! Tangent matrix update
+        dsde = dsde+b*identity(self%ndimsi)
+
+    end subroutine ViscoElasticity
 
 end module endo_loca_tc_module

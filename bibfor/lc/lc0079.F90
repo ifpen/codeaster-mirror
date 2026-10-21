@@ -82,7 +82,7 @@ subroutine lc0079(BEHInteg, &
 
     call eltc%Init(ndimsi, option, fami, kpg, ksp, imate, deltat, &
                    nint(carcri(ITER_INTE_MAXI)), carcri(RESI_INTE))
-    codret = eltc%Integrate(eps, vim(1:nvi), sig, vi, dsde)
+    codret = eltc%Integrate(eps, deps(1:ndimsi), vim(1:nvi), sig, vi, dsde)
 
     if (codret .eq. 0) then
         if (lSigm) sigp(1:ndimsi) = sig

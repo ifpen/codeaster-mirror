@@ -70,29 +70,32 @@ contains
 !  CONSTITUTIVE LAW INTEGRATION
 ! ==================================================================================================
 
-    function Integrate(self, eps, vim, sig, vip, dsde) result(codret)
+    function Integrate(self, eps, deps, vim, sig, vip, dsde) result(codret)
 
         implicit none
 
         class(ENDO_LOCA_TC_1D), intent(inout)  :: self
-        real(kind=8), intent(in)                :: eps, vim(:)
+        real(kind=8), intent(in)                :: eps, deps, vim(:)
         real(kind=8), intent(out)               :: sig, vip(:), dsde
         integer(kind=8)                         :: codret
 ! ----------------------------------------------------------------------
 ! eps   current strain
+! deps  strain increment
 ! vim   internal variables at the beginning of the time step
 ! sig   stress at the end of the time step
 ! vip   internal variables at the end of the time step
 ! dsde  tangent matrix (ndimsi,ndimsi)
 ! codret return code -> 0 if OK
 ! --------------------------------------------------------------------------------------------------
-        real(kind=8):: eps2d(NDIMSI), sig2d(NDIMSI), dsde2d(NDIMSI, NDIMSI)
+        real(kind=8):: eps2d(NDIMSI), deps2d(NDIMSI), sig2d(NDIMSI), dsde2d(NDIMSI, NDIMSI)
 ! --------------------------------------------------------------------------------------------------
 
         eps2d = 0.d0
         eps2d(1) = eps
+        deps2d = 0.d0
+        deps2d(1) = deps
 
-        codret = self%eff_law%Integrate(eps2d, vim, sig2d, vip, dsde2d)
+        codret = self%eff_law%Integrate(eps2d, deps2d, vim, sig2d, vip, dsde2d)
         if (codret .ne. 0) goto 999
 
         sig = sig2d(1)

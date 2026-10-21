@@ -191,7 +191,7 @@ def set_default_observation(kwds):
                 crit_stab_visc.append(resi_refe_rela * ft_min)
                 UTMESS("I", "CALCENDO_5", valk=tuple(["VISCELAS_" + str(num_obs), mesh_ent_names]))
 
-            if ldc_name in ["ENDO_LOCA_TC", "ENDO_FISS_TC"]:
+            if ldc_name == "ENDO_FISS_TC":
                 vari_endotot = get_vari_by_name(ldc, "ENDOTOT")
                 obs_endomoy = _F(
                     TITRE="ENDOTOT_" + str(num_obs),
@@ -220,7 +220,65 @@ def set_default_observation(kwds):
                 UTMESS("I", "CALCENDO_5", valk=tuple(["ENDOTOT_" + str(num_obs), mesh_ent_names]))
                 UTMESS("I", "CALCENDO_5", valk=tuple(["VISCENDO_" + str(num_obs), mesh_ent_names]))
 
-                num_obs += num_obs
+            if ldc_name == "ENDO_LOCA_TC":
+
+                nom_vari_ener_elas = tuple(
+                    [
+                        get_vari_by_name(endo_loca_tc, nom_vi)
+                        for nom_vi in ["SIVXX", "SIVYY", "SIVZZ", "SIVXY", "SIVXZ", "SIVYZ"]
+                    ]
+                )
+
+                f_sigm_visc_elas = FORMULE(
+                    NOM_PARA=nom_vari_ener_elas,
+                    VALE="(%s**2 + %s**2 + %s**2 + 2*%s**2 + 2*%s**2 + 2*%s**2)**0.5"
+                    % nom_vari_ener_elas,
+                )
+
+                obs_visc = _F(
+                    TITRE="VISCELAS_" + str(num_obs),
+                    PAS_OBSE=1,
+                    NOM_CHAM="VARI_ELGA",
+                    NOM_CMP=nom_vari_ener_elas,
+                    EVAL_CMP="FORMULE",
+                    FORMULE=f_sigm_visc_elas,
+                    EVAL_ELGA="MAX",
+                    EVAL_CHAM="MAX",
+                    **d_mesh_ent,
+                )
+
+                obs_stab_visc.append(obs_visc)
+                crit_stab_visc.append(resi_refe_rela * ft_min)
+                UTMESS("I", "CALCENDO_5", valk=tuple(["VISCELAS_" + str(num_obs), mesh_ent_names]))
+
+                vari_endotot = get_vari_by_name(ldc, "ENDOTOT")
+                obs_endomoy = _F(
+                    TITRE="ENDOTOT_" + str(num_obs),
+                    PAS_OBSE=1,
+                    NOM_CHAM="VARI_ELGA",
+                    NOM_CMP=vari_endotot,
+                    EVAL_ELGA="MAX",
+                    EVAL_CHAM="MOY",
+                    **d_mesh_ent,
+                )
+                other_obs.append(obs_endomoy)
+                UTMESS("I", "CALCENDO_5", valk=tuple(["ENDOTOT_" + str(num_obs), mesh_ent_names]))
+
+                vari_visc = get_vari_by_name(ldc, "SIGMVISC")
+                obs_visc = _F(
+                    TITRE="VISCENDO_" + str(num_obs),
+                    PAS_OBSE=1,
+                    NOM_CHAM="VARI_ELGA",
+                    NOM_CMP=vari_visc,
+                    EVAL_ELGA="MAX",
+                    EVAL_CHAM="MAX",
+                    **d_mesh_ent,
+                )
+                obs_stab_visc.append(obs_visc)
+                crit_stab_visc.append(resi_refe_rela * ft_min)
+                UTMESS("I", "CALCENDO_5", valk=tuple(["VISCENDO_" + str(num_obs), mesh_ent_names]))
+
+            num_obs += 1
 
     return tuple(obs_stab_visc), crit_stab_visc, tuple(other_obs)
 

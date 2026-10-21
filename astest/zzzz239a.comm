@@ -64,22 +64,39 @@ MODELE = AFFE_MODELE(
 #                        'GAUCHE', 'BAS', 'HAUT', 'APPUI', 'COTE')),
 #                         )
 
-BETON_E = DEFI_MATER_GC(
-    ENDO_LOCA_TC=_F(
-        DIST_FISSURE=d_fiss_B,
-        E=EB,
-        NU=NUB,
-        FC=fcm,
-        FT=FTM,
-        GF=gf,
-        COEF_ECRO_TRAC=p,
-        SIGM_COMP_SEUIL=(fcm / 3),
-        TAU_REGU_VISC=TAUB,
-    ),
-    RHO=RHOB,
-)
-
-BETON_E = DEFI_MATERIAU(reuse=BETON_E, MATER=BETON_E, VISC_ELAS=_F(K=KB, TAU=TAUB))
+assert reg in ("OUI", "NON")
+if reg == "NON":
+    BETON_E = DEFI_MATER_GC(
+        ENDO_LOCA_TC=_F(
+            DIST_FISSURE=d_fiss_B,
+            E=EB,
+            NU=NUB,
+            FC=fcm,
+            FT=FTM,
+            GF=gf,
+            COEF_ECRO_TRAC=p,
+            SIGM_COMP_SEUIL=(fcm / 3),
+            TAU_VISC_ENDO=TAUB,
+        ),
+        RHO=RHOB,
+    )
+elif reg == "OUI":
+    BETON_E = DEFI_MATER_GC(
+        ENDO_LOCA_TC=_F(
+            DIST_FISSURE=d_fiss_B,
+            E=EB,
+            NU=NUB,
+            FC=fcm,
+            FT=FTM,
+            GF=gf,
+            COEF_ECRO_TRAC=p,
+            SIGM_COMP_SEUIL=(fcm / 3),
+            TAU_VISC_ENDO=TAUB,
+            TAU_VISC_ELAS=TAUB,
+            RIGI_VISC_ELAS=KB,
+        ),
+        RHO=RHOB,
+    )
 
 CHMAT = AFFE_MATERIAU(MAILLAGE=MAILLAGE, AFFE=_F(TOUT="OUI", MATER=BETON_E))
 

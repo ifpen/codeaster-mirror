@@ -124,7 +124,7 @@ MATE = DEFI_MATER_GC(
         DIST_FISSURE=Lf,
         FC=fc,
         SIGM_COMP_SEUIL=fc / 3.0,
-        TAU_REGU_VISC=tauv,
+        TAU_VISC_ENDO=tauv,
     )
 )
 

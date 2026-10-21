@@ -136,7 +136,6 @@ subroutine lc0000(BEHInteg, &
 #include "asterfort/lc9058.h"
 #include "asterfort/lc9077.h"
 #include "asterfort/lcvisc.h"
-#include "asterfort/lcvisc_ud.h"
 #include "asterfort/utmess.h"
 #include "asterfort/lc9078.h"
 #include "asterfort/lc9501.h"
@@ -211,8 +210,6 @@ subroutine lc0000(BEHInteg, &
     integer(kind=8) :: nviRestEcro
     integer(kind=8):: nvi, idx_regu_visc, numlcEff, ndimsi
     real(kind=8):: sigm(nsig), epsm(neps), deps(neps)
-    character(:), allocatable:: bhv_name
-    character(len=3):: suffix
     integer(kind=8) :: ndt, ndi
     common/tdim/ndt, ndi
     integer(kind=8) :: kpg, ksp, jvMaterCode
@@ -1162,30 +1159,14 @@ subroutine lc0000(BEHInteg, &
 
 ! - Viscous regularisation
     if (BEHInteg%behavPara%lReguVisc .and. codret .ne. LDC_ERROR_NCVG) then
-
-        bhv_name = trim(compor(RELA_NAME))
-        suffix = bhv_name(max(1, len_trim(bhv_name)-2):len_trim(bhv_name))
-        if (suffix .eq. '_UD') then
-            call lcvisc_ud(BEHInteg, fami, kpg, ksp, ndim, jvMaterCode, &
-                           BEHInteg%behavPara%lSigm, BEHInteg%behavPara%lMatr, &
-                           BEHInteg%behavPara%lVari, &
-                           instam, instap, deps(1:ndimsi), &
-                           vim(idx_regu_visc:idx_regu_visc+nvi_regu_visc-1), &
-                           sigp(1:ndimsi), &
-                           vip(idx_regu_visc:idx_regu_visc+nvi_regu_visc-1), &
-                           dsidep(1:ndimsi, 1:ndimsi))
-        else
-            call lcvisc(fami, kpg, ksp, ndim, jvMaterCode, &
-                        BEHInteg%behavPara%lSigm, BEHInteg%behavPara%lMatr, &
-                        BEHInteg%behavPara%lVari, &
-                        instam, instap, deps(1:ndimsi), &
-                        vim(idx_regu_visc:idx_regu_visc+nvi_regu_visc-1), &
-                        sigp(1:ndimsi), &
-                        vip(idx_regu_visc:idx_regu_visc+nvi_regu_visc-1), &
-                        dsidep(1:ndimsi, 1:ndimsi))
-
-        end if
-
+        call lcvisc(fami, kpg, ksp, ndim, jvMaterCode, &
+                    BEHInteg%behavPara%lSigm, BEHInteg%behavPara%lMatr, &
+                    BEHInteg%behavPara%lVari, &
+                    instam, instap, deps(1:ndimsi), &
+                    vim(idx_regu_visc:idx_regu_visc+nvi_regu_visc-1), &
+                    sigp(1:ndimsi), &
+                    vip(idx_regu_visc:idx_regu_visc+nvi_regu_visc-1), &
+                    dsidep(1:ndimsi, 1:ndimsi))
     end if
 !
     ASSERT(codret .ge. LDC_ERROR_NONE .and. codret .le. LDC_ERROR_QUAL)

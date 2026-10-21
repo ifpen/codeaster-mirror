@@ -99,29 +99,31 @@ contains
 !  INTEGRATION OF ENDO_LOCA_TC (MAIN ROUTINE)
 ! ==================================================================================================
 
-    function Integrate(self, eps, vim, sig, vip, dsde) result(codret)
+    function Integrate(self, eps, deps, vim, sig, vip, dsde) result(codret)
 
         implicit none
         class(ENDO_LOCA_TC_UD), intent(inout)  :: self
-        real(kind=8), intent(in)                :: eps(:), vim(:)
+        real(kind=8), intent(in)                :: eps(:), deps(:), vim(:)
         real(kind=8), intent(out)               :: sig(:), vip(:), dsde(:, :)
         integer(kind=8)                         :: codret
 ! --------------------------------------------------------------------------------------------------
 ! eps    current strain
+! deps   strain increment
 ! vim    internal variables at the beginning of the time step
 ! sig    stress at the end of the time step
 ! vip    internal variables at the end of the time step
 ! dsde   tangent matrix (ndimsi,ndimsi)
 ! codret return code -> 0 if OK
 ! --------------------------------------------------------------------------------------------------
-        real(kind=8):: eps1d, sig1d, dsde1d
+        real(kind=8):: eps1d, deps1d, sig1d, dsde1d
 ! --------------------------------------------------------------------------------------------------
 
         ! Deformation 1D dans la direction de la loi
         eps1d = dot_product(eps, self%tud)
+        deps1d = dot_product(deps, self%tud)
 
         ! Loi 1D
-        codret = self%eff_law%Integrate(eps1d, vim, sig1d, vip, dsde1d)
+        codret = self%eff_law%Integrate(eps1d, deps1d, vim, sig1d, vip, dsde1d)
         if (codret .ne. 0) goto 999
 
         ! Contraintes et matrice tangente 3D (ou 2D)

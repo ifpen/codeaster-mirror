@@ -321,6 +321,7 @@ DEFI_MATER_GC = MACRO(
     ),
     # ============================================================================
     ENDO_LOCA_TC=FACT(
+        regles=(PRESENT_PRESENT("TAU_VISC_ELAS", "RIGI_VISC_ELAS"),),
         statut="f",
         max=1,
         fr=tr("Définir les paramètres matériaux du béton pour la loi ENDO_LOCA_TC"),
@@ -382,12 +383,21 @@ DEFI_MATER_GC = MACRO(
                 fr=tr("Coefficient d'écrouissage en traction"),
             ),
         ),
-        TAU_REGU_VISC=SIMP(
+        TAU_VISC_ENDO=SIMP(
             statut="f",
             typ="R",
             val_min=0.0,
             defaut=0.0,
             fr=tr("Temps caractéristique de la régularisation visqueuse"),
+        ),
+        TAU_VISC_ELAS=SIMP(
+            statut="f",
+            typ="R",
+            val_min=0.0,
+            fr=tr("Temps caractéristique de la régularisation viscoélastique"),
+        ),
+        RIGI_VISC_ELAS=SIMP(
+            statut="f", typ="R", val_min=0.0, fr=tr("Rigidité de la régularisation viscoélastique")
         ),
     ),
     # ============================================================================

@@ -370,7 +370,7 @@ class CalcEndo:
             ##Si l'utilisateur n'a pas donné en entrée une observation appelée VISCELAS ou VISCENDO
             ##On rajoute les observations par défaut
             if "VISCELAS" not in titre_obs_visc and "VISCENDO" not in titre_obs_visc:
-                (defaut_obs_stab_visc, defaut_crit_stab_visc, default_other_obs) = (
+                defaut_obs_stab_visc, defaut_crit_stab_visc, default_other_obs = (
                     set_default_observation(self.kwds)
                 )
                 self.obs_stab_visc = self.obs_stab_visc + defaut_obs_stab_visc
@@ -386,26 +386,33 @@ class CalcEndo:
 
         cham_mater = self.kwds["CHAM_MATER"]
 
-        tau_name = {
-            "ENDO_LOCA_TC": "TAU_REGU_VISC",
-            "ENDO_FISS_TC": "TAU_REGU_VISC",
-            "VISC_ELAS": "TAU",
-        }
-        self.tau = 0.0
+        tau_name = [
+            ("ENDO_LOCA_TC", "TAU_VISC_ENDO"),
+            ("ENDO_LOCA_TC", "TAU_VISC_ELAS"),
+            ("ENDO_FISS_TC", "TAU_REGU_VISC"),
+            ("VISC_ELAS", "TAU"),
+        ]
 
+        foundNotZero = False
+        approxZero = 1.0e-12
         for mater in cham_mater.getVectorOfMaterial():
-            for ldc in tau_name:
-                if ldc in mater.getMaterialNames():
-                    tau = mater.getValueReal(ldc, tau_name[ldc])
-                    if abs(tau - 1.0) > 1e-12 and abs(tau) > 1e-12:
+            for mcf, mcs in tau_name:
+                if mcf in mater.getMaterialNames():
+                    try:
+                        tau = mater.getValueReal(mcf, mcs)
+                    except RuntimeError as e:
+                        if "property not found" in str(e):
+                            continue
+                        else:
+                            raise
+                    if abs(tau - 1.0) < approxZero:
+                        foundNotZero = True
+                    elif abs(tau) > approxZero:
                         UTMESS("F", "CALCENDO_1")
-                    if tau > self.tau:
-                        self.tau = tau
-
-        UTMESS("I", "CALCENDO_14", valr=(self.tau))
-
-        if not self.tau > 0.0:
+        if not foundNotZero:
             UTMESS("F", "CALCENDO_2")
+        self.tau = 1.0
+        UTMESS("I", "CALCENDO_14", valr=(self.tau))
 
     def set_user_list_inst(self):
         """Create list of physical load sequences and list of physical timestep for archivage"""

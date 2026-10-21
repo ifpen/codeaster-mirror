@@ -68,7 +68,6 @@ subroutine lc0080(BEHinteg, &
 
     ASSERT(nsig .ge. 2*ndim)
     ASSERT(neps .ge. 2*ndim)
-
     ndimsi = 2*ndim
     sig = 0
     vi = 0
@@ -76,7 +75,8 @@ subroutine lc0080(BEHinteg, &
 
     angmas(:) = 0
     nangl = merge(1, 3, ndim .eq. 2)
-    angmas(1:nangl) = BEHInteg%materPara%lcsPara%lcsAnglePg((kpg-1)*nangl+1:(kpg-1)*nangl+nangl)
+    angmas(1:nangl) = BEHInteg%materPara%lcsPara%lcsAngle(1:nangl)
+    ASSERT(.not. isnan(angmas(1)))
 
     lVari = L_VARI(option)
     lSigm = L_SIGM(option)
@@ -88,7 +88,7 @@ subroutine lc0080(BEHinteg, &
     call cl%init(ndimsi, option, fami, kpg, ksp, imate, deltat, &
                  nint(carcri(ITER_INTE_MAXI)), carcri(RESI_INTE), angmas(1:3))
 
-    codret = cl%Integrate(eps, vim(1:nvi), sig, vi, dsde)
+    codret = cl%Integrate(eps, deps(1:ndimsi), vim(1:nvi), sig, vi, dsde)
 
     if (codret .eq. 0) then
         if (lSigm) sigp(1:ndimsi) = sig
