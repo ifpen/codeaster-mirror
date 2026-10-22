@@ -38,7 +38,7 @@ subroutine comp_meca_code(rela_comp, defo_compIn, type_cpla, kit_comp, &
 ! --------------------------------------------------------------------------------------------------
 !
 ! In  rela_comp        : RELATION comportment
-! In  defo_comp        : DEFORMATION comportment
+! In  defo_compIn      : DEFORMATION comportment
 ! In  type_cpla        : plane stress method
 ! In  kit_comp         : KIT comportment
 ! In  post_iter        : type of post_treatment at each Newton iteration
@@ -61,8 +61,8 @@ subroutine comp_meca_code(rela_comp, defo_compIn, type_cpla, kit_comp, &
 
 ! - Select strain model
     defoComp = defo_compIn
-    if (relaComp .eq. 'KIT_META') then
-        if (defoCompIn .eq. "SIMO_MIEHE") then
+    if (rela_comp .eq. 'KIT_META') then
+        if (defo_compIn .eq. "SIMO_MIEHE") then
             defoComp = "SIMO_MIEHE_META"
         end if
     end if
@@ -92,7 +92,7 @@ subroutine comp_meca_code(rela_comp, defo_compIn, type_cpla, kit_comp, &
         comp_elem(nb_comp_elem) = post_incr
     end if
     nb_comp_elem = nb_comp_elem+1
-    comp_elem(nb_comp_elem) = defo_comp
+    comp_elem(nb_comp_elem) = defoComp
     nb_comp_elem = nb_comp_elem+1
     comp_elem(nb_comp_elem) = type_cpla
 
