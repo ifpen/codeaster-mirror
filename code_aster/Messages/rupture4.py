@@ -115,7 +115,8 @@ alors le maillage 2D pour METHODE_2D doit aussi être quadratique (ou linéaire)
     ),
     21: _(
         """
-METHODE_2D doit nécessairement être utilisée avec FILTRE_SIGM = "SIGM_ELMOY"
+L'option METHODE_2D avec FILTRE_SIGM = "SIGM_ELGA" n'est pas compatible avec le calcul
+de la densité surfacique de contrainte par projection.
         """
     ),
     22: _(
@@ -128,7 +129,7 @@ utilisé dans METHODE_2D. Vérifiez la cohérence des maillages 2D et 3D.
         """
 Dans METHODE_2D, la projection a échoué :
     - Vérifier la cohérence des maillages donnés en entrée.
-    - Augmenter PRECISION.
+    - Augmenter PRECISION (en passant de 1e-6 à 1e-5 par exemple).
         """
     ),
     24: _(
