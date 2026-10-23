@@ -293,6 +293,7 @@ DiscreteComputation::getThermalVolumetricForces( const ASTERDOUBLE time_curr,
             auto source_field = load->getConstantLoadField( "SOURE" );
             calcul->setOption( "CHAR_THER_SOUR_F" );
             calcul->setFiniteElementDescriptor( model_FEDesc );
+            calcul->clearInputs();
             calcul->addInputField( "PGEOMER", currModel->getMesh()->getCoordinates() );
             calcul->addHHOField( currModel );
             calcul->addTimeField( "PINSTR", time_curr, 0.0, -1.0 );

@@ -1,7 +1,37 @@
 {
-    "H1": {
-        "LINEAIRE": 1.0,
-        "QUADRATIQUE": 2.0
-    },
-    "number_of_refinements": 6
+    "mode": "convergence",
+    "method": "NITSCHE",
+    "formulations": [
+        "CONSTANTE",
+        "LINEAIRE",
+        "QUADRATIQUE"
+    ],
+    "number_of_refinements": 5,
+    "check_geometry": true,
+    "gamma0": 10.0,
+    "kappa_cg": 1.0,
+    "kappa_hho": 10.0,
+    "interface_slope": 0.35,
+    "sweep_refinement": 3,
+    "gamma_values": [
+        0.001,
+        0.003,
+        0.01,
+        0.03,
+        0.1,
+        0.3,
+        1.0,
+        3.0,
+        10.0,
+        100.0,
+        300.0
+    ],
+    "contrast_values": [
+        1.0,
+        10.0,
+        1000.0,
+        1000000.0
+    ],
+    "check_rates": true,
+    "rate_tolerance": 0.05
 }

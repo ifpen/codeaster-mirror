@@ -98,9 +98,9 @@ class TCN_T3S3_HHO2(Element):
             para_in=(
                 (SP.PGEOMER, LC.EGEOM2D),
                 (SP.PPAIRR, LC.CPAIRR),
-                (OP.RIGI_ELAS_CPL.PCHHOBS, CHHOBS),
-                (OP.RIGI_ELAS_CPL.PMATERR, LC.ENMATE_R),
-                (OP.RIGI_ELAS_CPL.PMPHHOR, LC.CMPHHOR),
+                (OP.RIGI_THER_CPL.PCHHOBS, CHHOBS),
+                (OP.RIGI_THER_CPL.PMATERR, LC.ENMATE_R),
+                (OP.RIGI_THER_CPL.PMPHHOR, LC.CMPHHOR),
             ),
             para_out=((SP.PMATTTR, MMATTTR),),
         ),

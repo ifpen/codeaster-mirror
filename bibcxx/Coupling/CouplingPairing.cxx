@@ -707,8 +707,8 @@ void CouplingPairing::buildFiniteElementDescriptor() {
 
     // Adapt FED
     CALLO_ADALIG_WRAP( _fed->getName() );
-    bool l_calc_rigi = false;
-    CALLO_INITEL( _fed->getName(), (ASTERLOGICAL *)&l_calc_rigi );
+    ASTERLOGICAL l_calc_rigi = false;
+    CALLO_INITEL( _fed->getName(), &l_calc_rigi );
 
     // Final building
     _fed->build();

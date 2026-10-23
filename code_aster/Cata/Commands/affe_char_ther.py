@@ -242,7 +242,7 @@ AFFE_CHAR_THER = OPER(
         fr=tr("Modélise le raccord entre deux massifs"),
         GROUP_MA_ESCL=SIMP(statut="o", typ=grma, validators=NoRepeat(), max="**"),
         GROUP_MA_MAIT=SIMP(statut="o", typ=grma, validators=NoRepeat(), max="**"),
-        METHODE=SIMP(statut="o", typ="TXM", into=("PENALISATION", "LAGRANGIEN", "NITSCHE")),
+        METHODE=SIMP(statut="o", typ="TXM", into=("NITSCHE",)),
         b_pena_opt=BLOC(
             condition="""equal_to("METHODE", 'LAGRANGIEN')""",
             COEF_PENA=SIMP(statut="f", typ="R", defaut=0.0, val_min=0.0),

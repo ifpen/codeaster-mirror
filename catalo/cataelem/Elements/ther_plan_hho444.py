@@ -126,7 +126,7 @@ class THER2DQ9_HHO444(Element):
             para_out=((SP.PVECTTR, MVECTTR),),
         ),
         OP.COOR_ELGA(
-            te=488,
+            te=479,
             para_in=((SP.PGEOMER, LC.EGEOM2D),),
             para_out=((OP.COOR_ELGA.PCOORPG, LC.EGGAU2D),),
         ),

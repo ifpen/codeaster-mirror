@@ -57,6 +57,9 @@ module coupling_nitsche_module
     public :: cplNitsLhsFEMHHOScal
     private :: readNitSlavMap, cplNitsAssLhsFEMHHO
 !
+!   Use or not gradient lifting for CG - better robustness
+    aster_logical, parameter :: USE_CG_GRAD_LIFT = ASTER_TRUE
+!
 contains
 !
 !===================================================================================================
@@ -318,8 +321,12 @@ contains
         call cplCmpStressFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, FEQuadSl, &
                                       hhoQuadMa, cplMap, cplData, lhs_stress)
 !
-        call cplCmpStrainLiftFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
-                                          FEQuadSl, hhoQuadMa, cplData, lhs_gradlift)
+        if (USE_CG_GRAD_LIFT) then
+            call cplCmpStrainLiftFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                              FEQuadSl, hhoQuadMa, cplData, lhs_gradlift)
+        else
+            call lhs_gradlift%initialize(cplMap%nbDoFsFace, cplMap%nbDoFsFace, 0.d0)
+        end if
 !
         call cplNitsAssLhsFEMHHO(cplMap, lhs_pena, lhs_stress, lhs_gradlift, lhs)
 !
@@ -361,9 +368,12 @@ contains
         call cplCmpStressFEMHHOMatScal(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, FEQuadSl, &
                                        hhoQuadMa, cplMap, cplData, lhs_stress)
 !
-        ! call cplCmpGradLiftFEMHHOMatScal(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
-        !                                   FEQuadSl, hhoQuadMa, cplData, lhs_gradlift)
-        call lhs_gradlift%initialize(cplMap%nbDoFsFace, cplMap%nbDoFsFace, 0.d0)
+        if (USE_CG_GRAD_LIFT) then
+            call cplCmpGradLiftFEMHHOMatScal(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                             FEQuadSl, hhoQuadMa, cplData, lhs_gradlift)
+        else
+            call lhs_gradlift%initialize(cplMap%nbDoFsFace, cplMap%nbDoFsFace, 0.d0)
+        end if
 !
         call cplNitsAssLhsFEMHHO(cplMap, lhs_pena, lhs_stress, lhs_gradlift, lhs)
 !

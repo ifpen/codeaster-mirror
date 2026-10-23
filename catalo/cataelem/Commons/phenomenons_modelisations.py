@@ -7022,6 +7022,29 @@ phen.add(
 # -- Define COUPLING FEM/HHO elements for NITSCHE method
 
 phen.add(
+    "TCP_NIT_H0_EL_2D",
+    Modelisation(
+        dim=(1, 2),
+        code="TN0",
+        attrs=(
+            (AT.HHO, "OUI"),
+            (AT.FORMULATION, "HHO_CSTE"),
+            (AT.TYPMOD2, "HHO"),
+            (AT.RACCORD, "OUI"),
+        ),
+        elements=(
+            (MT.TR3SE3, EL.TCN_T3S3_HHO0),
+            (MT.TR6SE3, EL.TCN_T6S3_HHO0),
+            (MT.T10SE3, EL.TCN_T10S3_HHO0),
+            (MT.QU4SE3, EL.TCN_Q4S3_HHO0),
+            (MT.QU8SE3, EL.TCN_Q8S3_HHO0),
+            (MT.QU9SE3, EL.TCN_Q9S3_HHO0),
+            (MT.Q12SE3, EL.TCN_Q12S3_HHO0),
+        ),
+    ),
+)
+
+phen.add(
     "TCP_NIT_H1_EL_2D",
     Modelisation(
         dim=(1, 2),
