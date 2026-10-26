@@ -17,6 +17,8 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
+import numpy as np
+
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
 
@@ -96,16 +98,22 @@ SIYY, _ = SIGMA.getValuesWithDescription("SIYY", ["SURFACE"])
 SIZZ, _ = SIGMA.getValuesWithDescription("SIZZ", ["SURFACE"])
 SIXY, _ = SIGMA.getValuesWithDescription("SIXY", ["SURFACE"])
 
+RR = np.sqrt(np.array(X) ** 2 + np.array(Y) ** 2)
+
+TRSIG = np.array(SIXX) + np.array(SIYY) + np.array(SIZZ)
+
 assert len(SIXX) == len(X), f"{len(SIXX)} vs {len(X)}"
 
 tab = CREA_TABLE(
     LISTE=(
+        _F(PARA="RCOOR", LISTE_R=RR.tolist()),
         _F(PARA="R", LISTE_R=X),
         _F(PARA="Z", LISTE_R=Y),
         _F(PARA="S_RR", LISTE_R=SIXX),
         _F(PARA="S_ZZ", LISTE_R=SIYY),
         _F(PARA="S_TT", LISTE_R=SIZZ),
         _F(PARA="S_RZ", LISTE_R=SIXY),
+        _F(PARA="TRSIG", LISTE_R=TRSIG.tolist()),
     )
 )
 
@@ -113,7 +121,7 @@ tab = CREA_TABLE(
 # EXPORT DANS UN FICHIER TEXTE (colonnes demandées)
 # ============================================================
 
-IMPR_TABLE(TABLE=tab, UNITE=81, FORMAT="TABLEAU")
+IMPR_TABLE(TABLE=tab, UNITE=81, FORMAT="TABLEAU", SEPARATEUR=";")
 
 TEST_RESU(
     RESU=(
@@ -186,6 +194,5 @@ TEST_RESU(
         ),
     )
 )
-
 
 FIN()

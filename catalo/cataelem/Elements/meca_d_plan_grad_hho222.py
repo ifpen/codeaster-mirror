@@ -167,9 +167,6 @@ EGGEOP_R = LocatedComponents(
 ENGEOM_R = LocatedComponents(phys=PHY.GEOM_R, type="ELNO", components=("X", "Y"))
 
 
-CTEMPSR = LocatedComponents(phys=PHY.INST_R, type="ELEM", components=("INST",))
-
-
 EGNEUT_F = LocatedComponents(phys=PHY.NEUT_F, type="ELGA", location="RIGI", components=("X[30]",))
 
 
@@ -298,7 +295,7 @@ class MECA_DGVQ_HHO222(Element):
             para_in=(
                 (SP.PFF2D2D, CFORCEF),
                 (SP.PGEOMER, LC.EGEOM2D),
-                (SP.PINSTR, CTEMPSR),
+                (SP.PINSTR, LC.MTEMPSR),
                 (OP.CHAR_MECA_FF2D2D.PCHHOBS, CHHOBS),
             ),
             para_out=((SP.PVECTUR, MVECTLR),),
@@ -413,8 +410,8 @@ class MECA_DGVQ_HHO222(Element):
                 (SP.PDEPLMR, DDL_MECA),
                 (SP.PDEPLPR, DDL_MECA),
                 (SP.PGEOMER, LC.EGEOM2D),
-                (SP.PINSTMR, CTEMPSR),
-                (SP.PINSTPR, CTEMPSR),
+                (SP.PINSTMR, LC.MTEMPSR),
+                (SP.PINSTPR, LC.MTEMPSR),
                 (SP.PMATERC, LC.CMATERC),
                 (SP.PVARCMR, LC.ZVARCPG),
                 (OP.FULL_MECA.PVARCPR, LC.ZVARCPG),
@@ -457,7 +454,7 @@ class MECA_DGVQ_HHO222(Element):
             te=458,
             para_in=(
                 (SP.PGEOMER, LC.EGEOM2D),
-                (SP.PINSTPR, CTEMPSR),
+                (SP.PINSTPR, LC.MTEMPSR),
                 (OP.HHO_CINE_F_MECA.PFONC, PFONC),
                 (OP.HHO_CINE_F_MECA.PCHHOBS, CHHOBS),
             ),
@@ -477,7 +474,7 @@ class MECA_DGVQ_HHO222(Element):
             para_in=(
                 (SP.PGEOMER, LC.EGEOM2D),
                 (OP.HHO_PROJ_MECA.PFUNC_R, PFONCR),
-                (SP.PINSTPR, CTEMPSR),
+                (SP.PINSTPR, LC.MTEMPSR),
                 (OP.HHO_PROJ_MECA.PCHHOBS, CHHOBS),
             ),
             para_out=((OP.HHO_PROJ_MECA.PDEPL_R, DDL_DEPL),),
@@ -519,8 +516,8 @@ class MECA_DGVQ_HHO222(Element):
                 (SP.PDEPLMR, DDL_MECA),
                 (SP.PDEPLPR, DDL_MECA),
                 (SP.PGEOMER, LC.EGEOM2D),
-                (SP.PINSTMR, CTEMPSR),
-                (SP.PINSTPR, CTEMPSR),
+                (SP.PINSTMR, LC.MTEMPSR),
+                (SP.PINSTPR, LC.MTEMPSR),
                 (SP.PMATERC, LC.CMATERC),
                 (SP.PVARCMR, LC.ZVARCPG),
                 (OP.RAPH_MECA.PVARCPR, LC.ZVARCPG),
@@ -548,8 +545,8 @@ class MECA_DGVQ_HHO222(Element):
                 (SP.PDEPLMR, DDL_MECA),
                 (SP.PDEPLPR, DDL_MECA),
                 (SP.PGEOMER, LC.EGEOM2D),
-                (SP.PINSTMR, CTEMPSR),
-                (SP.PINSTPR, CTEMPSR),
+                (SP.PINSTMR, LC.MTEMPSR),
+                (SP.PINSTPR, LC.MTEMPSR),
                 (SP.PMATERC, LC.CMATERC),
                 (SP.PVARCMR, LC.ZVARCPG),
                 (OP.RIGI_MECA_TANG.PVARCPR, LC.ZVARCPG),

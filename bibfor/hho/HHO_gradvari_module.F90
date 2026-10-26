@@ -1246,7 +1246,9 @@ contains
                 call hhoReloadPreCalcMeca(hhoCell, hhoDataMk, l_largestrains, hhoMecaState%grad)
             end if
 !
-            if (hhoDataMk%grad_degree() == hhoDataGv%grad_degree()) then
+            if (hhoDataMk%grad_degree() == hhoDataGv%grad_degree() .and. &
+                hhoDataMk%cell_degree() == hhoDataGv%cell_degree() .and. &
+                hhoDataMk%face_degree() == hhoDataGv%face_degree()) then
                 call hhoTherNLDofs(hhoCell, hhoDataGv, gv_cbs, gv_fbs, gv_total_dofs, gv_gbs)
 
                 call hhoGVState%grad%initialize(gv_gbs, gv_total_dofs, 0.d0)
@@ -1897,7 +1899,7 @@ contains
 !
         ASSERT(lteatt('TYPMOD2', 'HHO') .or. lteatt('TYPMOD2', 'HHO_GRAD'))
 !
-        if (lteatt('FORMULATION', 'HHO_LINE')) then
+        if (lteatt('FORMULATION', 'HHO_LINE') .or. lteatt('FORMULATION', 'HHO_MLINE')) then
             face_deg = 1
             cell_deg = 1
             grad_deg = 1
@@ -1905,7 +1907,7 @@ contains
             face_deg = 0
             cell_deg = 0
             grad_deg = 0
-        elseif (lteatt('FORMULATION', 'HHO_QUAD')) then
+        elseif (lteatt('FORMULATION', 'HHO_QUAD') .or. lteatt('FORMULATION', 'HHO_MQUAD')) then
             face_deg = 2
             cell_deg = 2
             grad_deg = 2

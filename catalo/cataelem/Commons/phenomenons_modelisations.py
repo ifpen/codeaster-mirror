@@ -6259,7 +6259,7 @@ phen.add(
         dim=(2, 2),
         code="HA1",
         attrs=(
-            (AT.FORMULATION, "HHO_LINE"),
+            (AT.FORMULATION, "HHO_MLINE"),
             (AT.AXIS, "OUI"),
             (AT.TYPMOD2, "HHO_GRAD"),
             (AT.TYPMOD, "AXIS"),
@@ -6267,8 +6267,8 @@ phen.add(
             (AT.NBSIGM, "4"),
         ),
         elements=(
-            (MT.QUAD9, EL.MECA_AGVQ_HHO111),
-            (MT.TRIA7, EL.MECA_AGVT_HHO111),
+            (MT.QUAD9, EL.MECA_AGVQ_HHO121),
+            (MT.TRIA7, EL.MECA_AGVT_HHO121),
             (MT.SEG3, EL.MECA_AXGV_HHO1_F),
         ),
     ),
@@ -6281,7 +6281,7 @@ phen.add(
         dim=(2, 2),
         code="HA2",
         attrs=(
-            (AT.FORMULATION, "HHO_QUAD"),
+            (AT.FORMULATION, "HHO_MQUAD"),
             (AT.AXIS, "OUI"),
             (AT.TYPMOD2, "HHO_GRAD"),
             (AT.TYPMOD, "AXIS"),
@@ -6289,8 +6289,8 @@ phen.add(
             (AT.NBSIGM, "4"),
         ),
         elements=(
-            (MT.QUAD9, EL.MECA_AGVQ_HHO222),
-            (MT.TRIA7, EL.MECA_AGVT_HHO222),
+            (MT.QUAD9, EL.MECA_AGVQ_HHO232),
+            (MT.TRIA7, EL.MECA_AGVT_HHO232),
             (MT.SEG3, EL.MECA_AXGV_HHO2_F),
         ),
     ),
