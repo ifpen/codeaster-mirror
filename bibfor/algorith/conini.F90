@@ -108,10 +108,6 @@ subroutine conini(ma, noecon, maicon, marcon, nbmar, &
     integer(kind=8) :: nbmarc, niv
 !-----------------------------------------------------------------------
 !     TYPES VALIDES POUR LES MAILLES DE REFERENCE
-#define valid() (cas2d .and. (ktyr(:4).eq.'TRIA'.or.ktyc(: \
-4   ) .eq. 'QUAD')) .or. (cas3d .and. \
-    (ktyr(:5) .eq. 'PENTA' .or. ktyr(:4) .eq. 'HEXA' .or. ktyr(:\
-5   ) .eq. 'PYRAM' .or. ktyr(:5) .eq. 'TETRA'))
 !
 !
     inval = .false.
@@ -278,7 +274,9 @@ subroutine conini(ma, noecon, maicon, marcon, nbmar, &
             call jenuno(jexnum('&CATA.TM.NOMTM', ityr), ktyr)
             nomtyr(imar) = ktyr
 !
-            if (valid()) then
+            if ((cas2d .and. (ktyr(:4) .eq. 'TRIA' .or. ktyc(:4) .eq. 'QUAD')) .or. &
+                (cas3d .and. (ktyr(:5) .eq. 'PENTA' .or. ktyr(:4) .eq. 'HEXA' .or. &
+                              ktyr(:5) .eq. 'PYRAM' .or. ktyr(:5) .eq. 'TETRA'))) then
                 nbmarc = nbmarc+1
                 marcon(nbmarc) = imar
             end if
