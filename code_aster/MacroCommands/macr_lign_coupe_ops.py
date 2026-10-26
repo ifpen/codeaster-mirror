@@ -658,6 +658,8 @@ class AxisSystem:
 
     _epsi = 0.00000001
 
+    _authorized_fields = ("DEPL", "SIEF_ELNO", "SIGM_NOEU", "SIGM_ELNO", "FLUX_ELNO", "FLUX_NOEU")
+
     @staticmethod
     def get_axis_config_for_dimension(
         dimension: int,
@@ -673,231 +675,122 @@ class AxisSystem:
             "DZ",
         )
 
-
-    @staticmethod
-    def modify_coordinate_system(
-        resu_coupe, path_name, point_in, point_out, point_repere, mesh
-    ):
-        """Compute local coordinate system
-    
-        Aguments:
-            resu_coupe (sd_resutls) : resutls on path
-            path_name [string] : list of path name
-            point_in [float] : first point coordinates for each path
-            point_out [float] : last point coordinates for each path
-            point_repere [float] : third point coordinates for each path
-            mesh (sd_mesh) : path mesh
-    
-        Retruns :
-            resu_coupe : sd_resutls with fields from RESULTAT on local coordiante system
-        """
-    
-        modi_repere = {}
-    
-        dim = resu_coupe.getMesh().getDimension()
-    
-        typeCham = {2: "VECT_2D", 3: "VECT_3D", 4: "TENS_2D", 6: "TENS_3D"}
-    
-        modi_repere["AFFE"] = []
-        modi_repere["MODI_CHAM"] = []
-    
-        fieldNames = resu_coupe.getFieldsNames()
-        for name in fieldNames:
-            field = resu_coupe._getFieldOnNodesReal(name, 1)
-            field_cmp = field.getComponents()
-            order_cmp = PostReleveT.reorder_cmp(field_cmp)
-            modi_repere["MODI_CHAM"].append(_F(TYPE_CHAM=typeCham[len(field_cmp)], NOM_CHAM=name))
-    
-        if dim == 2:
-            for iPath in range(len(point_in)):
-                angle = AxisSystem.compute_nautile_angle(point_in[iPath], point_out[iPath], point_repere[iPath])
-                modi_repere["AFFE"].append(_F(ANGL_NAUT=angle, GROUP_NO=path_name[iPath]))
-        else:
-            for iPath in range(len(point_in)):
-                vect_x, vect_y = AxisSystem.compute_repere(point_in[iPath], point_out[iPath], point_repere[iPath])
-                modi_repere["AFFE"].append(_F(VECT_X=vect_x, VECT_Y=vect_y, GROUP_NO=path_name[iPath]))
-    
-        resu_local = MODI_REPERE(
-            RESULTAT=resu_coupe, TOUT_ORDRE="OUI", REPERE="UTILISATEUR", **modi_repere
-        )
-    
-        resu_local.setMesh(mesh)
-        resu_local.build()
-    
-        resu_coupe = resu_local
-    
-        return resu_coupe
-
-    @staticmethod
-    def compute_repere(x, y, z):
-        """Computing vector to define local coordinate system in 3D space
-    
-        Arguments :
-            x [float] : coordinates from first point to define new system
-            y [float] : coordinates from second point to define new system
-            z [float] : coordinates from third point to define new system
-    
-        Returns:
-            vect_1 [float] : first vector to create new coordinate system
-            vect_2 [float] : second vector to create new coordinate system
-        """
-    
-        vect_1 = [y[0] - x[0], y[1] - x[1], y[2] - x[2]]
-        vect_2 = [z[0] - x[0], z[1] - x[1], z[2] - x[2]]
-    
-        return vect_1, vect_2
-
-    @staticmethod
-    def compute_nautile_angle(point_in, point_out, third_point):
-        """Compute angle to pass from global coordinate system to a local one in 2D space
-    
-        Arguments :
-            point_in [float] : coordinates from first point of path
-            point_out [float] : coordinates from last point of path
-    
-        Returns :
-            angle (float) : angles for rotation of 2D coordinate system
-        """
-    
-        p_in = np.array(point_in)
-        p_out = np.array(point_out)
-    
-        vect_path = p_out - p_in
-        x_axis = np.array([1, 0, 0])
-    
-        angle = np.degrees(
-            np.arccos(np.dot(x_axis, vect_path) / (np.linalg.norm(x_axis) * np.linalg.norm(vect_path)))
-        )
-    
-        return angle
-
-    def __init__(self, input_mesh, field_name, LIGN_COUPE):
+    def __init__(self, input_mesh, field_name, LIGN_COUPE, REPERE, cutting_spline):
         input_coords = input_mesh.getCoordinates()
         self._dime = input_mesh.getDimension()
         self._field_name = field_name
-        repere = [m["REPERE"] for m in LIGN_COUPE]
-        if len(set(repere)) != 1:
-            raise Exception(
-                "Il faut que toutes les occurences du mot clé facteur LIGN_COUPE utilisent le même type de repère"
-                "les mots clés REPERE doivent tous avoir la même valeur"
-            )
 
-        self._repere_cut = repere[0]
+        if LIGN_COUPE:
+            repere = [m["REPERE"] for m in LIGN_COUPE]
+            if len(set(repere)) != 1:
+                # TODO : UTMESS("F", "POST0_?")
+                raise Exception(
+                    "Il faut que toutes les occurences du mot clé facteur LIGN_COUPE utilisent le même type de repère"
+                    "les mots clés REPERE doivent tous avoir la même valeur"
+                )
+            self._repere_cut = repere[0]
+        else:
+            self._repere_cut = REPERE if REPERE=="LOCAL" else "INITIAL"
 
-        if self._field_name not in (
-            "DEPL",
-            "SIEF_ELNO",
-            "SIGM_NOEU",
-            "SIGM_ELNO",
-            "FLUX_ELNO",
-            "FLUX_NOEU",
-        ):
-            if self._repere_cut != self.INITIAL:
-                UTMESS("A", "POST0_17", valk=[self._field_name, self._repere_cut])
-                self._repere_cut = AxisSystem.INITIAL
+        if self._repere_cut != self.INITIAL:
+            if self._field_name is not None:
+                for field_name in force_list(self._field_name):
+                    if field_name not in self._authorized_fields:
+                        UTMESS("A", "POST0_17", valk=[field_name, self._repere_cut])
+                        self._repere_cut = AxisSystem.INITIAL
 
         if self.has_to_transfer():
             self._affe = []
-            for iocc, m in enumerate(LIGN_COUPE):
-                group = f"LICOF{iocc}"
-                type_cut = m["TYPE"]
+            if REPERE:
+                for group, coor_orig, coor_extr, point_repere in zip(cutting_spline._path_name, cutting_spline._point_in, cutting_spline._point_out, cutting_spline._point_repere):
+                    vect_x = np.array(coor_extr) - np.array(coor_orig)
+                    vect_y = np.array(point_repere) - np.array(coor_orig)
+                    self._affe.append(_F(GROUP_NO=group, **self._get_local(vect_x, vect_y)))
+            else:
+                for iocc, m in enumerate(LIGN_COUPE):
+                    group = f"LICOF{iocc}"
+                    type_cut = m["TYPE"]
+    
+                    if type_cut == "ARC" and self._repere_cut != AxisSystem.CYLINDRIC:
+                        UTMESS("F", "POST0_5", valk=[type_cut, self._repere_cut])
+    
+                    if type_cut[:5] == "GROUP" and self._repere_cut == AxisSystem.LOCAL:
+                        # disabled in #35098 because of a lack of test coverage
+                        UTMESS("F", "POST0_57")
+    
+                    if self._repere_cut == AxisSystem.LOCAL:
+                        if self._dime == 3 and not m["VECT_Y"]:
+                            UTMESS("F", "POST0_50")
+                        elif self._dime == 2 and m["VECT_Y"]:
+                            UTMESS("A", "POST0_58")
 
-                if type_cut == "ARC" and self._repere_cut != AxisSystem.CYLINDRIC:
-                    UTMESS("F", "POST0_5", valk=[type_cut, self._repere_cut])
-
-                if type_cut[:5] == "GROUP" and self._repere_cut == AxisSystem.LOCAL:
-                    # disabled in #35098 because of a lack of test coverage
-                    UTMESS("F", "POST0_57")
-
-                if self._repere_cut == AxisSystem.LOCAL:
-                    if self._dime == 3 and not m["VECT_Y"]:
-                        UTMESS("F", "POST0_50")
-                    elif self._dime == 2 and m["VECT_Y"]:
-                        UTMESS("A", "POST0_58")
-
-                    # --- determination des angles nautiques
-                    coor_extr = m.get("COOR_EXTR") or get_coords_from_group(
-                        input_mesh, input_coords, m.get("GROUP_NO_EXTR")
-                    )
-                    coor_orig = m.get("COOR_ORIG") or get_coords_from_group(
-                        input_mesh, input_coords, m.get("GROUP_NO_ORIG")
-                    )
-                    cx1 = coor_extr[0] - coor_orig[0]
-                    cx2 = coor_extr[1] - coor_orig[1]
-                    cx3 = 0.0
-                    if self._dime == 3:
-                        cx3 = coor_extr[2] - coor_orig[2]
-                    nvx = sqrt(cx1**2 + cx2**2 + cx3**2)
-                    if abs(nvx) < self._epsi:
-                        UTMESS("F", "POST0_1")
-                    cx1 = cx1 / nvx
-                    cx2 = cx2 / nvx
-                    cx3 = cx3 / nvx
-                    if self._dime == 3:
-                        cy1 = m["VECT_Y"][0]
-                        cy2 = m["VECT_Y"][1]
-                        cy3 = m["VECT_Y"][2]
-                        nvy = sqrt(cy1**2 + cy2**2 + cy3**2)
-                        if abs(nvy) < self._epsi:
-                            UTMESS("F", "POST0_2")
-                        cy1 = cy1 / nvy
-                        cy2 = cy2 / nvy
-                        cy3 = cy3 / nvy
-
-                        if (
-                            abs(cx1 - cy1) < self._epsi
-                            and abs(cx2 - cy2) < self._epsi
-                            and abs(cx3 - cy3) < self._epsi
-                        ) or (
-                            abs(cx1 + cy1) < self._epsi
-                            and abs(cx2 + cy2) < self._epsi
-                            and abs(cx3 + cy3) < self._epsi
-                        ):
-                            UTMESS("F", "POST0_3")
-                        self._affe.append(
-                            _F(VECT_X=(cx1, cx2, cx3), VECT_Y=(cy1, cy2, cy3), GROUP_NO=group)
+                        coor_extr = m.get("COOR_EXTR") or get_coords_from_group(
+                            input_mesh, input_coords, m.get("GROUP_NO_EXTR")
                         )
-                    else:
-                        # MODI_REPERE can't handle VECT_Y for 2d results -> convert to ANGL_NAUT
-                        alpha = atan2(cx2, cx1) * 180 / pi
-                        self._affe.append(_F(ANGL_NAUT=[alpha], GROUP_NO=group))
-
-                elif self._repere_cut == AxisSystem.USER:
-                    alpha = m["ANGL_NAUT"][0]
-                    beta = m["ANGL_NAUT"][1]
-                    gamma = m["ANGL_NAUT"][2]
-                    ANGL_NAUT = []
-                    ANGL_NAUT.append(alpha)
-                    if self._dime == 3:
-                        ANGL_NAUT.append(beta)
-                        ANGL_NAUT.append(gamma)
-                    self._affe.append(_F(ANGL_NAUT=ANGL_NAUT, GROUP_NO=group))
-
-                elif self._repere_cut == AxisSystem.CYLINDRIC:
-                    if type_cut[:5] == "GROUP" or type_cut == "SEGMENT":
+                        coor_orig = m.get("COOR_ORIG") or get_coords_from_group(
+                            input_mesh, input_coords, m.get("GROUP_NO_ORIG")
+                        )
+                        vect_x = np.array(coor_extr) - np.array(coor_orig)
+                        self._affe.append(_F(GROUP_NO=group, **self._get_local(vect_x, m["VECT_Y"])))
+    
+                    elif self._repere_cut == AxisSystem.USER:
+                        alpha = m["ANGL_NAUT"][0]
+                        beta = m["ANGL_NAUT"][1]
+                        gamma = m["ANGL_NAUT"][2]
+                        ANGL_NAUT = []
+                        ANGL_NAUT.append(alpha)
                         if self._dime == 3:
-                            self._affe.append(
-                                _F(ORIGINE=m["ORIGINE"], AXE_Z=m["AXE_Z"], GROUP_NO=group)
-                            )
-                        elif self._dime == 2:
-                            self._affe.append(_F(ORIGINE=m["ORIGINE"], GROUP_NO=group))
-                        repere = AxisSystem.CYLINDRIC
-                    elif type_cut == "ARC":
-                        ORIGINE = [m["CENTRE"][0], m["CENTRE"][1]]
-                        if self._dime == 3:
-                            ORIGINE.append(m["CENTRE"][2])
-                            self._affe.append(
-                                _F(
-                                    ORIGINE=ORIGINE,
-                                    AXE_Z=[m["DNOR"][0], m["DNOR"][1], m["DNOR"][2]],
-                                    GROUP_NO=group,
+                            ANGL_NAUT.append(beta)
+                            ANGL_NAUT.append(gamma)
+                        self._affe.append(_F(ANGL_NAUT=ANGL_NAUT, GROUP_NO=group))
+    
+                    elif self._repere_cut == AxisSystem.CYLINDRIC:
+                        if type_cut[:5] == "GROUP" or type_cut == "SEGMENT":
+                            if self._dime == 3:
+                                self._affe.append(
+                                    _F(ORIGINE=m["ORIGINE"], AXE_Z=m["AXE_Z"], GROUP_NO=group)
                                 )
-                            )
-                        elif self._dime == 2:
-                            self._affe.append(_F(ORIGINE=ORIGINE, GROUP_NO=group))
+                            elif self._dime == 2:
+                                self._affe.append(_F(ORIGINE=m["ORIGINE"], GROUP_NO=group))
+                            repere = AxisSystem.CYLINDRIC
+                        elif type_cut == "ARC":
+                            ORIGINE = [m["CENTRE"][0], m["CENTRE"][1]]
+                            if self._dime == 3:
+                                ORIGINE.append(m["CENTRE"][2])
+                                self._affe.append(
+                                    _F(
+                                        ORIGINE=ORIGINE,
+                                        AXE_Z=[m["DNOR"][0], m["DNOR"][1], m["DNOR"][2]],
+                                        GROUP_NO=group,
+                                    )
+                                )
+                            elif self._dime == 2:
+                                self._affe.append(_F(ORIGINE=ORIGINE, GROUP_NO=group))
+    
+                    elif self._repere_cut == AxisSystem.POLAR:
+                        self._affe.append(_F(ORIGINE=(0.0, 0.0), GROUP_NO=group))
 
-                elif self._repere_cut == AxisSystem.POLAR:
-                    self._affe.append(_F(ORIGINE=(0.0, 0.0), GROUP_NO=group))
+    def _get_local(self, vect_x, vect_y):
+        """return local keywords according to vect_x and vect_y"""
+        norm = np.linalg.norm(vect_x)
+        if abs(norm) < self._epsi:
+            UTMESS("F", "POST0_1")
+        vect_x /= norm
+        if self._dime == 3:
+            vect_y = np.array(vect_y)
+            norm = np.linalg.norm(vect_y)
+            if abs(norm) < self._epsi:
+                UTMESS("F", "POST0_2")
+            vect_y /= norm
+            if np.linalg.norm(np.cross(vect_x, vect_y)) < self._epsi:
+                UTMESS("F", "POST0_3")
+
+            return {"VECT_X": vect_x.tolist(), "VECT_Y": vect_y.tolist()}
+
+        else:
+            # MODI_REPERE can't handle VECT_Y for 2d results -> convert to ANGL_NAUT
+            alpha = atan2(vect_x[1], vect_x[0]) * 180 / pi
+            return {"ANGL_NAUT": [alpha]}
 
     def has_to_transfer(self) -> bool:
         """return True if axis system should transfer fields"""
@@ -909,17 +802,39 @@ class AxisSystem:
         if not self.has_to_transfer():
             return result
 
+        if type(result)==dict:
+            for name in result.keys():
+                result[name] = self.transfer(result[name])
+            return result
+
         if field_name is None:
             field_name = self._field_name
         else:
             assert field_name == "DEPL"
 
-        if field_name in ("DEPL", "FLUX_ELNO", "FLUX_NOEU"):
-            field_typ = f"VECT_{self._dime}D"
-        elif field_name in ("SIGM_NOEU", "SIEF_ELNO", "SIGM_ELNO"):
-            field_typ = f"TENS_{self._dime}D"
+
+        modi_cham = []
+        if field_name is None:
+            field_names = []
+            for name in result.getFieldsNames():
+                if name not in self._authorized_fields:
+                    # TODO : UTMESS("A", "POST0_?")
+                    print(f"Le champ {name} n'est pas autorisé en repère local pour l'extraction des coupes, on ignore ce champ")
+                else:
+                    field_names.append(name)
         else:
-            assert False
+            field_names = force_list(field_name)
+
+        for name in result.getFieldsNames():
+            
+            if name in ("DEPL", "FLUX_ELNO", "FLUX_NOEU"):
+                field_typ = f"VECT_{self._dime}D"
+            elif name in ("SIGM_NOEU", "SIEF_ELNO", "SIGM_ELNO"):
+                field_typ = f"TENS_{self._dime}D"
+            else:
+                assert False
+
+            modi_cham.append(_F(TYPE_CHAM=field_typ, NOM_CHAM=name))
 
         if self._repere_cut in (self.CYLINDRIC, self.POLAR):
             repere = self.CYLINDRIC
@@ -930,7 +845,7 @@ class AxisSystem:
             RESULTAT=result,
             REPERE=repere,
             AFFE=self._affe,
-            MODI_CHAM=_F(NOM_CHAM=field_name, TYPE_CHAM=field_typ),
+            MODI_CHAM=modi_cham,
         )
 
         if self._repere_cut == AxisSystem.POLAR and field_typ == "TENS_2D":
@@ -1019,61 +934,35 @@ def macr_lign_coupe_ops(
 
     # ====================================
 
-    if from_extr_coupe:
-
-        if type(result)==dict:
-            
-            for result_name in result.keys():
-                if REPERE == "LOCAL":
-                    result[result_name] = AxisSystem.modify_coordinate_system(
-                        result[result_name],
-                        cutting_spline._path_name,
-                        cutting_spline._point_in,
-                        cutting_spline._point_out,
-                        cutting_spline._point_repere,
-                        mesh,
-                    )
-    
-        else:
-            if REPERE == "LOCAL":
-                result = AxisSystem.modify_coordinate_system(
-                    result,
-                    cutting_spline._path_name,
-                    cutting_spline._point_in,
-                    cutting_spline._point_out,
-                    cutting_spline._point_repere,
-                    mesh
-                )
-    
-        # Linearise stress
-        if LINEARISATION == "OUI":
-            mesh_line = PostReleveT.get_mesh(cutting_spline._path_name, cutting_spline._point_in, cutting_spline._point_out)
-            CuttingSpline.add_groups_to_mesh(mesh_line, cutting_spline._path_name, cutting_spline._path_group)
-            if type(result)==dict:
-                for result_name in result.keys():
-                    result[result_name] = PostReleveT.line_coupe(result[result_name], cutting_spline._path_name, mesh_line)
-            else:
-                result = PostReleveT.line_coupe(result, cutting_spline._path_name, mesh_line)
-
-        return result
-
-
-
-    # ====================================
+    NOM_CHAM = input_result.field_name
 
     # modify mesh before loading VisuCutBuilder
+    if LIGN_COUPE:
+        for iocc, m in enumerate(LIGN_COUPE):
+            cutting_spline.add_group_matiere(iocc, result, NOM_CHAM, m.get("NOM_CMP", []))
 
-    NOM_CHAM = input_result.field_name
-    for iocc, m in enumerate(LIGN_COUPE):
-        cutting_spline.add_group_matiere(iocc, result, NOM_CHAM, m.get("NOM_CMP", []))
-
-    axis_system = AxisSystem(input_mesh, NOM_CHAM, LIGN_COUPE)
+    axis_system = AxisSystem(input_mesh, NOM_CHAM, LIGN_COUPE, REPERE, cutting_spline)
 
     result = axis_system.transfer(result)
 
     # ====================================
 
     # calcul proprement dit des post-traitements, voir comment fusionner avec EXTR_COUPE
+
+    if from_extr_coupe:
+
+        # Linearise stress
+        if LINEARISATION == "OUI":
+            mesh_line = PostReleveT.get_mesh(cutting_spline._path_name, cutting_spline._point_in, cutting_spline._point_out)
+            CuttingSpline.add_groups_to_mesh(mesh_line, cutting_spline._path_name, cutting_spline._path_group)
+            if type(result)==dict:
+                for name in result.keys():
+                    result[name] = PostReleveT.line_coupe(result[name], cutting_spline._path_name, mesh_line)
+            else:
+                result = PostReleveT.line_coupe(result, cutting_spline._path_name, mesh_line)
+
+        return result
+
 
     mcACTION = []
     i_coupe = 0
