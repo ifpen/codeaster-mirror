@@ -158,7 +158,7 @@ contains
         real(kind=8) :: dPK1_dF(3, 3, 3, 3), dPK1_dv(3, 3), dPK1_dl(3, 3)
         real(kind=8) :: dSig_dEps(6, 6), dSig_dv(6), dSig_dl(6)
         real(kind=8) :: jac_prev, jac_curr, coorpg(3), weight, coeff, mk_stab, gv_stab
-        real(kind=8) ::  BSCEval(MSIZE_CELL_SCAL)
+        real(kind=8) ::  BSCEval(MSIZE_CELL_SCAL), damma
         type(HHO_matrix) :: mk_AT, gv_AT, gv_TMP, mv_AT, ml_AT, vm_AT, lm_AT
         type(HHO_matrix) :: lhs_mv, lhs_ml, lhs_mm, lhs_ll, lhs_vm, lhs_vv, lhs_vl, lhs_lm, lhs_lv
         type(HHO_matrix) :: mv_lhs_ax, ml_lhs_ax, vm_lhs_ax, lm_lhs_ax
@@ -1626,6 +1626,7 @@ contains
 !
 ! -------- Compute (cphi, dsv_dEps:sgphi)
 ! -------- (RAPPEL: the composents of the gradient are saved by G11, G22, G33, G12, G13, G23)
+        qp_Agphi = 0.d0
         qp_dsv_dEps = weight*dsv_dEps
         deca = 1
         do i = 1, hhoCell%ndim
@@ -1761,6 +1762,7 @@ contains
 !
 ! -------- Compute (dsl_dEps : gsphi)
 ! -------- (RAPPEL: the composents of the gradient are saved by G11, G22, G33, G12, G13, G23)
+        qp_Agphi = 0.d0
         qp_dsl_dEps = weight*dsl_dEps
         deca = 1
         do i = 1, hhoCell%ndim
