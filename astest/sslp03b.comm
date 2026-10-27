@@ -1,0 +1,196 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# SSLP03B : voile vertical DKT sous pesanteur, excentre de e = h/2 = 0.1 m
+# Meme voile et meme maillage que SSLP03A. Le maillage porte la surface de reference (Y = 0) ;
+# le feuillet moyen, qui porte la masse, est en Y = +0.1 m (normale +Y).
+# Le voile excentre est le voile de SSLP03A translate de 0.1 m selon Y : memes deplacements
+# (aux ecarts de discretisation pres), pas de flexion hors plan. Reference : SSLP03A.
+# Sans moment de transport de la pesanteur, le voile flechit :
+# DY(tete) = -4 e RHO g H**3 / (E h**2) = -2.2E-4 m, DZ(tete) multiplie par 1 + 12 e**2 / h**2 = 4.
+
+DEBUT(CODE="OUI")
+
+MAIL = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+
+# L'excentrement est compte selon la normale des mailles : on l'oriente selon +Y
+MAIL = MODI_MAILLAGE(
+    reuse=MAIL,
+    MAILLAGE=MAIL,
+    ORIE_NORM_COQUE=_F(GROUP_MA="VOILE", VECT_NORM=(0.0, 1.0, 0.0), GROUP_NO="PB"),
+)
+
+MODELE = AFFE_MODELE(
+    MAILLAGE=MAIL, AFFE=_F(GROUP_MA="VOILE", PHENOMENE="MECANIQUE", MODELISATION="DKT")
+)
+
+CARA = AFFE_CARA_ELEM(
+    MODELE=MODELE, COQUE=_F(GROUP_MA="VOILE", EPAIS=0.2, EXCENTREMENT=0.1, INER_ROTA="OUI")
+)
+
+BETON = DEFI_MATERIAU(ELAS=_F(E=3.0e10, NU=0.0, RHO=2500.0))
+
+CHMAT = AFFE_MATERIAU(MAILLAGE=MAIL, AFFE=_F(TOUT="OUI", MATER=BETON))
+
+ENCAS = AFFE_CHAR_MECA(
+    MODELE=MODELE, DDL_IMPO=_F(GROUP_NO="BASE", DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0)
+)
+
+PESA = AFFE_CHAR_MECA(MODELE=MODELE, PESANTEUR=_F(GRAVITE=9.81, DIRECTION=(0.0, 0.0, -1.0)))
+
+RESU = MECA_STATIQUE(
+    MODELE=MODELE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, EXCIT=(_F(CHARGE=ENCAS), _F(CHARGE=PESA))
+)
+
+RESU = CALC_CHAMP(reuse=RESU, RESULTAT=RESU, FORCE="REAC_NODA")
+
+# Reactions : moment au milieu de la base sur la surface de reference (1, 0, 0)
+# et sur le feuillet moyen (1, 0.1, 0)
+REAC_REF = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE="REACTION",
+        OPERATION="EXTRACTION",
+        RESULTAT=RESU,
+        NOM_CHAM="REAC_NODA",
+        GROUP_NO="BASE",
+        RESULTANTE=("DX", "DY", "DZ"),
+        MOMENT=("DRX", "DRY", "DRZ"),
+        POINT=(1.0, 0.0, 0.0),
+    )
+)
+
+REAC_MOY = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE="REACTION",
+        OPERATION="EXTRACTION",
+        RESULTAT=RESU,
+        NOM_CHAM="REAC_NODA",
+        GROUP_NO="BASE",
+        RESULTANTE=("DX", "DY", "DZ"),
+        MOMENT=("DRX", "DRY", "DRZ"),
+        POINT=(1.0, 0.1, 0.0),
+    )
+)
+
+IMPR_TABLE(TABLE=REAC_REF)
+IMPR_TABLE(TABLE=REAC_MOY)
+
+# Deplacement vertical : reference SSLP03A (voile non excentre), ecart de discretisation < 0.1 %
+TEST_RESU(
+    RESU=(
+        _F(
+            RESULTAT=RESU,
+            NUME_ORDRE=1,
+            NOM_CHAM="DEPL",
+            GROUP_NO="PA",
+            NOM_CMP="DZ",
+            VALE_CALC=-3.6773444589115e-06,
+            VALE_REFE=-3.6793086346944e-06,
+            REFERENCE="AUTRE_ASTER",
+            PRECISION=1.0e-3,
+        ),
+        _F(
+            RESULTAT=RESU,
+            NUME_ORDRE=1,
+            NOM_CHAM="DEPL",
+            GROUP_NO="PB",
+            NOM_CMP="DZ",
+            VALE_CALC=-3.6832043429963e-06,
+            VALE_REFE=-3.6824665976457e-06,
+            REFERENCE="AUTRE_ASTER",
+            PRECISION=1.0e-3,
+        ),
+        _F(
+            RESULTAT=RESU,
+            NUME_ORDRE=1,
+            NOM_CHAM="DEPL",
+            GROUP_NO="PC",
+            NOM_CMP="DZ",
+            VALE_CALC=-2.7612309804839e-06,
+            VALE_REFE=-2.7620021627924e-06,
+            REFERENCE="AUTRE_ASTER",
+            PRECISION=1.0e-3,
+        ),
+    )
+)
+
+# Flexion hors plan : nulle dans SSLP03A ; tolerance 1.E-7 m, soit 0.05 % de la fleche
+# de 2.2E-4 m obtenue sans moment de transport
+TEST_RESU(
+    RESU=(
+        _F(
+            RESULTAT=RESU,
+            NUME_ORDRE=1,
+            NOM_CHAM="DEPL",
+            GROUP_NO="PA",
+            NOM_CMP="DY",
+            VALE_CALC=1.9258792019141e-08,
+            VALE_REFE=0.0,
+            REFERENCE="AUTRE_ASTER",
+            CRITERE="ABSOLU",
+            PRECISION=1.0e-7,
+        ),
+        _F(
+            RESULTAT=RESU,
+            NUME_ORDRE=1,
+            NOM_CHAM="DEPL",
+            GROUP_NO="PB",
+            NOM_CMP="DY",
+            VALE_CALC=6.0503826282120e-09,
+            VALE_REFE=0.0,
+            REFERENCE="AUTRE_ASTER",
+            CRITERE="ABSOLU",
+            PRECISION=1.0e-7,
+        ),
+    )
+)
+
+# Equilibre : reaction verticale = poids du voile (29430 N)
+TEST_TABLE(
+    TABLE=REAC_REF,
+    NOM_PARA="RESULT_Z",
+    VALE_CALC=29430.0,
+    VALE_REFE=29430.0,
+    REFERENCE="ANALYTIQUE",
+    PRECISION=1.0e-6,
+)
+
+# Le poids agit sur le feuillet moyen : moment e x poids = 0.1 x 29430 = 2943 N.m
+# sur la surface de reference (nul sans moment de transport)
+TEST_TABLE(
+    TABLE=REAC_REF,
+    NOM_PARA="MOMENT_X",
+    VALE_CALC=2943.0,
+    VALE_REFE=2943.0,
+    REFERENCE="ANALYTIQUE",
+    PRECISION=1.0e-6,
+)
+
+# Moment nul sur le feuillet moyen, comme pour SSLP03A (-2943 N.m sans moment de transport)
+TEST_TABLE(
+    TABLE=REAC_MOY,
+    NOM_PARA="MOMENT_X",
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    REFERENCE="AUTRE_ASTER",
+    CRITERE="ABSOLU",
+    PRECISION=1.0e-3,
+)
+
+FIN()
