@@ -18,12 +18,14 @@
 # --------------------------------------------------------------------
 
 import os
-from math import atan2, cos, pi, sin, sqrt
 from pathlib import Path
+import copy
 from typing import Dict, Tuple, Union
-import numpy as np
 
-from ..Utilities import force_list
+from math import atan2, cos, pi, sin, sqrt
+import numpy as np
+from scipy import interpolate
+from scipy.stats import norm
 
 from ..Cata.Syntax import _F
 from ..CodeCommands import (
@@ -36,28 +38,15 @@ from ..CodeCommands import (
     POST_RELEVE_T,
     PROJ_CHAMP,
 )
-from ..Objects import Mesh
-from ..Helpers import LogicalUnitFile
+
 from ..Messages import UTMESS, MasquerAlarme, RetablirAlarme
+from ..Utilities import force_list, medcoupling as mc
+from ..Helpers import LogicalUnitFile
 from ..visu.visu_builders import VisuCutBuilder
 
-import copy
-
-from scipy import interpolate
-from scipy.stats import norm
-
-#from ..Objects import ElasticResult,NonLinearResult, ThermalResult, TransientResult
-from ..Objects import DataStructureDict#, ElasticResultDict, NonLinearResultDict, ThermalResultDict
-from ..Utilities import medcoupling as mc
+from ..Objects import Mesh, DataStructureDict
 from .crea_coupe_ops import TableCoupes
 
-
-#CORR_TYPE_CLASS = {
-#    "EVOL_ELAS": ElasticResult,
-#    "EVOL_NOLI": NonLinearResult,
-#    "EVOL_THER": ThermalResult,
-#    "EVOL": TransientResult,
-#}
 
 class InputResult:
     def __init__(self, RESULTAT, CHAM_GD, MODELE, NOM_CHAM, VIS_A_VIS, **args):
@@ -416,6 +405,10 @@ class CuttingSpline:
         input_coords = input_mesh.getCoordinates()
         coords_by_path = {}
         self._angles = []
+        self._point_in = None
+        self._point_out = None
+        self._path_name = None
+        self._path_group = None
 
         if COUPE:
             table_coupe = COUPE.EXTR_TABLE()
@@ -484,7 +477,7 @@ class CuttingSpline:
             self._function_param = function_param
 
         else:
-
+            
             cut_types = set([m["TYPE"] for m in LIGN_COUPE])
             if "ARC" in cut_types and len(cut_types) > 1:
                 UTMESS("F", "POST0_16")
@@ -868,6 +861,233 @@ class AxisSystem:
 
         return result
 
+class Operation:
+    EPSILON = 0.0000001
+
+    def __init__(self, LIGN_COUPE, LINEARISATION, intitl_group, path_name, point_in, point_out, path_group, angles):
+        
+        self._intitl_group = intitl_group
+        self._path_name = path_name
+        self._point_in = point_in
+        self._point_out = point_out
+        self._path_group = path_group
+        self._angles = angles
+        self._mesh = None
+        self._action = {}
+        if LIGN_COUPE:
+            for mc in ("OPERATION", "NOM_CMP", "TRAC_NOR", "TRAC_DIR", "INVARIANT", "RESULTANTE", "MOMENT", "POINT", "ELEM_PRINCIPAUX", "DIRECTION"):
+                values = [m[mc] for m in LIGN_COUPE]
+                values = [tuple(x) if type(x)==list else x for x in values]
+                if len(set(values)) != 1:
+                    # TODO : UTMESS("F", "POST0_?")
+                    raise Exception(
+                        f"Il faut que toutes les occurences du mot clé facteur LIGN_COUPE utilisent le même {mc}"
+                        f"les mots clés {mc} doivent tous avoir la même valeur"
+                    )
+                if values[0] is not None:
+                    self._action[mc] = values[0]
+        
+            if "NOM_CMP" not in self._action and "INVARIANT" not in self._action and "ELEM_PRINCIPAUX" not in self._action and "RESULTANTE" not in self._action:
+                self._action["TOUT_CMP"] = "OUI"
+
+        else:
+            if LINEARISATION == "OUI":
+                self._action["OPERATION"] ="MOYENNE",
+                self._action["TOUT_CMP"] ="OUI",
+                self._action["TOUT_ORDRE"] ="OUI"
+            else:
+                self._action["OPERATION"] = "EXTRACTION"
+                self._action["TOUT_CMP"] = "OUI",
+
+    def get_table(self, result):
+
+        action = []
+
+        fields_names = result.getFieldsNames()
+        
+        for field_name in fields_names:
+            for (intitl, groupe) in self._intitl_group:
+                action.append(
+                    _F(RESULTAT=result, INTITULE=intitl, GROUP_NO=groupe, NOM_CHAM=field_name, **self._action)
+                )
+
+
+        nbno = result.getMesh().getNumberOfNodes()
+
+        table = POST_RELEVE_T(ACTION=action)
+
+        # on repasse par les tables python pour supprimer les paramètres inutiles
+        # NOEUD (car il est propre au maillage de la ligne) et RESU
+        dictab = table.EXTR_TABLE()
+        # Ajout de la colonne theta
+        if len(self._angles) > 0 and "ABSC_CURV" in dictab.para:
+            val = dictab["ABSC_CURV"].values()["ABSC_CURV"]
+            nbi = len(val) // nbno
+            nba = len(self._angles)
+            tmp = []
+            for k in range(nba):
+                for j in range(nbi):
+                    for i in range(len(self._angles[k])):
+                        tmp.append(self._angles[k][i])
+            dictab["ANGLE"] = tmp
+
+        if "RESU" in dictab.para:
+            del dictab["RESU"]
+        if "NOEUD" in dictab.para:
+            del dictab["NOEUD"]
+        dprod = dictab.dict_CREA_TABLE()
+        # Remove TITRE key from the dictionary so that the newly created table uses
+        # the user-given concept name in its title
+        dprod.pop("TITRE")
+
+        table = CREA_TABLE(**dprod)
+
+        return table
+
+    def extract(self, result):
+
+        if self._action["OPERATION"] == "EXTRACTION":
+            return result
+
+        if type(result)==dict:
+            for name in result.keys():
+                result[name] = self.extract(result[name])
+            return result
+
+        mesh = self._get_mesh()
+        CuttingSpline.add_groups_to_mesh(mesh, self._path_name, self._path_group)
+        table = self.get_table(result)
+        
+        # ====================================================
+
+        mc_mesh = mesh.createMedCouplingMesh()
+        numeOrdr = result.getAccessParameters()["NUME_ORDRE"]
+        fields_names = result.getFieldsNames()
+    
+        test_releve = {}
+        field_cmp = {}
+        dico = {}
+        moment_0 = {}
+        moye_int = {}
+        moye_ext = {}
+
+        for field_name in fields_names:
+            field = result.getField(field_name, 1)
+            field_cmp[field_name] = field.getComponents()
+            dico[field_name] = [0] * len(numeOrdr)
+    
+            for path in self._path_name:
+                
+                moment_0[path] = copy.deepcopy(dico)
+                moye_int[path] = copy.deepcopy(dico)
+                moye_ext[path] = copy.deepcopy(dico)
+
+        table = table.EXTR_TABLE()
+
+        for row in table.rows:
+            print(row.keys())
+            path = row["INTITULE"]
+            field = row["NOM_CHAM"]
+            nume = row["NUME_ORDRE"]
+            if row["QUANTITE"] == "MOMENT_0":
+                moment_0[path][field][nume - 1] = [row[c] for c in field_cmp[field]]
+            elif row["QUANTITE"] == "MOYE_INT":
+                moye_int[path][field][nume - 1] = [row[c] for c in field_cmp[field]]
+            elif row["QUANTITE"] == "MOYE_EXT":
+                moye_ext[path][field][nume - 1] = [row[c] for c in field_cmp[field]]
+            else:
+                pass
+
+        medresult = mc.MEDFileData()
+        meshes = mc.MEDFileMeshes()
+    
+        med_fields = mc.MEDFileFields()
+        nb_path = len(moment_0.keys())
+        iField = 0
+    
+        mesh_field = mc_mesh.getMeshAtLevel(0)
+    
+        # Create field with linearise fields
+        for field_name in fields_names:
+            nb_cmp = len(field_cmp[field_name])
+            field_file = mc.MEDFileFieldMultiTS()
+            for no in numeOrdr:
+                sigm_noeu = result.getField(field_name, no)
+                sigm_in = np.zeros((nb_cmp, nb_path))
+                sigm_out = np.zeros((nb_cmp, nb_path))
+    
+                for iCmp in range(nb_cmp):
+                    sigm_in[iCmp], _ = sigm_noeu.getValuesWithDescription(
+                        field_cmp[field_name][iCmp], groups=["NODES_IN"]
+                    )
+                    sigm_out[iCmp], _ = sigm_noeu.getValuesWithDescription(
+                        field_cmp[field_name][iCmp], groups=["NODES_OUT"]
+                    )
+    
+                iPath = 0
+                sigm = []
+                for path in moment_0.keys():
+                    sigm1 = sigm_in[:, iPath]
+                    sigm2 = moye_int[path][field_name][no - 1]
+                    sigm3 = moment_0[path][field_name][no - 1]
+                    sigm4 = moye_ext[path][field_name][no - 1]
+                    sigm5 = sigm_out[:, iPath]
+                    sigm += sigm1.tolist() + sigm2 + sigm3 + sigm4 + sigm5.tolist()
+                    iPath += 1
+    
+                field = mc.MEDCouplingFieldDouble(mc.ON_NODES, mc.ONE_TIME)
+                field.setName("Line-" + field_name)
+                field.setMesh(mesh_field)
+                internal_desc = "-".join((sigm_noeu.getPhysicalQuantity(), field_name))
+                field.setDescription(internal_desc)
+                ctime = result.getTime(no)
+                field.setTime(ctime, no, no)
+                fieldArray = mc.DataArrayDouble(sigm, mesh_field.getNumberOfNodes(), nb_cmp)
+                fieldArray.setName(field_name + "_" + str(no))
+                for iCmp in range(nb_cmp):
+                    fieldArray.setInfoOnComponent(iCmp, field_cmp[field_name][iCmp])
+                field.setArray(fieldArray)
+    
+                field.checkConsistencyLight()
+    
+                field_file.appendFieldNoProfileSBT(field)
+    
+            med_fields.setFieldAtPos(iField, field_file)
+            iField += 1
+    
+        meshes.pushMesh(mc_mesh)
+        medresult.setMeshes(meshes)
+        medresult.setFields(med_fields)
+    
+        resu_coupe = result.__class__.fromMedCouplingResult(medresult, mesh)
+    
+        return resu_coupe
+            
+    def _get_mesh(self):
+
+        if self._mesh:
+            return self._mesh
+
+        coords_by_path = {}
+        for j, path in enumerate(self._path_name):
+
+            p_first = np.array(self._point_in[j])
+            p_last = np.array(self._point_out[j])
+
+            direction = p_last - p_first
+            norm = np.linalg.norm(direction)
+            delta = direction * Operation.EPSILON / norm
+
+            mid_point = (p_first + p_last) / 2
+
+            point_line_in = p_first + delta
+            point_line_out = p_last - delta
+
+            coords_by_path[path] = self._point_in[j] + point_line_in.tolist() + mid_point.tolist() + point_line_out.tolist() + self._point_out[j]
+
+        self._mesh = Mesh.buildMultiSpline1D(coords_by_path)
+        return self._mesh
+
 
 def macr_lign_coupe_ops(
     self,
@@ -904,8 +1124,6 @@ def macr_lign_coupe_ops(
 
     """
 
-    from_extr_coupe = COUPE is not None
-
     # ====================================
 
     MasquerAlarme("ALGORITH12_43")
@@ -924,8 +1142,6 @@ def macr_lign_coupe_ops(
 
     cutting_spline = CuttingSpline(input_mesh, LIGN_COUPE, COUPE, REPARTITION, LINEARISATION, MOYENNE, ECART_TYPE, FORMULE)
     mesh = cutting_spline.mesh
-    angles = cutting_spline.angles
-    nbno = mesh.getNumberOfNodes()
 
     # ====================================
 
@@ -934,197 +1150,13 @@ def macr_lign_coupe_ops(
 
     # ====================================
 
-    NOM_CHAM = input_result.field_name
-
     # modify mesh before loading VisuCutBuilder
     if LIGN_COUPE:
-        for iocc, m in enumerate(LIGN_COUPE):
-            cutting_spline.add_group_matiere(iocc, result, NOM_CHAM, m.get("NOM_CMP", []))
-
-    axis_system = AxisSystem(input_mesh, NOM_CHAM, LIGN_COUPE, REPERE, cutting_spline)
-
-    result = axis_system.transfer(result)
-
-    # ====================================
-
-    # calcul proprement dit des post-traitements, voir comment fusionner avec EXTR_COUPE
-
-    if from_extr_coupe:
-
-        # Linearise stress
-        if LINEARISATION == "OUI":
-            mesh_line = PostReleveT.get_mesh(cutting_spline._path_name, cutting_spline._point_in, cutting_spline._point_out)
-            CuttingSpline.add_groups_to_mesh(mesh_line, cutting_spline._path_name, cutting_spline._path_group)
-            if type(result)==dict:
-                for name in result.keys():
-                    result[name] = PostReleveT.line_coupe(result[name], cutting_spline._path_name, mesh_line)
-            else:
-                result = PostReleveT.line_coupe(result, cutting_spline._path_name, mesh_line)
-
-        return result
-
-
-    mcACTION = []
-    i_coupe = 0
-    for iocc, m in enumerate(LIGN_COUPE):
-        cut_type = m["TYPE"]
-        groupe = f"LICOF{iocc}"
-        if m["INTITULE"]:
-            intitl = m["INTITULE"]
-        elif cut_type in ("GROUP_NO", "GROUP_MA"):
-            intitl = m[cut_type]
-        else:
-            i_coupe += 1
-            intitl = f"l.coupe{i_coupe}"
-        motscles = {}
-        motscles["OPERATION"] = m["OPERATION"]
-        if m["NOM_CMP"]:
-            motscles["NOM_CMP"] = m["NOM_CMP"]
-            if m["TRAC_NOR"]:
-                motscles["TRAC_NOR"] = m["TRAC_NOR"]
-            elif m["TRAC_DIR"]:
-                motscles["TRAC_DIR"] = m["TRAC_DIR"]
-                motscles["DIRECTION"] = m["DIRECTION"]
-        elif m["INVARIANT"]:
-            motscles["INVARIANT"] = m["INVARIANT"]
-        elif m["RESULTANTE"]:
-            motscles["RESULTANTE"] = m["RESULTANTE"]
-            if m["MOMENT"]:
-                motscles["MOMENT"] = m["MOMENT"]
-                motscles["POINT"] = m["POINT"]
-        elif m["ELEM_PRINCIPAUX"]:
-            motscles["ELEM_PRINCIPAUX"] = m["ELEM_PRINCIPAUX"]
-        else:
-            motscles["TOUT_CMP"] = "OUI"
-
-        mcACTION.append(
-            _F(INTITULE=intitl, RESULTAT=result, GROUP_NO=groupe, NOM_CHAM=NOM_CHAM, **motscles)
-        )
-
-    __tabitm = POST_RELEVE_T(ACTION=mcACTION)
-
-    # on repasse par les tables python pour supprimer les paramètres inutiles
-    # NOEUD (car il est propre au maillage de la ligne) et RESU
-
-    dictab = __tabitm.EXTR_TABLE()
-    # Ajout de la colonne theta
-    if len(angles) > 0 and "ABSC_CURV" in dictab.para:
-        val = dictab["ABSC_CURV"].values()["ABSC_CURV"]
-        nbi = len(val) // nbno
-        nba = len(angles)
-        tmp = []
-        for k in range(nba):
-            for j in range(nbi):
-                for i in range(len(angles[k])):
-                    tmp.append(angles[k][i])
-        dictab["ANGLE"] = tmp
-
-    if "RESU" in dictab.para:
-        del dictab["RESU"]
-    if "NOEUD" in dictab.para:
-        del dictab["NOEUD"]
-    dprod = dictab.dict_CREA_TABLE()
-    # Remove TITRE key from the dictionary so that the newly created table uses
-    # the user-given concept name in its title
-    dprod.pop("TITRE")
-
-    nomres = CREA_TABLE(**dprod)
-
-    # ====================================
-
-    if UNITE_RESU is not None:
-        unit_depl_configs, compo_depl_unit = AxisSystem.get_axis_config_for_dimension(
-            dimension=dime
-        )
-
-        resu_unit_depl = {}
-        for direction, vect_unit in unit_depl_configs.items():
-            FIELD_DEPL_1 = CREA_CHAMP(
-                MAILLAGE=mesh,
-                MODELE=result.getModel(),
-                OPERATION="AFFE",
-                TYPE_CHAM="NOEU_DEPL_R",
-                AFFE=(_F(TOUT="OUI", NOM_CMP=compo_depl_unit, VALE=vect_unit),),
-            )
-            resu_unit_depl[direction] = CREA_RESU(
-                OPERATION="AFFE",
-                TYPE_RESU="EVOL_ELAS",
-                AFFE=_F(NOM_CHAM="DEPL", INST=0.0, CHAM_GD=FIELD_DEPL_1),
-            )
-        visu_cut = VisuCutBuilder.from_aster_mesh(mesh=mesh, prefix_output_field_name="CUT")
-
-        # ATTENTION si CHANGEMENT DE REPERE les noms de CHAMP PEUVENT CHANGER
-
-        fields_names = result.getFieldsNames()
-        assert len(fields_names) == 1
-
-        field_name = fields_names[0]
-
-        node_ids = mesh.getNodes()
-
-        visu_cut.add_field_on_nodes_from_aster_result_all_timesteps(
-            aster_result=result, field_name=field_name, nodes=node_ids
-        )
-
-        same_axes_for_all_cut = True
-        add_axe_mask = True
-        if not axis_system.has_to_transfer():
-            for axis_name, vect in unit_depl_configs.items():
-                visu_cut.add_field_on_nodes(
-                    field_name=f"AXE_{axis_name}",
-                    nodes=node_ids,
-                    values=np.array([vect] * len(node_ids)),
-                    components=compo_depl_unit,
-                )
-        else:
-            # transfer matrix from local to global system
-            transfer_matrix: np.ndarray = np.full((len(node_ids), dime, dime), fill_value=np.nan)
-            for axis_name, resu_in_unit_direction in resu_unit_depl.items():
-                axis_index = compo_depl_unit.index(f"D{axis_name}")
-                axis_glob_in_local_system_tmp = axis_system.transfer(resu_in_unit_direction, "DEPL")
-
-                field = axis_glob_in_local_system_tmp.getField("DEPL", 1).toSimpleFieldOnNodes()
-                transfer_matrix[:, axis_index] = field.getValues()[0][node_ids]
-
-            # evaluate local axis in global coordinate system
-            for axis_name, vect_unit in unit_depl_configs.items():
-                if (
-                    dime == 2
-                    and resu_in_unit_direction == AxisSystem.CYLINDRIC
-                    and axis_name == "Y"
-                ):
-                    # it's not possible to acces to Y axis field in 2d results for cylindric
-                    # axis system because theta axis is mapped to Z
-                    continue
-                unit_axis = np.array(vect_unit)
-                local_axis_in_global_system = transfer_matrix @ unit_axis
-                visu_cut.add_field_on_nodes(
-                    field_name=f"AXE_{axis_name}",
-                    nodes=node_ids,
-                    values=local_axis_in_global_system,
-                    components=compo_depl_unit,
-                )
-
-                same_axes_for_all_cut = (
-                    same_axes_for_all_cut
-                    and np.unique(local_axis_in_global_system, axis=0).shape[0] == 1
-                )
-
-        # Add mask to only display one node in paraview when every axes are the same
-        if add_axe_mask:
-            if same_axes_for_all_cut:
-                # mask every node except last one
-                axis_base_mask = np.full(shape=(len(node_ids), 1), fill_value=0, dtype=int)
-                axis_base_mask[-1, 0] = 1
-            else:
-                # show every node
-                axis_base_mask = np.full(shape=(len(node_ids), 1), fill_value=1, dtype=int)
-            visu_cut.add_field_on_nodes(
-                field_name="AXE_MASK", nodes=node_ids, values=axis_base_mask, components=("SHOW",)
-            )
-
         i_coupe = 0
+        intitl_group = []
         for iocc, m in enumerate(LIGN_COUPE):
+            cutting_spline.add_group_matiere(iocc, result, input_result.field_name, m.get("NOM_CMP", []))
+            # TODO : ce code est à mettre dans cutting_spline
             cut_type = m["TYPE"]
             groupe = f"LICOF{iocc}"
             if m["INTITULE"]:
@@ -1134,199 +1166,133 @@ def macr_lign_coupe_ops(
             else:
                 i_coupe += 1
                 intitl = f"l.coupe{i_coupe}"
+            intitl_group.append((intitl, groupe))
+    else:
+        intitl_group = [(path_name, path_name) for path_name in cutting_spline._path_name]
 
-            node_ids = mesh.getNodes(groupe)
+    axis_system = AxisSystem(input_mesh, input_result.field_name, LIGN_COUPE, REPERE, cutting_spline)
 
-            group_name = f"CUT_{intitl}"
-            visu_cut.add_group(name=group_name, ids=node_ids, geo_type=VisuCutBuilder.NODE)
+    result = axis_system.transfer(result)
 
-        visu_filepath = Path(LogicalUnitFile.filename_from_unit(unit=UNITE_RESU))
-        visu_cut.write(filepath=visu_filepath)
+    # ====================================
+
+
+    # TODO : passer cutting_spline en entrée pour récupérer intitl_group, path_name, point_in, point_out
+    operation = Operation(LIGN_COUPE, LINEARISATION, intitl_group, cutting_spline._path_name, cutting_spline._point_in, cutting_spline._point_out, cutting_spline._path_group, cutting_spline.angles)
+
+    if COUPE is not None:
+
+        nomres = operation.extract(result)
+    
+    else:
+
+        nomres = operation.get_table(result)
+    
+        # ====================================
+    
+        if UNITE_RESU is not None:
+            unit_depl_configs, compo_depl_unit = AxisSystem.get_axis_config_for_dimension(
+                dimension=dime
+            )
+    
+            resu_unit_depl = {}
+            for direction, vect_unit in unit_depl_configs.items():
+                FIELD_DEPL_1 = CREA_CHAMP(
+                    MAILLAGE=mesh,
+                    MODELE=result.getModel(),
+                    OPERATION="AFFE",
+                    TYPE_CHAM="NOEU_DEPL_R",
+                    AFFE=(_F(TOUT="OUI", NOM_CMP=compo_depl_unit, VALE=vect_unit),),
+                )
+                resu_unit_depl[direction] = CREA_RESU(
+                    OPERATION="AFFE",
+                    TYPE_RESU="EVOL_ELAS",
+                    AFFE=_F(NOM_CHAM="DEPL", INST=0.0, CHAM_GD=FIELD_DEPL_1),
+                )
+            visu_cut = VisuCutBuilder.from_aster_mesh(mesh=mesh, prefix_output_field_name="CUT")
+    
+            # ATTENTION si CHANGEMENT DE REPERE les noms de CHAMP PEUVENT CHANGER
+    
+            fields_names = result.getFieldsNames()
+            assert len(fields_names) == 1
+    
+            field_name = fields_names[0]
+    
+            node_ids = mesh.getNodes()
+    
+            visu_cut.add_field_on_nodes_from_aster_result_all_timesteps(
+                aster_result=result, field_name=field_name, nodes=node_ids
+            )
+    
+            same_axes_for_all_cut = True
+            add_axe_mask = True
+            if not axis_system.has_to_transfer():
+                for axis_name, vect in unit_depl_configs.items():
+                    visu_cut.add_field_on_nodes(
+                        field_name=f"AXE_{axis_name}",
+                        nodes=node_ids,
+                        values=np.array([vect] * len(node_ids)),
+                        components=compo_depl_unit,
+                    )
+            else:
+                # transfer matrix from local to global system
+                transfer_matrix: np.ndarray = np.full((len(node_ids), dime, dime), fill_value=np.nan)
+                for axis_name, resu_in_unit_direction in resu_unit_depl.items():
+                    axis_index = compo_depl_unit.index(f"D{axis_name}")
+                    axis_glob_in_local_system_tmp = axis_system.transfer(resu_in_unit_direction, "DEPL")
+    
+                    field = axis_glob_in_local_system_tmp.getField("DEPL", 1).toSimpleFieldOnNodes()
+                    transfer_matrix[:, axis_index] = field.getValues()[0][node_ids]
+    
+                # evaluate local axis in global coordinate system
+                for axis_name, vect_unit in unit_depl_configs.items():
+                    if (
+                        dime == 2
+                        and resu_in_unit_direction == AxisSystem.CYLINDRIC
+                        and axis_name == "Y"
+                    ):
+                        # it's not possible to acces to Y axis field in 2d results for cylindric
+                        # axis system because theta axis is mapped to Z
+                        continue
+                    unit_axis = np.array(vect_unit)
+                    local_axis_in_global_system = transfer_matrix @ unit_axis
+                    visu_cut.add_field_on_nodes(
+                        field_name=f"AXE_{axis_name}",
+                        nodes=node_ids,
+                        values=local_axis_in_global_system,
+                        components=compo_depl_unit,
+                    )
+    
+                    same_axes_for_all_cut = (
+                        same_axes_for_all_cut
+                        and np.unique(local_axis_in_global_system, axis=0).shape[0] == 1
+                    )
+    
+            # Add mask to only display one node in paraview when every axes are the same
+            if add_axe_mask:
+                if same_axes_for_all_cut:
+                    # mask every node except last one
+                    axis_base_mask = np.full(shape=(len(node_ids), 1), fill_value=0, dtype=int)
+                    axis_base_mask[-1, 0] = 1
+                else:
+                    # show every node
+                    axis_base_mask = np.full(shape=(len(node_ids), 1), fill_value=1, dtype=int)
+                visu_cut.add_field_on_nodes(
+                    field_name="AXE_MASK", nodes=node_ids, values=axis_base_mask, components=("SHOW",)
+                )
+    
+            for (intitl, group) in intitl_group:
+                node_ids = mesh.getNodes(group)
+                group_name = f"CUT_{intitl}"
+                visu_cut.add_group(name=group_name, ids=node_ids, geo_type=VisuCutBuilder.NODE)
+    
+            visu_filepath = Path(LogicalUnitFile.filename_from_unit(unit=UNITE_RESU))
+            visu_cut.write(filepath=visu_filepath)
 
     RetablirAlarme("ALGORITH12_43")
     RetablirAlarme("MODELISA5_53")
     RetablirAlarme("MODELE1_58")
     RetablirAlarme("MODELE1_63")
     RetablirAlarme("MODELE1_64")
+
     return nomres
-
-class PostReleveT:
-    EPSILON = 0.0000001
-    
-    @staticmethod
-    def get_mesh(path_name, point_in, point_out):
-
-        coords_by_path = {}
-        for j, path in enumerate(path_name):
-
-            p_first = np.array(point_in[j])
-            p_last = np.array(point_out[j])
-
-            direction = p_last - p_first
-            norm = np.linalg.norm(direction)
-            delta = direction * PostReleveT.EPSILON / norm
-
-            mid_point = (p_first + p_last) / 2
-
-            point_line_in = p_first + delta
-            point_line_out = p_last - delta
-
-            coords_by_path[path] = point_in[j] + point_line_in.tolist() + mid_point.tolist() + point_line_out.tolist() + point_out[j]
-
-        mesh = Mesh.buildMultiSpline1D(coords_by_path)
-        return mesh
-
-    @staticmethod
-    def reorder_cmp(field_cmp):
-        tmp_cmp = copy.deepcopy(field_cmp)
-    
-        order_dict = {
-            2: ["X", "Y"],
-            3: ["X", "Y", "Z"],
-            4: ["XX", "YY", "ZZ", "XY"],
-            6: ["XX", "YY", "ZZ", "XY", "XZ", "YZ"],
-            8: ["XX", "YY", "XY", "XX", "YY", "XY", "X", "Y"],
-        }
-    
-        ref_order = order_dict[len(field_cmp)]
-        cmp_order = []
-        for ref_cmp in ref_order:
-            ocmp = list(filter(lambda x: x.endswith(ref_cmp), tmp_cmp))[0]
-            tmp_cmp.remove(ocmp)
-            cmp_order.append(ocmp)
-    
-        return cmp_order
-
-
-    @staticmethod
-    def line_coupe(resu, path_name, mesh):
-        """Linearise fields
-    
-        Arguments:
-            resu (*DataStructure*) : sd_results from aster
-            path_name [string] : list of path names
-            mesh (*DataStructure*) : aster mesh with path
-    
-        Returns :
-            resu_coupe : sd_results with linearise fields
-        """
-    
-        
-        mc_mesh = mesh.createMedCouplingMesh()
-        numeOrdr = resu.getAccessParameters()["NUME_ORDRE"]
-        fields_names = resu.getFieldsNames()
-    
-        post_releve = {}
-        post_releve["ACTION"] = []
-        test_releve = {}
-        test_releve["ACTION"] = []
-        field_cmp = {}
-        dico = {}
-        moment_0 = {}
-        moye_int = {}
-        moye_ext = {}
-    
-        for field_name in fields_names:
-            field = resu.getField(field_name, 1)
-            field_cmp[field_name] = field.getComponents()
-            dico[field_name] = [0] * len(numeOrdr)
-    
-            for path in path_name:
-                post_releve["ACTION"].append(
-                    _F(
-                        INTITULE=path,
-                        OPERATION="MOYENNE",
-                        GROUP_NO=path,
-                        RESULTAT=resu,
-                        NOM_CHAM=field_name,
-                        TOUT_ORDRE="OUI",
-                        TOUT_CMP="OUI",
-                    )
-                )
-    
-                moment_0[path] = copy.deepcopy(dico)
-                moye_int[path] = copy.deepcopy(dico)
-                moye_ext[path] = copy.deepcopy(dico)
-    
-        table_post = POST_RELEVE_T(**post_releve)
-        table = table_post.EXTR_TABLE()
-    
-        for row in table.rows:
-            path = row["INTITULE"]
-            field = row["NOM_CHAM"]
-            nume = row["NUME_ORDRE"]
-            if row["QUANTITE"] == "MOMENT_0":
-                moment_0[path][field][nume - 1] = [row[c] for c in field_cmp[field]]
-            elif row["QUANTITE"] == "MOYE_INT":
-                moye_int[path][field][nume - 1] = [row[c] for c in field_cmp[field]]
-            elif row["QUANTITE"] == "MOYE_EXT":
-                moye_ext[path][field][nume - 1] = [row[c] for c in field_cmp[field]]
-            else:
-                pass
-    
-        medresult = mc.MEDFileData()
-        meshes = mc.MEDFileMeshes()
-    
-        med_fields = mc.MEDFileFields()
-        nb_path = len(moment_0.keys())
-        iField = 0
-    
-        mesh_field = mc_mesh.getMeshAtLevel(0)
-    
-        # Create field with linearise fields
-        for field_name in fields_names:
-            nb_cmp = len(field_cmp[field_name])
-            field_file = mc.MEDFileFieldMultiTS()
-            for no in numeOrdr:
-                sigm_noeu = resu.getField(field_name, no)
-                sigm_in = np.zeros((nb_cmp, nb_path))
-                sigm_out = np.zeros((nb_cmp, nb_path))
-    
-                for iCmp in range(nb_cmp):
-                    sigm_in[iCmp], _ = sigm_noeu.getValuesWithDescription(
-                        field_cmp[field_name][iCmp], groups=["NODES_IN"]
-                    )
-                    sigm_out[iCmp], _ = sigm_noeu.getValuesWithDescription(
-                        field_cmp[field_name][iCmp], groups=["NODES_OUT"]
-                    )
-    
-                iPath = 0
-                sigm = []
-                for path in moment_0.keys():
-                    sigm1 = sigm_in[:, iPath]
-                    sigm2 = moye_int[path][field_name][no - 1]
-                    sigm3 = moment_0[path][field_name][no - 1]
-                    sigm4 = moye_ext[path][field_name][no - 1]
-                    sigm5 = sigm_out[:, iPath]
-                    sigm += sigm1.tolist() + sigm2 + sigm3 + sigm4 + sigm5.tolist()
-                    iPath += 1
-    
-                field = mc.MEDCouplingFieldDouble(mc.ON_NODES, mc.ONE_TIME)
-                field.setName("Line-" + field_name)
-                field.setMesh(mesh_field)
-                internal_desc = "-".join((sigm_noeu.getPhysicalQuantity(), field_name))
-                field.setDescription(internal_desc)
-                ctime = resu.getTime(no)
-                field.setTime(ctime, no, no)
-                fieldArray = mc.DataArrayDouble(sigm, mesh_field.getNumberOfNodes(), nb_cmp)
-                fieldArray.setName(field_name + "_" + str(no))
-                for iCmp in range(nb_cmp):
-                    fieldArray.setInfoOnComponent(iCmp, field_cmp[field_name][iCmp])
-                field.setArray(fieldArray)
-    
-                field.checkConsistencyLight()
-    
-                field_file.appendFieldNoProfileSBT(field)
-    
-            med_fields.setFieldAtPos(iField, field_file)
-            iField += 1
-    
-        meshes.pushMesh(mc_mesh)
-        medresult.setMeshes(meshes)
-        medresult.setFields(med_fields)
-    
-        resu_coupe = resu.__class__.fromMedCouplingResult(medresult, mesh)
-    
-        return resu_coupe
-
-
