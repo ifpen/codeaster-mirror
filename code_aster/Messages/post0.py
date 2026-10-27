@@ -39,6 +39,11 @@ Valeurs incorrectes pour VECT_Y.
 Valeurs incorrectes pour VECT_Y: X colinéaire à Y.
 """
     ),
+    4: _(
+        """
+Les occurences du mot clé facteur LIGN_COUPE doivent tous avoir la même valeur pour le mot clé %(k1)s
+"""
+    ),
     5: _(
         """
 Le type %(k1)s n'est pas cohérent avec le choix du repère (REPERE %(k2)s).
@@ -52,6 +57,11 @@ Définition incorrecte de COOR_ORIG et CENTRE.
     7: _(
         """
 Définition incorrecte de DNOR.
+"""
+    ),
+    8: _(
+        """
+Le champ %(k1)s n'est pas autorisé en repère local pour l'extraction des coupes, on ignore ce champ
 """
     ),
     9: _(
@@ -288,22 +298,6 @@ Plusieurs valeurs ont été détectées. On ne retient que la valeur la plus bas
         """
 Dans l'opérateur MACR_LIGN_COUPE, une seule valeur peut-être pour DISTANCE_ALARME.
 Plusieurs valeurs ont été détectées. On ne retient que la valeur la plus basse : %(r1)f
-"""
-    ),
-    55: _(
-        f"""
-Pour effectuer l'opération demandée, MACR_LIGN_COUPE a besoin de connaître le repère dans
-lequel le champ %(k1)s est défini.
-Merci de renseigner le mot clé REPERE_INIT.
-À noter que {_nota_lign_coupe_axis}.
-"""
-    ),
-    56: _(
-        f"""
-Le champ %(k1)s est un champ aux éléments.
-Vous avez demandé un changement de repère pour au moins une coupe, et vous avez indiqué que
-le champ en entrée est exprimé dans le repère %(k2)s.
-Actuellement, {_nota_lign_coupe_axis}.
 """
     ),
     57: _(

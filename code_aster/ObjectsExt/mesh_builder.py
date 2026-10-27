@@ -763,8 +763,8 @@ def multisplines1d(coords_by_path):
 
     nb_cells = nb_nodes = 0
     for path, coordinates in coords_by_path.items():
-        nb_cells += len(coordinates)//3-1
-        nb_nodes += len(coordinates)//3
+        nb_cells += len(coordinates) // 3 - 1
+        nb_nodes += len(coordinates) // 3
 
     coords = medc.DataArrayDouble()
     coords.alloc(nb_nodes, 3)
@@ -778,23 +778,23 @@ def multisplines1d(coords_by_path):
     nb_cells = nb_nodes = 0
     for i_path, (path, coordinates) in enumerate(coords_by_path.items()):
         old_nb_cells = nb_cells
-        nb_cells += len(coordinates)//3-1
+        nb_cells += len(coordinates) // 3 - 1
         old_nb_nodes = nb_nodes
-        nb_nodes += len(coordinates)//3
-        connect[old_nb_cells:nb_cells, 1] = list(range(old_nb_nodes, nb_nodes-1))
-        connect[old_nb_cells:nb_cells, 2] = list(range(old_nb_nodes+1, nb_nodes))
+        nb_nodes += len(coordinates) // 3
+        connect[old_nb_cells:nb_cells, 1] = list(range(old_nb_nodes, nb_nodes - 1))
+        connect[old_nb_cells:nb_cells, 2] = list(range(old_nb_nodes + 1, nb_nodes))
         coords[old_nb_nodes:nb_nodes] = coordinates
 
         node_group = medc.DataArrayInt(list(range(old_nb_nodes, nb_nodes)))
         node_group.setName(path)
         cell_group = medc.DataArrayInt(list(range(old_nb_cells, nb_cells)))
         cell_group.setName(path)
-        
+
         node_groups.append(node_group)
         cell_groups.append(cell_group)
 
     connect.rearrange(1)
-    connectI = medc.DataArrayInt(nb_cells+1)
+    connectI = medc.DataArrayInt(nb_cells + 1)
     connectI.iota()
     connectI *= 3
 
