@@ -38,7 +38,7 @@ from ..Objects import (
     ParallelFrictionNew,
     PairingMethod,
 )
-from ..Utilities import MPI
+from ..Utilities import MPI, logger, DEBUG
 
 
 def _hasFriction(zones):
@@ -206,5 +206,9 @@ def defi_cont_ops(self, **keywords):
 
     # build result and contact zones
     result.build()
+
+    if logger.isEnabledFor(DEBUG):
+        cMesh = result.getConnectionModel().getMesh()
+        cMesh.checkConsistency()
 
     return result

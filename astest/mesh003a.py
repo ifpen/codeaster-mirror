@@ -61,6 +61,7 @@ elif rank == 1:
     test.assertSequenceEqual(sorted(cMesh1.getNodesLocalNumbering()), [-1, -1, 1, 2, 3, 4, 5, 6])
 else:
     assert False
+test.assertTrue(cMesh1.checkConsistency())
 
 
 # Test ConnectionMesh - The full mesh
@@ -83,6 +84,7 @@ elif rank == 1:
     test.assertSequenceEqual(sorted(cMesh2.getNodesLocalNumbering()), [-1, -1, 1, 2, 3, 4, 5, 6])
 else:
     assert False
+test.assertTrue(cMesh2.checkConsistency())
 
 # Test ConnectionMesh - a part mesh
 print("cMesh3", flush=True)
@@ -100,6 +102,7 @@ elif rank == 1:
     test.assertSequenceEqual(sorted(cMesh3.getNodesLocalNumbering()), [-1, -1, 1, 2, 3, 4, 5, 6])
 else:
     assert False
+test.assertTrue(cMesh3.checkConsistency())
 
 
 # Test ConnectionMesh - a part mesh
@@ -213,6 +216,7 @@ test.assertTrue(cMesh13.hasGroupOfCells("FACE"))
 test.assertTrue(cMesh13.hasGroupOfNodes("FACE"))
 test.assertFalse(cMesh13.hasGroupOfCells("AFCE"))
 test.assertFalse(cMesh13.hasGroupOfNodes("AFCE"))
+test.assertTrue(cMesh13.checkConsistency())
 
 
 # Test ConnectionMesh - The full mesh
@@ -241,6 +245,7 @@ elif rank == 1:
     test.assertSequenceEqual(sorted(cMesh15.getNodesLocalNumbering()), [-1, -1, 1, 2, 3, 4, 5, 6])
 else:
     assert False
+test.assertTrue(cMesh15.checkConsistency())
 
 # Test ConnectionMesh - Isolated node
 print("cMesh16", flush=True)
