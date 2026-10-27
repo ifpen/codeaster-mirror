@@ -190,7 +190,10 @@ SIMU_POINT_MAT = MACRO(
                 "NEUT2",
             ),
         ),
-        VALE_FONC=SIMP(statut="f", typ=(fonction_sdaster, formule)),
+        b_simple=BLOC(
+            condition="""not is_in("NOM_VARC", ('M_ACIER','M_ZIRC','EPSA'))""",
+            VALE_FONC=SIMP(statut="o", typ=(fonction_sdaster, formule)),
+        ),
         B_VALE_REF=BLOC(
             condition="""is_in("NOM_VARC", ('TEMP', 'SECH'))""", VALE_REF=SIMP(statut="o", typ="R")
         ),
@@ -213,6 +216,15 @@ SIMU_POINT_MAT = MACRO(
             V7=SIMP(statut="o", typ=(fonction_sdaster, formule)),
             V8=SIMP(statut="o", typ=(fonction_sdaster, formule)),
             V9=SIMP(statut="o", typ=(fonction_sdaster, formule)),
+        ),
+        b_EPSA=BLOC(
+            condition="""equal_to("NOM_VARC", 'EPSA')""",
+            EPSAXX=SIMP(statut="o", typ=(fonction_sdaster, formule)),
+            EPSAYY=SIMP(statut="o", typ=(fonction_sdaster, formule)),
+            EPSAZZ=SIMP(statut="o", typ=(fonction_sdaster, formule)),
+            EPSAXY=SIMP(statut="o", typ=(fonction_sdaster, formule)),
+            EPSAXZ=SIMP(statut="o", typ=(fonction_sdaster, formule)),
+            EPSAYZ=SIMP(statut="o", typ=(fonction_sdaster, formule)),
         ),
     ),
     INFO=SIMP(statut="f", typ="I", defaut=1, into=(1, 2)),

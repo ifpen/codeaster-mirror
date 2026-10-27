@@ -233,6 +233,12 @@ def simu_point_mat_ops(
                         dico["NOM_VARC"] = "COLDSUM"
                         dico["VALE_FONC"] = lvarc[ivarc]["V6"]
                         lmotcle.append(dico)
+                    elif str(lvarc[ivarc]["NOM_VARC"]) == "EPSA":
+                        for cmp in ["EPSAXX", "EPSAYY", "EPSAZZ", "EPSAXY", "EPSAXZ", "EPSAYZ"]:
+                            dico = {}
+                            dico["NOM_VARC"] = cmp
+                            dico["VALE_FONC"] = lvarc[ivarc][cmp]
+                            lmotcle.append(dico)
                     else:
                         dico["NOM_VARC"] = lvarc[ivarc]["NOM_VARC"]
                         dico["VALE_FONC"] = lvarc[ivarc]["VALE_FONC"]

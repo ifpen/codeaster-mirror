@@ -47,6 +47,8 @@ Xmax = 1.0
 Cref = 500.0
 Cmin = 500.0
 Cmax = 300.0
+amin = 1.0e-3
+amax = 3.0e-3
 
 Emin = 1.0e5
 Emax = 2.0e5
@@ -58,9 +60,14 @@ epsmin = 1.0e-3
 epsmax = 3.0e-3
 sig_init = 1.0e2
 
-# Solution
+# Solution en fin de chargement
 sigmax = sig_init / Emin * Emax + Emax * (
-    epsmax - epsmin - alpha * (Tmax - Tmin) + beta * (Xmax - Xmin) - k * (Cmax - Cmin)
+    epsmax
+    - epsmin
+    - alpha * (Tmax - Tmin)
+    + beta * (Xmax - Xmin)
+    - k * (Cmax - Cmin)
+    - (amax - amin)
 )
 
 young = DEFI_FONCTION(NOM_PARA="TEMP", ABSCISSE=(Tmin, Tmax), ORDONNEE=(Emin, Emax))
@@ -72,6 +79,9 @@ hydr = DEFI_FONCTION(NOM_PARA="INST", NOM_RESU="HYDR", ABSCISSE=(0, 2), ORDONNEE
 
 sech = DEFI_FONCTION(NOM_PARA="INST", NOM_RESU="SECH", ABSCISSE=(0, 2), ORDONNEE=(Cmin, Cmax))
 
+epsaxx = DEFI_FONCTION(NOM_PARA="INST", NOM_RESU="EPSAXX", ABSCISSE=(0, 2), ORDONNEE=(amin, amax))
+
+fzero = DEFI_FONCTION(NOM_PARA="INST", NOM_RESU="EPSA", ABSCISSE=(0, 2), ORDONNEE=(0.0, 0.0))
 
 eps = DEFI_FONCTION(NOM_PARA="INST", ABSCISSE=(0, 2), ORDONNEE=(0, epsmax))
 
@@ -99,6 +109,15 @@ evol = SIMU_POINT_MAT(
         _F(NOM_VARC="TEMP", VALE_FONC=temp, VALE_REF=Tref),
         _F(NOM_VARC="HYDR", VALE_FONC=hydr),
         _F(NOM_VARC="SECH", VALE_FONC=sech, VALE_REF=Cref),
+        _F(
+            NOM_VARC="EPSA",
+            EPSAXX=epsaxx,
+            EPSAYY=fzero,
+            EPSAZZ=fzero,
+            EPSAXY=fzero,
+            EPSAXZ=fzero,
+            EPSAYZ=fzero,
+        ),
     ),
     INCREMENT=_F(LIST_INST=time),
     EPSI_IMPOSE=_F(EPXX=eps),
