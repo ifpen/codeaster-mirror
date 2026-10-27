@@ -99,8 +99,8 @@ class PostBeremin:
     _weib_params = None
     _params_dependancy = None
     # data 2D only
-    _method_2D = _prec_proj = _model_2D = None
-    _groupno = None
+    _proj_2D = _prec_proj = _model_2D = None
+    _groupno = _group_ma_2D = None
     _l_proj_3D_2D = _fondfiss = _dictfondfiss = None
     _l_mesh_proj_2D = _l_name_mesh_2D = _l_mesh_group_no_2D = None
     _l_mesh_proj_2D_mc = _mesh_3D_cells_mc = _d_max_3d = None
@@ -141,18 +141,18 @@ class PostBeremin:
             UTMESS("F", "RUPTURE4_28", valk=group)
         self._zone_ids = self._result.getMesh().getCells(group)
 
-    def set_projection_parameters(self, args):
-        """Define projection parameters when METHODE_2D is used.
+    def set_methode2d_parameters(self, args, grp_ma_sw):
+        """Define parameters when METHODE_2D is used.
 
         Args:
             args (dict): Keywords for POST_BEREMIN.
         """
         if "METHODE_2D" in args:
-            self._method_2D = True
             self._prec_proj = args["METHODE_2D"]["PRECISION"]
             self._l_mesh_proj_2D = args["METHODE_2D"]["MAILLAGE_PLAN"]
             self._l_name_mesh_2D = args["METHODE_2D"]["NOM_MAIL_MED"]
             self._l_mesh_group_no_2D = args["METHODE_2D"]["GROUP_NO_PLAN"]
+            self._group_ma_2D = grp_ma_sw
             self._fondfiss = args["METHODE_2D"]["FISSURE"]
             self._model_2D = args["METHODE_2D"]["MODELISATION"]
             self._l_mesh_proj_2D_mc = []
@@ -165,8 +165,14 @@ class PostBeremin:
             if args["METHODE_2D"]["UNITE_RESU"] != 0:
                 self._rout_2D = args["METHODE_2D"]["UNITE_RESU"]
 
-            ##Type of 2D mesh input ?
+            if self._stress_option != "SIGM_ELMOY" and (
+                self._l_mesh_group_no_2D or self._l_mesh_proj_2D
+            ):
+                UTMESS("F", "RUPTURE4_21")
+
+            ##2D projection with GROUP_NO_PLAN
             if self._l_mesh_group_no_2D:
+                self._proj_2D = True
                 self._l_mesh_proj_2D = [None] * len(self._l_mesh_group_no_2D)
                 self._l_name_mesh_2D = [x for x in self._l_mesh_group_no_2D]
                 ##Check if group_no exists
@@ -175,9 +181,11 @@ class PostBeremin:
                     if group_no not in list_group_no:
                         UTMESS("F", "RUPTURE4_29", valk=group_no)
                 ##Set fond fiss info
-                self.set_fondfiss_info()
                 self._groupno = True
-            else:
+                self.set_fondfiss_info()
+            ##2D projection on custom mesh
+            elif self._l_mesh_proj_2D:
+                self._proj_2D = True
                 self._l_mesh_group_no_2D = [None] * len(self._l_mesh_proj_2D)
 
                 if (self._l_mesh_proj_2D and not self._l_name_mesh_2D) or (
@@ -190,9 +198,11 @@ class PostBeremin:
                         not mesh_2d.isQuadratic() and self._result.getMesh().isQuadratic()
                     ):
                         UTMESS("F", "RUPTURE4_20")
-
-            if self._stress_option != "SIGM_ELMOY":
-                UTMESS("F", "RUPTURE4_21")
+            ##No projection : SW2D = SW3D / length
+            elif self._group_ma_2D:
+                self.set_zone(self._group_ma_2D)
+                ##Set fond fiss info
+                self.set_fondfiss_info()
 
             if self._rout_2D and len(self._l_mesh_proj_2D) != 1:
                 UTMESS("F", "RUPTURE4_19")
@@ -236,15 +246,33 @@ class PostBeremin:
             abscurvmax = max(frontabscurv)
 
             self._dictfondfiss = {}
-            for group_no, nom_group_no in zip(self._l_mesh_group_no_2D, self._l_name_mesh_2D):
-                nodes = self._result.getMesh().getNodes(group_no, localNumbering=True)
+            ##Cas GROUP_NO_PLAN
+            if self._groupno:
+                for group_no, nom_group_no in zip(self._l_mesh_group_no_2D, self._l_name_mesh_2D):
+                    nodes = self._result.getMesh().getNodes(group_no, localNumbering=True)
+                    both = set(frontnodes).intersection(nodes)
+                    both = list(both)
+                    indexfrontnode = frontnodes.index(both[0])
+                    pos = frontpos[3 * indexfrontnode : 3 * (indexfrontnode + 1)]
+                    abscurv = frontabscurv[indexfrontnode]
+                    # X Y Z ABSCURV ABSCURVNORM
+                    self._dictfondfiss[nom_group_no] = pos + [abscurv, abscurv / abscurvmax]
+            ##Cas GROUP_MA
+            else:
+                nodes = self._result.getMesh().getNodesFromCells(self._group_ma_2D, True)
                 both = set(frontnodes).intersection(nodes)
                 both = list(both)
-                indexfrontnode = frontnodes.index(both[0])
-                pos = frontpos[3 * indexfrontnode : 3 * (indexfrontnode + 1)]
-                abscurv = frontabscurv[indexfrontnode]
-                # X Y Z ABSCURV ABSCURVNORM
-                self._dictfondfiss[nom_group_no] = pos + [abscurv, abscurv / abscurvmax]
+                id_both = [frontnodes.index(i) for i in both]
+                abscurv = [frontabscurv[i] for i in id_both]
+                l_front = max(abscurv) - min(abscurv)
+                ##ABSCURV du GROUP_MA = ABSCURV noeud milieu si maillage quadratique
+                if len(abscurv) == 3:
+                    abscurv_grpma = sorted(abscurv)[1]
+                ##ABSCURV du GROUP_MA = ABSCURV moyenne des deux noeuds si maillage linéaire
+                if len(abscurv) == 2:
+                    abscurv_grpma = np.mean(abscurv)
+                # LONGUEURFRONT ABSCURV
+                self._dictfondfiss[self._group_ma_2D] = [l_front, abscurv_grpma]
 
     def use_history(self, value: bool) -> None:
         """Enable the use of history or just the current timestep.
@@ -408,7 +436,7 @@ class PostBeremin:
         input = self._reswb
 
         d_group_ma = {}
-        if not self._rout or self._method_2D:
+        if not self._rout or self._proj_2D:
             d_group_ma["GROUP_MA"] = self._zone
 
         if self._stress_option == "SIGM_ELMOY":
@@ -419,7 +447,7 @@ class PostBeremin:
 
         rsieq = CALC_CHAMP(RESULTAT=input, CRITERES="SIEQ_ELGA", **d_group_ma)
 
-        if self._method_2D and not self._medfilename_temp:
+        if self._proj_2D and not self._medfilename_temp:
             self._medfilename_temp = tempfile.NamedTemporaryFile(dir=".", suffix=".med").name
             self._unite_temp = DEFI_FICHIER(
                 FICHIER=self._medfilename_temp, ACTION="ASSOCIER", TYPE="LIBRE", ACCES="NEW"
@@ -708,8 +736,14 @@ class PostBeremin:
         inv_m = 1 / pow_m
         sigma_u = self._weib_params["SIGM_CNV"] if self._use_function else sigma_refe
 
+        ##Calcul de SW2D = SW3D / LONGUEUR
+        if self._group_ma_2D:
+            front_l = self._dictfondfiss[self._group_ma_2D][0]
+        else:
+            front_l = 1.0
+
         # intfin(INTE_SIXX) = (COEF_MULT/VOLU_REFE*INTE_SIXX)**(1/bere_m)
-        sigma_weibull = (coef_volu * intsig1pm) ** inv_m
+        sigma_weibull = (coef_volu * intsig1pm / front_l) ** inv_m
 
         # sigwm(SIGMA_WEIBULL) = SIGMA_WEIBULL**bere_m
         sigma_weibullpm = sigma_weibull**pow_m
@@ -733,7 +767,7 @@ class PostBeremin:
             model (*Model*): Model object.
             cells_ids (list[int]): Cells list.
         """
-        if not self._rout or self._method_2D:
+        if not self._rout or self._proj_2D:
             return
         if idx == 0:
             self._rout.allocate(self._rsieq.getNumberOfIndexes())
@@ -768,7 +802,7 @@ class PostBeremin:
 
         logger.info("starting computation...")
 
-        table = TableBeremin(self._use_function, self._groupno)
+        table = TableBeremin(self._use_function, self._groupno, self._group_ma_2D)
 
         param_mater = [
             [sigma_thr, sigma_refe, pow_m]
@@ -818,26 +852,40 @@ class PostBeremin:
 
                 sig1 **= pow_m
 
-                ##SIGMAW 3D
-                if not self._method_2D:
+                ##SIGMAW 3D ou SIGMAW 2D = SIGMAW 3D / LONGUEUR
+                if not self._proj_2D:
                     intsig1pm = self.compute_intsig1_3D(sig1, coor_elga.W)
                     self.store_sigm_maxi_3D(id_store, time, sig1, model, pow_m)
 
                     strwb, strwb_pm, proba = self.compute_table_values(intsig1pm, pow_m, sigma_refe)
 
-                    table.append(
-                        id_store,
-                        time,
-                        self._zone,
-                        pow_m,
-                        sigma_refe if not self._use_function else "FONCTION",
-                        sigma_thr if not self._use_function else "FONCTION",
-                        strwb,
-                        strwb_pm,
-                        proba,
-                    )
+                    if self._group_ma_2D:
+                        table.append(
+                            id_store,
+                            time,
+                            self._zone,
+                            self._dictfondfiss[self._group_ma_2D][1],
+                            pow_m,
+                            sigma_refe if not self._use_function else "FONCTION",
+                            sigma_thr if not self._use_function else "FONCTION",
+                            strwb,
+                            strwb_pm,
+                            proba,
+                        )
+                    else:
+                        table.append(
+                            id_store,
+                            time,
+                            self._zone,
+                            pow_m,
+                            sigma_refe if not self._use_function else "FONCTION",
+                            sigma_thr if not self._use_function else "FONCTION",
+                            strwb,
+                            strwb_pm,
+                            proba,
+                        )
 
-                ##SIGMAW 2D
+                ##SIGMAW 2D par projection
                 else:
                     ##Projectors are built only one time
                     if not self._l_proj_3D_2D:
@@ -908,37 +956,46 @@ def post_beremin_ops(self, RESULTAT, DEFORMATION, FILTRE_SIGM, **args):
         ("METHODE_2D" in args) and (len(fkw_weib) > 1)
     ), "Only one occurrence of WEIBULL / WEIBULL_FO is allowed when METHODE_2D is used."
 
-    sdtable0 = TableBeremin(False, False)
+    if "METHODE_2D" in args and "GROUP_MA" in args["METHODE_2D"]:
+        l_grp_ma_sw2d = args["METHODE_2D"]["GROUP_MA"]
+    else:
+        l_grp_ma_sw2d = [None]
+
+    sdtable0 = TableBeremin(False, False, False)
     sdtable_ = []
     fkw_comb = []
+    iocc = 0
 
-    for iocc, occ in enumerate(fkw_weib):
-        post = PostBeremin(result=RESULTAT, strain_type=DEFORMATION, stress_option=FILTRE_SIGM)
-        post.set_zone(occ["GROUP_MA"])
-        post._use_FO = l_use_FO
-        post.set_indexes(intvar_idx=args["NUME_VARI"])
-        if DEFORMATION == "GDEF_LOG":
-            post.set_indexes(stress_idx=args["LIST_NUME_SIEF"])
-        post.use_history(args["HIST_MAXI"] == "OUI")
-        post.use_sigm_corr(args)
-        post.set_coef_mult(args["COEF_MULT"])
-        post.set_projection_parameters(args)
+    for occ in fkw_weib:
+        for grp_ma_sw in l_grp_ma_sw2d:
+            post = PostBeremin(result=RESULTAT, strain_type=DEFORMATION, stress_option=FILTRE_SIGM)
+            post.set_zone(occ["GROUP_MA"])
+            post._use_FO = l_use_FO
+            post.set_indexes(intvar_idx=args["NUME_VARI"])
+            if DEFORMATION == "GDEF_LOG":
+                post.set_indexes(stress_idx=args["LIST_NUME_SIEF"])
+            post.use_history(args["HIST_MAXI"] == "OUI")
+            post.use_sigm_corr(args)
+            post.set_coef_mult(args["COEF_MULT"])
+            post.set_weibull_parameters(occ)
+            post.set_methode2d_parameters(args, grp_ma_sw)
 
-        if args.get("SIGM_MAXI"):
-            post._rout = NonLinearResult()
-            self.register_result(post._rout, args["SIGM_MAXI"])
+            if args.get("SIGM_MAXI"):
+                post._rout = NonLinearResult()
+                self.register_result(post._rout, args["SIGM_MAXI"])
 
-        post.set_weibull_parameters(occ)
-        post.setup_calc_result()
+            post.setup_calc_result()
 
-        table = post.main()
-        sdtable_.append(table.create_table())
-        fkw_comb.append(_F(OPERATION="COMB", TABLE=sdtable_[iocc]))
+            table = post.main()
+            sdtable_.append(table.create_table())
+            fkw_comb.append(_F(OPERATION="COMB", TABLE=sdtable_[iocc]))
+
+            iocc += 1
 
     sdtable = CALC_TABLE(TABLE=sdtable0, ACTION=fkw_comb)
 
-    if post._groupno:
-        tri = ("NUME_ORDRE", "M", "SIGM_REFE", "SIGM_SEUIL", "ABSC_CURV_NORM")
+    if post._groupno or post._group_ma_2D:
+        tri = ("NUME_ORDRE", "M", "SIGM_REFE", "SIGM_SEUIL", "ABSC_CURV")
     else:
         tri = ("NUME_ORDRE", "M", "SIGM_REFE", "SIGM_SEUIL", "GROUP_MA")
 
@@ -957,22 +1014,10 @@ class TableBeremin(Table):
     data = None
     __setattr__ = no_new_attributes(object.__setattr__)
 
-    def __init__(self, use_function, group_no):
+    def __init__(self, use_function, group_no, group_ma):
         Table.__init__(self)
         self.data = {}
-        if not group_no:
-            self.cols = [
-                "NUME_ORDRE",
-                "INST",
-                "GROUP_MA",
-                "M",
-                "SIGM_REFE",
-                "SIGM_SEUIL",
-                "SIGMA_WEIBULL",
-                "SIGMA_WEIBULL**M",
-                "PROBA_WEIBULL",
-            ]
-        else:
+        if group_no:
             self.cols = [
                 "NUME_ORDRE",
                 "INST",
@@ -989,20 +1034,50 @@ class TableBeremin(Table):
                 "SIGMA_WEIBULL**M",
                 "PROBA_WEIBULL",
             ]
+        elif group_ma:
+            self.cols = [
+                "NUME_ORDRE",
+                "INST",
+                "GROUP_MA",
+                "ABSC_CURV",
+                "M",
+                "SIGM_REFE",
+                "SIGM_SEUIL",
+                "SIGMA_WEIBULL",
+                "SIGMA_WEIBULL**M",
+                "PROBA_WEIBULL",
+            ]
+        else:
+            self.cols = [
+                "NUME_ORDRE",
+                "INST",
+                "GROUP_MA",
+                "M",
+                "SIGM_REFE",
+                "SIGM_SEUIL",
+                "SIGMA_WEIBULL",
+                "SIGMA_WEIBULL**M",
+                "PROBA_WEIBULL",
+            ]
 
         for col in self.cols:
             self.data.setdefault(col, [])
 
-        if not group_no:
+        if group_no:
+            if use_function:
+                self.types = "IRKRRRRRRKKRRR"
+            else:
+                self.types = "IRKRRRRRRRRRRR"
+        elif group_ma:
             if use_function:
                 self.types = "IRKRKKRRR"
             else:
                 self.types = "IRKRRRRRR"
         else:
             if use_function:
-                self.types = "IRKRRRRRRKKRRR"
+                self.types = "IRKRKKRRR"
             else:
-                self.types = "IRKRRRRRRRRRRR"
+                self.types = "IRKRRRRRR"
 
     def append(self, *values):
         """Append the values of a row (columns order must match the definition).

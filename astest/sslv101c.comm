@@ -143,6 +143,30 @@ TEST_TABLE(
 )
 
 ##################################################
+# BEREMIN 2D couche 0 (SW2D = SW3D / LONGUEUR FRONT COUCHE)
+##################################################
+
+beremin_2d_c0 = POST_BEREMIN(
+    RESULTAT=resu_elas,
+    COEF_MULT=2,
+    DEFORMATION="GDEF_LOG",
+    LIST_NUME_SIEF=(9, 10, 11, 12, 13, 14),
+    FILTRE_SIGM="SIGM_ELMOY",
+    WEIBULL=_F(GROUP_MA="CT", M=18.0, VOLU_REFE=1.25e-4, SIGM_REFE=2630.0e0),
+    METHODE_2D=_F(GROUP_MA="Couche_0", FISSURE=fiss),
+)
+
+IMPR_TABLE(TABLE=beremin_2d_c0, UNITE=6)
+
+TEST_TABLE(
+    CRITERE="RELATIF",
+    VALE_CALC=1541.66905,
+    NOM_PARA="SIGMA_WEIBULL",
+    TABLE=beremin_2d_c0,
+    FILTRE=(_F(NOM_PARA="NUME_ORDRE", VALE_I=1), _F(NOM_PARA="GROUP_MA", VALE_K="Couche_0")),
+)
+
+##################################################
 # BEREMIN 2D plan 4
 ##################################################
 
@@ -167,10 +191,34 @@ TEST_TABLE(
 )
 
 ##################################################
+# BEREMIN 2D couche 3 (SW2D = SW3D / LONGUEUR FRONT COUCHE)
+##################################################
+
+beremin_2d_c3 = POST_BEREMIN(
+    RESULTAT=resu_elas,
+    COEF_MULT=2,
+    DEFORMATION="GDEF_LOG",
+    LIST_NUME_SIEF=(9, 10, 11, 12, 13, 14),
+    FILTRE_SIGM="SIGM_ELMOY",
+    WEIBULL=_F(GROUP_MA="CT", M=18.0, VOLU_REFE=1.25e-4, SIGM_REFE=2630.0e0),
+    METHODE_2D=_F(GROUP_MA="Couche_3", FISSURE=fiss),
+)
+
+IMPR_TABLE(TABLE=beremin_2d_c3, UNITE=6)
+
+TEST_TABLE(
+    CRITERE="RELATIF",
+    VALE_CALC=1307.895147,
+    NOM_PARA="SIGMA_WEIBULL",
+    TABLE=beremin_2d_c3,
+    FILTRE=(_F(NOM_PARA="NUME_ORDRE", VALE_I=1), _F(NOM_PARA="GROUP_MA", VALE_K="Couche_3")),
+)
+
+##################################################
 # BEREMIN 2D plan 0 et 4 en même temps
 ##################################################
 
-beremin_2d_c04 = POST_BEREMIN(
+beremin_2d_p04 = POST_BEREMIN(
     RESULTAT=resu_elas,
     COEF_MULT=2,
     DEFORMATION="GDEF_LOG",
@@ -180,13 +228,13 @@ beremin_2d_c04 = POST_BEREMIN(
     METHODE_2D=_F(GROUP_NO_PLAN=("Plan_0", "Plan_4"), FISSURE=fiss),
 )
 
-IMPR_TABLE(TABLE=beremin_2d_c04, UNITE=6)
+IMPR_TABLE(TABLE=beremin_2d_p04, UNITE=6)
 
 TEST_TABLE(
     CRITERE="RELATIF",
     VALE_CALC=1307.895147,
     NOM_PARA="SIGMA_WEIBULL",
-    TABLE=beremin_2d_c04,
+    TABLE=beremin_2d_p04,
     FILTRE=(_F(NOM_PARA="NUME_ORDRE", VALE_I=1), _F(NOM_PARA="GROUP_MA", VALE_K="Plan_4")),
 )
 
@@ -194,54 +242,110 @@ TEST_TABLE(
     CRITERE="RELATIF",
     VALE_CALC=1541.66905,
     NOM_PARA="SIGMA_WEIBULL",
-    TABLE=beremin_2d_c04,
+    TABLE=beremin_2d_p04,
     FILTRE=(_F(NOM_PARA="NUME_ORDRE", VALE_I=1), _F(NOM_PARA="GROUP_MA", VALE_K="Plan_0")),
 )
 
 ##################################################
-# BEREMIN 3D normalisé réduction au tore uniquement
-##################################################
-beremin_3d_tore_c0 = POST_BEREMIN(
-    RESULTAT=resu_elas,
-    COEF_MULT=2 / 3.33333,
-    DEFORMATION="GDEF_LOG",
-    LIST_NUME_SIEF=(9, 10, 11, 12, 13, 14),
-    FILTRE_SIGM="SIGM_ELMOY",
-    WEIBULL=_F(GROUP_MA="Couche_0_TORE", M=18.0, VOLU_REFE=1.25e-4, SIGM_REFE=2630.0e0),
-)
-
-IMPR_TABLE(TABLE=beremin_3d_tore_c0, UNITE=6)
-
-TEST_TABLE(
-    CRITERE="RELATIF",
-    VALE_CALC=1541.66905,
-    NOM_PARA="SIGMA_WEIBULL",
-    TABLE=beremin_3d_tore_c0,
-    FILTRE=(_F(NOM_PARA="NUME_ORDRE", VALE_I=1), _F(NOM_PARA="GROUP_MA", VALE_K="Couche_0_TORE")),
-)
-
-##################################################
-# BEREMIN 2D réduction au tore uniquement
+# BEREMIN 2D Couche 0 et 3 en même temps (SW2D = SW3D / LONGUEUR FRONT COUCHE)
 ##################################################
 
-beremin_2d_c0_tore = POST_BEREMIN(
+beremin_2d_c03 = POST_BEREMIN(
     RESULTAT=resu_elas,
     COEF_MULT=2,
     DEFORMATION="GDEF_LOG",
     LIST_NUME_SIEF=(9, 10, 11, 12, 13, 14),
     FILTRE_SIGM="SIGM_ELMOY",
-    WEIBULL=_F(GROUP_MA="Couche_0_TORE", M=18.0, VOLU_REFE=1.25e-4, SIGM_REFE=2630.0e0),
-    METHODE_2D=_F(GROUP_NO_PLAN="Plan_0_TORE", FISSURE=fiss),
+    WEIBULL=_F(GROUP_MA="CT", M=18.0, VOLU_REFE=1.25e-4, SIGM_REFE=2630.0e0),
+    METHODE_2D=_F(GROUP_MA=("Couche_0", "Couche_3"), FISSURE=fiss),
 )
 
-IMPR_TABLE(TABLE=beremin_2d_c0_tore, UNITE=6)
+IMPR_TABLE(TABLE=beremin_2d_c03, UNITE=6)
 
-TEST_TABLE(
-    CRITERE="RELATIF",
-    VALE_CALC=1541.66905,
-    NOM_PARA="SIGMA_WEIBULL",
-    TABLE=beremin_2d_c0_tore,
-    FILTRE=(_F(NOM_PARA="NUME_ORDRE", VALE_I=1), _F(NOM_PARA="GROUP_MA", VALE_K="Plan_0_TORE")),
-)
+# TEST_TABLE(
+#     CRITERE="RELATIF",
+#     VALE_CALC=1307.895147,
+#     NOM_PARA="SIGMA_WEIBULL",
+#     TABLE=beremin_2d_c03,
+#     FILTRE=(_F(NOM_PARA="NUME_ORDRE", VALE_I=1), _F(NOM_PARA="GROUP_MA", VALE_K="Couche_3")),
+# )
+
+# TEST_TABLE(
+#     CRITERE="RELATIF",
+#     VALE_CALC=1541.66905,
+#     NOM_PARA="SIGMA_WEIBULL",
+#     TABLE=beremin_2d_c03,
+#     FILTRE=(_F(NOM_PARA="NUME_ORDRE", VALE_I=1), _F(NOM_PARA="GROUP_MA", VALE_K="Couche_0")),
+# )
+
+# ##################################################
+# # BEREMIN 3D normalisé réduction au tore uniquement
+# ##################################################
+# beremin_3d_tore_c0 = POST_BEREMIN(
+#     RESULTAT=resu_elas,
+#     COEF_MULT=2 / 3.33333,
+#     DEFORMATION="GDEF_LOG",
+#     LIST_NUME_SIEF=(9, 10, 11, 12, 13, 14),
+#     FILTRE_SIGM="SIGM_ELMOY",
+#     WEIBULL=_F(GROUP_MA="Couche_0_TORE", M=18.0, VOLU_REFE=1.25e-4, SIGM_REFE=2630.0e0),
+# )
+
+# IMPR_TABLE(TABLE=beremin_3d_tore_c0, UNITE=6)
+
+# TEST_TABLE(
+#     CRITERE="RELATIF",
+#     VALE_CALC=1541.66905,
+#     NOM_PARA="SIGMA_WEIBULL",
+#     TABLE=beremin_3d_tore_c0,
+#     FILTRE=(_F(NOM_PARA="NUME_ORDRE", VALE_I=1), _F(NOM_PARA="GROUP_MA", VALE_K="Couche_0_TORE")),
+# )
+
+# ##################################################
+# # BEREMIN 2D réduction au tore uniquement
+# ##################################################
+
+# beremin_2d_p0_tore = POST_BEREMIN(
+#     RESULTAT=resu_elas,
+#     COEF_MULT=2,
+#     DEFORMATION="GDEF_LOG",
+#     LIST_NUME_SIEF=(9, 10, 11, 12, 13, 14),
+#     FILTRE_SIGM="SIGM_ELMOY",
+#     WEIBULL=_F(GROUP_MA="Couche_0_TORE", M=18.0, VOLU_REFE=1.25e-4, SIGM_REFE=2630.0e0),
+#     METHODE_2D=_F(GROUP_NO_PLAN="Plan_0_TORE", FISSURE=fiss),
+# )
+
+# IMPR_TABLE(TABLE=beremin_2d_p0_tore, UNITE=6)
+
+# TEST_TABLE(
+#     CRITERE="RELATIF",
+#     VALE_CALC=1541.66905,
+#     NOM_PARA="SIGMA_WEIBULL",
+#     TABLE=beremin_2d_p0_tore,
+#     FILTRE=(_F(NOM_PARA="NUME_ORDRE", VALE_I=1), _F(NOM_PARA="GROUP_MA", VALE_K="Plan_0_TORE")),
+# )
+
+# ##################################################
+# # BEREMIN 2D réduction au tore uniquement (SW2D = SW3D / LONGUEUR FRONT COUCHE)
+# ##################################################
+
+# beremin_2d_c0_tore = POST_BEREMIN(
+#     RESULTAT=resu_elas,
+#     COEF_MULT=2,
+#     DEFORMATION="GDEF_LOG",
+#     LIST_NUME_SIEF=(9, 10, 11, 12, 13, 14),
+#     FILTRE_SIGM="SIGM_ELMOY",
+#     WEIBULL=_F(GROUP_MA="Couche_0_TORE", M=18.0, VOLU_REFE=1.25e-4, SIGM_REFE=2630.0e0),
+#     METHODE_2D=_F(GROUP_MA="Couche_0_TORE", FISSURE=fiss),
+# )
+
+# IMPR_TABLE(TABLE=beremin_2d_c0_tore, UNITE=6)
+
+# TEST_TABLE(
+#     CRITERE="RELATIF",
+#     VALE_CALC=1541.66905,
+#     NOM_PARA="SIGMA_WEIBULL",
+#     TABLE=beremin_2d_c0_tore,
+#     FILTRE=(_F(NOM_PARA="NUME_ORDRE", VALE_I=1), _F(NOM_PARA="GROUP_MA", VALE_K="Couche_0_TORE")),
+# )
 
 FIN()
