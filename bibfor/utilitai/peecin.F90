@@ -26,6 +26,8 @@ subroutine peecin(tablOutZ, &
 #include "asterc/r8depi.h"
 #include "asterc/r8vide.h"
 #include "asterf_types.h"
+#include "asterfort/as_allocate.h"
+#include "asterfort/as_deallocate.h"
 #include "asterfort/assert.h"
 #include "asterfort/char8_to_int.h"
 #include "asterfort/chpve2.h"
@@ -50,6 +52,7 @@ subroutine peecin(tablOutZ, &
 #include "asterfort/mecham.h"
 #include "asterfort/mechti.h"
 #include "asterfort/meharm.h"
+#include "asterfort/peeloc.h"
 #include "asterfort/peenca.h"
 #include "asterfort/rsadpa.h"
 #include "asterfort/rsexch.h"
@@ -68,19 +71,17 @@ subroutine peecin(tablOutZ, &
     integer(kind=8), intent(in) :: numeHarm, nbFactorKeyword
 !
 ! --------------------------------------------------------------------------------------------------
-!
 !     OPERATEUR   POST_ELEM
 !     TRAITEMENT DU MOT CLE-FACTEUR "ENERCIN"
-!
 ! --------------------------------------------------------------------------------------------------
 !
     character(len=16), parameter :: option = 'ENER_CIN'
-    integer(kind=8) :: iret, np, nc, jad, nbStore, iStore, numeStore, jvPara, jnmo, ibid
+    integer(kind=8) :: iret, np, nc, jad, nbStore, iStore, numeStore, jvPara, jnmo
     integer(kind=8) :: ie, nt, nm, ng, nbgrma, ig, jgr, nbma, nume, im, lfreq
     integer(kind=8) :: iFactorKeyword, jma, massDiagIndx, ier, nbMaiT, nbret
     integer(kind=8), parameter :: nbpaep = 2
     real(kind=8) :: varpep(nbpaep)
-    real(kind=8) :: prec, xfreq, valer(3), inst
+    real(kind=8) :: prec, xfreq, valer(3), inst, ztot
     real(kind=8) :: rundf
     character(len=1), parameter :: jvBase = "V"
     character(len=2) :: codret
@@ -100,6 +101,7 @@ subroutine peecin(tablOutZ, &
     integer(kind=8), pointer :: listStore(:) => null()
     character(len=19), parameter :: listTimeJv = '&&PEECIN.INSTANT'
     real(kind=8), pointer :: listTime(:) => null()
+    integer(kind=8), pointer :: mail_to_loc(:) => null()
     aster_logical :: lFieldUser, lResultUser, lHasFreq, lHasTime
     integer(kind=8), parameter :: nbParaResu = 6, nbParaField = 4
     character(len=16) :: tablRParaName(nbParaResu)
@@ -316,7 +318,6 @@ subroutine peecin(tablOutZ, &
             call utmess('F', 'UTILITAI3_73')
         end if
         ecinElem = '&&PEECIN.CHAM_ELEM'
-        ibid = 0
         if (l_modal) then
             chvite = ' '
             chdisp = field
@@ -332,8 +333,11 @@ subroutine peecin(tablOutZ, &
                                ligrel, jvBase, ecinElem, iret)
 30      continue
 !
-!        --- ON CALCULE L'ENERGIE TOTALE ---
-        call peenca(ecinElem, nbpaep, varpep, 0, [ibid])
+!       --- CALCUL UNIQUE DE L'ENERGIE TOTALE ET DE LA TABLE D'INDIRECTION ---
+        call dismoi('NB_MA_MAILLA', mesh, 'MAILLAGE', repi=nbMaiT)
+        AS_ALLOCATE(vi=mail_to_loc, size=2*nbMaiT)
+        mail_to_loc = 0
+        call peenca(ecinElem, ztot, nbMaiT, mail_to_loc)
 !
         do iFactorKeyword = 1, nbFactorKeyword
             call getvtx(option(1:9), 'TOUT', iocc=iFactorKeyword, nbval=0, nbret=nt)
@@ -342,7 +346,8 @@ subroutine peecin(tablOutZ, &
             call getvem(mesh, 'GROUP_MA', option(1:9), 'GROUP_MA', iFactorKeyword, &
                         0, k8b, ng)
             if (nt .ne. 0) then
-                call peenca(ecinElem, nbpaep, varpep, 0, [ibid])
+                varpep(1) = ztot
+                varpep(2) = 100.0d0
                 valk(1) = mesh
                 valk(2) = 'TOUT'
                 if (lResultUser) then
@@ -374,7 +379,7 @@ subroutine peecin(tablOutZ, &
                         goto 40
                     end if
                     call jeveuo(jexnom(mesh//'.GROUPEMA', nomgrm), 'L', jad)
-                    call peenca(ecinElem, nbpaep, varpep, nbma, zi(jad))
+                    call peeloc(ecinElem, nbma, zi(jad), ztot, nbMaiT, mail_to_loc, varpep)
                     valk2(1) = nomgrm
                     if (lResultUser) then
                         valer(2) = varpep(1)
@@ -395,7 +400,6 @@ subroutine peecin(tablOutZ, &
                 call getvem(mesh, 'MAILLE', option(1:9), 'MAILLE', iFactorKeyword, &
                             nbma, zk8(jma), nm)
                 valk(2) = 'MAILLE'
-                call jelira(mesh//'.TYPMAIL', 'LONMAX', nbMaiT)
                 do im = 1, nbma
                     nommai = zk8(jma+im-1)
                     nume = char8_to_int(nommai)
@@ -403,7 +407,7 @@ subroutine peecin(tablOutZ, &
                         call utmess('A', 'UTILITAI3_49', sk=nommai)
                         goto 50
                     end if
-                    call peenca(ecinElem, nbpaep, varpep, 1, [nume])
+                    call peeloc(ecinElem, 1, [nume], ztot, nbMaiT, mail_to_loc, varpep)
                     valk(1) = nommai
                     if (lResultUser) then
                         valer(2) = varpep(1)
@@ -419,6 +423,10 @@ subroutine peecin(tablOutZ, &
                 call jedetr('&&PEECIN_MAILLE')
             end if
         end do
+
+!       Libération de la table d'indirection du pas de temps courant
+        AS_DEALLOCATE(vi=mail_to_loc)
+
         call jedetr('&&PEECIN.PAR')
 72      continue
         call jedema()
@@ -430,4 +438,4 @@ subroutine peecin(tablOutZ, &
 !
 90  continue
     call jedema()
-end subroutine
+end subroutine peecin

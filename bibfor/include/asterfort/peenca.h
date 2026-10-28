@@ -19,11 +19,10 @@
 !
 !
 interface
-    subroutine peenca(champ, long, vr, nbmail, nummai)
-        integer(kind=8) :: long
-        character(len=*) :: champ
-        real(kind=8) :: vr(long)
-        integer(kind=8) :: nbmail
-        integer(kind=8) :: nummai(*)
+    subroutine peenca(champ, ztot, max_mail, mail_to_loc)
+        character(len=*), intent(in) :: champ
+        real(kind=8), intent(out) :: ztot
+        integer(kind=8), intent(in) :: max_mail
+        integer(kind=8), intent(out) :: mail_to_loc(2*max_mail)
     end subroutine peenca
 end interface
