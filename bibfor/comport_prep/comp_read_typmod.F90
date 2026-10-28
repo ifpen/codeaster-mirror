@@ -111,6 +111,7 @@ subroutine comp_read_typmod(mesh, modelCell, &
             if (modelMGIS .ne. MGIS_MODEL_UNSET) then
                 if (modelMGISSave .eq. MGIS_MODEL_UNSET) then
                     modelMGISSave = modelMGIS
+                    cplaMGISSave = cplaMGIS
                 else
                     if ((modelMGISSave .ne. modelMGIS)) then
                         codret = 1
@@ -131,5 +132,6 @@ subroutine comp_read_typmod(mesh, modelCell, &
 
 ! - Final model for MFront
     modelMGIS = modelMGISSave
+    cplaMGIS = cplaMGISSave
 !
 end subroutine
