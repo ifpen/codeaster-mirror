@@ -24,9 +24,7 @@ import time
 import numpy as np
 import scipy.sparse
 
-from ..MacroCommands.Fracture.post_endo_fiss_utils import crea_sd_mail
-from ..MacroCommands.macr_lign_coupe_ops import crea_mail_lig_coup
-from ..Objects import FieldOnNodesReal
+from ..Objects import Mesh, FieldOnNodesReal
 
 try:
     import matplotlib
@@ -134,12 +132,12 @@ def import_array(np_array, reference_matrix=None):
         _modes = reference_matrix.getModalBasis()
         _cara = AFFE_CARA_ELEM(
             MODELE=_model,
-            DISCRET_2D=(_F(GROUP_MA="LICOU1", CARA="K_T_L", VALE=[1.0] * 16, SYME="NON"),),
+            DISCRET_2D=(_F(GROUP_MA="LINE", CARA="K_T_L", VALE=[1.0] * 16, SYME="NON"),),
         )
 
     else:
-        txt_mesh, _, _, _ = crea_mail_lig_coup(2, [((0.0, 0.0), (1.0, 0.0), neqg)], [], [])
-        _mesh = crea_sd_mail(None, os.linesep.join(txt_mesh))
+        points = np.linspace((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), neqg)
+        _mesh = Mesh.buildSpline1D(points.tolist())
         _model = AFFE_MODELE(
             MAILLAGE=_mesh, AFFE=(_F(TOUT="OUI", MODELISATION="2D_DIS_T", PHENOMENE="MECANIQUE"),)
         )
@@ -148,7 +146,7 @@ def import_array(np_array, reference_matrix=None):
         _field.setValues(1.0)
         _cara = AFFE_CARA_ELEM(
             MODELE=_model,
-            DISCRET_2D=(_F(GROUP_MA="LICOU1", CARA="K_T_L", VALE=[1.0] * 16, SYME="NON"),),
+            DISCRET_2D=(_F(GROUP_MA="LINE", CARA="K_T_L", VALE=[1.0] * 16, SYME="NON"),),
         )
         mc_affe = [
             {"NOM_CHAM": "DEPL", "CHAM_GD": _field, "NUME_MODE": i, "CARA_ELEM": _cara}
