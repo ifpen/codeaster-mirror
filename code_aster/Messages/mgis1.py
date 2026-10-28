@@ -25,9 +25,6 @@ cata_msg = {
     3: _(
         """Attention, la loi de comportement META_LEMA_ANI utilise les déformations totales et non pas les déformations mécaniques comme variables d'entrée dans MFront. Le calcul en post-traitement des grandeurs de déformation EPVC_* et EPME_* est donc faux."""
     ),
-    4: _(
-        """Pour les éléments de type coque ou poutre, les comportements MFront ne peuvent pas être utilisés avec l’algorithme de Deborst, afin d'éviter un comptage incorrect des variables internes."""
-    ),
     19: _(
         """Le nom de la variable interne %(k1)s est trop long, il va être tronqué en %(k2)s. Il faudra vérifier qu'il n'y a pas de risque de confusion avec d'autres variables internes."""
     ),

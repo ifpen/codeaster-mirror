@@ -125,7 +125,6 @@ subroutine comp_read_typmod(mesh, v_model_elem, elem_type, &
             if (model_mfront .ne. MGIS_MODEL_UNSET) then
                 if (model_save .eq. MGIS_MODEL_UNSET) then
                     model_save = model_mfront
-                    cplaMGISSave = type_cpla_out
                 else
                     if ((model_save .ne. model_mfront)) then
                         codret = 1
@@ -147,6 +146,5 @@ subroutine comp_read_typmod(mesh, v_model_elem, elem_type, &
 ! - Final model for MFront
 !
     model_mfront = model_save
-    type_cpla_out = cplaMGISSave
 !
 end subroutine

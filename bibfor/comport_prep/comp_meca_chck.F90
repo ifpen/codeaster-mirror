@@ -133,7 +133,7 @@ subroutine comp_meca_chck(model, mesh, chmate, &
         call compMecaChckStrain(iFactorKeyword, &
                                 model, fullElemField, &
                                 lAllCellAffe, cellAffe, nbCellAffe, &
-                                lTotalStrain, lMfront, typeCpla, exteDefo, &
+                                lTotalStrain, lMfront, exteDefo, &
                                 defoComp, defoCompPY, &
                                 relaComp, relaCompPY)
 
