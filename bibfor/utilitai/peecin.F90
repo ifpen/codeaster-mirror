@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -25,6 +25,8 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
 #include "asterfort/gettco.h"
 #include "asterc/r8depi.h"
 #include "asterc/r8vide.h"
+#include "asterfort/as_allocate.h"
+#include "asterfort/as_deallocate.h"
 #include "asterfort/assert.h"
 #include "asterfort/chpve2.h"
 #include "asterfort/dismoi.h"
@@ -47,6 +49,7 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
 #include "asterfort/mecham.h"
 #include "asterfort/mechti.h"
 #include "asterfort/meharm.h"
+#include "asterfort/peeloc.h"
 #include "asterfort/peenca.h"
 #include "asterfort/rsadpa.h"
 #include "asterfort/rsexch.h"
@@ -66,11 +69,11 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
 !     TRAITEMENT DU MOT CLE-FACTEUR "ENER_CIN"
 !     ------------------------------------------------------------------
 !
-    integer(kind=8) :: nd, nr, ni, iret, np, nc, jord, jins, jad, nbordr, iord, numord, iainst, jnmo, ibid
+    integer(kind=8) :: nd, nr, ni, iret, np, nc, jord, jins, jad, nbordr, iord, numord, iainst, jnmo
     integer(kind=8) :: ie, nt, nm, ng, nbgrma, ig, jgr, nbma, nume, im, lfreq, nbparr, nbpard
     integer(kind=8) :: nbpaep, iocc, jma, nf, inume, ier, nbMaiT
     parameter(nbpaep=2, nbparr=6, nbpard=4)
-    real(kind=8) :: prec, xfreq, varpep(nbpaep), valer(3), inst
+    real(kind=8) :: prec, xfreq, varpep(nbpaep), valer(3), inst, ztot
     real(kind=8) :: rundf
     character(len=1) :: base
     character(len=2) :: codret
@@ -83,6 +86,7 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
     character(len=24) :: chtemp, opt, mlggma, chharm, nomgrm, valk2(2)
     aster_logical :: exitim, l_modal
     complex(kind=8) :: c16b
+    integer(kind=8), pointer :: mail_to_loc(:) => null()
 !
     data noparr/'NUME_ORDRE', 'FREQ', 'LIEU', 'ENTITE', 'TOTALE',&
      &     'POUR_CENT'/
@@ -281,7 +285,6 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
             call utmess('F', 'UTILITAI3_73')
         end if
         chelem = '&&PEECIN.CHAM_ELEM'
-        ibid = 0
         if (l_modal) then
             chvite = ' '
             chdisp = field_node
@@ -296,8 +299,11 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
                                base, chelem, iret)
 30      continue
 !
-!        --- ON CALCULE L'ENERGIE TOTALE ---
-        call peenca(chelem, nbpaep, varpep, 0, [ibid])
+!       --- CALCUL UNIQUE DE L'ENERGIE TOTALE ET DE LA TABLE D'INDIRECTION ---
+        call dismoi('NB_MA_MAILLA', noma, 'MAILLAGE', repi=nbMaiT)
+        AS_ALLOCATE(vi=mail_to_loc, size=2*nbMaiT)
+        mail_to_loc = 0
+        call peenca(chelem, ztot, nbMaiT, mail_to_loc)
 !
         do iocc = 1, nbocc
             call getvtx(option(1:9), 'TOUT', iocc=iocc, nbval=0, nbret=nt)
@@ -306,7 +312,8 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
             call getvem(noma, 'GROUP_MA', option(1:9), 'GROUP_MA', iocc, &
                         0, k8b, ng)
             if (nt .ne. 0) then
-                call peenca(chelem, nbpaep, varpep, 0, [ibid])
+                varpep(1) = ztot
+                varpep(2) = 100.0d0
                 valk(1) = noma
                 valk(2) = 'TOUT'
                 if (nr .ne. 0) then
@@ -338,7 +345,7 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
                         goto 40
                     end if
                     call jeveuo(jexnom(mlggma, nomgrm), 'L', jad)
-                    call peenca(chelem, nbpaep, varpep, nbma, zi(jad))
+                    call peeloc(chelem, nbma, zi(jad), ztot, nbMaiT, mail_to_loc, varpep)
                     valk2(1) = nomgrm
                     if (nr .ne. 0) then
                         valer(2) = varpep(1)
@@ -359,7 +366,6 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
                 call getvem(noma, 'MAILLE', option(1:9), 'MAILLE', iocc, &
                             nbma, zk8(jma), nm)
                 valk(2) = 'MAILLE'
-                call jelira(noma//'.TYPMAIL', 'LONMAX', nbMaiT)
                 do im = 1, nbma
                     nommai = zk8(jma+im-1)
                     nume = char8_to_int(nommai)
@@ -367,7 +373,7 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
                         call utmess('A', 'UTILITAI3_49', sk=nommai)
                         goto 50
                     end if
-                    call peenca(chelem, nbpaep, varpep, 1, [nume])
+                    call peeloc(chelem, 1, [nume], ztot, nbMaiT, mail_to_loc, varpep)
                     valk(1) = nommai
                     if (nr .ne. 0) then
                         valer(2) = varpep(1)
@@ -383,6 +389,10 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
                 call jedetr('&&PEECIN_MAILLE')
             end if
         end do
+
+!       Libération de la table d'indirection du pas de temps courant
+        AS_DEALLOCATE(vi=mail_to_loc)
+
         call jedetr('&&PEECIN.PAR')
 72      continue
         call jedema()
@@ -394,4 +404,4 @@ subroutine peecin(resu, modele, mate, mateco, cara, nh, nbocc)
 !
 90  continue
     call jedema()
-end subroutine
+end subroutine peecin
