@@ -19,7 +19,7 @@
 subroutine compMecaChckStrain(iComp, &
                               model, fullElemField, &
                               lAllCellAffe, cellAffe, nbCellAffe, &
-                              lTotalStrain, lMfront, typeCpla, exteDefo, &
+                              lTotalStrain, lMfront, exteDefo, &
                               defoComp, defoCompPY, &
                               relaComp, relaCompPY)
 !
@@ -51,7 +51,6 @@ subroutine compMecaChckStrain(iComp, &
     integer(kind=8), intent(in) :: nbCellAffe
     aster_logical, intent(in) :: lMfront, lTotalStrain
     integer(kind=8), intent(in) :: exteDefo
-    character(len=16), intent(in) :: typeCpla
     character(len=16), intent(in) :: defoComp, defoCompPY
     character(len=16), intent(in) :: relaComp, relaCompPY
 !
@@ -216,11 +215,6 @@ subroutine compMecaChckStrain(iComp, &
                 else
                     ASSERT(.false.)
                 end if
-            end if
-
-! --------- Check for MFront: De Borst and shell or beam not allowed
-            if (lMfront .and. (typeCpla .eq. 'DEBORST') .and. (lShell .or. lBeam)) then
-                call utmess('F', 'MGIS1_4')
             end if
 
 ! --------- Generic checks
