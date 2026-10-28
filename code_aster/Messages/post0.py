@@ -41,7 +41,7 @@ Valeurs incorrectes pour VECT_Y: X colinéaire à Y.
     ),
     4: _(
         """
-Les occurences du mot clé facteur LIGN_COUPE doivent tous avoir la même valeur pour le mot clé %(k1)s
+Les occurrences du mot clé facteur LIGN_COUPE doivent tous avoir la même valeur pour le mot clé %(k1)s
 """
     ),
     5: _(
@@ -157,9 +157,9 @@ Pour projeter des champs aux noeuds, on utilisera directement le maillage.
     ),
     24: _(
         """
-Attention la ligne de coupe %(i1)d traverse des zones sans matière :
+Attention la ligne de coupe "%(k1)s" traverse des zones sans matière :
  - Les coordonnées des points sur la ligne de coupe sont :
-            %(k1)s
+            %(k2)s
  - Le nombre de points éliminés (car hors de la matière) est:
             %(i2)d
 """
@@ -177,6 +177,16 @@ La structure de données RESULTAT ne contient aucun champ à l instant %(r1)f.
     27: _(
         """
 Le GROUP_NO %(k1)s ne doit contenir qu'un seul noeud, il en contient %(i1)d.
+"""
+    ),
+    28: _(
+        """
+L'intitulé %(k1)s contient plus de 24 caractères, il est tronqué.
+"""
+    ),
+    29: _(
+        """
+L'intitulé %(k1)s est déjà présent dans une autre occurrence.
 """
     ),
     33: _(
