@@ -463,8 +463,8 @@ contains
             propName(1) = 'F1_DURT'
             propName(2) = 'F2_DURT'
             propName(3) = 'F3_DURT'
-            propName(4) = 'F4_DURT'
-            propName(5) = 'F5_DURT'
+            propName(4) = 'F5_DURT'
+            propName(5) = 'F4_DURT'
             propName(6) = 'F6_DURT'
             propName(7) = 'C_DURT'
         else
