@@ -17068,6 +17068,20 @@ class ConnectionMesh(BaseMesh):
             list[int]: Indexes of the cells of the local group.
         """
 
+    def getCellsLocalNumbering(self):
+        """Return a list ConnectionMesh nodes local numbering in ParallelMesh
+
+        Returns:
+            list[int]: node local numbering list
+        """
+
+    def getCellsOwner(self):
+        """Return a list with owner processor number for each cells
+
+        Returns:
+            list[int]: list with owner processor number for each cells
+        """
+
     def getGroupsOfCells(self, local=False):
         """Return the list of the existing groups of cells.
 
@@ -17080,6 +17094,19 @@ class ConnectionMesh(BaseMesh):
 
         Returns:
             list[str]: List of groups names (stripped).
+        """
+
+    def getNodes(self, group_name=[], localNumbering=False, same_rank=-1):
+        """Return the list of the indexes of the nodes that belong to groups of nodes.
+        * For internal use only *
+
+        Arguments:
+            group_name (list[str]): Name of groups (default: "").
+            localNumbering (bool): not used (for compatibilty with ParallelMesh)
+            same_rank (bool): not used (for compatibilty with ParallelMesh)
+
+        Returns:
+            list[int]: Indexes of the nodes of groups.
         """
 
     def getNodesGlobalNumbering(self):
@@ -17096,6 +17123,13 @@ class ConnectionMesh(BaseMesh):
 
         Returns:
             tuple[int]: list of nodes with local numbering
+        """
+
+    def getNodesOwner(self):
+        """Return a list with owner processor number for each nodes
+
+        Returns:
+            list[int]: list with owner processor number for each nodes
         """
 
     def getParallelMesh(self):
