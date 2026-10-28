@@ -100,4 +100,9 @@ est mis à %(i2)d par le fichier de commande, à la place de la valeur
 originelle %(i1)d de MFront.
         """
     ),
+    18: _(
+        """
+Le coefficient de Poisson NU doit être égal à zéro pour la loi ENDO_LOCA_TC en 1D
+        """
+    ),
 }

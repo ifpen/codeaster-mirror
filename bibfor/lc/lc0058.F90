@@ -43,6 +43,7 @@ subroutine lc0058(BEHInteg, &
 #include "asterfort/Behaviour_type.h"
 #include "asterfort/BehaviourMGIS_type.h"
 #include "asterfort/lcicma.h"
+#include "asterfort/MaterialPara_type.h"
 #include "asterfort/matrot.h"
 #include "asterfort/mfront_get_mater_value.h"
 #include "asterfort/mfrontPrepareStrain.h"
@@ -177,9 +178,13 @@ subroutine lc0058(BEHInteg, &
     dtime = instap-instam
 
 ! - Anisotropic case
-    if (use_orient(materPara%lcsPara%lcsAngle, 3)) then
-        call matrot(materPara%lcsPara%lcsAngle, drot)
-        call mgis_set_rotation_matrix(extern_addr, drot)
+
+    ! Pour exclure de manière assez moche les DKT (ne pas confondre un angle nul et non défini)
+    if (materPara%lcsPara%lcsType .ne. MATER_LCS_NONE) then
+        if (use_orient(materPara%lcsPara%lcsAngle, 3)) then
+            call matrot(materPara%lcsPara%lcsAngle, drot)
+            call mgis_set_rotation_matrix(extern_addr, drot)
+        end if
     end if
 
 ! - Type of matrix for MFront

@@ -28,6 +28,7 @@ subroutine dktnli(plateCara, plateOrie, &
     implicit none
 !
 #include "asterf_types.h"
+#include "asterc/r8dgrd.h"
 #include "asterfort/assert.h"
 #include "asterfort/Behaviour_type.h"
 #include "asterfort/dkqbf.h"
@@ -245,6 +246,10 @@ subroutine dktnli(plateCara, plateOrie, &
     leul = defoComp .eq. 'GROT_GDEP'
     read (compor(NVAR), '(I16)') nbVari
     ASSERT((.not. defoComp .eq. 'GROT_GDEP') .or. (.not. typeComp .eq. 'COMP_ELAS'))
+
+! - Define material local frame vector if there exists a local frame
+    BEHInteg%materPara%lcsPara%lcsAngle(:) = 0
+    BEHInteg%materPara%lcsPara%lcsAngle(1) = atan2(plateOrie%s, plateOrie%c)
 
 ! - Output fields
     if (lSigm) then

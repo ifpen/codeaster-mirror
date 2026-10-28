@@ -91,6 +91,7 @@ def C_RELATION(command):
             "ENDO_ISOT_BETON",
             "ENDO_LOCA_EXP",
             "ENDO_LOCA_TC",
+            "ENDO_LOCA_TC_UD",
             "ENDO_ORTH_BETON",
             "ENDO_SCALAIRE",
             "FLUA_PORO_BETON",

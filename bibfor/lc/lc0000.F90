@@ -78,6 +78,7 @@ subroutine lc0000(BEHInteg, &
 #include "asterfort/lc0077.h"
 #include "asterfort/lc0078.h"
 #include "asterfort/lc0079.h"
+#include "asterfort/lc0080.h"
 #include "asterfort/lc0101.h"
 #include "asterfort/lc0102.h"
 #include "asterfort/lc0120.h"
@@ -620,6 +621,14 @@ subroutine lc0000(BEHInteg, &
                     sigp, vip, typmod, &
                     ndsde, dsidep, codret)
 
+    case (80)
+        call lc0080(BEHinteg, &
+                    fami, kpg, ksp, ndim, jvMaterCode, &
+                    compor, carcri, instam, instap, neps, epsm, &
+                    deps, nsig, sigm, nvi, vim, option, &
+                    sigp, vip, typmod, &
+                    ndsde, dsidep, codret)
+
     case (101)
         call lc0101(BEHInteg, &
                     fami, kpg, ksp, ndim, jvMaterCode, &
@@ -1150,9 +1159,9 @@ subroutine lc0000(BEHInteg, &
 
 ! - Viscous regularisation
     if (BEHInteg%behavPara%lReguVisc .and. codret .ne. LDC_ERROR_NCVG) then
-
         call lcvisc(fami, kpg, ksp, ndim, jvMaterCode, &
-                    BEHInteg%behavPara%lSigm, BEHInteg%behavPara%lMatr, BEHInteg%behavPara%lVari, &
+                    BEHInteg%behavPara%lSigm, BEHInteg%behavPara%lMatr, &
+                    BEHInteg%behavPara%lVari, &
                     instam, instap, deps(1:ndimsi), &
                     vim(idx_regu_visc:idx_regu_visc+nvi_regu_visc-1), &
                     sigp(1:ndimsi), &

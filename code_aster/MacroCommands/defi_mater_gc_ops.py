@@ -435,7 +435,7 @@ def Endo_Fiss_Exp(DMATER, args):
     # Paramètres de la fonction seuil
     if FC / FT < 5.83:
         UTMESS("F", "COMPOR1_86", valr=(float(FC) / float(FT),))
-    (sig0, tau) = Ident_Endo_Fiss_Exp(FT, FC, beta)
+    sig0, tau = Ident_Endo_Fiss_Exp(FT, FC, beta)
     sigc = ConfinedTension(NU, sig0, tau, beta)
     # Paramètres de la fonction d'adoucissement
     if MATER["P"] is not None:
@@ -521,7 +521,7 @@ def Endo_Loca_Exp(DMATER, args):
     # Paramètres de la fonction seuil
     if FC / FT < 5.83:
         UTMESS("F", "COMPOR1_86", valr=(float(FC) / float(FT),))
-    (sig0, tau) = Ident_Endo_Fiss_Exp(FT, FC, beta)
+    sig0, tau = Ident_Endo_Fiss_Exp(FT, FC, beta)
     sigc = ConfinedTension(NU, sig0, tau, beta)
 
     # Paramètres internes au modèle
@@ -567,7 +567,9 @@ def Endo_Loca_TC(DMATER, args):
       GF             = Energie de fissuration
       COEF_ECRO_TRAC = Parametre dominant de la loi cohésive asymptotique
       DIST_FISSURE   = Distance moyenne inter-fissure
-      TAU_REGU_VISC  = Temps caractéristique de la régularisation visqueuse
+      TAU_VISC_ENDO  = Temps caractéristique de la régularisation visqueuse
+      TAU_VISC_ELAS  = Temps caractéristique de la régularisation viscoélastique
+      RIGI_VISC_ELAS = Rigidité de la régularisation viscoélastique
     """
 
     MATER = DMATER
@@ -575,8 +577,6 @@ def Endo_Loca_TC(DMATER, args):
     # Lecture et interprétation des paramètres utilisateurs
     fc = float(MATER["FC"])
     lf = float(MATER["DIST_FISSURE"])
-    tauv = float(MATER["TAU_REGU_VISC"])
-
     code = MATER["CODIFICATION"]
     assert code in ("FIB_MODEL_CODE", "ESSAI")
 
@@ -647,12 +647,17 @@ def Endo_Loca_TC(DMATER, args):
         COEF_ECRO_TRAC=p,
         SIGM_COMP_SEUIL=sig0,
         FC=fc,
-        TAU_REGU_VISC=tauv,
+        TAU_VISC_ENDO=float(MATER["TAU_VISC_ENDO"]),
     )
+
+    if "TAU_VISC_ELAS" in MATER.keys():
+        prms.update(
+            TAU_VISC_ELAS=float(MATER["TAU_VISC_ELAS"]),
+            RIGI_VISC_ELAS=float(MATER["RIGI_VISC_ELAS"]),
+        )
 
     mclef = elastic_properties(young, nu, args)
     mclef["ENDO_LOCA_TC"] = prms
-
     return mclef
 
 

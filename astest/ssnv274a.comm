@@ -1,0 +1,270 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# ---------------------------------------------------------------------
+#  Traction - compression simple pour la loi ENDO_LOCA_TC_UD (1D)
+# ---------------------------------------------------------------------
+
+
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"), IMPR_MACRO="OUI")
+
+from math import pi, tanh, exp
+
+yng = 30000.0
+ft = 3.0
+fc = 40.0
+s0 = 16.0
+p = 1.5
+gf = 0.1
+df = 200.0
+tau = 0.5
+k = 3000.0
+
+
+# Solution analytique pour l'endommagement
+
+
+def Fe(a):
+    c1 = 1.5 * pi * (p + 2) ** -1.5
+    c2 = 0.75 * pi * (1 + p) ** 0.5 - c1
+    r = (c1 + 2 * c2 - 2) / (2 - c1)
+    lcz = 3 * yng * gf / ft**2
+    res = 1 - a + lcz / (3 * df) * (c1 * a + c2 * a**r)
+    return res
+
+
+def FA(a):
+    return (1 - a) / Fe(a)
+
+
+def FC(c):
+    coef = fc / s0 - 1
+    res = (1 + coef * tanh((c - 1) / coef)) / c
+    return res
+
+
+a_max = 0.2
+e_max = ft / yng * Fe(a_max)
+c_max = 5.0
+e_min = -s0 / yng * c_max
+
+dam_A = [0.0, 1 - FA(a_max), 1 - FA(a_max)]
+dam_C = [0.0, 0.0, 1 - FC(c_max)]
+eps = [0.0, e_max, e_min]
+sig = [0.0, yng * FA(a_max) * e_max, yng * FC(c_max) * e_min]
+ins = [0.0, 1.0, 2.0]
+
+
+# Solution analytique pour la visco-élasticité
+sigv = [0.0]
+dt = 1.0
+ei = exp(-dt / tau)
+sigv.append(ei * sigv[0] + k * tau / dt * (1 - ei) * (eps[1] - eps[0]))
+sigv.append(ei * sigv[1] + k * tau / dt * (1 - ei) * (eps[2] - eps[1]))
+
+
+beton = DEFI_MATER_GC(
+    ENDO_LOCA_TC=_F(
+        E=yng,
+        NU=0.0,
+        GF=gf,
+        FT=ft,
+        FC=fc,
+        DIST_FISSURE=df,
+        COEF_ECRO_TRAC=p,
+        SIGM_COMP_SEUIL=16,
+        RIGI_VISC_ELAS=k,
+        TAU_VISC_ELAS=tau,
+    )
+)
+
+
+rampe = DEFI_FONCTION(NOM_PARA="INST", ABSCISSE=ins, ORDONNEE=eps)
+
+
+ma = LIRE_MAILLAGE()
+
+
+mo = AFFE_MODELE(MAILLAGE=ma, AFFE=_F(GROUP_MA="carre", PHENOMENE="MECANIQUE", MODELISATION="DKT"))
+
+
+mat = AFFE_MATERIAU(MAILLAGE=ma, AFFE=(_F(GROUP_MA="carre", MATER=beton),))
+
+
+cara = AFFE_CARA_ELEM(
+    MODELE=mo,
+    COQUE=_F(GROUP_MA="carre", EPAIS=100.0, COEF_RIGI_DRZ=0, COQUE_NCOU=1, ANGL_REP=(45, 0)),
+)
+
+
+uimp = AFFE_CHAR_MECA(
+    MODELE=mo,
+    DDL_IMPO=(
+        _F(GROUP_MA="carre", DZ=0, DRX=0, DRY=0, DRZ=0),
+        _F(GROUP_MA="gauche", DX=0),
+        _F(GROUP_MA="droite", DX=1.5),
+        _F(GROUP_MA="bas", DY=0),
+        _F(GROUP_MA="haut", DY=0.5),
+    ),
+)
+
+discr = DEFI_LIST_INST(DEFI_LIST=_F(VALE=ins), ECHEC=_F(ACTION="ARRET"))
+
+evol_ud = STAT_NON_LINE(
+    MODELE=mo,
+    CHAM_MATER=mat,
+    CARA_ELEM=cara,
+    EXCIT=_F(CHARGE=uimp, FONC_MULT=rampe),
+    COMPORTEMENT=_F(GROUP_MA="carre", RELATION="ENDO_LOCA_TC_UD", RESI_INTE=1.0e-8),
+    INCREMENT=_F(LIST_INST=discr),
+    NEWTON=_F(MATRICE="TANGENTE"),
+    CONVERGENCE=_F(RESI_REFE_RELA=1e-3, ITER_GLOB_MAXI=100),
+    CONVERGENCE_REFE=_F(GROUP_MA="carre", EFFORT=ft * 100, MOMENT=ft * 100**2 / 6),
+)
+
+
+from code_aster.Behaviours.endo_loca_tc import loi
+
+vi_names = loi.get_nom_vari()
+vi_num = dict()
+vi_num.update(zip(vi_names, ["V" + repr(i) for i in range(1, len(vi_names) + 1)]))
+
+
+tol = 1.0e-6
+
+
+i = 1
+
+sief = evol_ud.getField("SIEF_ELGA", ins[i], "INST")
+sixx = sief.getValuesWithDescription("SIXX", ["carre"])[0][0]
+siyy = sief.getValuesWithDescription("SIYY", ["carre"])[0][0]
+vari = evol_ud.getField("VARI_ELGA", ins[i], "INST")
+endotrac = vari.getValuesWithDescription(vi_num["ENDOTRAC"], ["carre"])[0][0]
+endocomp = vari.getValuesWithDescription(vi_num["ENDOCOMP"], ["carre"])[0][0]
+
+resu = CREA_TABLE(
+    LISTE=(
+        _F(PARA="SIXX", LISTE_R=[sixx]),
+        _F(PARA="SIYY", LISTE_R=[siyy]),
+        _F(PARA=vi_num["ENDOTRAC"], LISTE_R=[endotrac]),
+        _F(PARA=vi_num["ENDOCOMP"], LISTE_R=[endocomp]),
+    )
+)
+
+TEST_TABLE(
+    TABLE=resu,
+    CRITERE="ABSOLU",
+    REFERENCE="ANALYTIQUE",
+    PRECISION=tol,
+    VALE_CALC=0.2402518491349671,
+    VALE_REFE=dam_A[i],
+    NOM_PARA=vi_num["ENDOTRAC"],
+)
+
+TEST_TABLE(
+    TABLE=resu,
+    CRITERE="ABSOLU",
+    REFERENCE="ANALYTIQUE",
+    PRECISION=tol,
+    VALE_CALC=0.0,
+    VALE_REFE=dam_C[i],
+    NOM_PARA=vi_num["ENDOCOMP"],
+)
+
+TEST_TABLE(
+    TABLE=resu,
+    CRITERE="ABSOLU",
+    REFERENCE="ANALYTIQUE",
+    PRECISION=tol * ft,
+    VALE_CALC=2.5365712632864525,
+    VALE_REFE=sig[i] + sigv[i],
+    NOM_PARA="SIXX",
+)
+
+TEST_TABLE(
+    TABLE=resu,
+    CRITERE="ABSOLU",
+    REFERENCE="ANALYTIQUE",
+    PRECISION=tol * ft,
+    VALE_CALC=7.850462293418875e-17,
+    VALE_REFE=0,
+    NOM_PARA="SIYY",
+)
+
+
+i = 2
+
+sief = evol_ud.getField("SIEF_ELGA", ins[i], "INST")
+sixx = sief.getValuesWithDescription("SIXX", ["carre"])[0][0]
+siyy = sief.getValuesWithDescription("SIYY", ["carre"])[0][0]
+vari = evol_ud.getField("VARI_ELGA", ins[i], "INST")
+endotrac = vari.getValuesWithDescription(vi_num["ENDOTRAC"], ["carre"])[0][0]
+endocomp = vari.getValuesWithDescription(vi_num["ENDOCOMP"], ["carre"])[0][0]
+
+resu = CREA_TABLE(
+    LISTE=(
+        _F(PARA="SIXX", LISTE_R=[sixx]),
+        _F(PARA="SIYY", LISTE_R=[siyy]),
+        _F(PARA=vi_num["ENDOTRAC"], LISTE_R=[endotrac]),
+        _F(PARA=vi_num["ENDOCOMP"], LISTE_R=[endocomp]),
+    )
+)
+
+TEST_TABLE(
+    TABLE=resu,
+    CRITERE="ABSOLU",
+    REFERENCE="ANALYTIQUE",
+    PRECISION=tol,
+    VALE_CALC=0.2402518491349671,
+    VALE_REFE=dam_A[i],
+    NOM_PARA=vi_num["ENDOTRAC"],
+)
+
+TEST_TABLE(
+    TABLE=resu,
+    CRITERE="ABSOLU",
+    REFERENCE="ANALYTIQUE",
+    PRECISION=tol,
+    VALE_CALC=0.5028828516426727,
+    VALE_REFE=dam_C[i],
+    NOM_PARA=vi_num["ENDOCOMP"],
+)
+
+TEST_TABLE(
+    TABLE=resu,
+    CRITERE="ABSOLU",
+    REFERENCE="ANALYTIQUE",
+    PRECISION=tol * ft,
+    VALE_CALC=-43.3461190879017,
+    VALE_REFE=sig[i] + sigv[i],
+    NOM_PARA="SIXX",
+)
+
+TEST_TABLE(
+    TABLE=resu,
+    CRITERE="ABSOLU",
+    REFERENCE="ANALYTIQUE",
+    PRECISION=tol * ft,
+    VALE_CALC=0.0,
+    VALE_REFE=0,
+    NOM_PARA="SIYY",
+)
+
+
+FIN()
