@@ -1422,7 +1422,7 @@ ElementaryMatrixDisplacementRealPtr DiscreteComputation::getMechanicalLinearCoup
                     const auto FEnames = fed->getFiniteElementNames();
 
                     for ( const auto &name : FEnames ) {
-                        if ( name.substr( 0, 3 ) == "CN_" ) {
+                        if ( name.substr( 0, 4 ) == "MCN_" ) {
                             exiNitsche = true;
                             break;
                         }

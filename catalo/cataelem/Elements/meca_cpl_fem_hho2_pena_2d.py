@@ -48,7 +48,7 @@ DDL_MECA = LocatedComponents(
         ("EN1", ("DX", "DY")),
         # Master nodes - HHO
         ("EN2", ()),
-        ("EN3", ("HHO_FX[2]", "HHO_FY[2]")),
+        ("EN3", ("HHO_FX[3]", "HHO_FY[3]")),
     ),
 )
 
@@ -57,7 +57,7 @@ CHHOBS = LocatedComponents(
     phys=PHY.N3600R,
     type="ELNO",
     diff=True,
-    components=(("EN1", ()), ("EN2", ()), ("EN3", ("X[3]",))),
+    components=(("EN1", ()), ("EN2", ()), ("EN3", ("X[6]",))),
 )
 
 
@@ -69,9 +69,9 @@ MMATUNS = ArrayOfComponents(phys=PHY.MDNS_R, locatedComponents=DDL_MECA)
 
 
 # ------------------------------------------------------------
-class CP_S2S3_HHO1(Element):
+class MCP_S2S3_HHO2(Element):
     """
-    THE CP_S2S3_HHO1 CLASS ELEMENT : TRIA3/SEG2
+    THE MCP_S2S3_HHO2 CLASS ELEMENT : TRIA3/SEG2
     LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -148,9 +148,9 @@ class CP_S2S3_HHO1(Element):
 
 
 # ------------------------------------------------------------
-class CP_S3S3_HHO1(CP_S2S3_HHO1):
+class MCP_S3S3_HHO2(MCP_S2S3_HHO2):
     """
-    CP_S3S3_HHO1 DERIVED FROM THE CP_S2S3_HHO1 CLASS ELEMENT : SEG3/SEG2
+    MCP_S3S3_HHO2 DERIVED FROM THE MCP_S2S3_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -160,9 +160,9 @@ class CP_S3S3_HHO1(CP_S2S3_HHO1):
 
 
 # ------------------------------------------------------------
-class CP_S4S3_HHO1(CP_S2S3_HHO1):
+class MCP_S4S3_HHO2(MCP_S2S3_HHO2):
     """
-    CP_S3S3_HHO2 DERIVED FROM THE CP_S2S3_HHO2 CLASS ELEMENT : SEG3/SEG2
+    MCP_S3S3_HHO2 DERIVED FROM THE MCP_S2S3_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_ELEM / PENALISATION / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """

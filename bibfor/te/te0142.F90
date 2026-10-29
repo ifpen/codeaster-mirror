@@ -96,7 +96,7 @@ subroutine te0142(option, nomte)
     valk(1) = 'ELAS'
     valk(2) = ' '
     if (ALL(valk .ne. phenom_el)) then
-        phenom_th = 'ELAS'
+        phenom_el = 'ELAS'
     end if
 
     call rccoma(mater, 'THER', 0, phenom_th, iret)

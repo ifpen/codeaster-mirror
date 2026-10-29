@@ -39,16 +39,16 @@ from cataelem.Options.options import OP
 # ----------------
 
 
-DDL_MECA = LocatedComponents(
-    phys=PHY.DEPL_R,
+DDL_THER = LocatedComponents(
+    phys=PHY.TEMP_R,
     type="ELNO",
     diff=True,
     components=(
         # Slave nodes - FEM
-        ("EN1", ("DX", "DY")),
+        ("EN1", ("TEMP",)),
         # Master nodes - HHO
         ("EN2", ()),
-        ("EN3", ("HHO_FX[3]", "HHO_FY[3]")),
+        ("EN3", ("HHO_FT[3]",)),
     ),
 )
 
@@ -61,17 +61,17 @@ CHHOBS = LocatedComponents(
 )
 
 
-MVECTUR = ArrayOfComponents(phys=PHY.VDEP_R, locatedComponents=DDL_MECA)
+MVECTTR = ArrayOfComponents(phys=PHY.VTEM_R, locatedComponents=DDL_THER)
 
-MMATUUR = ArrayOfComponents(phys=PHY.MDEP_R, locatedComponents=DDL_MECA)
+MMATTTR = ArrayOfComponents(phys=PHY.MTEM_R, locatedComponents=DDL_THER)
 
-MMATUNS = ArrayOfComponents(phys=PHY.MDNS_R, locatedComponents=DDL_MECA)
+MMATTSR = ArrayOfComponents(phys=PHY.MTNS_R, locatedComponents=DDL_THER)
 
 
 # ------------------------------------------------------------
-class CN_T3S3_HHO2(Element):
+class TCN_T3S3_HHO2(Element):
     """
-    THE CN_T3S3_HHO2 CLASS ELEMENT : TRIA3/SEG2
+    THE TCN_T3S3_HHO2 CLASS ELEMENT : TRIA3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -80,29 +80,29 @@ class CN_T3S3_HHO2(Element):
     nodes = (SetOfNodes("EN1", (1, 2, 3)), SetOfNodes("EN2", (4, 5)), SetOfNodes("EN3", (6,)))
     calculs = (
         OP.HHO_CALC_PROJ(
-            te=527,
+            te=534,
             para_in=(
                 (SP.PGEOMER, LC.EGEOM2D),
                 (SP.PPAIRR, LC.CPAIRR),
                 (OP.HHO_CALC_PROJ.PCHHOBS, CHHOBS),
             ),
-            para_out=((SP.PMATUNS, MMATUNS),),
+            para_out=((SP.PMATTSR, MMATTSR),),
         ),
         OP.HHO_EXTR_PROJ(
-            te=547,
-            para_in=((SP.PGEOMER, LC.EGEOM2D), (SP.PMAELNS1, MMATUNS), (SP.PPAIRR, LC.CPAIRR)),
+            te=560,
+            para_in=((SP.PGEOMER, LC.EGEOM2D), (SP.PMTELNS1, MMATTSR), (SP.PPAIRR, LC.CPAIRR)),
             para_out=((OP.HHO_EXTR_PROJ.PMPHHOR, LC.CMPHHOR),),
         ),
-        OP.RIGI_ELAS_CPL(
-            te=519,
+        OP.RIGI_THER_CPL(
+            te=548,
             para_in=(
                 (SP.PGEOMER, LC.EGEOM2D),
                 (SP.PPAIRR, LC.CPAIRR),
-                (OP.RIGI_ELAS_CPL.PCHHOBS, CHHOBS),
-                (OP.RIGI_ELAS_CPL.PMATERR, LC.ENMATE_R),
-                (OP.RIGI_ELAS_CPL.PMPHHOR, LC.CMPHHOR),
+                (OP.RIGI_THER_CPL.PCHHOBS, CHHOBS),
+                (OP.RIGI_THER_CPL.PMATERR, LC.ENMATE_R),
+                (OP.RIGI_THER_CPL.PMPHHOR, LC.CMPHHOR),
             ),
-            para_out=((SP.PMATUUR, MMATUUR),),
+            para_out=((SP.PMATTTR, MMATTTR),),
         ),
         OP.TOU_INI_ELEM(
             te=99,
@@ -127,9 +127,9 @@ class CN_T3S3_HHO2(Element):
 
 
 # ------------------------------------------------------------
-class CN_T6S3_HHO2(CN_T3S3_HHO2):
+class TCN_T6S3_HHO2(TCN_T3S3_HHO2):
     """
-    CN_T6S3_HHO2 DERIVED FROM THE CN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
+    TCN_T6S3_HHO2 DERIVED FROM THE TCN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -143,9 +143,9 @@ class CN_T6S3_HHO2(CN_T3S3_HHO2):
 
 
 # ------------------------------------------------------------
-class CN_T10S3_HHO2(CN_T3S3_HHO2):
+class TCN_T10S3_HHO2(TCN_T3S3_HHO2):
     """
-    CN_T6S3_HHO1 DERIVED FROM THE CN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
+    TCN_T6S3_HHO1 DERIVED FROM THE TCN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -159,9 +159,9 @@ class CN_T10S3_HHO2(CN_T3S3_HHO2):
 
 
 # ------------------------------------------------------------
-class CN_Q4S3_HHO2(CN_T3S3_HHO2):
+class TCN_Q4S3_HHO2(TCN_T3S3_HHO2):
     """
-    CN_T6S3_HHO2 DERIVED FROM THE CN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
+    TCN_T6S3_HHO2 DERIVED FROM THE TCN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -173,9 +173,9 @@ class CN_Q4S3_HHO2(CN_T3S3_HHO2):
 # ------------------------------------------------------------
 
 
-class CN_Q8S3_HHO2(CN_T3S3_HHO2):
+class TCN_Q8S3_HHO2(TCN_T3S3_HHO2):
     """
-    CN_T6S3_HHO2 DERIVED FROM THE CN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
+    TCN_T6S3_HHO2 DERIVED FROM THE TCN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -191,9 +191,9 @@ class CN_Q8S3_HHO2(CN_T3S3_HHO2):
 # ------------------------------------------------------------
 
 
-class CN_Q9S3_HHO2(CN_T3S3_HHO2):
+class TCN_Q9S3_HHO2(TCN_T3S3_HHO2):
     """
-    CN_T6S3_HHO2 DERIVED FROM THE CN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
+    TCN_T6S3_HHO2 DERIVED FROM THE TCN_T3S3_HHO2 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """
@@ -206,9 +206,9 @@ class CN_Q9S3_HHO2(CN_T3S3_HHO2):
     )
 
 
-class CN_Q12S3_HHO2(CN_T3S3_HHO2):
+class TCN_Q12S3_HHO2(TCN_T3S3_HHO2):
     """
-    CN_T6S3_HHO1 DERIVED FROM THE CN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
+    TCN_T6S3_HHO1 DERIVED FROM THE TCN_T3S3_HHO1 CLASS ELEMENT : SEG3/SEG2
     LIAISON_MASSIF / NITSCHE / SEGMENT-TO-SEGMENT
         Coupling FEM/HHO Element in 2D : elementary treatments
     """

@@ -17,8 +17,76 @@
 ! --------------------------------------------------------------------
 !
 subroutine te0548(option, nomte)
+!
+    use coupling_nitsche_module
+    use coupling_quadrature_module
+    use coupling_type
+    use FE_quadrature_module
+    use FE_topo_module
+    use HHO_matrix_module
+    use HHO_quadrature_module
+    use HHO_type
+!
     implicit none
-#include "asterfort/utmess.h"
-    character(len=16) :: nomte, option
-    call utmess('F', 'FERMETUR_8')
+!
+#include "jeveux.h"
+#include "asterf_types.h"
+#include "asterfort/assert.h"
+#include "asterfort/coupling_type.h"
+#include "asterfort/HHO_size_module.h"
+#include "FE_module.h"
+!
+    character(len=16), intent(in) :: option, nomte
+!
+!===================================================================================================
+!
+!
+! Thermics - Coupling FEM/HHO with Nitsche
+!
+!===================================================================================================
+!
+    type(FE_Cell):: FECellSl
+    type(FE_Skin):: FEFaceSl
+    type(HHO_Face):: hhoFaceMa
+    type(HHO_Data):: hhoDataMa
+    type(FE_Quadrature) :: FEQuadSl
+    type(HHO_Quadrature) :: hhoQuadMa
+    type(CouplingMap) :: cplNitsMap
+    type(CouplingData) :: cplNitsData
+    type(HHO_matrix) :: lhs
+!
+! --- Initialize topologie
+!
+    call cplNitsInitTopoFEMHHO(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa)
+!
+! --- Initialize mapping
+!
+    call cplNitsInitMapFEMHHOScal(FECellSl, hhoFaceMa, hhoDataMa, cplNitsMap)
+!
+! --- Initialize quadrature
+!
+    call cplGetQuadFEMHHO(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuadMa)
+!
+! --- Initialize data
+!
+    call cplNitsInitData(option, FECellSl, cplNitsMap, cplNitsData)
+!
+! - Computation
+!
+    if (option == "RIGI_THER_CPL") then
+!
+! --- Compute coupling matrix
+!
+        call cplNitsLhsFEMHHOScal(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                  FEQuadSl, hhoQuadMa, cplNitsMap, cplNitsData, lhs)
+!
+! - Write matrix
+!
+        call lhs%write("PMATTTR", ASTER_TRUE)
+        call lhs%free()
+!
+    else
+        ASSERT(ASTER_FALSE)
+    end if
+!
 end subroutine

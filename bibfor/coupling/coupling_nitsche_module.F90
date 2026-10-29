@@ -53,8 +53,12 @@ module coupling_nitsche_module
 !
 !
     public :: cplNitsInitTopoFEMHHO, cplNitsInitMapFEMHHOVec, cplNitsInitData
-    public :: cplNitsLhsFEMHHO, cplNitsInitMapFEMHHOScal
+    public :: cplNitsLhsFEMHHOVec, cplNitsInitMapFEMHHOScal
+    public :: cplNitsLhsFEMHHOScal
     private :: readNitSlavMap, cplNitsAssLhsFEMHHO
+!
+!   Use or not gradient lifting for CG - better robustness
+    aster_logical, parameter :: USE_CG_GRAD_LIFT = ASTER_TRUE
 !
 contains
 !
@@ -178,7 +182,7 @@ contains
             cplMap%mapDoFsFace(cplMap%nbDoFsFace) = cplMap%nbDoFs
         end do
 !
-        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_NITS)
+        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_NITS_V)
 !
     end subroutine
 !
@@ -241,7 +245,7 @@ contains
             cplMap%mapDoFsFace(cplMap%nbDoFsFace) = cplMap%nbDoFs
         end do
 !
-        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_NITS)
+        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_NITS_V)
 !
     end subroutine
 !
@@ -270,10 +274,18 @@ contains
 !
         call jevech('PMATERR', 'L', jmater)
 !
-        do iNode = 1, FECellSl%nbnodes
-            cplData%E(iNode) = zr(jmater-1+nbPara*(iNode-1)+4)
-            cplData%nu(iNode) = zr(jmater-1+nbPara*(iNode-1)+5)
-        end do
+        if (option == "RIGI_ELAS_CPL") then
+            do iNode = 1, FECellSl%nbnodes
+                cplData%E(iNode) = zr(jmater-1+nbPara*(iNode-1)+4)
+                cplData%nu(iNode) = zr(jmater-1+nbPara*(iNode-1)+5)
+            end do
+        else if (option == "RIGI_THER_CPL") then
+            do iNode = 1, FECellSl%nbnodes
+                cplData%lambda(iNode) = zr(jmater-1+nbPara*(iNode-1)+8)
+            end do
+        else
+            ASSERT(ASTER_FALSE)
+        end if
 !
     end subroutine
 !
@@ -282,8 +294,8 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplNitsLhsFEMHHO(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
-                                FEQuadSl, hhoQuadMa, cplMap, cplData, lhs)
+    subroutine cplNitsLhsFEMHHOVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                   FEQuadSl, hhoQuadMa, cplMap, cplData, lhs)
 !
         implicit none
 !
@@ -306,11 +318,62 @@ contains
         call cplCmpPenaFEMHHOMatVec(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuadMa, &
                                     cplData%coef_pena, lhs_pena)
 !
-        call cplCmpStressFEMHHOMat(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuadMa, &
-                                   cplMap, cplData, lhs_stress)
+        call cplCmpStressFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, FEQuadSl, &
+                                      hhoQuadMa, cplMap, cplData, lhs_stress)
 !
-        call cplCmpGradLiftFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
-                                        FEQuadSl, hhoQuadMa, cplData, lhs_gradlift)
+        if (USE_CG_GRAD_LIFT) then
+            call cplCmpStrainLiftFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                              FEQuadSl, hhoQuadMa, cplData, lhs_gradlift)
+        else
+            call lhs_gradlift%initialize(cplMap%nbDoFsFace, cplMap%nbDoFsFace, 0.d0)
+        end if
+!
+        call cplNitsAssLhsFEMHHO(cplMap, lhs_pena, lhs_stress, lhs_gradlift, lhs)
+!
+        call lhs_pena%free()
+        call lhs_stress%free()
+        call lhs_gradlift%free()
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+!
+    subroutine cplNitsLhsFEMHHOScal(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                    FEQuadSl, hhoQuadMa, cplMap, cplData, lhs)
+!
+        implicit none
+!
+        type(FE_Skin), intent(in) :: FEFaceSl
+        type(FE_Cell), intent(in) :: FECellSl
+        type(HHO_Face), intent(in) :: hhoFaceMa
+        type(HHO_Data), intent(in) :: hhoDataMa
+        type(FE_Quadrature), intent(in) :: FEQuadSl
+        type(HHO_Quadrature), intent(in) :: hhoQuadMa
+        type(CouplingMap), intent(in) :: cplMap
+        type(CouplingData), intent(in) :: cplData
+        type(HHO_matrix), intent(inout) :: lhs
+!
+!===================================================================================================
+!    NITSCHE - FEM/HHO - Compute matrix
+!===================================================================================================
+!
+        type(HHO_matrix) :: lhs_pena, lhs_stress, lhs_gradlift
+!
+        call cplCmpPenaFEMHHOMatScal(FEFaceSl, hhoFaceMa, hhoDataMa, FEQuadSl, hhoQuadMa, &
+                                     cplData%coef_pena, lhs_pena)
+!
+        call cplCmpStressFEMHHOMatScal(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, FEQuadSl, &
+                                       hhoQuadMa, cplMap, cplData, lhs_stress)
+!
+        if (USE_CG_GRAD_LIFT) then
+            call cplCmpGradLiftFEMHHOMatScal(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                             FEQuadSl, hhoQuadMa, cplData, lhs_gradlift)
+        else
+            call lhs_gradlift%initialize(cplMap%nbDoFsFace, cplMap%nbDoFsFace, 0.d0)
+        end if
 !
         call cplNitsAssLhsFEMHHO(cplMap, lhs_pena, lhs_stress, lhs_gradlift, lhs)
 !

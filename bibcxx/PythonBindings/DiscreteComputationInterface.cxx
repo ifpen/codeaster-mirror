@@ -865,7 +865,7 @@ void exportDiscreteComputationToPython( py::module_ &mod ) {
               py::arg( "coef_cont" ), py::arg( "coef_frot" ) )
 
         .def( "getMechanicalCouplingForces", &DiscreteComputation::getMechanicalCouplingForces, R"(
-            Compute coupling for LIAISON_MASSIF.
+            Compute coupling load for LIAISON_MASSIF.
 
             Arguments:
                 displ_prev (FieldOnNodes): displacement field at begin of current time
@@ -881,7 +881,7 @@ void exportDiscreteComputationToPython( py::module_ &mod ) {
               py::arg( "time_step" ) )
 
         .def( "getMechanicalCouplingMatrix", &DiscreteComputation::getMechanicalCouplingMatrix, R"(
-            Compute coupling for LIAISON_MASSIF.
+            Compute coupling matrix for LIAISON_MASSIF.
 
             Arguments:
                 displ_prev (FieldOnNodes): displacement field at begin of current time
@@ -898,13 +898,52 @@ void exportDiscreteComputationToPython( py::module_ &mod ) {
 
         .def( "getMechanicalLinearCouplingMatrix",
               &DiscreteComputation::getMechanicalLinearCouplingMatrix, R"(
-            Compute coupling for LIAISON_MASSIF.
+            Compute coupling matrix for LIAISON_MASSIF.
 
       Arguments:
             varc_curr (FieldOnCellsReal): external state variables for Nitsche method.
 
       Returns:
             ElementaryMatrixDisplacementReal: coupling elementary matrix.
+
+        )",
+              py::arg( "varc_curr" ) = nullptr )
+
+        .def( "getThermalCouplingForces", &DiscreteComputation::getThermalCouplingForces, R"(
+            Compute coupling load for LIAISON_MASSIF.
+
+            Arguments:
+                temp_curr (FieldOnNodesReal): thermal field at current time
+                time_curr (float): current time
+
+            Returns:
+                FieldOnNodesReal: coupling forces
+
+        )",
+              py::arg( "temp_curr" ), py::arg( "time_curr" ) )
+
+        .def( "getThermalCouplingMatrix", &DiscreteComputation::getThermalCouplingMatrix, R"(
+            Compute coupling matrix for LIAISON_MASSIF.
+
+            Arguments:
+                temp_curr (FieldOnNodesReal): thermal field at current time
+                time_curr (float): current time
+
+            Returns:
+                ElementaryMatrixThermalReal: coupling elementary matrix.
+
+        )",
+              py::arg( "temp_curr" ), py::arg( "time_curr" ) )
+
+        .def( "getThermalLinearCouplingMatrix",
+              &DiscreteComputation::getThermalLinearCouplingMatrix, R"(
+            Compute coupling matrix for LIAISON_MASSIF.
+
+      Arguments:
+            varc_curr (FieldOnCellsReal): external state variables for Nitsche method.
+
+      Returns:
+            ElementaryMatrixThermalReal: coupling elementary matrix.
 
         )",
               py::arg( "varc_curr" ) = nullptr )

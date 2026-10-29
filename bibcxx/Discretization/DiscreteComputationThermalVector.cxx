@@ -28,6 +28,7 @@
 #include "DataFields/FieldOnCellsBuilder.h"
 #include "Discretization/Calcul.h"
 #include "Discretization/DiscreteComputation.h"
+#include "LinearAlgebra/ElementaryMatrixConverter.h"
 #include "Loads/DirichletBC.h"
 #include "Loads/MechanicalLoad.h"
 #include "Materials/MaterialField.h"
@@ -292,6 +293,7 @@ DiscreteComputation::getThermalVolumetricForces( const ASTERDOUBLE time_curr,
             auto source_field = load->getConstantLoadField( "SOURE" );
             calcul->setOption( "CHAR_THER_SOUR_F" );
             calcul->setFiniteElementDescriptor( model_FEDesc );
+            calcul->clearInputs();
             calcul->addInputField( "PGEOMER", currModel->getMesh()->getCoordinates() );
             calcul->addHHOField( currModel );
             calcul->addTimeField( "PINSTR", time_curr, 0.0, -1.0 );
@@ -1206,3 +1208,115 @@ FieldOnNodesRealPtr DiscreteComputation::dualThermalVector( FieldOnNodesRealPtr 
     // Assemble
     return elemVect->assemble( _phys_problem->getDOFNumbering() );
 };
+
+FieldOnNodesRealPtr
+DiscreteComputation::getThermalCouplingForces( const FieldOnNodesRealPtr temp_curr,
+                                               const ASTERDOUBLE &time_curr ) const {
+
+    // Select option for vector
+    std::string option = "CHAR_THER_CPL";
+
+    const auto model = _phys_problem->getModel();
+
+    AS_ASSERT( model->isThermal() );
+
+    auto elemVect = std::make_shared< ElementaryVectorTemperatureReal >( model );
+
+    const auto isHPC = model->getMesh()->isParallel();
+
+    auto getFED = []( const auto &load ) {
+#ifdef ASTER_HAVE_MPI
+        if constexpr ( std::is_same_v< std::decay_t< decltype( load ) >,
+                                       ParallelThermalLoadRealPtr > ) {
+            return load->getParallelCouplingFEDescriptor()->getSupportFiniteElementDescriptor();
+        } else
+#endif
+        {
+            return load->getPairingField()->getDescription();
+        }
+    };
+
+    auto addET = []( const auto &load, const ElementaryTermRealPtr &ET ) {
+#ifdef ASTER_HAVE_MPI
+        if constexpr ( std::is_same_v< std::decay_t< decltype( load ) >,
+                                       ParallelThermalLoadRealPtr > ) {
+            return transfertToParallelFEDesc( ET, load->getParallelCouplingFEDescriptor() );
+        }
+#endif
+        return ET;
+    };
+
+    auto transfertField = []( const auto &load, const FieldOnNodesRealPtr &field ) {
+#ifdef ASTER_HAVE_MPI
+        if constexpr ( std::is_same_v< std::decay_t< decltype( load ) >,
+                                       ParallelThermalLoadRealPtr > ) {
+            const auto cMesh = std::dynamic_pointer_cast< ConnectionMesh >(
+                load->getParallelCouplingFEDescriptor()
+                    ->getSupportFiniteElementDescriptor()
+                    ->getMesh() );
+            return transferToConnectionMesh( field, cMesh );
+        }
+#endif
+        return field;
+    };
+
+    auto impl = [&]( auto loads ) {
+        for ( const auto &load : loads ) {
+
+            FieldOnNodesRealPtr mate_noeu = nullptr;
+
+            const auto pairing = load->getPairingField();
+            if ( pairing && pairing->exists() ) {
+
+                const auto fed = getFED( load );
+
+                // Prepare computing
+                CalculPtr calcul = std::make_unique< Calcul >( option );
+                calcul->setFiniteElementDescriptor( fed );
+
+                // Set input field
+                calcul->addInputField( "PGEOMER", fed->getMesh()->getCoordinates() );
+                calcul->addInputField( "PTEMPEI", transfertField( load, temp_curr ) );
+                calcul->addInputField( "PPAIRR", pairing );
+                calcul->addInputField( "PMPHHOR", load->getHHOProjector() );
+                calcul->addHHOField( model );
+
+                // Add time fields
+                calcul->addTimeField( "PINSTR", time_curr );
+
+                // Add output elementary
+                calcul->addOutputElementaryTerm( "PRESIDU",
+                                                 std::make_shared< ElementaryTermReal >() );
+
+                // Computation
+                calcul->compute();
+                if ( calcul->hasOutputElementaryTerm( "PRESIDU" ) ) {
+                    elemVect->addElementaryTerm(
+                        addET( load, calcul->getOutputElementaryTermReal( "PRESIDU" ) ) );
+                }
+            }
+        }
+    };
+
+    const auto listOfLoads = _phys_problem->getListOfLoads();
+
+    if ( isHPC ) {
+#ifdef ASTER_HAVE_MPI
+        impl( listOfLoads->getParallelThermalLoadsReal() );
+#endif
+    } else {
+        impl( listOfLoads->getThermalLoadsReal() );
+    }
+
+    elemVect->build();
+
+    if ( elemVect->hasElementaryTerm() ) {
+        return elemVect->assemble( _phys_problem->getDOFNumbering() );
+    }
+
+    FieldOnNodesRealPtr vectAsse =
+        std::make_shared< FieldOnNodesReal >( _phys_problem->getDOFNumbering() );
+    vectAsse->setValues( 0.0 );
+    vectAsse->build();
+    return vectAsse;
+}

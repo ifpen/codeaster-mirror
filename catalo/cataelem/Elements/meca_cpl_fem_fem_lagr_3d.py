@@ -55,7 +55,7 @@ MMATUUR = ArrayOfComponents(phys=PHY.MDEP_R, locatedComponents=DDL_MECA)
 
 
 # ------------------------------------------------------------
-class CL_Q4Q4(Element):
+class MCL_Q4Q4(Element):
     """
     THE CMQ4Q4 CLASS ELEMENT : SEG2/SEG2 (3D Edge / 3D edge )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -123,7 +123,7 @@ class CL_Q4Q4(Element):
 
 
 # ------------------------------------------------------------
-class CL_T3T3(CL_Q4Q4):
+class MCL_T3T3(MCL_Q4Q4):
     """
     THE COT3T3 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA3/TRIA3 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -150,7 +150,7 @@ class CL_T3T3(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q4T3(CL_Q4Q4):
+class MCL_Q4T3(MCL_Q4Q4):
     """
     THE COQ4T3 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD4/TRIA3 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -177,7 +177,7 @@ class CL_Q4T3(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_T3Q4(CL_Q4Q4):
+class MCL_T3Q4(MCL_Q4Q4):
     """
     THE COT3Q4 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA3/QUAD4 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -204,7 +204,7 @@ class CL_T3Q4(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_T6T3(CL_Q4Q4):
+class MCL_T6T3(MCL_Q4Q4):
     """
     THE COT6T3 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA6/TRIA3 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -231,7 +231,7 @@ class CL_T6T3(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_T3T6(CL_Q4Q4):
+class MCL_T3T6(MCL_Q4Q4):
     """
     THE COT3T6 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA3/TRIA6 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -258,7 +258,7 @@ class CL_T3T6(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_T6Q4(CL_Q4Q4):
+class MCL_T6Q4(MCL_Q4Q4):
     """
     THE COT6Q4 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA6/QUAD4 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -285,7 +285,7 @@ class CL_T6Q4(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q4T6(CL_Q4Q4):
+class MCL_Q4T6(MCL_Q4Q4):
     """
     THE COQ4T6 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD4/TRIA6 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -312,7 +312,7 @@ class CL_Q4T6(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_T6Q8(CL_Q4Q4):
+class MCL_T6Q8(MCL_Q4Q4):
     """
     THE COT6Q8 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA6/QUAD8 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -342,7 +342,7 @@ class CL_T6Q8(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q8T6(CL_Q4Q4):
+class MCL_Q8T6(MCL_Q4Q4):
     """
     THE COQ8T6 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD8/TRIA6 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -372,7 +372,7 @@ class CL_Q8T6(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_T6Q9(CL_Q4Q4):
+class MCL_T6Q9(MCL_Q4Q4):
     """
     THE COT6Q9 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA6/QUAD9 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -402,7 +402,7 @@ class CL_T6Q9(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q9T6(CL_Q4Q4):
+class MCL_Q9T6(MCL_Q4Q4):
     """
     THE COQ9T6 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD9/TRIA6 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -432,7 +432,7 @@ class CL_Q9T6(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q8T3(CL_Q4Q4):
+class MCL_Q8T3(MCL_Q4Q4):
     """
     THE COQ8T3 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD8/TRIA3 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -459,7 +459,7 @@ class CL_Q8T3(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_T3Q8(CL_Q4Q4):
+class MCL_T3Q8(MCL_Q4Q4):
     """
     THE COT3Q8 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA3/QUAD8 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -486,7 +486,7 @@ class CL_T3Q8(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q8Q4(CL_Q4Q4):
+class MCL_Q8Q4(MCL_Q4Q4):
     """
     THE COQ8Q4 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD8/QUAD4 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -513,7 +513,7 @@ class CL_Q8Q4(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q4Q8(CL_Q4Q4):
+class MCL_Q4Q8(MCL_Q4Q4):
     """
     THE COQ4Q8 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD4/QUAD8 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -540,7 +540,7 @@ class CL_Q4Q8(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q8Q9(CL_Q4Q4):
+class MCL_Q8Q9(MCL_Q4Q4):
     """
     THE COQ8Q9 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD8/QUAD9 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -570,7 +570,7 @@ class CL_Q8Q9(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q9Q8(CL_Q4Q4):
+class MCL_Q9Q8(MCL_Q4Q4):
     """
     THE COQ9Q8 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD9/QUAD8 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -600,7 +600,7 @@ class CL_Q9Q8(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q9Q4(CL_Q4Q4):
+class MCL_Q9Q4(MCL_Q4Q4):
     """
     THE COQ9Q4 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD9/QUAD4 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -627,7 +627,7 @@ class CL_Q9Q4(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q4Q9(CL_Q4Q4):
+class MCL_Q4Q9(MCL_Q4Q4):
     """
     THE COQ4Q9 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD4/QUAD9 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -654,7 +654,7 @@ class CL_Q4Q9(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q9T3(CL_Q4Q4):
+class MCL_Q9T3(MCL_Q4Q4):
     """
     THE COQ9T3 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD9/TRIA3 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -681,7 +681,7 @@ class CL_Q9T3(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_T3Q9(CL_Q4Q4):
+class MCL_T3Q9(MCL_Q4Q4):
     """
     THE COT3Q9 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA3/QUAD9 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -708,7 +708,7 @@ class CL_T3Q9(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q8Q8(CL_Q4Q4):
+class MCL_Q8Q8(MCL_Q4Q4):
     """
     THE COQ8Q8 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : TRIA3/QUAD9 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -738,7 +738,7 @@ class CL_Q8Q8(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_Q9Q9(CL_Q4Q4):
+class MCL_Q9Q9(MCL_Q4Q4):
     """
     THE COQ9Q9 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD9/QUAD9 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -768,7 +768,7 @@ class CL_Q9Q9(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_T6T6(CL_Q4Q4):
+class MCL_T6T6(MCL_Q4Q4):
     """
     THE COQ9Q9 DERIVED FROM  CMQ4Q4 CLASS ELEMENT  : QUAD9/QUAD9 (3D Face / 3D Face )
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
@@ -795,9 +795,9 @@ class CL_T6T6(CL_Q4Q4):
 
 
 # ------------------------------------------------------------
-class CL_POI3D(CL_Q4Q4):
+class MCL_POI3D(MCL_Q4Q4):
     """
-    CL_S3S3 DERIVED FROM THE CL_S2S2 CLASS ELEMENT : SEG2/SEG2
+    MCL_S3S3 DERIVED FROM THE MCL_S2S2 CLASS ELEMENT : SEG2/SEG2
     LIAISON_ELEM / LAGRANGIAN / SEGMENT-TO-SEGMENT
         Coupling FEM/FEM Element in 2D : elementary treatments
     """

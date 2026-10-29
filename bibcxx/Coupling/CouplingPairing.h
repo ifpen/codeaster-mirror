@@ -65,11 +65,10 @@ class CouplingPairing : public DataStructure {
 
     FieldOnCellsRealPtr getPairingField() const;
 
-    ElementaryMatrixDisplacementRealPtr getHHOProjector( const FieldOnCellsRealPtr pairing ) const;
+    ElementaryTermRealPtr getHHOProjector( const FieldOnCellsRealPtr pairing ) const;
 
-    FieldOnCellsRealPtr
-    getHHOProjectorField( const FieldOnCellsRealPtr pairing,
-                          const ElementaryMatrixDisplacementRealPtr matr_elem ) const;
+    FieldOnCellsRealPtr getHHOProjectorField( const FieldOnCellsRealPtr pairing,
+                                              const ElementaryTermRealPtr resu_elem ) const;
 
     /* Check mesh */
     void check() const;

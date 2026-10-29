@@ -259,8 +259,6 @@ PostProcessing::computeStructuralStress( const FieldOnNodesRealPtr displ, const 
 FieldOnCellsRealPtr PostProcessing::computeMaterial( const std::string &loc,
                                                      const FieldOnCellsRealPtr &externVar ) const {
 
-    AS_ASSERT( _phys_problem->getModel()->isMechanical() );
-
     // Get main parameters
     auto currModel = _phys_problem->getModel();
     auto currMater = _phys_problem->getMaterialField();

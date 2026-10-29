@@ -150,7 +150,7 @@ subroutine te0487(nomopt, nomte)
                                      jmate, coorpg, temp_eval_curr, G_curr, sig_curr, &
                                      dsig_curr, module_tang)
 !
-        flux(deca:deca+hhoCell%ndim) = -sig_curr(1:hhoCell%ndim)
+        flux(deca:deca+hhoCell%ndim-1) = -sig_curr(1:hhoCell%ndim)
         deca = deca+hhoCell%ndim
     end do
 !

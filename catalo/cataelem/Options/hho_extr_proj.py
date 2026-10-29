@@ -26,7 +26,7 @@ import cataelem.Commons.attributes as AT
 PMPHHOR = OutputParameter(phys=PHY.N480_R, type="ELEM")
 
 HHO_EXTR_PROJ = Option(
-    para_in=(SP.PGEOMER, SP.PMAELNS1, SP.PPAIRR),
+    para_in=(SP.PGEOMER, SP.PMAELNS1, SP.PMTELNS1, SP.PPAIRR),
     para_out=(PMPHHOR,),
     condition=(CondCalcul("+", ((AT.RACCORD, "OUI"), (AT.HHO, "OUI"))),),
 )

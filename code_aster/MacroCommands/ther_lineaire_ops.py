@@ -220,6 +220,9 @@ def _computeMatrix(disr_comp, matrix, is_evol, time_curr, time_delta, time_theta
     matr_elem_exch = disr_comp.getThermalExchangeMatrix(time_curr)
     matrElem.append((matr_elem_exch, time_theta))
 
+    matr_elem_cpl = disr_comp.getThermalLinearCouplingMatrix(varc)
+    matrElem.append((matr_elem_cpl, time_theta))
+
     if phys_pb.getDOFNumbering().useLagrangeDOF():
         logger.debug("<THER_LINEAIRE><MATRIX>: Dual Conductivity")
         matr_elem_dual = disr_comp.getDualLinearConductivityMatrix()

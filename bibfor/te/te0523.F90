@@ -48,7 +48,7 @@ subroutine te0523(option, nomte)
 
     type(CouplingMap) :: cplLagrMap
     type(CouplingData) :: cplLagrData
-    real(kind=8) :: rhs(MSIZE_CPL_LAGR_FEM)
+    real(kind=8) :: rhs(MSIZE_CPL_LAGR_FEM_V)
     type(HHO_matrix) :: lhs
 !
 ! --- Initialize topologie
@@ -73,8 +73,8 @@ subroutine te0523(option, nomte)
 !
 ! --- Compute coupling residual
 !
-        call cplLagrRhsFEMFEM(FEFaceSl, FEFaceMa, FEFaceLagSl, FEQuadSl, FEQuadMa, &
-                              cplLagrMap, cplLagrData, rhs)
+        call cplLagrRhsFEMFEMVec(FEFaceSl, FEFaceMa, FEFaceLagSl, FEQuadSl, FEQuadMa, &
+                                 cplLagrMap, cplLagrData, rhs)
 !
 ! --- Write vector
 !
@@ -84,8 +84,8 @@ subroutine te0523(option, nomte)
 !
 ! --- Compute coupling matrix
 !
-        call cplLagrLhsFEMFEM(FEFaceSl, FEFaceMa, FEFaceLagSl, FEQuadSl, FEQuadMa, &
-                              cplLagrMap, cplLagrData, lhs)
+        call cplLagrLhsFEMFEMVec(FEFaceSl, FEFaceMa, FEFaceLagSl, FEQuadSl, FEQuadMa, &
+                                 cplLagrMap, cplLagrData, lhs)
 !
 ! - Write matrix
 !

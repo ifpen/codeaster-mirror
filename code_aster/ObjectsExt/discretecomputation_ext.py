@@ -484,6 +484,9 @@ class ExtendedDiscreteComputation:
 
             resi_ext += self.getThermalExchangeForces(phys_state.U, phys_state.time_curr)
             resi_ext += self.getThermalNonLinearVolumetricForces(phys_state.U, phys_state.time_curr)
+
+            resi_ext -= self.getThermalCouplingForces(phys_state.U, phys_state.time_curr)
+
         elif self.getPhysicalProblem().isMechanical():
             resi_ext = self.getNeumannForces(
                 phys_state.time_curr, time_step=phys_state.time_step, varc_curr=phys_state.externVar
@@ -718,6 +721,12 @@ class ExtendedDiscreteComputation:
                     phys_state.U, phys_state.time_curr
                 ).getElementaryTerms()
             )
+            matr_elem_ext.addElementaryTerm(
+                self.getThermalCouplingMatrix(
+                    phys_state.U, phys_state.time_curr
+                ).getElementaryTerms()
+            )
+
             matr_elem_ext.build()
         elif phys_pb.isMechanical():
             matr_elem_ext = self.getMechanicalCouplingMatrix(

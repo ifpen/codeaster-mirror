@@ -1553,7 +1553,7 @@ class DiscreteComputation:
         """
 
     def getMechanicalCouplingForces(self, displ_prev, displ_step, time_prev, time_step):
-        """Compute coupling for LIAISON_MASSIF.
+        """Compute coupling load for LIAISON_MASSIF.
 
         Arguments:
             displ_prev (FieldOnNodes): displacement field at begin of current time
@@ -1566,7 +1566,7 @@ class DiscreteComputation:
         """
 
     def getMechanicalCouplingMatrix(self, displ_prev, displ_step, time_prev, time_step):
-        """Compute coupling for LIAISON_MASSIF.
+        """Compute coupling matrix for LIAISON_MASSIF.
 
         Arguments:
             displ_prev (FieldOnNodes): displacement field at begin of current time
@@ -1641,7 +1641,7 @@ class DiscreteComputation:
         """
 
     def getMechanicalLinearCouplingMatrix(self, varc_curr=None):
-        """Compute coupling for LIAISON_MASSIF.
+        """Compute coupling matrix for LIAISON_MASSIF.
 
         Arguments:
               varc_curr (FieldOnCellsReal): external state variables for Nitsche method.
@@ -1889,6 +1889,28 @@ class DiscreteComputation:
             elementary tangent matrix (ElementaryMatrixDisplacementReal)
         """
 
+    def getThermalCouplingForces(self, temp_curr, time_curr):
+        """Compute coupling load for LIAISON_MASSIF.
+
+        Arguments:
+            temp_curr (FieldOnNodesReal): thermal field at current time
+            time_curr (float): current time
+
+        Returns:
+            FieldOnNodesReal: coupling forces
+        """
+
+    def getThermalCouplingMatrix(self, temp_curr, time_curr):
+        """Compute coupling matrix for LIAISON_MASSIF.
+
+        Arguments:
+            temp_curr (FieldOnNodesReal): thermal field at current time
+            time_curr (float): current time
+
+        Returns:
+            ElementaryMatrixThermalReal: coupling elementary matrix.
+        """
+
     def getThermalDirichletBC(self, time_curr=0.0):
         """Return the imposed thermal vector used to remove imposed DDL
         *for internal use - prefer to use getDirichletBC*
@@ -1930,6 +1952,16 @@ class DiscreteComputation:
 
         Returns:
               ElementaryVectorThermalReal: imposed dual vector
+        """
+
+    def getThermalLinearCouplingMatrix(self, varc_curr=None):
+        """Compute coupling matrix for LIAISON_MASSIF.
+
+        Arguments:
+              varc_curr (FieldOnCellsReal): external state variables for Nitsche method.
+
+        Returns:
+              ElementaryMatrixThermalReal: coupling elementary matrix.
         """
 
     def getThermalNeumannForces(self, time_curr=0.0, assembly=True):
@@ -12063,6 +12095,13 @@ class ThermalLoadReal(DataStructure):
     def getModel(self):
         pass
 
+    def getPairingField(self):
+        """Return pairing intersection.
+
+        Returns:
+            FieldOnCellsReal: pairing intersection.
+        """
+
     def getThermalLoadDescription(self):
         pass
 
@@ -12081,6 +12120,13 @@ class ThermalLoadReal(DataStructure):
 
         Returns:
             bool: field exists
+        """
+
+    def setPairingData(self, data):
+        """Set pairing data.
+
+        Arguments:
+            data (CouplingPairingData): pairing data.
         """
 
 

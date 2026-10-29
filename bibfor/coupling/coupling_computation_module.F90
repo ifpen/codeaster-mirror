@@ -40,6 +40,8 @@ module coupling_computation_module
 #include "asterf_types.h"
 #include "asterfort/apnorm.h"
 #include "asterfort/assert.h"
+#include "asterfort/elrfno.h"
+#include "asterfort/elrfvf.h"
 #include "asterfort/coupling_type.h"
 #include "asterfort/HHO_basis_module.h"
 #include "asterfort/HHO_size_module.h"
@@ -67,10 +69,13 @@ module coupling_computation_module
     public :: cplCmpPenaFEMHHOMatScal, cplCmpPenaFEMHHOMatVec
     public :: cplCmpPenaFEMFEMMatScal, cplCmpPenaFEMFEMMatVec
     public :: cplCmpLagrFEMFEMMatScal, cplCmpLagrFEMFEMMatVec
-    public :: cplCmpStressFEMHHOMat, cplCmpGradLiftFEMHHOMatVec
+    public :: cplCmpStressFEMHHOMatVec, cplCmpStrainLiftFEMHHOMatVec
+    public :: cplCmpStressFEMHHOMatScal, cplCmpGradLiftFEMHHOMatScal
+    public :: USE_L2_HHO_PROJ
     private :: cplEvalElasParaFace, cplEvalElasParaCell
+    private :: cplEvalTherParaFace, cplEvalTherParaCell
     private :: cplEvalMatrHB, cplEvalMatrHBn
-    private :: cplTensorizeFEMHHOMat
+    private :: cplTensorizeFEMHHOMat, cplGetLiftingOrder
     private :: cplCmpProjFEM2HHOFaceScalRead
     public :: cplCmpProjFEM2HHOFaceResScal
     public :: cplCmpProjFEM2HHOFaceResVec
@@ -436,13 +441,41 @@ contains
 !
     end subroutine
 !
+!===================================================================================================
+!
+!===================================================================================================
+!
+    subroutine cplGetLiftingOrder(hhoData, typema_in, liftDegree, typema_out)
+        implicit none
+        type(HHO_Data), intent(in) :: hhoData
+        character(len=8), intent(in) :: typema_in
+        integer(kind=8), intent(out) :: liftDegree
+        character(len=8), intent(out) :: typema_out
+!
+        liftDegree = hhoData%grad_degree()
+!
+        select case (typema_in)
+        case ("TR3", "TR6", "TR7", "TR1")
+            typema_out = "TRIA7"
+        case ("QU4", "QU8", "QU9", "Q12")
+            typema_out = "QUAD9"
+        case ("HE8", "H20", "H27")
+            typema_out = "HEXA27"
+        case ("TE4", "T10", "T20")
+            typema_out = "TETRA15"
+        case default
+            ASSERT(ASTER_FALSE)
+        end select
+!
+    end subroutine
+!
 !
 !===================================================================================================
 !
 !===================================================================================================
 !
-    subroutine cplCmpGradLiftFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
-                                          FEQuadSl, hhoQuadMa, cplData, lhs)
+    subroutine cplCmpStrainLiftFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                            FEQuadSl, hhoQuadMa, cplData, lhs)
 !
         implicit none
 !
@@ -496,7 +529,7 @@ contains
         real(kind=8) :: E, nu, lambda, mu, trace
         real(kind=8), parameter :: un_rac2 = 1.d0/sqrt(2.d0)
         integer(kind=8), parameter ::  XX = 1, YY = 2, XY = 3, ZZ = 4, XZ = 5, YZ = 6
-        integer(kind=8) :: ndim, faceDegree, gradDegree, gbs
+        integer(kind=8) :: ndim, faceDegree, liftDegree, gbs
         integer(kind=8) :: fbsCmp, nbDoFsFE
         integer(kind=8) :: nbDoFs, ipg, i_gb, iBasis, iDoF, jDoF
         integer(kind=8) :: colX, colY, rhsXX, rhsYY, rhsXY, nbSigm
@@ -513,58 +546,51 @@ contains
         end if
 !
         faceDegree = hhoDataMa%face_degree()
-        gradDegree = hhoDataMa%grad_degree()
-        ASSERT(faceDegree == gradDegree)
-        ASSERT(cplGetQuadOrderFEM(FEFaceSl%typemas) <= faceDegree+1)
+        ASSERT(faceDegree == hhoDataMa%grad_degree())
 !
-        select case (FECellSl%typemas)
-        case ("TR3", "TR6", "TR7", "TR1")
-            typema = "TRIA7"
-        case ("QU4", "QU8", "QU9", "Q12")
-            typema = "QUAD9"
-        case ("HE8", "H20", "H27")
-            typema = "HEXA27"
-        case ("TE4", "T10", "T20")
-            typema = "TETRA15"
-        case default
-            ASSERT(ASTER_FALSE)
-        end select
+        call cplGetLiftingOrder(hhoDataMa, FECellSl%typemas, liftDegree, typema)
 !
         call hhoCellInit(typema, FECellSl%coorno, hhoCellSl)
-        call hhoQuadCellSl%getQuadCell(hhoCellSl, 2*gradDegree, param=ASTER_TRUE)
+        call hhoQuadCellSl%getQuadCell(hhoCellSl, 2*liftDegree, param=ASTER_TRUE)
 !
         call FEBasisFaceSl%initFace(FEFaceSl)
         call FEBasisCellSl%initCell(FECellSl)
 !
 ! ----- Use inertial basis since orthonormal does not exist for FEM side
         call hhoBasisCell%initialize(hhoCellSl, BASIS_INERTIAL)
-        gbs = hhoBasisCell%BSSize(0, gradDegree)
+        gbs = hhoBasisCell%BSSize(0, liftDegree)
         ASSERT(gbs <= MSIZE_CELL_SCAL)
 !
 ! ----- Compute mass matrix on FEM side
-        call hhoMassMatCellSl%compute(hhoCellSl, 0, gradDegree, &
+        call hhoMassMatCellSl%compute(hhoCellSl, 0, liftDegree, &
                                       hhoQuadCellSl, BASIS_INERTIAL)
 !
         call hhoBasisFace%initialize(hhoFaceMa)
         call hhoTherFaceDofs(hhoFaceMa, hhoDataMa, fbsCmp)
-        call cplCmpProjFEM2HHOFaceScalRead(FEFaceSl, hhoFaceMa, hhoDataMa, &
-                                           projFEM2HHO)
         nbDoFsFE = FEBasisFaceSl%size
         nbDoFs = ndim*(nbDoFsFE+fbsCmp)
 !
         call rhs%initialize(gbs, nbSigm*nbDoFs, 0.d0)
+        if (USE_L2_HHO_PROJ) then
+            call cplCmpProjFEM2HHOFaceScalRead(FEFaceSl, hhoFaceMa, hhoDataMa, &
+                                               projFEM2HHO)
+        end if
 !
         do ipg = 1, FEQuadSl%nbQuadPoints
-            call hhoBasisCell%BSEval(FEQuadSl%points(1:3, ipg), 0, gradDegree, &
+            call hhoBasisCell%BSEval(FEQuadSl%points(1:3, ipg), 0, liftDegree, &
                                      BSCEvalGradSl)
             call hhoBasisFace%BSEval(hhoQuadMa%points(1:3, ipg), 0, faceDegree, &
                                      BSEvalFaceMa)
 !
             BSEvalFaceSlProj = 0.d0
-            do iBasis = 1, nbDoFsFE
-                BSEvalFaceSlProj(iBasis) = dot_product(projFEM2HHO(1:fbsCmp, iBasis), &
-                                                       BSEvalFaceMa(1:fbsCmp))
-            end do
+            if (USE_L2_HHO_PROJ) then
+                do iBasis = 1, nbDoFsFE
+                    BSEvalFaceSlProj(iBasis) = dot_product(projFEM2HHO(1:fbsCmp, iBasis), &
+                                                           BSEvalFaceMa(1:fbsCmp))
+                end do
+            else
+                BSEvalFaceSlProj = FEBasisFaceSl%func(FEQuadSl%points_param(:, ipg))
+            end if
 !
             normalSl = FEFaceSl%normal(FEQuadSl%points_param(1:3, ipg))
             weight = FEQuadSl%weights(ipg)
@@ -772,7 +798,7 @@ contains
         call lhs%initialize(nbDoFs, nbDoFs, 0.d0)
 !
         do ipg = 1, hhoQuadCellSl%nbQuadPoints
-            call hhoBasisCell%BSEval(hhoQuadCellSl%points(1:3, ipg), 0, gradDegree, &
+            call hhoBasisCell%BSEval(hhoQuadCellSl%points(1:3, ipg), 0, liftDegree, &
                                      BSCEvalGradSl)
             strain = 0.d0
             do iDoF = 1, nbDoFs
@@ -817,6 +843,157 @@ contains
                 do iDoF = 1, jDoF
                     lhs%m(iDoF, jDoF) = lhs%m(iDoF, jDoF)+weight* &
                                         dot_product(strain(1:nbSigm, iDoF), cstrain(1:nbSigm, jDoF))
+                end do
+            end do
+        end do
+!
+        call lhs%copySymU()
+        call rhs%free()
+!
+    end subroutine
+!
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+    subroutine cplCmpGradLiftFEMHHOMatScal(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                           FEQuadSl, hhoQuadMa, cplData, lhs)
+!
+        implicit none
+!
+        type(FE_Skin), intent(in) :: FEFaceSl
+        type(FE_Cell), intent(in) :: FECellSl
+        type(HHO_Face), intent(in) :: hhoFaceMa
+        type(HHO_Data), intent(in) :: hhoDataMa
+        type(FE_Quadrature), intent(in) :: FEQuadSl
+        type(HHO_Quadrature), intent(in) :: hhoQuadMa
+        type(CouplingData), intent(in) :: cplData
+        type(HHO_matrix), intent(out) :: lhs
+!
+!===================================================================================================
+! Scalar CG lifting: one complete, coincident face per CG cell (2D).
+! (R_T(v), tau)_T = (v_F-Pi_F^k(v_CG), tau.n_CG)_F.
+! lhs(u,v) = kappa_CG*(R_T(u),R_T(v))_T; volume and Nitsche terms are separate.
+! [P^r(T)]^2 contains grad(V_CG): r>=1 for QU4, r>=2 for QU8, r>=3 for QU9/Q12.
+! Affine geometry; positive, cellwise constant conductivity.
+! DOF order: CG face nodes, then HHO face coefficients.
+!===================================================================================================
+!
+        type(HHO_Cell) :: hhoCellSl
+        type(HHO_basis_cell) :: hhoBasisCell
+        type(HHO_basis_face) :: hhoBasisFace
+        type(HHO_Quadrature) :: hhoQuadCellSl
+        type(FE_Basis) :: FEBasisFaceSl, FEBasisCellSl
+        type(HHO_matrix) :: rhs
+        type(HHO_massmat_cell) :: hhoMassMatCellSl
+        real(kind=8) :: projFEM2HHO(MSIZE_FACE_SCAL, MAX_BS_CG)
+        real(kind=8) :: BSCEval(MSIZE_CELL_SCAL), BSEvalHHO(MSIZE_FACE_SCAL)
+        real(kind=8) :: BSEvalFE(MAX_BS_CG), BSEvalCellSl(MAX_BS_CG)
+        real(kind=8) :: jumpBasis(MAX_BS_CG+MSIZE_FACE_SCAL)
+        real(kind=8) :: gradLift(3, MAX_BS_CG+MSIZE_FACE_SCAL)
+        real(kind=8) :: normalSl(3), weight, lambda
+        integer(kind=8) :: ndim, faceDegree, liftDegree, gbs, fbs
+        integer(kind=8) :: nbDoFsFE, nbDoFs, ipg, iBasis, iDoF, jDoF, idim, i_gb
+        character(len=8) :: typema
+        blas_int :: b_n, b_nrhs, b_lda, b_ldb, info
+!
+        ndim = FECellSl%ndim
+        ASSERT(hhoFaceMa%ndim+1 == ndim)
+!
+        faceDegree = hhoDataMa%face_degree()
+!
+        call cplGetLiftingOrder(hhoDataMa, FECellSl%typemas, liftDegree, typema)
+!
+        call hhoCellInit(typema, FECellSl%coorno, hhoCellSl)
+        call hhoQuadCellSl%getQuadCell(hhoCellSl, 2*liftDegree, param=ASTER_TRUE)
+!
+        call FEBasisFaceSl%initFace(FEFaceSl)
+        call FEBasisCellSl%initCell(FECellSl)
+!
+! ----- Use inertial basis since orthonormal does not exist for FEM side
+        call hhoBasisCell%initialize(hhoCellSl, BASIS_INERTIAL)
+        gbs = hhoBasisCell%BSSize(0, liftDegree)
+        ASSERT(gbs <= MSIZE_CELL_SCAL)
+!
+! ----- Compute mass matrix on FEM side
+        call hhoMassMatCellSl%compute(hhoCellSl, 0, liftDegree, &
+                                      hhoQuadCellSl, BASIS_INERTIAL)
+!
+        call hhoBasisFace%initialize(hhoFaceMa)
+        call hhoTherFaceDofs(hhoFaceMa, hhoDataMa, fbs)
+        nbDoFsFE = FEBasisFaceSl%size
+        nbDoFs = nbDoFsFE+fbs
+!
+        call rhs%initialize(gbs, ndim*nbDoFs, 0.d0)
+        if (USE_L2_HHO_PROJ) then
+            call cplCmpProjFEM2HHOFaceScalRead(FEFaceSl, hhoFaceMa, hhoDataMa, projFEM2HHO)
+        end if
+!
+! Boundary moments of the lifting: -Pi(v_CG) + v_F.
+        do ipg = 1, FEQuadSl%nbQuadPoints
+            call hhoBasisCell%BSEval(FEQuadSl%points(:, ipg), 0, liftDegree, BSCEval)
+            call hhoBasisFace%BSEval(hhoQuadMa%points(:, ipg), 0, faceDegree, BSEvalHHO)
+            if (USE_L2_HHO_PROJ) then
+                do iBasis = 1, nbDoFsFE
+                    BSEvalFE(iBasis) = dot_product(projFEM2HHO(1:fbs, iBasis), BSEvalHHO(1:fbs))
+                end do
+            else
+                BSEvalFE = FEBasisFaceSl%func(FEQuadSl%points_param(:, ipg))
+            end if
+            jumpBasis(1:nbDoFsFE) = -BSEvalFE(1:nbDoFsFE)
+            jumpBasis(nbDoFsFE+1:nbDoFs) = BSEvalHHO(1:fbs)
+            normalSl = FEFaceSl%normal(FEQuadSl%points_param(:, ipg))
+            weight = FEQuadSl%weights(ipg)
+            do idim = 1, ndim
+                do iDoF = 1, nbDoFs
+                    do i_gb = 1, gbs
+                        rhs%m(i_gb, (idim-1)*nbDoFs+iDoF) = &
+                            rhs%m(i_gb, (idim-1)*nbDoFs+iDoF) &
+                            +weight*BSCEval(i_gb)*jumpBasis(iDoF)*normalSl(idim)
+                    end do
+                end do
+            end do
+        end do
+!
+! --- Compute gradient reconstruction
+        if (.not. hhoMassMatCellSl%isIdentity) then
+            b_n = to_blas_int(gbs)
+            b_nrhs = to_blas_int(ndim*nbDoFs)
+            b_lda = to_blas_int(hhoMassMatCellSl%max_nrows)
+            b_ldb = to_blas_int(rhs%max_nrows)
+            info = 0
+            call dposv('U', b_n, b_nrhs, hhoMassMatCellSl%m, b_lda, rhs%m, b_ldb, info)
+            if (info /= 0) then
+                call utmess('F', 'HHO1_4')
+            end if
+        end if
+!
+! Conductivity-weighted energy of the scalar gradient lifting.
+        call lhs%initialize(nbDoFs, nbDoFs, 0.d0)
+!
+        do ipg = 1, hhoQuadCellSl%nbQuadPoints
+            call hhoBasisCell%BSEval(hhoQuadCellSl%points(:, ipg), 0, liftDegree, BSCEval)
+            gradLift = 0.d0
+            do idim = 1, ndim
+                do iDoF = 1, nbDoFs
+                    do i_gb = 1, gbs
+                        gradLift(idim, iDoF) = gradLift(idim, iDoF) &
+                                               +BSCEval(i_gb)*rhs%m(i_gb, (idim-1)*nbDoFs+iDoF)
+                    end do
+                end do
+            end do
+!
+! ------- Compute elastic parameters
+!
+            BSEvalCellSl = FEBasisCellSl%func(hhoQuadCellSl%points_param(1:3, ipg))
+            call cplEvalTherParaCell(cplData, FEBasisCellSl%size, BSEvalCellSl, lambda)
+!
+            weight = lambda*hhoQuadCellSl%weights(ipg)
+            do jDoF = 1, nbDoFs
+                do iDoF = 1, jDoF
+                    lhs%m(iDoF, jDoF) = lhs%m(iDoF, jDoF)+weight &
+                                        *dot_product(gradLift(1:ndim, iDoF), gradLift(1:ndim, jDoF))
                 end do
             end do
         end do
@@ -876,7 +1053,7 @@ contains
         type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa
         type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
         real(kind=8), intent(in) :: coef_pena
-        real(kind=8), intent(out) :: lhs(MSIZE_CPL_PENA_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8), intent(out) :: lhs(MSIZE_CPL_PENA_FEM_S, MSIZE_CPL_PENA_FEM_S)
 !
 !===================================================================================================
 !    FEM/FEM - Compute matrix: gamma/hF*(uh1-uh2, vh1-vh2)
@@ -901,7 +1078,7 @@ contains
         nbDoFs = nbDoFsFESl+nbDoFsFEMa
 !
         b_n = to_blas_int(nbDoFs)
-        b_lda = to_blas_int(MSIZE_CPL_PENA_FEM)
+        b_lda = to_blas_int(MSIZE_CPL_PENA_FEM_S)
 !
         hF = FEFaceSl%diameter()
 !
@@ -937,14 +1114,14 @@ contains
         type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa
         type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
         real(kind=8), intent(in) :: coef_pena
-        real(kind=8), intent(out) :: lhs(MSIZE_CPL_PENA_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8), intent(out) :: lhs(MSIZE_CPL_PENA_FEM_V, MSIZE_CPL_PENA_FEM_V)
 !
 !===================================================================================================
 !    FEM/FEM - Compute matrix: gamma/hF*(uh1-uh2, vh1-vh2)
 !              unknowns (uh1, uh2)
 !===================================================================================================
 !
-        real(kind=8) :: lhs_scal(MSIZE_CPL_PENA_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8) :: lhs_scal(MSIZE_CPL_PENA_FEM_S, MSIZE_CPL_PENA_FEM_S)
         integer(kind=8) :: ndim, ndofsSl_scal, ndofsMa_scal, ndofs_scal
         integer(kind=8) :: idim, i, j, deca_row, deca_col, ndofs
 
@@ -988,7 +1165,7 @@ contains
 !
         type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa, FEFaceLagSl
         type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
-        real(kind=8), intent(out) :: lhs(MSIZE_LAGR_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8), intent(out) :: lhs(MSIZE_LAGR_FEM_S, MSIZE_CPL_PENA_FEM_S)
 !
 !===================================================================================================
 !    FEM/FEM - Compute matrix: (mu^s, u^s-u^m)
@@ -1016,7 +1193,7 @@ contains
 !
         b_n = to_blas_int(nbDoFs)
         b_m = to_blas_int(nbDoFsFELagSl)
-        b_lda = to_blas_int(MSIZE_LAGR_FEM)
+        b_lda = to_blas_int(MSIZE_LAGR_FEM_S)
 !
         lhs = 0.d0
 !
@@ -1050,14 +1227,14 @@ contains
 !
         type(FE_Skin), intent(in) :: FEFaceSl, FEFaceMa, FEFaceLagSl
         type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
-        real(kind=8), intent(out) :: lhs(MSIZE_LAGR_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8), intent(out) :: lhs(MSIZE_LAGR_FEM_V, MSIZE_CPL_PENA_FEM_V)
 !
 !===================================================================================================
 !    FEM/FEM - Compute matrix: (mu^s, u^s-u^m)
 !              unknowns ((u^s, lag^s), u^m)
 !===================================================================================================
 !
-        real(kind=8) :: lhs_scal(MSIZE_LAGR_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8) :: lhs_scal(MSIZE_LAGR_FEM_S, MSIZE_CPL_PENA_FEM_S)
         integer(kind=8) :: ndim, ndofsSl_scal, ndofsMa_scal, ndofs_scal, ndofsLagSl_scal
         integer(kind=8) :: idim, i, j, deca_row, deca_col, ndofs
 
@@ -1092,8 +1269,8 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplCmpStressFEMHHOMat(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
-                                     FEQuadSl, hhoQuadMa, cplMap, cplData, lhs)
+    subroutine cplCmpStressFEMHHOMatVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                        FEQuadSl, hhoQuadMa, cplMap, cplData, lhs)
 !
         implicit none
 !
@@ -1238,6 +1415,137 @@ contains
 !===================================================================================================
 !
 !
+    subroutine cplCmpStressFEMHHOMatScal(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                         FEQuadSl, hhoQuadMa, cplMap, cplData, lhs)
+!
+        implicit none
+!
+        type(FE_Skin), intent(in) :: FEFaceSl
+        type(FE_Cell), intent(in) :: FECellSl
+        type(HHO_Face), intent(in) :: hhoFaceMa
+        type(HHO_Data), intent(in) :: hhoDataMa
+        type(FE_Quadrature), intent(in) :: FEQuadSl
+        type(HHO_Quadrature), intent(in) :: hhoQuadMa
+        type(CouplingMap), intent(in) :: cplMap
+        type(CouplingData), intent(in) :: cplData
+        type(HHO_matrix), intent(out) :: lhs
+!
+!===================================================================================================
+!    FEM/HHO - Compute matrix: (sigma(u^s).n^s, v^s-v^m)
+!              unknowns (u^s, u^m)
+!===================================================================================================
+!
+        type(HHO_basis_face) :: hhoBasisFace
+        type(FE_Basis) :: FEBasisFaceSl, FEBasisCellSl
+        real(kind=8), dimension(MAX_BS_CG) :: BSEvalFaceSl, BSEvalFaceSlProj
+        real(kind=8), dimension(3, MAX_BS_CG) :: BSGEvalCellSl
+        real(kind=8), dimension(MSIZE_FACE_SCAL) :: BSEvalFaceMa
+        real(kind=8), dimension(MSIZE_FACE_SCAL, MAX_BS_CG) :: projFEM2HHO
+        real(kind=8) :: coor_qp_vo(3), normalSl(3), lambda
+        real(kind=8) :: stress_n, weight
+        integer(kind=8) :: nbDoFsFace, nbDoFsFEFaceSl, nbDoFsFECellSl
+        integer(kind=8) :: ndim, ipg, fbs, iBasis, iret, jCol, jBasis
+!
+! -- init face basis
+!
+        call FEBasisFaceSl%initFace(FEFaceSl)
+        call FEBasisCellSl%initCell(FECellSl)
+        call hhoBasisFace%initialize(hhoFaceMa)
+!
+! -- number of dofs
+!
+        ndim = FECellSl%ndim
+        call hhoTherFaceDofs(hhoFaceMa, hhoDataMa, fbs)
+        nbDoFsFECellSl = FEBasisCellSl%size
+        nbDoFsFEFaceSl = FEBasisFaceSl%size
+        nbDoFsFace = nbDoFsFEFaceSl+fbs
+!
+        call lhs%initialize(nbDoFsFECellSl, nbDoFsFace, 0.d0)
+!
+! -- Section 6 projected consistency term.
+!    The projection operator Pi_F^k is defined on the complete HHO face F,
+!    while the final elementary integration remains local to the current intersection S.
+!    Only the CG trace part in (v_CG - v_F) is replaced by Pi_F^k(v_CG).
+        if (USE_L2_HHO_PROJ) then
+            call cplCmpProjFEM2HHOFaceScalRead(FEFaceSl, hhoFaceMa, hhoDataMa, &
+                                               projFEM2HHO)
+        end if
+!
+        BSEvalFaceSlProj = 0.d0
+!
+! -- Loop on quadrature point
+        do ipg = 1, FEQuadSl%nbQuadPoints
+            weight = FEQuadSl%weights(ipg)
+!
+! ----- Projection of node on volumic slave cell (volumic parametric space)
+!
+            coor_qp_vo = 0.d0
+            call reereg('S', FECellSl%typemas, FECellSl%nbnodes, FECellSl%coorno, &
+                        FEQuadSl%points(1:3, ipg), ndim, coor_qp_vo, iret, &
+                        ndim_coor_=3)
+            ASSERT(iret == 0)
+!
+! ----- Eval basis function at the quadrature point
+! -------- Compute uh and grad(uh)
+!
+            BSGEvalCellSl = FEBasisCellSl%grad(coor_qp_vo)
+            BSEvalFaceSl = FEBasisFaceSl%func(FEQuadSl%points_param(1:3, ipg))
+!
+! -------- Compute uF
+!
+            call hhoBasisFace%BSEval(hhoQuadMa%points(1:3, ipg), 0, hhoDataMa%face_degree(), &
+                                     BSEvalFaceMa)
+!
+! -------- For the projected Nitsche term, evaluate Pi_F^k(phi_j^CG) at the
+!          current intersection quadrature point. The HHO part remains -v_F.
+            if (USE_L2_HHO_PROJ) then
+                do jBasis = 1, FEBasisFaceSl%size
+                    BSEvalFaceSlProj(jBasis) = dot_product(projFEM2HHO(1:fbs, jBasis), &
+                                                           BSEvalFaceMa(1:fbs))
+                end do
+            else
+                BSEvalFaceSlProj(1:FEBasisFaceSl%size) = BSEvalFaceSl(1:FEBasisFaceSl%size)
+            end if
+!
+! ------- Compute outward normal
+!
+            normalSl = FEFaceSl%normal(FEQuadSl%points_param(1:3, ipg))
+!
+! ------- Compute thermal parameters
+!
+            call cplEvalTherParaFace(cplData, cplMap, FEBasisFaceSl%size, BSEvalFaceSl, &
+                                     lambda)
+!
+! --------  Product (sigma(u^s).n^s, v^s-v^m), sigma = lambda * grad(u)
+!
+            do iBasis = 1, FEBasisCellSl%size
+! ------------- Compute normal component
+                stress_n = lambda*dot_product(BSGEvalCellSl(1:3, iBasis), normalSl)
+!
+! ------------- (sigma(u^s).n^s, v^s) - sorted by node
+                jCol = 0
+                do jBasis = 1, FEBasisFaceSl%size
+                    jCol = jCol+1
+                    lhs%m(iBasis, jCol) = lhs%m(iBasis, jCol)+ &
+                                          weight*stress_n*BSEvalFaceSlProj(jBasis)
+                end do
+!
+! ------------- (sigma(u^s).n^s, -v^m) - sorted by dimension
+                do jBasis = 1, fbs
+                    jCol = jCol+1
+                    lhs%m(iBasis, jCol) = lhs%m(iBasis, jCol)- &
+                                          weight*stress_n*BSEvalFaceMa(jBasis)
+                end do
+            end do
+        end do
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+!
     subroutine cplEvalElasParaCell(cplData, nbNodes, BSEvalCellSl, E, nu, lambda, mu)
 !
         implicit none
@@ -1298,6 +1606,64 @@ contains
 !
         lambda = E*nu/(1.d0+nu)/(1.d0-2.d0*nu)
         mu = 0.5d0*E/(1.d0+nu)
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+!
+    subroutine cplEvalTherParaCell(cplData, nbNodes, BSEvalCellSl, lambda)
+!
+        implicit none
+!
+        type(CouplingData), intent(in) :: cplData
+        integer(kind=8), intent(in) :: nbNodes
+        real(kind=8), dimension(MAX_BS_CG), intent(in) :: BSEvalCellSl
+        real(kind=8), intent(out) :: lambda
+!
+!===================================================================================================
+!    Evaluate thermal parameter by interpolation
+!===================================================================================================
+!
+        integer(kind=8) :: iNode
+!
+        lambda = 0.d0
+!
+        do iNode = 1, nbNodes
+            lambda = lambda+cplData%lambda(iNode)*BSEvalCellSl(iNode)
+        end do
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+!
+    subroutine cplEvalTherParaFace(cplData, cplMap, nbNodes, BSEvalFaceSl, lambda)
+!
+        implicit none
+!
+        type(CouplingData), intent(in) :: cplData
+        type(CouplingMap), intent(in) :: cplMap
+        integer(kind=8), intent(in) :: nbNodes
+        real(kind=8), dimension(MAX_BS_CG), intent(in) :: BSEvalFaceSl
+        real(kind=8), intent(out) :: lambda
+!
+!===================================================================================================
+!    Evaluate thermal parameter by interpolation
+!===================================================================================================
+!
+        integer(kind=8) :: iNode, node
+!
+        lambda = 0.d0
+!
+        do iNode = 1, nbNodes
+            node = cplMap%face2cellSl(iNode)
+            lambda = lambda+cplData%lambda(node)*BSEvalFaceSl(iNode)
+        end do
 !
     end subroutine
 !

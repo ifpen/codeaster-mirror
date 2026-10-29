@@ -44,7 +44,9 @@ class THER_HEXA20(Element):
     meshType = MT.HEXA20
     elrefe = (
         ElrefeLoc(
-            MT.H20, gauss=("RIGI=FPG27", "FPG1=FPG1", "MASS=FPG27"), mater=("FPG1", "RIGI", "MASS")
+            MT.H20,
+            gauss=("RIGI=FPG27", "FPG1=FPG1", "MASS=FPG27", "MTGA=FPG27"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
         ElrefeLoc(MT.QU8, gauss=("RIGI=FPG9", "MASS=FPG9")),
     )
@@ -278,7 +280,7 @@ class THER_HEXA20(Element):
                 (SP.PTEMPEI, DDL_THER),
                 (OP.RIGI_THER_TANG.PVARCPR, LC.ZVARCPG),
             ),
-            para_out=((SP.PMATTTR, MMATTTR), (OP.RIGI_THER_TANG.PMATTSR, MMATTSR)),
+            para_out=((SP.PMATTTR, MMATTTR), (SP.PMATTSR, MMATTSR)),
         ),
         OP.MASS_THER_TANG(
             te=246,
@@ -344,6 +346,24 @@ class THER_HEXA20(Element):
                 (OP.MASS_THER_RESI.PVARCPR, LC.ZVARCPG),
             ),
             para_out=((SP.PRESIDU, MVECTTR),),
+        ),
+        OP.MATE_ELGA(
+            te=142,
+            para_in=(
+                (SP.PMATERC, LC.CMATERC),
+                (SP.PGEOMER, LC.EGEOM3D),
+                (OP.MATE_ELGA.PVARCPR, LC.ZVARCPG),
+            ),
+            para_out=((OP.MATE_ELGA.PMATERR, LC.EGMATE_R),),
+        ),
+        OP.MATE_ELEM(
+            te=142,
+            para_in=(
+                (SP.PMATERC, LC.CMATERC),
+                (SP.PGEOMER, LC.EGEOM3D),
+                (OP.MATE_ELEM.PVARCPR, LC.ZVARCPG),
+            ),
+            para_out=((OP.MATE_ELEM.PMATERR, LC.EEMATE_R),),
         ),
         OP.RESI_THER_SOURNL(
             te=354,
@@ -453,7 +473,9 @@ class THER_HEXA27(THER_HEXA20):
     meshType = MT.HEXA27
     elrefe = (
         ElrefeLoc(
-            MT.H27, gauss=("RIGI=FPG27", "FPG1=FPG1", "MASS=FPG27"), mater=("FPG1", "RIGI", "MASS")
+            MT.H27,
+            gauss=("RIGI=FPG27", "FPG1=FPG1", "MASS=FPG27", "MTGA=FPG27"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
         ElrefeLoc(MT.QU9, gauss=("RIGI=FPG9", "MASS=FPG9")),
     )
@@ -467,8 +489,8 @@ class THER_HEXA8(THER_HEXA20):
     elrefe = (
         ElrefeLoc(
             MT.HE8,
-            gauss=("RIGI=FPG8", "FPG1=FPG1", "MASS=FPG8", "NOEU=NOEU"),
-            mater=("FPG1", "RIGI", "MASS"),
+            gauss=("RIGI=FPG8", "FPG1=FPG1", "MASS=FPG8", "NOEU=NOEU", "MTGA=FPG8"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
         ElrefeLoc(MT.QU4, gauss=("RIGI=FPG4", "MASS=FPG4")),
     )
@@ -481,7 +503,9 @@ class THER_PENTA15(THER_HEXA20):
     meshType = MT.PENTA15
     elrefe = (
         ElrefeLoc(
-            MT.P15, gauss=("RIGI=FPG21", "FPG1=FPG1", "MASS=FPG21"), mater=("FPG1", "RIGI", "MASS")
+            MT.P15,
+            gauss=("RIGI=FPG21", "FPG1=FPG1", "MASS=FPG21", "MTGA=FPG21"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
         ElrefeLoc(MT.QU8, gauss=("RIGI=FPG9", "MASS=FPG9", "NOEU=NOEU")),
         ElrefeLoc(MT.TR6, gauss=("RIGI=FPG6", "MASS=FPG6", "NOEU=NOEU")),
@@ -496,8 +520,8 @@ class THER_PENTA6(THER_HEXA20):
     elrefe = (
         ElrefeLoc(
             MT.PE6,
-            gauss=("RIGI=FPG6", "FPG1=FPG1", "MASS=FPG6", "NOEU=NOEU"),
-            mater=("FPG1", "RIGI", "MASS"),
+            gauss=("RIGI=FPG6", "FPG1=FPG1", "MASS=FPG6", "NOEU=NOEU", "MTGA=FPG6"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
         ElrefeLoc(MT.QU4, gauss=("RIGI=FPG4", "MASS=FPG4", "NOEU=NOEU")),
         ElrefeLoc(MT.TR3, gauss=("RIGI=COT3", "MASS=COT3", "NOEU=NOEU")),
@@ -511,7 +535,9 @@ class THER_PYRAM13(THER_HEXA20):
     meshType = MT.PYRAM13
     elrefe = (
         ElrefeLoc(
-            MT.P13, gauss=("RIGI=FPG10", "FPG1=FPG1", "MASS=FPG10"), mater=("FPG1", "RIGI", "MASS")
+            MT.P13,
+            gauss=("RIGI=FPG10", "FPG1=FPG1", "MASS=FPG10", "MTGA=FPG10"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
         ElrefeLoc(MT.QU8, gauss=("RIGI=FPG9", "MASS=FPG9")),
         ElrefeLoc(MT.TR6, gauss=("RIGI=FPG6", "MASS=FPG6")),
@@ -535,8 +561,8 @@ class THER_PYRAM5(THER_HEXA20):
     elrefe = (
         ElrefeLoc(
             MT.PY5,
-            gauss=("RIGI=FPG5", "FPG1=FPG1", "MASS=FPG5", "NOEU=NOEU"),
-            mater=("FPG1", "RIGI", "MASS"),
+            gauss=("RIGI=FPG5", "FPG1=FPG1", "MASS=FPG5", "NOEU=NOEU", "MTGA=FPG5"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
         ElrefeLoc(MT.QU4, gauss=("RIGI=FPG4", "MASS=FPG4")),
         ElrefeLoc(MT.TR3, gauss=("RIGI=COT3", "MASS=COT3")),
@@ -559,7 +585,9 @@ class THER_TETRA10(THER_HEXA20):
     meshType = MT.TETRA10
     elrefe = (
         ElrefeLoc(
-            MT.T10, gauss=("RIGI=FPG15", "FPG1=FPG1", "MASS=FPG15"), mater=("FPG1", "RIGI", "MASS")
+            MT.T10,
+            gauss=("RIGI=FPG15", "FPG1=FPG1", "MASS=FPG15", "MTGA=FPG15"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
         ElrefeLoc(MT.TR6, gauss=("RIGI=FPG6", "MASS=FPG6")),
     )
@@ -573,8 +601,8 @@ class THER_TETRA4(THER_HEXA20):
     elrefe = (
         ElrefeLoc(
             MT.TE4,
-            gauss=("RIGI=FPG4", "FPG1=FPG1", "MASS=FPG4", "NOEU=NOEU"),
-            mater=("FPG1", "RIGI", "MASS"),
+            gauss=("RIGI=FPG4", "FPG1=FPG1", "MASS=FPG4", "NOEU=NOEU", "MTGA=FPG4"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
         ElrefeLoc(MT.TR3, gauss=("RIGI=COT3", "MASS=COT3")),
     )
@@ -587,7 +615,9 @@ class THER_TETRA20(THER_HEXA20):
     meshType = MT.TETRA20
     elrefe = (
         ElrefeLoc(
-            MT.T20, gauss=("RIGI=FPG24", "FPG1=FPG1", "MASS=FPG24"), mater=("FPG1", "RIGI", "MASS")
+            MT.T20,
+            gauss=("RIGI=FPG24", "FPG1=FPG1", "MASS=FPG24", "MTGA=FPG24"),
+            mater=("FPG1", "RIGI", "MASS", "MTGA"),
         ),
         ElrefeLoc(MT.TR1, gauss=("RIGI=FPG12", "MASS=FPG12")),
     )

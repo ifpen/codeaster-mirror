@@ -29,12 +29,14 @@
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "Coupling/CouplingPairingData.h"
 #include "DataFields/ConstantFieldOnCells.h"
 #include "DataStructures/DataStructure.h"
 #include "Loads/ThermalLoad.h"
 #include "Meshes/MeshExplorer.h"
 #include "Modeling/FiniteElementDescriptor.h"
 #include "Modeling/Model.h"
+#include "Modeling/ParallelContactFEDescriptor.h"
 #include "Modeling/ParallelFiniteElementDescriptor.h"
 #include "ParallelUtilities/AsterMPI.h"
 #include "Supervis/ResultNaming.h"
@@ -91,19 +93,51 @@ class ParallelThermalLoad : public DataStructure {
         }
     };
 
-    void allocateFields( const ThermalLoadPtr< ConstantFieldOnCellsType > &load ) {
+    void allocateType( const ThermalLoadPtr< ConstantFieldOnCellsType > &load ) {
         auto typeLoadStd = load->getType();
         typeLoadStd->updateValuePointer();
 
         _type->allocate( 1 );
         ( *_type )[0] = ( *typeLoadStd )[0];
-
         _modelName->allocate( 1 );
         ( *_modelName )[0] = _model->getName();
+    }
+
+    void allocateFields( const ThermalLoadPtr< ConstantFieldOnCellsType > &load ) {
 
         transferConstantFieldOnCells( load->getImposedField(), _cimpo );
         transferConstantFieldOnCells( load->getMultiplicativeField(), _cmult );
     };
+
+    void buildParallelCouplingFED( const ThermalLoadPtr< ConstantFieldOnCellsType > &load ) {
+        AS_ASSERT( load->getPairingField() && load->getPairingField()->exists() );
+        _pairingPts = std::make_shared< FieldOnCellsReal >( getName() + ".CHTH.PAIRS",
+                                                            *( load->getPairingField() ) );
+        const auto hhoProj = load->getHHOProjector();
+        if ( hhoProj && hhoProj->exists() ) {
+            _hhoProj = std::make_shared< FieldOnCellsReal >( getName() + ".CHTH.MPHHO", *hhoProj );
+        }
+
+        const auto cMesh =
+            std::dynamic_pointer_cast< ConnectionMesh >( load->getModel()->getMesh() );
+
+        if ( cMesh ) {
+            // as ParallelContactPairing - same objects.
+            _FEDesc = nullptr;
+            _cplFED = std::make_shared< ParallelContactFEDescriptor >(
+                getName() + ".CHTH.LIGRE", _pairingPts->getDescription(), cMesh, _model );
+        } else {
+            throw std::runtime_error( "Problem with ConnectionMesh while coupling pairing" );
+        }
+    };
+
+    void buildParallelFED( const ThermalLoadPtr< ConstantFieldOnCellsType > &load ) {
+        _FEDesc = std::make_shared< ParallelFiniteElementDescriptor >(
+            getName() + ".CHTH.LIGRE", load->getFiniteElementDescriptor(),
+            load->getModel()->getConnectionMesh(), _model );
+        _cimpo = std::make_shared< ConstantFieldOnCellsType >( getName() + ".CHTH.CIMPO", _FEDesc );
+        _cmult = std::make_shared< ConstantFieldOnCellsReal >( getName() + ".CHTH.CMULT", _FEDesc );
+    }
 
   protected:
     /** @brief Modele */
@@ -121,6 +155,12 @@ class ParallelThermalLoad : public DataStructure {
     SyntaxSaverPtr _syntax;
     /** @brief node and cell support groups of ParallelThermalLoad */
     VectorString _grpNo, _grpMa;
+    /** @brief Field '.PAIRS' for LIAISON_MASSIF */
+    FieldOnCellsRealPtr _pairingPts;
+    /** @brief Field '.MPHHO' for LIAISON_MASSIF */
+    FieldOnCellsRealPtr _hhoProj;
+    /** @brief LIGREL for LIAISON_MASSIF - Numbering and Compute */
+    ParallelContactFEDescriptorPtr _cplFED;
 
   public:
     /**
@@ -146,20 +186,16 @@ class ParallelThermalLoad : public DataStructure {
         _grpNo = load->_grpNo;
         _grpMa = load->_grpMa;
         auto pMesh = std::static_pointer_cast< ParallelMesh >( model->getMesh() );
-        ConnectionMeshPtr connectionMesh( new ConnectionMesh( pMesh, _grpNo, _grpMa ) );
-        ModelPtr connectionModel( new Model( connectionMesh ) );
+        auto connectionMesh = std::make_shared< ConnectionMesh >( pMesh, _grpNo, _grpMa );
+        auto connectionModel = std::make_shared< Model >( connectionMesh );
         connectionModel->setFrom( model );
-        ThermalLoadPtr< ConstantFieldOnCellsType > partialMechanicalLoad(
-            new ThermalLoad< ConstantFieldOnCellsType >( connectionModel ) );
-        partialMechanicalLoad->buildFromSyntax( _syntax );
+        auto partialThermalLoad =
+            std::make_shared< ThermalLoad< ConstantFieldOnCellsType > >( connectionModel );
+        partialThermalLoad->buildFromSyntax( _syntax );
 
-        _FEDesc = std::make_shared< ParallelFiniteElementDescriptor >(
-            getName() + ".CHTH.LIGRE", partialMechanicalLoad->getFiniteElementDescriptor(),
-            partialMechanicalLoad->getModel()->getConnectionMesh(), model );
-        _cimpo = std::make_shared< ConstantFieldOnCellsType >( getName() + ".CHTH.CIMPO", _FEDesc );
-        _cmult = std::make_shared< ConstantFieldOnCellsReal >( getName() + ".CHTH.CMULT", _FEDesc );
-
-        allocateFields( partialMechanicalLoad );
+        buildParallelFED( partialThermalLoad );
+        allocateType( partialThermalLoad );
+        allocateFields( partialThermalLoad );
     };
 
     /**
@@ -169,34 +205,51 @@ class ParallelThermalLoad : public DataStructure {
                          const ThermalLoadPtr< ConstantFieldOnCellsType > &load,
                          const ModelPtr &model )
         : DataStructure( name, 8, "CHAR_THER" ),
-          _FEDesc( std::make_shared< ParallelFiniteElementDescriptor >(
-              getName() + ".CHTH.LIGRE", load->getFiniteElementDescriptor(),
-              load->getModel()->getConnectionMesh(), model ) ),
+          _type( getName() + ".TYPE" ),
+          _modelName( getName() + ".CHTH.MODEL.NOMO" ),
+          _model( model ) {
+
+        allocateType( load );
+
+        const auto pairing = load->getPairingField();
+
+        if ( pairing && pairing->exists() ) {
+            // Can not mixed LIAISON_MASSIF with loads
+            AS_ASSERT( !load->getImposedField()->exists() );
+            AS_ASSERT( !load->getMultiplicativeField()->exists() );
+
+            buildParallelCouplingFED( load );
+        } else {
+            buildParallelFED( load );
+            allocateFields( load );
+        }
+    };
+
+    /**
+     * @brief Constructeur
+     */
+    ParallelThermalLoad( const std::string &name, const ParallelFiniteElementDescriptorPtr &fEDesc,
+                         const ModelPtr &model )
+        : DataStructure( name, 8, "CHAR_THER" ),
+          _FEDesc( fEDesc ),
           _cimpo(
               std::make_shared< ConstantFieldOnCellsType >( getName() + ".CHTH.CIMPO", _FEDesc ) ),
           _cmult(
               std::make_shared< ConstantFieldOnCellsReal >( getName() + ".CHTH.CMULT", _FEDesc ) ),
-          //
           _type( getName() + ".TYPE" ),
           _modelName( getName() + ".CHTH.MODEL.NOMO" ),
-          _model( model ) {
-        auto typeLoadStd = load->getType();
-        typeLoadStd->updateValuePointer();
-
-        _type->allocate( 1 );
-        ( *_type )[0] = ( *typeLoadStd )[0];
-
-        _modelName->allocate( 1 );
-        ( *_modelName )[0] = model->getName();
-
-        transferConstantFieldOnCells( load->getImposedField(), _cimpo );
-        transferConstantFieldOnCells( load->getMultiplicativeField(), _cmult );
-    };
+          _model( model ) {};
 
     /**
      * @brief Get the finite element descriptor
      */
-    ParallelFiniteElementDescriptorPtr getFiniteElementDescriptor() const { return _FEDesc; };
+    FiniteElementDescriptorPtr getFiniteElementDescriptor() const {
+        if ( _cplFED ) {
+            return _cplFED;
+        }
+
+        return _FEDesc;
+    };
 
     /**
      * @brief Get the model
@@ -219,6 +272,11 @@ class ParallelThermalLoad : public DataStructure {
         _grpNo = grpNo;
         _grpMa = grpMa;
     };
+
+    auto getPairingField() const { return _pairingPts; }
+    auto getHHOProjector() const { return _hhoProj; }
+
+    auto getParallelCouplingFEDescriptor() const { return _cplFED; }
 };
 
 /**

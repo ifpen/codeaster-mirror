@@ -77,8 +77,8 @@ subroutine te0519(option, nomte)
 !
 ! --- Compute coupling matrix
 !
-        call cplNitsLhsFEMHHO(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
-                              FEQuadSl, hhoQuadMa, cplNitsMap, cplNitsData, lhs)
+        call cplNitsLhsFEMHHOVec(FEFaceSl, FECellSl, hhoFaceMa, hhoDataMa, &
+                                 FEQuadSl, hhoQuadMa, cplNitsMap, cplNitsData, lhs)
 !
 ! - Write matrix
 !

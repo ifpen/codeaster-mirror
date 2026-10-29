@@ -2140,6 +2140,10 @@ contains
         call getLoadEvolChar(loadPreObjectZ, loadApplyZ, loadIsFunc, &
                              nbLoadIden, listLoadIden)
 
+! ----- Non-standard load: LIAISON_MASSIF
+        call getLoadCoupling(loadPreObjectZ, loadApplyZ, &
+                             nbLoadIden, listLoadIden)
+
 ! ----- Add new load(s) in list of loads
         if (nbLoadIden .gt. 0) then
             indxLoadInList = indxLoadInList+1

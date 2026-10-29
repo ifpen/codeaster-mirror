@@ -54,8 +54,8 @@ module coupling_lagrangian_module
 !
     public :: cplLagrInitData
     public :: cplLagrInitTopoFEMFEM, cplLagrInitMapFEMFEMVec
-    public :: cplLagrRhsFEMFEM, cplLagrLhsFEMFEM
-    private :: cplLagrAssLhsFEMFEM
+    public :: cplLagrRhsFEMFEMVec, cplLagrLhsFEMFEMVec
+    private :: cplLagrAssLhsFEMFEMVec
 !
 contains
 !
@@ -140,7 +140,7 @@ contains
             end do
         end do
 !
-        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_LAGR_FEM)
+        ASSERT(cplMap%nbDoFs <= MSIZE_CPL_LAGR_FEM_V)
 !
     end subroutine
 !
@@ -170,8 +170,8 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplLagrRhsFEMFEM(FEFaceSl, FEFaceMa, FEFaceLagSl, FEQuadSl, FEQuadMa, &
-                                cplMap, cplData, rhs)
+    subroutine cplLagrRhsFEMFEMVEc(FEFaceSl, FEFaceMa, FEFaceLagSl, FEQuadSl, FEQuadMa, &
+                                   cplMap, cplData, rhs)
 !
         implicit none
 !
@@ -179,7 +179,7 @@ contains
         type(FE_Quadrature), intent(in) :: FEQuadSl, FEQuadMa
         type(CouplingMap), intent(in) :: cplMap
         type(CouplingData), intent(in) :: cplData
-        real(kind=8), intent(inout) :: rhs(MSIZE_CPL_LAGR_FEM)
+        real(kind=8), intent(inout) :: rhs(MSIZE_CPL_LAGR_FEM_V)
 !
 !===================================================================================================
 !    Lagrangian - FEM/FEM - Compute residual
@@ -189,10 +189,10 @@ contains
 !
         rhs = 0.d0
 !
-        call cplLagrLhsFEMFEM(FEFaceSl, FEFaceMa, FEFaceLagSl, FEQuadSl, FEQuadMa, &
-                              cplMap, cplData, mat)
+        call cplLagrLhsFEMFEMVec(FEFaceSl, FEFaceMa, FEFaceLagSl, FEQuadSl, FEQuadMa, &
+                                 cplMap, cplData, mat)
 !
-        call mat%dot(cplData%disp_curr, rhs)
+        call mat%dot(cplData%u_curr, rhs)
         call mat%free()
 !
     end subroutine
@@ -202,8 +202,8 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplLagrLhsFEMFEM(FEFaceSl, FEFaceMa, FEFaceLagSl, FEQuadSl, FEQuadMa, &
-                                cplMap, cplData, lhs)
+    subroutine cplLagrLhsFEMFEMVec(FEFaceSl, FEFaceMa, FEFaceLagSl, FEQuadSl, FEQuadMa, &
+                                   cplMap, cplData, lhs)
 !
         implicit none
 !
@@ -217,15 +217,15 @@ contains
 !    Lagrangian - FEM/FEM - Compute matrix
 !===================================================================================================
 !
-        real(kind=8) :: matPena(MSIZE_CPL_PENA_FEM, MSIZE_CPL_PENA_FEM)
-        real(kind=8) :: matLagr(MSIZE_LAGR_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8) :: matPena(MSIZE_CPL_PENA_FEM_V, MSIZE_CPL_PENA_FEM_V)
+        real(kind=8) :: matLagr(MSIZE_LAGR_FEM_V, MSIZE_CPL_PENA_FEM_V)
 !
         call cplCmpPenaFEMFEMMatVec(FEFaceSl, FEFaceMa, FEQuadSl, FEQuadMa, &
                                     cplData%coef_pena, matPena)
 !
         call cplCmpLagrFEMFEMMatVec(FEFaceSl, FEFaceMa, FEFaceLagSl, FEQuadSl, FEQuadMa, matLagr)
 !
-        call cplLagrAssLhsFEMFEM(cplMap, matPena, matLagr, lhs)
+        call cplLagrAssLhsFEMFEMVec(cplMap, matPena, matLagr, lhs)
 !
     end subroutine
 !
@@ -234,13 +234,13 @@ contains
 !===================================================================================================
 !
 !
-    subroutine cplLagrAssLhsFEMFEM(cplMap, matPena, matLagr, lhs)
+    subroutine cplLagrAssLhsFEMFEMVec(cplMap, matPena, matLagr, lhs)
 !
         implicit none
 !
         type(CouplingMap), intent(in) :: cplMap
-        real(kind=8), intent(in) :: matPena(MSIZE_CPL_PENA_FEM, MSIZE_CPL_PENA_FEM)
-        real(kind=8), intent(in) :: matLagr(MSIZE_LAGR_FEM, MSIZE_CPL_PENA_FEM)
+        real(kind=8), intent(in) :: matPena(MSIZE_CPL_PENA_FEM_V, MSIZE_CPL_PENA_FEM_V)
+        real(kind=8), intent(in) :: matLagr(MSIZE_LAGR_FEM_V, MSIZE_CPL_PENA_FEM_V)
         type(HHO_matrix), intent(inout) :: lhs
 !
 !===================================================================================================

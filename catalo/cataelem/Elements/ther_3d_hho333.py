@@ -304,7 +304,7 @@ class THER3DH27_HHO333(Element):
                 (OP.RIGI_THER_TANG.PVARCPR, LC.ZVARCPG),
                 (OP.RIGI_THER_TANG.PCHHOBS, CHHOBS),
             ),
-            para_out=((OP.RIGI_THER_TANG.PMATTSR, MMATTSR),),
+            para_out=((SP.PMATTSR, MMATTSR),),
         ),
         OP.TEMP_ELGA(
             te=456,
