@@ -26,7 +26,6 @@ subroutine rdtmai(noma, nomare, base, corrn, corrm, bascor)
 #include "asterfort/cargeo.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/getvtx.h"
-#include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jedetr.h"
 #include "asterfort/jedupo.h"
@@ -62,10 +61,8 @@ subroutine rdtmai(noma, nomare, base, corrn, corrm, bascor)
     character(len=8) :: typmcl(2), ttgr
     character(len=16) :: motcle(2)
     character(len=24) :: grpname, grpma
-    aster_logical :: lpmesh
     integer(kind=8), pointer :: vconnex(:) => null()
     integer(kind=8), pointer :: num_noeu_in(:) => null()
-    integer(kind=8), pointer :: nulg(:) => null()
     type(Mmesh) :: mesh_res
 !
     call jemarq()
@@ -77,11 +74,10 @@ subroutine rdtmai(noma, nomare, base, corrn, corrm, bascor)
 ! -1- PRELIMINAIRES
 !     ============
 !
-    lpmesh = isParallelMesh(noma)
-!
 ! - Create new mesh
 !
     call mesh_res%init(noma, 1, ASTER_FALSE)
+    mesh_res%isGlobNumSet = ASTER_TRUE
 !
 !
 ! --- CALCUL DE LA LISTE DES MAILLES SUR LESQUELLES IL FAUT REDUIRE :
@@ -151,10 +147,6 @@ subroutine rdtmai(noma, nomare, base, corrn, corrm, bascor)
         end do
     end if
 !
-    if (lpmesh) then
-        call jeveuo(noma//'.NUNOLG', 'L', vi=nulg)
-    end if
-!
 ! - Trier les noeuds pour les avoir dans le même ordre que le maillage initial
 !
     nbnoou = 0
@@ -167,13 +159,7 @@ subroutine rdtmai(noma, nomare, base, corrn, corrm, bascor)
             ! remove this node
             mesh_res%nodes(ino)%keep = ASTER_FALSE
         end if
-        if (lpmesh) then
-            mesh_res%nodes(ino)%global_id = nulg(ino)
-        else
-            mesh_res%nodes(ino)%global_id = ino-1
-        end if
     end do
-    mesh_res%isGlobNumSet = ASTER_TRUE
 !
 ! - Remove cells
 !
