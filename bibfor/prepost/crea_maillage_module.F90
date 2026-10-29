@@ -2112,7 +2112,7 @@ contains
         if (present(global_id)) then
             this%nodes(node_id)%global_id = global_id
         end if
-        if (present(global_id)) then
+        if (present(unique_id)) then
             this%nodes(node_id)%unique_id = unique_id
         end if
 !
@@ -3805,7 +3805,7 @@ contains
         integer(kind=8), pointer :: v_nblg(:) => null()
         real(kind=8), allocatable :: v_send(:)
         real(kind=8), allocatable :: v_recv(:)
-        mpi_int, parameter :: mpi_one = to_mpi_int(1)
+        mpi_int, parameter :: mpi_one = to_mpi_int(1), mpi_comm_undef = to_mpi_int(-12345)
         mpi_int :: msize, mrank, count_send, count_recv, id, tag, mpicou, mpiloc
         mpi_int :: color, key, ierror
         mpi_int, allocatable :: v_count(:)
@@ -3843,7 +3843,7 @@ contains
             call asmpi_info(rank=mrank, size=msize)
             rank = to_aster_int(mrank)
             nbproc = to_aster_int(msize)
-            mpiloc = to_mpi_int(-12345)
+            mpiloc = mpi_comm_undef
 !
 ! --- 0: On enregiste le nombre de couches de ghost
             call wkvect(nblg, 'G V I', 1, vi=v_nblg)
@@ -4244,7 +4244,9 @@ contains
 !
             call asmpi_barrier_wrap(mpicou, ierror)
             call asmpi_comm('SET', mpicou)
-            call asmpi_comm('FREE', mpiloc)
+            if (mpiloc .ne. mpi_comm_undef) then
+                call asmpi_comm('FREE', mpiloc)
+            end if
 !
             if (this%info >= 2) then
                 call cpu_time(end)
