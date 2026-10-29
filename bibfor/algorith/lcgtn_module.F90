@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -21,7 +21,7 @@ module lcgtn_module
 
     use scalar_newton_module, only: &
         newton_state, &
-        utnewt
+        utnewt, is_small
 
     use tenseur_dime_module, only: &
         proten, &
@@ -956,6 +956,13 @@ contains
             ! Regime plastique regulier
         else if (state .eq. PLASTIC_STATE) then
 
+            dka_ts = dka_ts_hat(self, dka)
+            if (dka_ts == 0.d0 .or. isnan(dka_ts)) then
+                ! L'incrément est probablement trop grand.
+                self%exception = 1
+                goto 999
+            end if
+
             ! Variations des inconnues principales (p,ka)
             mat(1, 1) = dts_m_hat(self, p, ts, dka)
             mat(1, 2) = -dts_g_hat(self, p, ts)
@@ -1122,6 +1129,10 @@ contains
             d_equ = dkv_ts_hat(self, kv)
             if (abs(equ) .le. cv_ts) exit
             if (DBG) write (6, *) 'utnewt 5B'
+            if (d_equ .le. 0.0 .or. is_small(d_equ, equ)) then
+                self%exception = 1
+                goto 999
+            end if
             kv = utnewt(kv, equ, d_equ, ite, mem, xmin=kvmin)
             if (DBG) write (6, *) 'utnewt 5E'
         end do

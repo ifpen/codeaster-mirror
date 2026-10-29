@@ -752,7 +752,7 @@ contains
             call prodmt(dsl_de, pe, dsl_dF)
 !
 ! ----- Verify symmetry
-            norm = max(1.d0, dsv_dl)
+            norm = max(1.d0, abs(dsv_dl), abs(dsl_dv))
             ASSERT(abs(dsv_dl-dsl_dv) < 1d-10*norm)
         end if
 ! print *, hhoCS%option
