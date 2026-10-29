@@ -26,7 +26,6 @@ subroutine rdtmai(noma, nomare, base, corrn, corrm, bascor)
 #include "asterfort/cargeo.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/getvtx.h"
-#include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jedetr.h"
 #include "asterfort/jedupo.h"
@@ -62,7 +61,6 @@ subroutine rdtmai(noma, nomare, base, corrn, corrm, bascor)
     character(len=8) :: typmcl(2), ttgr
     character(len=16) :: motcle(2)
     character(len=24) :: grpname, grpma
-    aster_logical :: lpmesh
     integer(kind=8), pointer :: vconnex(:) => null()
     integer(kind=8), pointer :: num_noeu_in(:) => null()
     type(Mmesh) :: mesh_res
@@ -75,8 +73,6 @@ subroutine rdtmai(noma, nomare, base, corrn, corrm, bascor)
 !
 ! -1- PRELIMINAIRES
 !     ============
-!
-    lpmesh = isParallelMesh(noma)
 !
 ! - Create new mesh
 !

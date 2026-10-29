@@ -149,6 +149,10 @@ module crea_maillage_module
         integer(ip), allocatable :: faces(:)
         integer(ip), allocatable :: edges(:)
         integer(ip), allocatable :: volumes(:)
+! global_id : global id in HPC
+! unique_id : the idea is to create an unique id from hash
+!             to be used when created joint and to distinguish double nodes
+        integer(kind=8) :: global_id = -1, unique_id = -1
     end type
 !
     type Mmesh
@@ -222,6 +226,7 @@ module crea_maillage_module
         procedure, private, pass :: fix_normal_face
         procedure, private, pass :: build_inv_conn
         procedure, private, pass :: barycenter_alge
+        procedure, private, pass :: unique_cell_id
     end type
 !
 !===================================================================================================
@@ -230,7 +235,7 @@ module crea_maillage_module
 !
     public :: Medge, Mface, Mcell, Mmesh, Mconverter
     private :: numbering_edge, numbering_face, dividing_cell, mult_elem
-    private :: sort_nodes_face, barycenter_alge, search_in_list
+    private :: sort_nodes_face, barycenter_alge, search_in_list, unique_cell_id
 contains
 !
 !===================================================================================================
@@ -255,7 +260,36 @@ contains
         end do
 !
     end function
+!
+!===================================================================================================
+!
+!===================================================================================================
+    function unique_cell_id(this, cell_id, v_nunolg) result(unique_id)
+!
+        implicit none
+!
+        class(Mmesh), intent(in) :: this
+        integer(kind=8), intent(in) :: v_nunolg(:)
+        integer(ip), intent(in) :: cell_id
+        integer(kind=8) :: unique_id, nodes_gl(8)
+        integer(ip) :: k, nnos
 
+        unique_id = 1469598103934665603_8
+        nnos = this%converter%nnos(this%cells(cell_id)%type)
+
+        ! schéma de FNV-1a
+        do k = one_ip, nnos
+            nodes_gl(k) = v_nunolg(this%nodes(this%cells(cell_id)%nodes(k))%id)
+            ASSERT(nodes_gl(k) >= 0)
+        end do
+        ! sort to avoid different ordering
+        call qsort(nodes_gl(1:nnos))
+        do k = one_ip, nnos
+            unique_id = ieor(unique_id, nodes_gl(k))
+            unique_id = unique_id*1099511628211_8
+        end do
+!
+    end function
 !
 !===================================================================================================
 !
@@ -615,6 +649,7 @@ contains
         integer(kind=8), pointer :: v_mesh_dime(:) => null()
         integer(kind=8), pointer :: v_noex(:) => null()
         integer(kind=8), pointer :: v_nblg(:) => null()
+        integer(kind=8), pointer :: v_nulg(:) => null()
         real(kind=8), pointer :: v_coor(:) => null()
         integer(kind=8) :: nb_elem_mesh, nb_node_mesh, iret
         integer(ip) :: i_node
@@ -623,6 +658,7 @@ contains
         integer(ip), allocatable, dimension(:, :) :: list_type_cells
         integer(kind=4), parameter :: nb_type = 10
         integer(ip) :: nb_type_cells(nb_type)
+        integer(kind=8) :: global_id
 !
         call jemarq()
         call this%converter%init()
@@ -682,6 +718,7 @@ contains
         call jeveuo(mesh_in//'.COORDO    .VALE', 'L', vr=v_coor)
         if (this%isHPC) then
             call jeveuo(mesh_in//'.NOEX', 'L', vi=v_noex)
+            call jeveuo(mesh_in//'.NUNOLG', 'L', vi=v_nulg)
             joints = mesh_in//".JOIN"
             call jeexin(joints//'.NBLG', iret)
             if (iret > 0) then
@@ -697,8 +734,12 @@ contains
         do i_node = one_ip, int(nb_node_mesh, ip)
             if (this%isHPC) then
                 owner = int(v_noex(i_node), kind=ip)
+                global_id = v_nulg(i_node)
+            else
+                global_id = to_aster_int(i_node)-1
             end if
-            node_id = this%add_node(v_coor(3*(i_node-1)+1:3*(i_node-1)+3), owner)
+            node_id = this%add_node(v_coor(3*(i_node-1)+1:3*(i_node-1)+3), owner, &
+                                    global_id, global_id)
             ASSERT(i_node == node_id)
             this%nodes(node_id)%orphan = ASTER_TRUE
             this%renumber_nodes(i_node) = i_node
@@ -2044,13 +2085,14 @@ contains
 !
 ! ==================================================================================================
 !
-    function add_node(this, coor, owner) result(node_id)
+    function add_node(this, coor, owner, global_id, unique_id) result(node_id)
 !
         implicit none
 !
         class(Mmesh), intent(inout) :: this
         real(kind=8), intent(in) :: coor(3)
         integer(ip), intent(in) :: owner
+        integer(kind=8), intent(in), optional :: global_id, unique_id
         integer(ip) :: node_id
 ! ----------------------------------------------------------------------
 !
@@ -2066,6 +2108,13 @@ contains
         this%nodes(node_id)%coor(1:3) = coor
         this%nodes(node_id)%owner = owner
         this%renumber_nodes(node_id) = node_id
+!
+        if (present(global_id)) then
+            this%nodes(node_id)%global_id = global_id
+        end if
+        if (present(global_id)) then
+            this%nodes(node_id)%unique_id = unique_id
+        end if
 !
     end function
 !
@@ -3762,10 +3811,10 @@ contains
         mpi_int, allocatable :: v_count(:)
         mpi_int, allocatable :: v_displ(:)
 
-        integer(kind=8) :: nbproc, rank, nb_recv, n_coor_send, n_coor_recv
+        integer(kind=8) :: nbproc, rank, nb_recv, n_coor_send, n_coor_recv, unique_id
         integer(kind=8) :: i_comm, proc_id, domj_i, recv1(1), owner, i_proc, ind
-        integer(kind=8) :: nb_pts, list_pts(50), nb_ma_send, nb_ma_recv_tot
-        integer(ip) :: i_node, nb_nodes_keep, i_node_r, node_id
+        integer(kind=8) :: nb_pts, list_pts(50), nb_ma_send, nb_ma_recv_tot, j
+        integer(ip) :: i_node, nb_nodes_keep, i_node_r, node_id, node, k, cell
         integer(ip) :: i_cell, nno, nnos, nb_cells_keep, cell_id, i_layer
         real(kind=8) :: coor(3), start, end
         real(kind=8), parameter :: tole = 1.d-9
@@ -3794,7 +3843,7 @@ contains
             call asmpi_info(rank=mrank, size=msize)
             rank = to_aster_int(mrank)
             nbproc = to_aster_int(msize)
-            mpiloc = to_mpi_int(0)
+            mpiloc = to_mpi_int(-12345)
 !
 ! --- 0: On enregiste le nombre de couches de ghost
             call wkvect(nblg, 'G V I', 1, vi=v_nblg)
@@ -3969,25 +4018,26 @@ contains
                                       recv1, mpi_one, id, tag, mpiloc)
                 n_coor_recv = recv1(1)
 !
-                allocate (v_send(4*n_coor_send))
-                allocate (v_recv(4*n_coor_recv))
+                allocate (v_send(5*n_coor_send))
+                allocate (v_recv(5*n_coor_recv))
 !
-! --- Prepare data to send (local_id, coor(1:3))
+! --- Prepare data to send (local_id, coor(1:3), unique_id)
                 ind = 0
                 do i_node = one_ip, this%nb_total_nodes
                     if (this%nodes(i_node)%keep) then
                         if (v_noex(this%nodes(i_node)%id) == proc_id) then
                             v_send(ind+1) = real(this%nodes(i_node)%id, kind=8)
                             v_send(ind+2:ind+4) = this%nodes(i_node)%coor(1:3)
-                            ind = ind+4
+                            v_send(ind+5) = real(this%nodes(i_node)%unique_id, kind=8)
+                            ind = ind+5
                         end if
                     end if
                 end do
-                ASSERT(ind == 4*n_coor_send)
+                ASSERT(ind == 5*n_coor_send)
 !
 ! --- Send and Receive data
-                count_send = to_mpi_int(4*n_coor_send)
-                count_recv = to_mpi_int(4*n_coor_recv)
+                count_send = to_mpi_int(5*n_coor_send)
+                count_recv = to_mpi_int(5*n_coor_recv)
                 call asmpi_sendrecv_r(v_send, count_send, id, tag, &
                                       v_recv, count_recv, id, tag, mpiloc)
 !
@@ -4008,16 +4058,29 @@ contains
 ! --- Search nodes with coordinates
 !
                 do i_node_r = one_ip, int(n_coor_recv, ip)
-                    coor = v_recv(4*(i_node_r-1)+2:4*(i_node_r-1)+4)
+                    coor = v_recv(5*(i_node_r-1)+2:5*(i_node_r-1)+4)
+                    unique_id = int(v_recv(5*(i_node_r-1)+5), kind=8)
                     call n_octree%get_pts_around(coor, tole, nb_pts, list_pts)
                     ASSERT(nb_pts > 0)
                     if (nb_pts > 1) then
-                        !! Verif pas de noeuds doubles à l'interface
-                        call utmess('F', 'MAILLAGE1_4')
+                        node = -one_ip
+                        do k = one_ip, int(nb_pts, kind=ip)
+                            if (unique_id == this%nodes(v_nkeep(list_pts(k)))%unique_id) then
+                                node = v_nkeep(list_pts(k))
+                                exit
+                            end if
+                        end do
+                        if (node < one_ip) then
+                            !! Verif pas de noeuds doubles à l'interface
+                            call utmess('F', 'MAILLAGE1_4')
+                        end if
+                    else
+                        node = v_nkeep(list_pts(1))
                     end if
-                    node_id = this%nodes(v_nkeep(list_pts(1)))%id
+                    ASSERT(unique_id == this%nodes(node)%unique_id)
+                    node_id = this%nodes(node)%id
                     v_nojoin(2*(i_node_r-1)+1) = node_id
-                    v_nojoin(2*(i_node_r-1)+2) = int(v_recv(4*(i_node_r-1)+1))
+                    v_nojoin(2*(i_node_r-1)+2) = int(v_recv(5*(i_node_r-1)+1), kind=8)
                     v_snume(2*(i_node_r-1)+1) = node_id
                     v_snume(2*(i_node_r-1)+2) = v_nunolg(node_id)
                 end do
@@ -4037,7 +4100,7 @@ contains
                 call jeveuo(jexnum(recv, domj_i), 'E', vi=v_nojoin)
 !
                 do i_node = one_ip, int(n_coor_send, ip)
-                    v_nojoin(2*(i_node-1)+1) = int(v_send(4*(i_node-1)+1))
+                    v_nojoin(2*(i_node-1)+1) = int(v_send(5*(i_node-1)+1))
                     v_nojoin(2*(i_node-1)+2) = v_rnume(2*(i_node-1)+1)
                     ASSERT(v_nunolg(v_nojoin(2*(i_node-1)+1)) == -1)
                     v_nunolg(v_nojoin(2*(i_node-1)+1)) = v_rnume(2*(i_node-1)+2)
@@ -4056,9 +4119,9 @@ contains
             deallocate (v_comm)
 !
 ! ---- Create a global mesh with shared cells
-! ---- Prepare data to send (global_id, coor(1:3))
+! ---- Prepare data to send (global_id, coor(1:3), unique_id)
             nb_ma_send = 0
-            allocate (v_send(4*this%nb_cells))
+            allocate (v_send(5*this%nb_cells))
             do i_cell = one_ip, this%nb_total_cells
                 if (this%cells(i_cell)%keep) then
                     nno = this%converter%nno(this%cells(i_cell)%type)
@@ -4070,9 +4133,12 @@ contains
                             node_id = this%cells(i_cell)%nodes(i_node)
                             if (v_keep(node_id)) then
                                 nb_ma_send = nb_ma_send+1
-                                v_send(4*(nb_ma_send-1)+1) = real(v_numalg(cell_id), kind=8)
+                                v_send(5*(nb_ma_send-1)+1) = real(v_numalg(cell_id), kind=8)
                                 coor = this%barycenter_alge(nnos, this%cells(i_cell)%nodes)
-                                v_send(4*(nb_ma_send-1)+2:4*nb_ma_send) = coor
+                                v_send(5*(nb_ma_send-1)+2:5*(nb_ma_send-1)+4) = coor
+                                ! create unique_id
+                                unique_id = this%unique_cell_id(i_cell, v_nunolg)
+                                v_send(5*(nb_ma_send-1)+5) = real(unique_id, kind=8)
                                 exit
                             end if
                         end do
@@ -4094,12 +4160,12 @@ contains
             v_displ = 0
             do i_proc = 1, nbproc
                 nb_ma_recv_tot = nb_ma_recv_tot+v_rnume(i_proc)
-                v_count(i_proc) = to_mpi_int(4*v_rnume(i_proc))
-                v_displ(i_proc+1) = to_mpi_int(4*nb_ma_recv_tot)
+                v_count(i_proc) = to_mpi_int(5*v_rnume(i_proc))
+                v_displ(i_proc+1) = to_mpi_int(5*nb_ma_recv_tot)
             end do
             deallocate (v_rnume)
-            allocate (v_recv(4*nb_ma_recv_tot))
-            count_send = to_mpi_int(4*nb_ma_send)
+            allocate (v_recv(5*nb_ma_recv_tot))
+            count_send = to_mpi_int(5*nb_ma_send)
 ! --- Send id and coordinates
             call asmpi_allgatherv_r(v_send, count_send, v_recv, v_count, v_displ, mpiloc)
             deallocate (v_send)
@@ -4110,7 +4176,7 @@ contains
 !
             allocate (coordinates(3, nb_ma_recv_tot))
             do i_cell = one_ip, int(nb_ma_recv_tot, kind=ip)
-                coordinates(:, i_cell) = v_recv(4*(i_cell-1)+2:4*i_cell)
+                coordinates(:, i_cell) = v_recv(5*(i_cell-1)+2:5*(i_cell-1)+4)
             end do
 !
             call n_octree%init(nb_ma_recv_tot, coordinates, 5, 8)
@@ -4124,14 +4190,30 @@ contains
                     cell_id = this%cells(i_cell)%id
                     owner = v_maex(cell_id)
                     if (owner .ne. rank) then
+                        ! create unique_id
+                        unique_id = this%unique_cell_id(i_cell, v_nunolg)
                         coor = this%barycenter_alge(nnos, this%cells(i_cell)%nodes)
                         call n_octree%get_pts_around(coor, tole, nb_pts, list_pts)
                         ASSERT(nb_pts > 0)
                         if (nb_pts > 1) then
+                            ! On regarde pas de doublon dans la liste
+                            ASSERT(.not. any([(count(list_pts == list_pts(j)) > 1, j=1, nb_pts)]))
+                            cell = -one_ip
+                            do k = one_ip, int(nb_pts, kind=ip)
+                                if (unique_id == v_recv(5*(list_pts(k)-1)+5)) then
+                                    cell = int(list_pts(k), kind=ip)
+                                    exit
+                                end if
+                            end do
+                            if (cell < one_ip) then
                                 !! Verif pas de mailles doubles à l'interface
-                            call utmess('F', 'MAILLAGE1_4')
+                                call utmess('F', 'MAILLAGE1_5')
+                            end if
+                        else
+                            cell = int(list_pts(1), kind=ip)
                         end if
-                        v_numalg(cell_id) = to_aster_int(v_recv(4*(list_pts(1)-1)+1))
+                        ASSERT(unique_id == v_recv(5*(cell-1)+5))
+                        v_numalg(cell_id) = to_aster_int(v_recv(5*(cell-1)+1))
                     end if
                 end if
             end do
@@ -4162,9 +4244,7 @@ contains
 !
             call asmpi_barrier_wrap(mpicou, ierror)
             call asmpi_comm('SET', mpicou)
-            if (mpiloc .ne. 0) then
-                call asmpi_comm('FREE', mpiloc)
-            end if
+            call asmpi_comm('FREE', mpiloc)
 !
             if (this%info >= 2) then
                 call cpu_time(end)
