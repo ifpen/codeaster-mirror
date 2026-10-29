@@ -208,7 +208,8 @@ def defi_cont_ops(self, **keywords):
     result.build()
 
     if logger.isEnabledFor(DEBUG):
-        cMesh = result.getConnectionModel().getMesh()
-        cMesh.checkConsistency()
+        if mesh.isParallel():
+            cMesh = result.getConnectionModel().getMesh()
+            cMesh.checkConsistency()
 
     return result
