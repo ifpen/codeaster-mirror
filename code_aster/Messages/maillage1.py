@@ -66,7 +66,7 @@ Il y a des mailles doubles à l'interface de deux sous-domaines.
 Il n'est pas possible de créer la numérotation globale des mailles.
 
  Conseils :
-  * Supprimer les mailels doubles.
+  * Supprimer les mailles doubles.
   * Utiliser un nombre différents de processus MPI pour ne plus avoir de mailles doubles
   à une interface.
   * Faire la conversion en séquentiel avant.
