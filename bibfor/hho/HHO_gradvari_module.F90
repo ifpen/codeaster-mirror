@@ -158,7 +158,7 @@ contains
         real(kind=8) :: dPK1_dF(3, 3, 3, 3), dPK1_dv(3, 3), dPK1_dl(3, 3)
         real(kind=8) :: dSig_dEps(6, 6), dSig_dv(6), dSig_dl(6)
         real(kind=8) :: jac_prev, jac_curr, coorpg(3), weight, coeff, mk_stab, gv_stab
-        real(kind=8) ::  BSCEval(MSIZE_CELL_SCAL), damma
+        real(kind=8) ::  BSCEval(MSIZE_CELL_SCAL)
         type(HHO_matrix) :: mk_AT, gv_AT, gv_TMP, mv_AT, ml_AT, vm_AT, lm_AT
         type(HHO_matrix) :: lhs_mv, lhs_ml, lhs_mm, lhs_ll, lhs_vm, lhs_vv, lhs_vl, lhs_lm, lhs_lv
         type(HHO_matrix) :: mv_lhs_ax, ml_lhs_ax, vm_lhs_ax, lm_lhs_ax
@@ -738,7 +738,7 @@ contains
             call prodmt(dsl_de, pe, dsl_dF)
 !
 ! ----- Verify symmetry
-            norm = max(1.d0, dsv_dl)
+            norm = max(1.d0, abs(dsv_dl), abs(dsl_dv))
             ASSERT(abs(dsv_dl-dsl_dv) < 1d-10*norm)
         end if
 ! print *, hhoCS%option
