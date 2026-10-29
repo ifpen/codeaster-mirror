@@ -80,6 +80,23 @@ Returns:
     list[int]: Indexes of the cells of the local group.
         )",
               py::arg( "group_name" ) = "" )
+        .def( "getNodes",
+              py::overload_cast< const VectorString &, const bool, const ASTERINTEGER >(
+                  &ConnectionMesh::getNodes, py::const_ ),
+              R"(
+Return the list of the indexes of the nodes that belong to groups of nodes.
+* For internal use only *
+
+Arguments:
+    group_name (list[str]): Name of groups (default: "").
+    localNumbering (bool): not used (for compatibilty with ParallelMesh)
+    same_rank (bool): not used (for compatibilty with ParallelMesh)
+
+Returns:
+    list[int]: Indexes of the nodes of groups.
+        )",
+              py::arg( "group_name" ) = VectorString(), py::arg( "localNumbering" ) = false,
+              py::arg( "same_rank" ) = PythonBool::None )
         .def( "getParallelMesh", &ConnectionMesh::getParallelMesh, R"(
 Return a pointer to the ParallelMesh used to built it.
 
@@ -99,6 +116,24 @@ hence some nodes can have the same local numbering
 
 Returns:
     tuple[int]: list of nodes with local numbering
+        )" )
+        .def( "getCellsLocalNumbering", &ConnectionMesh::getCellsLocalNumbering, R"(
+Return a list ConnectionMesh nodes local numbering in ParallelMesh
+
+Returns:
+    list[int]: node local numbering list
+        )" )
+        .def( "getCellsOwner", &ConnectionMesh::getCellsOwner, R"(
+Return a list with owner processor number for each cells
+
+Returns:
+    list[int]: list with owner processor number for each cells
+        )" )
+        .def( "getNodesOwner", &ConnectionMesh::getNodesOwner, R"(
+Return a list with owner processor number for each nodes
+
+Returns:
+    list[int]: list with owner processor number for each nodes
         )" )
         .def( "isConnection", &ConnectionMesh::isConnection, R"(
 Function to know if a mesh is a ConnectionMesh)" );

@@ -48,6 +48,7 @@ from ..Objects import (
 from ..Objects.Serialization import InternalStateBuilder
 from ..ObjectsExt import mesh_builder
 from ..Utilities import MPI, ExecutionParameter, Options, SharedTmpdir, force_list, injector
+from ..Utilities import logger
 from .simplefieldonnodes_ext import SimpleFieldOnNodesReal
 
 
@@ -715,6 +716,154 @@ class ExtendedParallelMesh:
 @injector(ConnectionMesh)
 class ExtendedConnectionMesh:
     cata_sdj = "SD.sd_maillage.sd_connection_mesh"
+
+    def checkConsistency(self):
+        coords = self.getCoordinates().getValues()
+        comm = MPI.ASTER_COMM_WORLD
+        rank = comm.rank
+        if comm.rank == 0:
+            resu = coords
+        else:
+            resu = None
+        resu = comm.bcast(resu)
+        # Check that coords are the same on each procs
+        ok = True
+        if resu != coords:
+            logger.debug("ConnectionMesh coordinates are not identical on all processors.")
+            ok = False
+
+        pMesh = self.getParallelMesh()
+        pMeshCoords = pMesh.getCoordinates().getValues()
+        cIdToLId = self.getNodesLocalNumbering()
+        nodeOwner = self.getNodesOwner()
+
+        connectionId = 0
+        # Check that ConnectionMesh coordinates match ParallelMesh coordinates
+        checkOk = True
+        for localId in cIdToLId:
+            connectionId += 1
+            if localId == -1:
+                continue
+            for dim in range(3):
+                if coords[3 * (connectionId - 1) + dim] != pMeshCoords[3 * (localId - 1) + dim]:
+                    checkOk = False
+                    break
+            if not checkOk:
+                break
+
+        if not checkOk:
+            logger.debug("Error during coordinate checks")
+            ok = False
+
+        # Check connectivity
+        conn = self.getConnectivity()
+        if comm.rank == 0:
+            resu = conn
+        else:
+            resu = None
+        resu = comm.bcast(resu)
+        if resu != conn:
+            logger.debug("ConnectionMesh connectivity are not identical on all processors.")
+            ok = False
+
+        # Check that ConnectionMesh connectivity matches ParallelMesh connectivity
+        cellCIdToLId = self.getCellsLocalNumbering()
+        cOwners = self.getCellsOwner()
+        pMeshConn = pMesh.getConnectivity()
+
+        checkOk = True
+        connectionId = 0
+        for localId in cellCIdToLId:
+            owner = cOwners[connectionId]
+            connectionId += 1
+            if owner != rank:
+                continue
+            cMeshCell = conn[connectionId - 1]
+            pMeshCell = pMeshConn[localId - 1]
+            newCellConn = []
+            for nodeId in cMeshCell:
+                newCellConn.append(cIdToLId[nodeId] - 1)
+            if newCellConn != pMeshCell:
+                checkOk = False
+                break
+
+        if not checkOk:
+            logger.debug("ConnectionMesh connectivity does not match ParallelMesh one")
+            ok = False
+
+        pNodeGrp = pMesh.getGroupsOfNodes()
+        pNGSet = set(pNodeGrp)
+        nodeGrp = self.getGroupsOfNodes()
+        pNodeOwner = pMesh.getNodesOwner()
+        for grpName in nodeGrp:
+            nodeList = self.getNodes([grpName], True)
+            if comm.rank == 0:
+                resu = nodeList
+            else:
+                resu = None
+            resu = comm.bcast(resu)
+            if resu != nodeList:
+                logger.debug(
+                    "ConnectionMesh node group " + grpName + " is not identical on all processors."
+                )
+                ok = False
+
+            if grpName in pNGSet:
+                pNodeList = pMesh.getNodes(grpName, True)
+                sortedList1 = []
+                for nodeId in pNodeList:
+                    if pNodeOwner[nodeId] == rank:
+                        sortedList1.append(nodeId)
+                sortedList1.sort()
+                pNodeList.sort()
+                sortedList2 = []
+                for nodeId in nodeList:
+                    if nodeOwner[nodeId] == rank:
+                        sortedList2.append(cIdToLId[nodeId] - 1)
+                sortedList2.sort()
+                if sortedList1 != sortedList2:
+                    logger.debug(
+                        "ConnectionMesh node group " + grpName + " does not match ParallelMesh one"
+                    )
+                    ok = False
+
+        pCellGrp = pMesh.getGroupsOfCells()
+        pCGSet = set(pCellGrp)
+        cellGrp = self.getGroupsOfCells()
+        pCellOwner = pMesh.getCellsOwner()
+        for grpName in cellGrp:
+            cellList = self.getCells(grpName)
+            if comm.rank == 0:
+                resu = cellList
+            else:
+                resu = None
+            resu = comm.bcast(resu)
+            if resu != cellList:
+                logger.debug(
+                    "ConnectionMesh cell group " + grpName + " is not identical on all processors."
+                )
+                ok = False
+
+            if grpName in pCGSet:
+                pCellList = pMesh.getCells(grpName)
+                sortedList1 = []
+                for cellId in pCellList:
+                    if pCellOwner[cellId] == rank:
+                        sortedList1.append(cellId)
+                sortedList1.sort()
+                pCellList.sort()
+                sortedList2 = []
+                for cellId in cellList:
+                    if cOwners[cellId] == rank:
+                        sortedList2.append(cellCIdToLId[cellId] - 1)
+                sortedList2.sort()
+                if sortedList1 != sortedList2:
+                    logger.debug(
+                        "ConnectionMesh cell group " + grpName + " does not match ParallelMesh one"
+                    )
+                    ok = False
+
+        return ok
 
 
 @injector(IncompleteMesh)

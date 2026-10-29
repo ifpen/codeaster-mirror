@@ -62,7 +62,7 @@ elif rank == 2:
     test.assertEqual(sum(cMesh1.getNodesLocalNumbering()), 17550294)
 else:
     assert False
-
+test.assertTrue(cMesh1.checkConsistency())
 
 # Test ConnectionMesh - The full mesh
 print("cMesh2", flush=True)
@@ -87,6 +87,7 @@ elif rank == 2:
     test.assertEqual(sum(cMesh2.getNodesLocalNumbering()), 1352010)
 else:
     assert False
+test.assertTrue(cMesh2.checkConsistency())
 
 test.printSummary()
 
