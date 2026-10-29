@@ -129,7 +129,7 @@ subroutine deflg2(gn, lamb, logl, pes, feta, &
         xi(2, 3) = (theta(2, 3)-0.5d0*di(3))*invla(2, 3)
         xi(1, 3) = feta(1)/8.d0
         xi(3, 1) = xi(1, 3)
-        feta(4) = xi(1, 2)
+        feta(4) = xi(2, 1)
     else if (icas .eq. 23) then
         invla(1, 2) = 1.d0/(lamb(1)-lamb(2))
         invla(1, 3) = 1.d0/(lamb(1)-lamb(3))
@@ -140,15 +140,15 @@ subroutine deflg2(gn, lamb, logl, pes, feta, &
         theta(2, 1) = theta(1, 2)
         theta(1, 3) = (logl(1)-logl(3))*invla(1, 3)
         theta(3, 1) = theta(1, 3)
-        theta(3, 2) = di(1)*0.5d0
+        theta(3, 2) = di(2)*0.5d0
         theta(2, 3) = theta(3, 2)
         xi(1, 2) = (theta(1, 2)-0.5d0*di(2))*invla(1, 2)
         xi(2, 1) = (theta(2, 1)-0.5d0*di(1))*invla(2, 1)
         xi(3, 2) = feta(2)/8.d0
-        xi(2, 3) = feta(2)/8.d0
+        xi(2, 3) = xi(3, 2)
         xi(1, 3) = (theta(1, 3)-0.5d0*di(3))*invla(1, 3)
         xi(3, 1) = (theta(3, 1)-0.5d0*di(1))*invla(3, 1)
-        feta(4) = xi(2, 3)
+        feta(4) = xi(1, 2)
     else if (icas .eq. 123) then
         theta(1, 2) = di(1)*0.5d0
         theta(2, 1) = theta(1, 2)
