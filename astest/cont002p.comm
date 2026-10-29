@@ -118,21 +118,20 @@ TEST_RESU(
 depl = RES.getField("DEPL", 2)
 sDepl = depl.toSimpleFieldOnNodes()
 
-if rank == 0:
-    components = sDepl.getComponents()
-    lagsCIndex = components.index("LAGS_C")
-    lagsF1Index = components.index("LAGS_F1")
-
-    lagsC = sDepl.toNumpy()[0][:, lagsCIndex]
-    lagsCB = sDepl.toNumpy()[1][:, lagsCIndex]
-    test.assertAlmostEqual(max(lagsC[lagsCB]), 0.0, delta=1.0e-10)
-    test.assertAlmostEqual(min(lagsC[lagsCB]), 0.0, delta=1.0e-10)
-
-    lagsF1 = sDepl.toNumpy()[0][:, lagsF1Index]
-    lagsF1B = sDepl.toNumpy()[1][:, lagsF1Index]
-    lagsCB = sDepl.toNumpy()[1][:, lagsCIndex]
-    test.assertAlmostEqual(max(lagsF1[lagsF1B]), 25.0, delta=1.0e-10)
-    test.assertAlmostEqual(min(lagsF1[lagsF1B]), 25.0, delta=1.0e-10)
+# slave nodes may be on any proc: gather min/max of Lagrange values on all procs
+components = sDepl.getComponents()
+values, mask = sDepl.toNumpy()
+for cmp, refe in (("LAGS_C", 0.0), ("LAGS_F1", 25.0)):
+    vmin, vmax = np.inf, -np.inf
+    if cmp in components:
+        idx = components.index(cmp)
+        vals = values[:, idx][mask[:, idx]]
+        if vals.size > 0:
+            vmin, vmax = vals.min(), vals.max()
+    vmin = MPI.ASTER_COMM_WORLD.allreduce(vmin, MPI.MIN)
+    vmax = MPI.ASTER_COMM_WORLD.allreduce(vmax, MPI.MAX)
+    test.assertAlmostEqual(vmax, refe, delta=1.0e-10)
+    test.assertAlmostEqual(vmin, refe, delta=1.0e-10)
 
 FIN()
 # CHECKSUM:9f90ac18752a4c0cdfc3c56aef286888  -:FIN CHECKSUM
