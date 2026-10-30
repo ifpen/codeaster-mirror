@@ -341,7 +341,7 @@ subroutine bamo78(nomres, trange, typres)
                 nosy = 'SIEF_ELGA'
                 call rsexch(' ', nomres, 'DEPL', iarc2, chamgd, iret)
                 call compStress(model, modelLigrel, &
-                                materCode, caraElem, compor, &
+                                materField, materCode, caraElem, compor, &
                                 chamgd, chgeom, &
                                 chtime, chharm, &
                                 chvarc, chvref, &

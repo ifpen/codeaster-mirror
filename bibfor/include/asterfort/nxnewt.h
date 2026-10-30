@@ -19,7 +19,7 @@
 #include "asterf_types.h"
 !
 interface
-    subroutine nxnewt(model, mateco, caraElem, listLoad, nume_dof, &
+    subroutine nxnewt(model, materField, mateco, caraElem, listLoad, nume_dof, &
                       solver, tpsthe, timeMap, matass, cn2mbr, &
                       maprec, cnchci, varc_curr, temp_prev, temp_iter, &
                       vtempp, vec2nd, mediri, conver, hydr_prev, &
@@ -28,7 +28,7 @@ interface
                       ds_print, sddisc, iter_newt, l_stat)
         use NonLin_Datastructure_type
         use Rom_Datastructure_type
-        character(len=8), intent(in) :: model, caraElem
+        character(len=8), intent(in) :: model, caraElem, materField
         character(len=24), intent(in) :: mateco
         character(len=24), intent(in) :: listLoad
         character(len=24), intent(in) :: nume_dof

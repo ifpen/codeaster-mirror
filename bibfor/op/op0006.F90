@@ -25,6 +25,7 @@ subroutine op0006()
 !
 #include "jeveux.h"
 #include "asterc/getres.h"
+#include "asterfort/wkvect.h"
 #include "asterfort/afvarc.h"
 #include "asterfort/assert.h"
 #include "asterfort/cmtref.h"
@@ -38,10 +39,10 @@ subroutine op0006()
 #include "asterfort/rccomp.h"
 #include "asterfort/rcmate.h"
 #include "asterfort/utmess.h"
-    character(len=8) :: chmat, nomail, nomode, nomai2
+    character(len=8) :: chmat, nomail, nomode, nochamo, nomai2
     character(len=16) :: nomcmd, type
     character(len=24) :: valk(3)
-    integer(kind=8) ::  ifm, n1, niv
+    integer(kind=8) ::  ifm, n1, niv, jvRepere
 ! ----------------------------------------------------------------------
 !
     call jemarq()
@@ -68,6 +69,14 @@ subroutine op0006()
     else
         call getvid(' ', 'MAILLAGE', scal=nomail, nbret=n1)
         ASSERT(n1 .eq. 1)
+    end if
+
+!   READ ORIENTATION FIELD
+    nochamo = ' '
+    call getvid(' ', 'CHAM_ORIE', scal=nochamo, nbret=n1)
+    if (n1 .eq. 1) then
+        call wkvect(chmat//'.REPERE', "G V K8", 1, jvRepere)
+        zk8(jvRepere) = nochamo
     end if
 !
 !

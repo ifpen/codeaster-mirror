@@ -145,6 +145,11 @@ Le rapport CELE_P / CELE_S doit être supérieur à 2*sqrt(3)/3 (= %(r2)f).
 Or il vaut : %(r1)f
 """
     ),
+    16: _(
+        """
+On ne peut pas renseigner le repère simultanément dans AFFE_CARA_ELEM et AFFE_MATERIAU.
+"""
+    ),
     42: _(
         """
 Erreur utilisateur :

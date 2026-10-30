@@ -19,9 +19,10 @@
 !
 !
 interface
-    subroutine nmetc0(model, cara_elem, compor, ds_inout)
+    subroutine nmetc0(model, materField, cara_elem, compor, ds_inout)
         use NonLin_Datastructure_type
         character(len=24), intent(in) :: model
+        character(len=24), intent(in) :: materField
         character(len=24), intent(in) :: cara_elem
         character(len=19), intent(in) :: compor
         type(NL_DS_InOut), intent(in) :: ds_inout

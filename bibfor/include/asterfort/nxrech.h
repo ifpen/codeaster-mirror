@@ -17,13 +17,13 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine nxrech(model, mateco, caraElem, listLoad, nume_dof, &
+    subroutine nxrech(model, materField, mateco, caraElem, listLoad, nume_dof, &
                       tpsthe, timeMap, lonch, comporTher, varc_curr, &
                       temp_iter, vtempp, vtempr, temp_prev, hydr_prev, &
                       hydr_curr, vec2nd, cnvabt, &
                       cnresi, rho, iterho, ds_algopara, l_stat)
         use NonLin_Datastructure_type
-        character(len=8), intent(in) :: model, caraElem
+        character(len=8), intent(in) :: model, caraElem, materField
         character(len=24), intent(in) :: mateco
         character(len=24), intent(in) :: listLoad
         character(len=24), intent(in) :: nume_dof

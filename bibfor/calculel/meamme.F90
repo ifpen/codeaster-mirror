@@ -217,7 +217,7 @@ subroutine meamme(modelZ, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materFieldZ)
 
 ! - Get symmetric or unsymmetric rigidity matrix
     if (resuElemRigi .ne. ' ') then

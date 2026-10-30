@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine rigflu(modelZ, matecoZ, &
+subroutine rigflu(modelZ, materFieldZ, matecoZ, &
                   nbLoad, loadNameZ, &
                   solverZ, numeDof, matrAsse)
 !
@@ -34,7 +34,7 @@ subroutine rigflu(modelZ, matecoZ, &
 #include "jeveux.h"
 !
     integer(kind=8), intent(in) :: nbLoad
-    character(len=*), intent(in) :: modelZ, loadNameZ, matecoZ, solverZ
+    character(len=*), intent(in) :: modelZ, loadNameZ, materFieldZ, matecoZ, solverZ
     character(len=14), intent(out) :: numeDof
     character(len=8), intent(out) :: matrAsse
 !
@@ -56,7 +56,7 @@ subroutine rigflu(modelZ, matecoZ, &
     character(len=24), parameter :: listLoad = '&&OP0152.INFCHA', timeMap = '&TIME'
     integer(kind=8) :: ibid, ierr
     character(len=8) :: matrElem, model, loadName
-    character(len=24) :: mateco
+    character(len=24) :: mateco, materField
     character(len=19) :: solver, matrElem19
     integer(kind=8) :: nbLigr
     character(len=24), pointer :: listLigr(:) => null()
@@ -76,6 +76,7 @@ subroutine rigflu(modelZ, matecoZ, &
     matrElem = '&MATEL'
     solver = solverZ
     model = modelZ
+    materField = materFieldZ
     mateco = matecoZ
     loadName = loadNameZ
 
@@ -87,7 +88,7 @@ subroutine rigflu(modelZ, matecoZ, &
                 ncmp=nbCmp, lnomcmp=cmpName, vr=cmpVale)
 
 ! - CALCUL DE LA MATRICE ELEMENTAIRE DE RAIDEUR DU FLUIDE
-    call merith(model, loadName, mateco, " ", &
+    call merith(model, loadName, materField, mateco, " ", &
                 timeMap, matrElem, "V")
 
 ! - Add LIGREL from model

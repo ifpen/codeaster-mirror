@@ -17,12 +17,12 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine vetnth_nonl(model, caraElem, materCode, time, comporTher, &
+    subroutine vetnth_nonl(model, caraElem, materField, materCode, time, comporTher, &
                            tempIter, hydrPrev, &
                            varcPrev, varcCurr, &
                            jvBase, vectElemLine, vectElemNLin)
         character(len=8), intent(in) :: model, caraElem
-        character(len=24), intent(in) :: materCode, time, comporTher
+        character(len=24), intent(in) :: materCode, materField, time, comporTher
         character(len=24), intent(in) :: tempIter, hydrPrev
         character(len=19), intent(in) :: varcPrev, varcCurr
         character(len=1), intent(in) :: jvBase

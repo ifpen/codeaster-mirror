@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine mertth(model, loadNameJv, loadInfoJv, &
-                  caraElem, materCode, &
+                  caraElem, materField, materCode, &
                   timeMapMatr, timeMapMove, &
                   tempPrev, tempIter, &
                   matrElem)
@@ -42,7 +42,7 @@ subroutine mertth(model, loadNameJv, loadInfoJv, &
 !
     character(len=8), intent(in) :: model
     character(len=24), intent(in) :: loadNameJv, loadInfoJv
-    character(len=8), intent(in) :: caraElem
+    character(len=8), intent(in) :: caraElem, materField
     character(len=24), intent(in) :: materCode
     character(len=24), intent(in) :: timeMapMatr, timeMapMove
     character(len=24), intent(in) :: tempPrev, tempIter
@@ -87,7 +87,6 @@ subroutine mertth(model, loadNameJv, loadInfoJv, &
 !
 ! --------------------------------------------------------------------------------------------------
 !
-
 ! - Initializations
     ASSERT(model .ne. ' ')
     call dismoi('NOM_LIGREL', model, 'MODELE', repk=modelLigrel)
@@ -132,7 +131,7 @@ subroutine mertth(model, loadNameJv, loadInfoJv, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materField)
 
 ! - Generate new RESU_ELEM name
     resuElem = matrElem(1:8)//'.ME001'

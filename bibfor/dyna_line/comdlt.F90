@@ -498,7 +498,7 @@ subroutine comdlt()
             if (iret .ne. 0) cycle
 
 ! --------- Compute STRX_ELGA
-            call compStrx(model, materCode, caraElem, compor, &
+            call compStrx(model, materField, materCode, caraElem, compor, &
                           disp, chgeom, &
                           chvarc, chvref, &
                           lPoux, loadPres, coefMultR, &

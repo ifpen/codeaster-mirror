@@ -214,8 +214,10 @@ DiscreteComputation::getMechanicalNeumannForces( const ASTERDOUBLE time_curr,
             }
             if ( currElemChara ) {
                 calcul->addElementaryCharacteristicsField( currElemChara );
-                calcul->addOrientationField( currElemChara );
             }
+
+            // Add orientation field
+            calcul->addOrientationField( currElemChara, currMater );
 
             calcul->addXFEMField( currModel );
             calcul->addHHOField( currModel );
@@ -347,8 +349,10 @@ DiscreteComputation::getMechanicalVolumetricForces( const ASTERDOUBLE time_curr,
             }
             if ( currElemChara ) {
                 calcul->addElementaryCharacteristicsField( currElemChara );
-                calcul->addOrientationField( currElemChara );
             }
+
+            // Add orientation field
+            calcul->addOrientationField( currElemChara, currMater );
 
             calcul->addXFEMField( currModel );
             calcul->addHHOField( currModel );
@@ -812,8 +816,10 @@ DiscreteComputation::getMechanicalNodalForces( const FieldOnCellsRealPtr stress,
     // Add input fields: elementary characteristics
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     // Add input fields: for XFEM
     calcul->addXFEMField( currModel );
@@ -1051,8 +1057,9 @@ FieldOnNodesRealPtr DiscreteComputation::getResidualReference(
     calcul->addBehaviourField( currBehaviour );
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
     calcul->addInputField( "PGEOMER", currModel->getMesh()->getCoordinates() );
     calcul->addInputField( "PMATERC", currCodedMater->getCodedMaterialField() );
     calcul->addInputField( "PRESICMP", chrefe_cmp );

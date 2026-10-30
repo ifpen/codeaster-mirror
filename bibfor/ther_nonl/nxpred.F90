@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 ! aslint: disable=W1504
 !
-subroutine nxpred(model, mateco, caraElem, listLoad, nume_dof, &
+subroutine nxpred(model, materField, mateco, caraElem, listLoad, nume_dof, &
                   solver, l_stat, tpsthe, timeMap, matass, &
                   lonch, maprec, varc_curr, temp_prev, temp_iter, &
                   cn2mbr, hydr_prev, hydr_curr, &
@@ -43,7 +43,7 @@ subroutine nxpred(model, mateco, caraElem, listLoad, nume_dof, &
 #include "asterfort/vethbt.h"
 #include "asterfort/vethbu.h"
 !
-    character(len=8), intent(in) :: model, caraElem
+    character(len=8), intent(in) :: model, caraElem, materField
     character(len=24), intent(in) :: mateco
     character(len=24), intent(in) :: listLoad
     character(len=24), intent(in) :: nume_dof
@@ -124,7 +124,7 @@ subroutine nxpred(model, mateco, caraElem, listLoad, nume_dof, &
 !=======================================================================
 ! ----- Compute residual vector (non-linear) - Material and loads
         call verstp(l_stat, &
-                    model, caraElem, mateco, &
+                    model, caraElem, materField, mateco, &
                     loadNameJv, loadInfoJv, &
                     tpsthe, timeMap, temp_prev, temp_iter, &
                     varc_curr, comporTher, &

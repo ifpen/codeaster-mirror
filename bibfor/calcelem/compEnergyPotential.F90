@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine compEnergyPotential(optionZ, &
-                               modelZ, materCodeZ, caraElemZ, comporZ, &
+                               modelZ, materFieldZ, materCodeZ, caraElemZ, comporZ, &
                                chdispZ, chharmZ, chgeomZ, &
                                chtimeZ, chvarcZ, chvrefZ, &
                                l_temp, chtempZ, &
@@ -35,7 +35,7 @@ subroutine compEnergyPotential(optionZ, &
 #include "asterfort/utmess.h"
 !
     character(len=*), intent(in) :: optionZ
-    character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ, comporZ
+    character(len=*), intent(in) :: modelZ, materCodeZ, caraElemZ, comporZ, materFieldZ
     character(len=*), intent(in) :: chdispZ, chharmZ, chgeomZ, chtimeZ
     character(len=*), intent(in) :: chvarcZ, chvrefZ
     aster_logical, intent(in) :: l_temp
@@ -104,7 +104,7 @@ subroutine compEnergyPotential(optionZ, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materFieldZ)
 
 ! - Set output field
     lchout(1) = chelem

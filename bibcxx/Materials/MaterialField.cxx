@@ -34,6 +34,7 @@
 MaterialField::MaterialField( const std::string &name, const BaseMeshPtr &mesh )
     : _mesh( mesh ),
       _model( nullptr ),
+      _chamorie( nullptr ),
       DataStructure( name, 8, "CHAM_MATER" ),
       _champ_mat( ConstantFieldOnCellsChar8Ptr(
           new ConstantFieldOnCellsChar8( getName() + ".CHAMP_MAT ", mesh ) ) ),
@@ -321,6 +322,8 @@ bool MaterialField::build() {
     commandSyntax.container["MAILLAGE"] = _mesh->getName();
     if ( _model )
         commandSyntax.container["MODELE"] = _model->getName();
+    if ( _chamorie )
+        commandSyntax.container["CHAM_ORIE"] = _chamorie->getName();
 
     // Add list of material parameters in dictionnary
     auto listAFFE = syntaxForMaterial();

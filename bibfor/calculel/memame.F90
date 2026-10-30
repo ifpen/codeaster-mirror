@@ -142,7 +142,7 @@ subroutine memame(optionz, modelz, materFieldZ, materCodeZ, caraElemz, time, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materField)
 
 ! - Add input XFEM fields if required
     if (lxfem) then

@@ -18,13 +18,13 @@
 !
 interface
     subroutine compStress(modelZ, modelLigrelZ, &
-                          materCodeZ, caraElemZ, comporZ, &
+                          materFieldZ, materCodeZ, caraElemZ, comporZ, &
                           chdispZ, chgeom, &
                           chtime, chharm, &
                           chvarc, chvref, &
                           jvBaseZ, chelemz, codret)
         character(len=*), intent(in) :: modelZ, modelLigrelZ
-        character(len=*), intent(in) :: materCodeZ, caraElemZ, comporZ
+        character(len=*), intent(in) :: materCodeZ, caraElemZ, comporZ, materFieldZ
         character(len=*), intent(in) :: chdispZ, chgeom
         character(len=*), intent(in) :: chtime, chharm
         character(len=*), intent(in) :: chvarc, chvref

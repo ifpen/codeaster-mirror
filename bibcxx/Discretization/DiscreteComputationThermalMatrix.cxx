@@ -81,8 +81,10 @@ ElementaryMatrixTemperatureRealPtr DiscreteComputation::getLinearConductivityMat
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     calcul->addFourierModeField( modeFourier );
     calcul->addTimeField( "PINSTR", time_curr, 0.0, 0.0 );
@@ -157,8 +159,10 @@ ElementaryMatrixTemperatureRealPtr DiscreteComputation::getTangentConductivityMa
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     calcul->addXFEMField( currModel );
 
@@ -233,8 +237,10 @@ DiscreteComputation::getLinearCapacityMatrix( const ASTERDOUBLE time_curr,
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     calcul->addXFEMField( currModel );
 
@@ -300,8 +306,10 @@ ElementaryMatrixTemperatureRealPtr DiscreteComputation::getTangentCapacityMatrix
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     calcul->addXFEMField( currModel );
 

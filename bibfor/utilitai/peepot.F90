@@ -427,7 +427,7 @@ subroutine peepot(tablOutZ, &
         end if
 
         call compEnergyPotential(optio2, &
-                                 modelZ, materCodeZ, caraElemZ, compor, &
+                                 modelZ, materFieldZ, materCodeZ, caraElemZ, compor, &
                                  chdisp, chharm, chgeom, &
                                  chtime, chvarc, chvref, &
                                  l_temp, chtemp, &

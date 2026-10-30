@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine verstp(l_stat, &
-                  modelZ, caraElemZ, matecoZ, &
+                  modelZ, caraElemZ, materFieldZ, matecoZ, &
                   loadNameJvZ, loadInfoJvZ, &
                   tpsthe, timeMapZ, tempPrevZ, tempIterZ, &
                   varcCurrZ, comporTherZ, &
@@ -41,7 +41,7 @@ subroutine verstp(l_stat, &
 #include "LoadTypes_type.h"
 !
     aster_logical, intent(in) :: l_stat
-    character(len=*), intent(in) :: modelZ, caraElemZ, matecoZ
+    character(len=*), intent(in) :: modelZ, caraElemZ, matecoZ, materFieldZ
     character(len=*), intent(in) :: loadNameJvZ, loadInfoJvZ
     real(kind=8), intent(in) :: tpsthe(6)
     character(len=*), intent(in) :: comporTherZ, timeMapZ
@@ -129,7 +129,7 @@ subroutine verstp(l_stat, &
 
 ! - Residual vector - Compute material part (rigidity and mass)
     call resi_ther(l_stat, &
-                   modelZ, caraElemZ, matecoZ, &
+                   modelZ, caraElemZ, materFieldZ, matecoZ, &
                    timePara, timeMap, varcCurr, &
                    comporTherZ, tempIter, &
                    tempPrev, hydrPrevZ, hydrCurrZ, &

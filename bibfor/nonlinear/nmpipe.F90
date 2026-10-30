@@ -176,7 +176,7 @@ subroutine nmpipe(model, ligrpi, cartyp, careta, ds_material, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, ds_material%mater)
 
 ! - Add HHO field
     call hhoAddInputField(model, nbFieldInMax, lchin, lpain, nbFieldIn)

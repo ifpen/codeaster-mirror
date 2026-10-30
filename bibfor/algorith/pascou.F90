@@ -107,7 +107,7 @@ subroutine pascou(materField, materCode, caraElem, sddyna, sddisc)
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materField)
 
 ! - Add output field
     lpaout(1) = 'PCOURAN'

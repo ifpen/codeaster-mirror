@@ -118,7 +118,7 @@ subroutine op0199()
 ! --- CALCUL DE LA MATRICE ASSEMBLEE DE RIGIDITE DU FLUIDE
 !--------------------------------------------------------------
 !
-    call rigflu(modelFluid, mateco, &
+    call rigflu(modelFluid, materField, mateco, &
                 nbLoad, loadName, &
                 solveu, numeDof, matrAsse)
 !

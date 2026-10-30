@@ -89,8 +89,11 @@ ElementaryMatrixDisplacementRealPtr DiscreteComputation::getElasticStiffnessMatr
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
+
     calcul->addFourierModeField( modeFourier );
     calcul->addTimeField( "PINSTR", time_curr );
     calcul->addXFEMField( currModel );
@@ -169,8 +172,10 @@ ElementaryMatrixDisplacementRealPtr DiscreteComputation::getGeometricStiffnessMa
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     calcul->addFourierModeField( modeFourier );
 
@@ -238,8 +243,11 @@ DiscreteComputation::getFluidStructureStiffnessMatrix( const ASTERINTEGER &modeF
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
+
     calcul->addFourierModeField( modeFourier );
 
     // Add output elementary terms
@@ -307,8 +315,10 @@ DiscreteComputation::getMechanicalMassMatrix( const bool diagonal,
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     calcul->addXFEMField( currModel );
 
@@ -379,8 +389,10 @@ DiscreteComputation::getFluidStructureMassMatrix( const FieldOnCellsRealPtr varc
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     // Add output elementary terms
     calcul->addOutputElementaryTerm( "PMATUUR", std::make_shared< ElementaryTermReal >() );
@@ -446,8 +458,10 @@ ElementaryMatrixDisplacementRealPtr DiscreteComputation::getMechanicalDampingMat
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     if ( massMatrix ) {
         ElementaryTermRealPtr resuElemMass;
@@ -550,8 +564,10 @@ ElementaryMatrixDisplacementComplexPtr DiscreteComputation::getHystereticStiffne
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     std::vector< ElementaryTermRealPtr > resuElemRigi;
     auto total_R_Rigi = stiffnessMatrix->getElementaryTerms();
@@ -998,8 +1014,10 @@ DiscreteComputation::getRotationalStiffnessMatrix( const VectorString &groupOfCe
         }
         if ( currElemChara ) {
             calcul->addElementaryCharacteristicsField( currElemChara );
-            calcul->addOrientationField( currElemChara );
         }
+
+        // Add orientation field
+        calcul->addOrientationField( currElemChara, currMater );
 
         if ( gyro ) {
             calcul->addInputField( "PROTATR", gyro );
@@ -1068,8 +1086,10 @@ DiscreteComputation::getGyroscopicStiffnessMatrix( const VectorString &groupOfCe
         }
         if ( currElemChara ) {
             calcul->addElementaryCharacteristicsField( currElemChara );
-            calcul->addOrientationField( currElemChara );
         }
+
+        // Add orientation field
+        calcul->addOrientationField( currElemChara, currMater );
 
         if ( gyro ) {
             calcul->addInputField( "PROTATR", gyro );
@@ -1139,8 +1159,10 @@ DiscreteComputation::getGyroscopicDampingMatrix( const VectorString &groupOfCell
 
         if ( currElemChara ) {
             calcul->addElementaryCharacteristicsField( currElemChara );
-            calcul->addOrientationField( currElemChara );
         }
+
+        // Add orientation field
+        calcul->addOrientationField( currElemChara, currMater );
 
         if ( gyro ) {
             calcul->addInputField( "PROTATR", gyro );

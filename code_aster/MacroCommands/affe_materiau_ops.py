@@ -43,9 +43,14 @@ def affe_materiau_ops(self, **args):
         mesh = args["MAILLAGE"]
     else:
         mesh = model.getMesh()
+    chamorie = None
+    if "CHAM_ORIE" in args:
+        chamorie = args["CHAM_ORIE"]
     material = MaterialField(mesh)
     if model is not None:
         material.setModel(model)
+    if chamorie is not None:
+        material.setOrientationField(chamorie)
 
     fkw = args.get("AFFE")
 

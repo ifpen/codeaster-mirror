@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 ! aslint: disable=W1504
 !
-subroutine nxrech(model, mateco, caraElem, listLoad, nume_dof, &
+subroutine nxrech(model, materField, mateco, caraElem, listLoad, nume_dof, &
                   tpsthe, timeMap, lonch, comporTher, varc_curr, &
                   temp_iter, vtempp, vtempr, temp_prev, hydr_prev, &
                   hydr_curr, vec2nd, cnvabt, &
@@ -44,7 +44,7 @@ subroutine nxrech(model, mateco, caraElem, listLoad, nume_dof, &
 #include "asterfort/wkvect.h"
 #include "jeveux.h"
 !
-    character(len=8), intent(in) :: model, caraElem
+    character(len=8), intent(in) :: model, caraElem, materField
     character(len=24), intent(in) :: mateco
     character(len=24), intent(in) :: listLoad
     character(len=24), intent(in) :: nume_dof
@@ -149,7 +149,7 @@ subroutine nxrech(model, mateco, caraElem, listLoad, nume_dof, &
         end do
 ! ----- Compute residual vector (non-linear) - Material and loads
         call verstp(l_stat, &
-                    model, caraElem, mateco, &
+                    model, caraElem, materField, mateco, &
                     loadNameJv, loadInfoJv, &
                     tpsthe, timeMap, temp_prev, vtempr, &
                     varc_curr, comporTher, &

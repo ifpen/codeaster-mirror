@@ -97,11 +97,36 @@ void Calcul::addElementaryCharacteristicsField( const ElementaryCharacteristicsP
 }
 
 /** @brief Add input fields for orientation */
-void Calcul::addOrientationField( const ElementaryCharacteristicsPtr elemChara ) {
+void Calcul::addOrientationField( const ElementaryCharacteristicsPtr elemChara,
+                                  const MaterialFieldPtr materField ) {
+
+    ConstantFieldOnCellsRealPtr chamorie_c = nullptr;
+    FieldOnCellsRealPtr chamorie_m = nullptr;
+
+    // Get orientation field
+    if ( materField ) {
+        chamorie_m = materField->getOrientationField();
+    }
+    if ( elemChara ) {
+        chamorie_c = elemChara->getMaterialBase();
+    }
+
+    // Orientation field cannot be defined in both AFFE_MATERIAU and AFFE_CARA_ELEM
+    if ( chamorie_m && chamorie_c ) {
+        UTMESS( "F", "MATERIAL1_16" );
+    }
+
+    // Save orientation field PCAMASS
+    if ( chamorie_m ) {
+        addInputField( "PCAMASS", chamorie_m );
+    } else if ( chamorie_c ) {
+        addInputField( "PCAMASS", chamorie_c );
+    }
+
+    // Save extra arguments from AFFE_CARA_ELEM
     if ( elemChara ) {
         addInputField( "PCAORIE", elemChara->getLocalBasis() );
         addInputField( "PCACOQU", elemChara->getShellParameters() );
-        addInputField( "PCAMASS", elemChara->getMaterialBase() );
     }
 }
 

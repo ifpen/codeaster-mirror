@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine metnth(model, loadNameJv, loadInfoJv, &
-                  caraElem, materCodeZ, &
+                  caraElem, materFieldZ, materCodeZ, &
                   timeMap, tempPrev, matrElem)
 !
     use coorSyst_module, only: setOrieFields
@@ -48,7 +48,7 @@ subroutine metnth(model, loadNameJv, loadInfoJv, &
 !
     character(len=8), intent(in) :: model
     character(len=24), intent(in) :: loadNameJv, loadInfoJv
-    character(len=8), intent(in) :: caraElem
+    character(len=8), intent(in) :: caraElem, materFieldZ
     character(len=*), intent(in) :: materCodeZ
     character(len=24), intent(in) :: timeMap
     character(len=24), intent(in) :: tempPrev
@@ -117,7 +117,7 @@ subroutine metnth(model, loadNameJv, loadInfoJv, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materFieldZ)
 
 ! - Generate new RESU_ELEM name
     call jedetr(matrElem(1:19)//'.RELR')

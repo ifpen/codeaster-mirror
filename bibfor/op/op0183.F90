@@ -239,7 +239,7 @@ subroutine op0183()
             end if
         end if
 !
-        call vefnme(option, model, mateco, caraElem, &
+        call vefnme(option, model, materField, mateco, caraElem, &
                     compor, nh, ligrel, chvarc, &
                     sigma, ' ', chdepl, 'V', &
                     vefnod)

@@ -19,13 +19,13 @@
 !
 interface
     subroutine verstp(l_stat, &
-                      modelZ, caraElemZ, matecoZ, &
+                      modelZ, caraElemZ, materFieldZ, matecoZ, &
                       loadNameJvZ, loadInfoJvZ, &
                       tpsthe, timeMapZ, tempPrevZ, tempIterZ, &
                       varcCurrZ, comporTherZ, &
                       hydrPrevZ, hydrCurrZ, vectElemZ, jvBase)
         aster_logical, intent(in) :: l_stat
-        character(len=*), intent(in) :: modelZ, caraElemZ, matecoZ
+        character(len=*), intent(in) :: modelZ, caraElemZ, matecoZ, materFieldZ
         character(len=*), intent(in) :: loadNameJvZ, loadInfoJvZ
         real(kind=8), intent(in) :: tpsthe(6)
         character(len=*), intent(in) :: comporTherZ, timeMapZ

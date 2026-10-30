@@ -898,8 +898,11 @@ FieldOnNodesRealPtr DiscreteComputation::getTransientThermalForces(
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
+
     calcul->addXFEMField( currModel );
 
     calcul->addHHOField( currModel );
@@ -967,8 +970,10 @@ DiscreteComputation::getInternalThermalForces( const FieldOnNodesRealPtr temp_pr
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     calcul->addXFEMField( currModel );
 
@@ -1047,8 +1052,10 @@ FieldOnNodesRealPtr DiscreteComputation::getNonLinearCapacityForces(
 
     if ( currElemChara ) {
         calcul->addElementaryCharacteristicsField( currElemChara );
-        calcul->addOrientationField( currElemChara );
     }
+
+    // Add orientation field
+    calcul->addOrientationField( currElemChara, currMater );
 
     calcul->addXFEMField( currModel );
     calcul->addHHOField( currModel );

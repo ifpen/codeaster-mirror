@@ -19,12 +19,13 @@
 !
 !
 interface
-    subroutine nmrefe(model  , compor, mate  , cara_elem, nume_dof,&
+    subroutine nmrefe(model  , compor, materfield, mateco  , cara_elem, nume_dof,&
                       ds_conv, valinc, veelem, veasse)
         use NonLin_Datastructure_type
         character(len=24), intent(in) :: model
         character(len=24), intent(in) :: compor
-        character(len=24), intent(in) :: mate
+        character(len=24), intent(in) :: materfield
+        character(len=24), intent(in) :: mateco
         character(len=24), intent(in) :: cara_elem
         character(len=24), intent(in) :: nume_dof
         type(NL_DS_Conv), intent(in) :: ds_conv

@@ -33,11 +33,55 @@ module coorSyst_module
 #include "asterf_types.h"
 #include "asterfort/assert.h"
 #include "asterfort/tecach.h"
+#include "asterfort/jeexin.h"
+#include "asterfort/exisd.h"
+#include "asterfort/jeveuo.h"
+#include "asterfort/utmess.h"
 #include "jeveux.h"
 #include "MeshTypes_type.h"
 ! ==================================================================================================
 contains
 ! ==================================================================================================
+! --------------------------------------------------------------------------------------------------
+!
+! getOrientationdName
+!
+! Get orientation field name
+!
+! --------------------------------------------------------------------------------------------------
+    subroutine getOrientationdName(caraElemZ, materFieldZ, nochamo)
+!   ------------------------------------------------------------------------------------------------
+! ------ Parameters
+        character(len=*), intent(in) :: caraElemZ, materFieldZ
+        character(len=24), intent(out) :: nochamo
+! ------ Local
+        integer(kind=8) :: iret, jvRepere
+        aster_logical :: lAffe, lCara
+!   ------------------------------------------------------------------------------------------------
+        nochamo = ' '
+
+        call exisd('CHAMP_GD', caraElemZ(1:8)//'.CARMASSI', iret)
+        lCara = ASTER_FALSE
+        if (iret .ne. 0) then
+            nochamo = caraElemZ(1:8)//'.CARMASSI'
+            lCara = ASTER_TRUE
+        end if
+
+        call jeexin(materFieldZ(1:8)//'.REPERE', iret)
+        lAffe = ASTER_FALSE
+        if (iret .ne. 0) then
+            call jeveuo(materFieldZ(1:8)//'.REPERE', 'L', jvRepere)
+            nochamo = zk8(jvRepere)
+            lAffe = ASTER_TRUE
+        end if
+
+        if (lAffe .and. lCara) then
+!           Orientation field is repeated
+            call utmess('F', "MATERIAL1_16")
+        end if
+!
+! --------------------------------------------------------------------------------------------------
+    end subroutine
 ! --------------------------------------------------------------------------------------------------
 !
 ! setOrieFields
@@ -46,7 +90,7 @@ contains
 !
 ! --------------------------------------------------------------------------------------------------
     subroutine setOrieFields(nbFieldInMax, lpain, lchin, &
-                             nbFieldIn, caraElemZ_, &
+                             nbFieldIn, caraElemZ_, materFieldZ_, &
                              caorienZ_, cacoqueZ_)
 !   ------------------------------------------------------------------------------------------------
 ! ----- Parameters
@@ -54,14 +98,16 @@ contains
         character(len=*), intent(inout) :: lpain(nbFieldInMax)
         character(len=*), intent(inout) :: lchin(nbFieldInMax)
         integer(kind=8), intent(inout) :: nbFieldIn
-        character(len=*), optional, intent(in) :: caraElemZ_
+        character(len=*), optional, intent(in) :: caraElemZ_, materFieldZ_
         character(len=*), optional, intent(in) :: caorienZ_, cacoqueZ_
 ! ----- Local
-        character(len=8) :: caraElem
+        character(len=24) :: nochamo
+        character(len=8) :: caraElem, materField
         integer(kind=8) :: nbFieldAdd
 !   ------------------------------------------------------------------------------------------------
 !
         caraElem = caraElemZ_
+        materField = materFieldZ_
         nbFieldAdd = 3
         ASSERT(nbFieldIn+nbFieldAdd .le. nbFieldInMax)
         lpain(nbFieldIn+1) = 'PCAORIE'
@@ -77,7 +123,9 @@ contains
             lchin(nbFieldIn+2) = caraElem(1:8)//'.CARCOQUE'
         end if
         lpain(nbFieldIn+3) = 'PCAMASS'
-        lchin(nbFieldIn+3) = caraElem(1:8)//'.CARMASSI'
+
+        call getOrientationdName(caraElem, materField, nochamo)
+        lchin(nbFieldIn+3) = nochamo
         nbFieldIn = nbFieldIn+nbFieldAdd
 !
 !   ------------------------------------------------------------------------------------------------
@@ -89,10 +137,10 @@ contains
 ! Get orientation fields
 !
 ! --------------------------------------------------------------------------------------------------
-    subroutine getOrieField(caraElemZ, paraNameZ, fieldName)
+    subroutine getOrieField(caraElemZ, materFieldZ, paraNameZ, fieldName)
 !   ------------------------------------------------------------------------------------------------
 ! ----- Parameters
-        character(len=*), intent(in) :: caraElemZ, paraNameZ
+        character(len=*), intent(in) :: caraElemZ, materFieldZ, paraNameZ
         character(len=24), intent(out) :: fieldName
 !   ------------------------------------------------------------------------------------------------
 !
@@ -102,7 +150,7 @@ contains
         elseif (paraNameZ .eq. '.CARCOQUE') then
             fieldName = caraElemZ(1:8)//'.CARCOQUE'
         elseif (paraNameZ .eq. '.CARMASSI') then
-            fieldName = caraElemZ(1:8)//'.CARMASSI'
+            call getOrientationdName(caraElemZ, materFieldZ, fieldName)
         else
             ASSERT(ASTER_FALSE)
         end if

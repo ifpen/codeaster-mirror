@@ -73,9 +73,8 @@ subroutine me2mme_evol(modelZ, caraElemZ, materFieldZ, matecoZ, nharm, jvBase, &
     compor = " "
 
 ! - Preparing input fields
-    call prepGeneralFields(modelZ, caraElemZ, matecoZ, &
-                           nharm, &
-                           varcCurr, dispPrev, dispCumuInst, &
+    call prepGeneralFields(modelZ, caraElemZ, materFieldZ, matecoZ, &
+                           nharm, varcCurr, dispPrev, dispCumuInst, &
                            nbFieldIn, lpain, lchin)
 
 ! - Composite dead Neumann loads (EVOL_CHAR)

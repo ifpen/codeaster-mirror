@@ -19,14 +19,14 @@
 #include "asterf_types.h"
 !
 interface
-    subroutine nxpred(model, mateco, caraElem, listLoad, nume_dof, &
+    subroutine nxpred(model, materField, mateco, caraElem, listLoad, nume_dof, &
                       solver, l_stat, tpsthe, timeMap, matass, &
                       lonch, maprec, varc_curr, temp_prev, temp_iter, &
                       cn2mbr, hydr_prev, hydr_curr, &
                       comporTher, cndirp, cnchci, vec2nd, vec2ni, &
                       ds_algorom)
         use Rom_Datastructure_type
-        character(len=8), intent(in) :: model, caraElem
+        character(len=8), intent(in) :: model, caraElem, materField
         character(len=24), intent(in) :: mateco, listLoad
         character(len=24), intent(in) :: nume_dof
         character(len=19), intent(in) :: solver

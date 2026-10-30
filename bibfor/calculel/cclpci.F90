@@ -172,7 +172,7 @@ subroutine cclpci(option, &
             fieldIn = caraElemZ(1:8)//cataInName(1:16)
 
         else if (cataInType .eq. 'ORIE') then
-            call getOrieField(caraElemZ, cataInName, fieldIn)
+            call getOrieField(caraElemZ, materFieldZ, cataInName, fieldIn)
 
         else if (cataInType .eq. 'VOLA') then
             fieldIn = cataInName

@@ -267,7 +267,7 @@ subroutine op0171()
 !
 ! --- ACTUALISATION EVENTUELLE DES VECTEURS ET DES MATRICES
 !
-    call nttcmv(model, mateco, caraElem, listLoad, numeDof, &
+    call nttcmv(model, materField, mateco, caraElem, listLoad, numeDof, &
                 solver, timeMap, tpsthe, tpsnp1, reasvt, &
                 reasmt, creas, vtemp, vtempm, vec2nd, &
                 matass, maprec, cndirp, cnchci, cnchtp)

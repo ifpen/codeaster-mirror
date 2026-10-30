@@ -53,7 +53,6 @@ subroutine calc_coor_elga(modelZ, ligrel, chgeom, chgaus, &
 !
 ! --------------------------------------------------------------------------------------------------
 !
-
 ! - Initializations
     call dismoi('NB_FISS_XFEM', modelZ, 'MODELE', repi=nfiss)
     lpain = " "

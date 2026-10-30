@@ -150,7 +150,7 @@ subroutine memam2(optionZ, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElemZ)
+                       nbFieldIn, caraElemZ, materFieldZ)
 
 ! - Add output field
     lpaout(1) = 'PVECTUR'

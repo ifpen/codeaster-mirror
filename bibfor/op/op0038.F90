@@ -150,7 +150,7 @@ subroutine op0038()
 
 ! ----- Add fields for orientation
         call setOrieFields(nbFieldInMax, lpain, lchin, &
-                           nbFieldIn, caraElem)
+                           nbFieldIn, caraElem, chmate)
 
 ! ----- Add HHO field
         call hhoAddInputField(model, nbFieldInMax, lchin, lpain, nbFieldIn)

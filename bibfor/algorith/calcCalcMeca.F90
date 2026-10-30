@@ -208,14 +208,14 @@ subroutine calcCalcMeca(nb_option, list_option, &
             call vtaxpy(1.0, disp_cumu_inst, disp)
             ! calcul avec sigma init (sans integration de comportement)
             call copisd('CHAMP_GD', 'V', sigm_prev, sigm_curr)
-            call vefnme(option, model, ds_material%mateco, caraElem, &
-                        ds_constitutive%compor, 0, ligrmo, &
+            call vefnme(option, model, ds_material%mater, ds_material%mateco, &
+                        caraElem, ds_constitutive%compor, 0, ligrmo, &
                         varc_curr, sigm_curr, ' ', disp, &
                         jvBase, vefnod)
         else
             ! t(i) => t(i+1) : depplu => depmoi, depdel = 0
-            call vefnme(option, model, ds_material%mateco, caraElem, &
-                        ds_constitutive%compor, 0, ligrmo, &
+            call vefnme(option, model, ds_material%mater, ds_material%mateco, &
+                        caraElem, ds_constitutive%compor, 0, ligrmo, &
                         varc_curr, sigm_curr, ' ', disp_curr, jvBase, vefnod)
         end if
     end if

@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine vefnme(optionZ, modelZ, materCode, caraElem, &
+subroutine vefnme(optionZ, modelZ, materField, materCode, caraElem, &
                   compor, nh, ligrelInZ, &
                   varcz, sigmz, strxz, dispz, &
                   jvBase, vectElemZ)
@@ -43,7 +43,7 @@ subroutine vefnme(optionZ, modelZ, materCode, caraElem, &
 #include "asterfort/xajcin.h"
 !
     character(len=*), intent(in) :: optionZ, modelZ
-    character(len=24), intent(in) :: materCode, caraElem
+    character(len=24), intent(in) :: materField, materCode, caraElem
     character(len=19), intent(in) :: compor
     integer(kind=8), intent(in) :: nh
     character(len=*), intent(in) :: ligrelInZ
@@ -66,6 +66,7 @@ subroutine vefnme(optionZ, modelZ, materCode, caraElem, &
 ! IN  DEPMOI : NOM DU CHAM_NO DE DEPLACEMENTS PRECEDENTS
 ! IN  DEPDEL : NOM DU CHAM_NO D'INCREMENT DEPLACEMENTS
 ! IN  MATCOD : NOM DU MATERIAU CODE
+! IN  MATFIE : NOM DU MATERIAU
 ! IN  COMPOR : NOM DE LA CARTE DE COMPORTEMENT
 ! IN  NH     : NUMERO D'HARMONIQUE DE FOURIER
 ! IN  PARTPS : INSTANT PRECEDENT ET ACTUEL
@@ -159,7 +160,7 @@ subroutine vefnme(optionZ, modelZ, materCode, caraElem, &
 
 ! - Add fields for orientation
     call setOrieFields(nbFieldInMax, lpain, lchin, &
-                       nbFieldIn, caraElem)
+                       nbFieldIn, caraElem, materField)
 
 ! - Add XFEM fields
     if (lXFEM) then

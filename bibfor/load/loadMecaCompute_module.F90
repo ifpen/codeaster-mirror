@@ -359,7 +359,7 @@ contains
 ! ----- Compute pressure (CHAR_MECA_SR1D1D)
         if (applySuiv .and. existWind) then
             hasLoad = ASTER_TRUE
-            call compLoadWind(modelZ, caraElemZ, &
+            call compLoadWind(modelZ, caraElemZ, materFieldZ, &
                               dispPrev, dispCumuInst, strxPrev, viteCurr, &
                               iLoad, inputLoadField, ligrelCalc, &
                               resuElem, vectElem)
@@ -500,6 +500,7 @@ contains
 !
 ! In  model             : name of model
 ! In  caraElem          : name of elementary characteristics (field)
+! In  materField        : mane of material
 ! In  dispPrev          : displacement at beginning of current time
 ! In  dispCumuInst      : displacement increment from beginning of current time
 ! In  strxPrev          : fibers information at beginning of current time
@@ -511,13 +512,13 @@ contains
 ! In  vectElem          : name of elementary vectors
 !
 ! --------------------------------------------------------------------------------------------------
-    subroutine compLoadWind(model, caraElem, &
+    subroutine compLoadWind(model, caraElem, materField, &
                             dispPrev, dispCumuInst, strxPrev, viteCurr, &
                             iLoad, inputLoadField, ligrelCalc, &
                             resuElem, vectElem)
 !   ------------------------------------------------------------------------------------------------
 ! ----- Parameters
-        character(len=24), intent(in) :: model, caraElem
+        character(len=24), intent(in) :: model, caraElem, materField
         character(len=24), intent(in) :: dispPrev, dispCumuInst, strxPrev, viteCurr
         integer(kind=8), intent(in) :: iLoad
         character(len=19), intent(in) :: inputLoadField
@@ -620,7 +621,7 @@ contains
 
 ! ----- Add fields for orientation
         call setOrieFields(nbFieldInMax, lpain, lchin, &
-                           nbFieldIn, caraElem)
+                           nbFieldIn, caraElem, materField)
 
 ! ----- Output fields
         lpaout(1) = 'PVECTUR'
@@ -653,9 +654,10 @@ contains
 ! Prepare input fields for computation of mechanical loads
 !
 ! In  model             : name of model
+! In  materField        : mane of material
 ! In  mateco            : mane of coded material
 ! In  caraElem          : name of elementary characteristics (field)
-! In  numeHarm             : Fourier mode
+! In  numeHarm          : Fourier mode
 ! In  varcCurr          : command variable for current time
 ! In  dispPrev          : displacement at beginning of current time
 ! In  dispCumuInst      : displacement increment from beginning of current time
@@ -664,14 +666,13 @@ contains
 ! Out lchin             : list of input fields
 !
 ! --------------------------------------------------------------------------------------------------
-    subroutine prepGeneralFields(modelZ, caraElemZ, materCodeZ, &
-                                 numeHarm, &
-                                 varcCurr, dispPrev, dispCumuInst, &
+    subroutine prepGeneralFields(modelZ, caraElemZ, materFieldZ, materCodeZ, &
+                                 numeHarm, varcCurr, dispPrev, dispCumuInst, &
                                  nbFieldInGene, lpain, lchin)
 !   ------------------------------------------------------------------------------------------------
 ! ----- Parameters
         character(len=*), intent(in) :: modelZ, caraElemZ
-        character(len=*), intent(in) ::  materCodeZ
+        character(len=*), intent(in) ::  materFieldZ, materCodeZ
         integer(kind=8), intent(in) :: numeHarm
         character(len=24), intent(in) :: varcCurr, dispPrev, dispCumuInst
         integer(kind=8), intent(out) :: nbFieldInGene
@@ -720,7 +721,7 @@ contains
 
 ! ----- Add fields for orientation
         call setOrieFields(LOAD_NEUM_NBMAXIN, lpain, lchin, &
-                           nbFieldInGene, caraElemZ)
+                           nbFieldInGene, caraElemZ, materFieldZ)
 
 ! ----- Specific fields for HHO
         call hhoAddInputField(modelZ, LOAD_NEUM_NBMAXIN, lchin, lpain, nbFieldInGene)

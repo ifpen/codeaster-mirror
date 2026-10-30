@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine merit1(modelZ, caraElemZ, materCodeZ, &
+subroutine merit1(modelZ, caraElemZ, materFieldZ, materCodeZ, &
                   loadNameZ, &
                   timeMap, matrElem, resuElemPref, &
                   indxMatrElem, jvBase)
@@ -38,7 +38,7 @@ subroutine merit1(modelZ, caraElemZ, materCodeZ, &
 #include "asterfort/reajre.h"
 #include "jeveux.h"
 !
-    character(len=*), intent(in) :: modelZ, caraElemZ, materCodeZ
+    character(len=*), intent(in) :: modelZ, caraElemZ, materFieldZ, materCodeZ
     character(len=*), intent(in) :: loadNameZ
     character(len=24), intent(in) :: timeMap
     character(len=19), intent(in) :: matrElem, resuElemPref
@@ -124,7 +124,7 @@ subroutine merit1(modelZ, caraElemZ, materCodeZ, &
 
 ! ----- Add fields for orientation
         call setOrieFields(nbFieldInMax, lpain, lchin, &
-                           nbFieldIn, caraElemZ)
+                           nbFieldIn, caraElemZ, materFieldZ)
 
         option = 'RIGI_THER'
         ilires = ilires+1

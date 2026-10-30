@@ -250,7 +250,7 @@ subroutine op0186()
 ! EN TRANSITOIRE : |            VEC2NI                |
 !                  |           DIRICHLET              |
 !
-    call nxpred(model, mateco, caraElem, listLoad, nume_dof, &
+    call nxpred(model, materField, mateco, caraElem, listLoad, nume_dof, &
                 solver, l_stat, tpsthe, timeMap, matass, &
                 neq, maprec, varc_curr, vtemp, vtempm, &
                 cn2mbr, vhydr, vhydrp, &
@@ -291,7 +291,7 @@ subroutine op0186()
 ! SYSTEME LINEAIRE RESOLU:  A * (T+,I+1 - T+,I) = B
 ! SOLUTION: VTEMPP = T+,I+1 - T+,I
 !
-    call nxnewt(model, mateco, caraElem, listLoad, nume_dof, &
+    call nxnewt(model, materField, mateco, caraElem, listLoad, nume_dof, &
                 solver, tpsthe, timeMap, matass, cn2mbr, &
                 maprec, cncine, varc_curr, vtemp, vtempm, &
                 vtempp, cn2mbr_stat, mediri, conver, vhydr, &
@@ -308,7 +308,7 @@ subroutine op0186()
     call nmimr0(ds_print, 'RELI')
     if (.not. conver) then
         if (l_line_search) then
-            call nxrech(model, mateco, caraElem, listLoad, nume_dof, &
+            call nxrech(model, materField, mateco, caraElem, listLoad, nume_dof, &
                         tpsthe, timeMap, neq, comporTher, varc_curr, &
                         vtempm, vtempp, vtempr, vtemp, vhydr, &
                         vhydrp, cn2mbr_stat, vabtla, &

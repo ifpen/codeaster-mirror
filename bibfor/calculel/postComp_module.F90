@@ -760,8 +760,8 @@ contains
 ! ----- Compute elementary vectors for FORC_NODA (real or complex)
         veFnod(1) = "&&VEFNOR"
         veFnod(2) = "&&VEFNOC"
-        call vefnme_cplx(option, 'V', &
-                         postComp%postCompPara%model, postComp%postCompPara%materCode, &
+        call vefnme_cplx(option, 'V', postComp%postCompPara%model, &
+                         postComp%postCompPara%materField, postComp%postCompPara%materCode, &
                          postComp%postCompPara%caraElem, postComp%postCompPara%compor, &
                          postComp%postCompPara%timePrev, postComp%postCompPara%time, &
                          postComp%postCompPara%nh, postComp%postCompPara%calcLigrel, &
