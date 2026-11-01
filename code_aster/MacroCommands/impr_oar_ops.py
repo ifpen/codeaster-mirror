@@ -50,6 +50,34 @@ ETIQUETTES = {
 }
 
 
+def grouper_flottants_proches(
+    arr1: np.ndarray, 
+    arr2: np.ndarray, 
+    rtol: float = 1e-5, 
+    atol: float = 1e-8
+) -> Dict[float, float]:
+    """
+    Groupe les nombres flottants proches de deux tableaux.
+
+    Combine les valeurs uniques des deux tableaux, les trie, puis parcourt la liste
+    triée pour regrouper les valeurs qui sont "proches" selon np.isclose.
+
+    Retourne un dictionnaire mappant chaque valeur originale à une valeur 
+    "représentative" de son groupe.
+    """
+    # 1. Rassembler tous les instants uniques et les trier
+    tous_flottants = np.unique(np.concatenate([arr1, arr2]))
+
+    # 2. Créer la table de correspondance (mapping)
+    mapping = {}
+    valeur_representante = tous_flottants[0]
+    for val in tous_flottants:
+        if not np.isclose(val, valeur_representante, rtol=rtol, atol=atol):
+            valeur_representante = val
+        mapping[val] = valeur_representante
+
+    return mapping
+
 class OAR_EF:
     """
     Génère un fichier au format OAR.
@@ -64,11 +92,27 @@ class OAR_EF:
         
         self.charg: Dict[str, Optional[Any]] = {ctype: None for ctype in CHARGEMENT_TYPES}
         self.ordre: List[str] = []
+        
+        self.precision: float = 1e-6
+        self.precision_critere:str = 'ABSOLU'
+        self.rtol: Optional[float] = None
+        self.atol: Optional[float] = None
+        self.set_precision()
+
 
         self._donnees_consolidees: Dict[str, np.ndarray] = {}
         self._azimuts: List[str] = []
         self._instants_thermo: List[float] = []
 
+    def set_precision(self):
+        if self.precision_critere == "ABSOLU":
+            self.rtol = 0.0
+            self.atol = self.precision
+        else:
+            self.rtol = self.precision
+            self.atol = 0.0
+
+        
     @staticmethod
     def _supprime_doublons(liste_entree: list) -> list:
         if not liste_entree:
@@ -115,8 +159,13 @@ class OAR_EF:
         sigm_data = {k: np.array(v) for k, v in self.charg["CONTRAINTE"].values().items()}
         
         # 2. Arrondir les instants AVANT de créer les IDs pour assurer la correspondance
-        temp_data['INST'] = np.round(temp_data['INST'], 6)
-        sigm_data['INST'] = np.round(sigm_data['INST'], 6)
+        mapping_instants = grouper_flottants_proches(temp_data['INST'], sigm_data['INST'], rtol=self.rtol, atol=self.atol)
+        
+        mapper_func = np.vectorize(mapping_instants.get)
+
+        # Appliquer le mapping pour obtenir des valeurs "canoniques"
+        temp_data['INST'] = mapper_func(temp_data['INST'])
+        sigm_data['INST'] = mapper_func(sigm_data['INST'])
 
         temp_ids = creer_ids(temp_data)
         sigm_ids = creer_ids(sigm_data)
@@ -259,6 +308,8 @@ class OAR_EF:
             instance = cls(ficsortie, "temp", args.get("TITRE"), modelisation)
             instance.charg["TEMP"] = TABL_THER[0]["TEMP"].EXTR_TABLE()
             instance.charg["CONTRAINTE"] = TABL_THER[0]["CONTRAINTE"].EXTR_TABLE()
+            instance.precision = TABL_THER[0].get("PRECISION", 1e-6)
+            instance.precision_critere= TABL_THER[0].get("CRITERE", "ABSOLU")
             instance.impression()
 
 def impr_oar_ops(self, **args):
