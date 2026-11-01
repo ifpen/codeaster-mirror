@@ -402,8 +402,11 @@ Pour ne pas prendre en compte l'effet de %(k3)s, déformation correspondante nul
 # =================================================="""
     ),
     76: _(
-        """
-Pour le comportement %(k1)s les paramètres %(k2)s et %(k3)s sont obligatoires.
+        """Pour le comportement %(k1)s les paramètres %(k2)s et %(k3)s sont obligatoires.
+"""
+    ),
+    77: _(
+        """Pour le comportement %(k1)s le paramètre %(k2)s est non autorisé.
 """
     ),
     80: _(

@@ -19,12 +19,11 @@
 !
 !
 interface
-    subroutine lcmazarsmu(fami, kpg, ksp, dimpb, imate, model, epsm, &
+    subroutine lcmazarsmu(fami, kpg, ksp, imate, model, epsm, &
                           deps, vim,  option, sig, vip, dsidep)
         character(len=*)    :: fami
         integer(kind=8)             :: kpg
         integer(kind=8)             :: ksp
-        integer(kind=8)             :: dimpb
         integer(kind=8)             :: imate
         character(len=6)    :: model
         real(kind=8)        :: epsm(*)
