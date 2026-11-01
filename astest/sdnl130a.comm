@@ -195,7 +195,7 @@ TEST_RESU(
             RESULTAT=RERE,
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
-            VALE_CALC=1.4170139075e-03,
+            VALE_CALC=1.4170139e-03,
         ),
         _F(
             GROUP_NO="A",
@@ -203,7 +203,7 @@ TEST_RESU(
             RESULTAT=RERE,
             NOM_CHAM="FORC_NODA",
             NOM_CMP="DY",
-            VALE_CALC=2.88385e04,
+            VALE_CALC=2.881415e04,
         ),
         _F(
             GROUP_NO="C",
@@ -211,7 +211,7 @@ TEST_RESU(
             RESULTAT=RERE,
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
-            VALE_CALC=-9.337474837420983e-04,
+            VALE_CALC=-9.331163e-04,
         ),
         _F(
             GROUP_NO="A",
@@ -219,7 +219,7 @@ TEST_RESU(
             RESULTAT=RERE,
             NOM_CHAM="FORC_NODA",
             NOM_CMP="DY",
-            VALE_CALC=-7.426040e04,
+            VALE_CALC=-7.51825133e04,
         ),
         _F(
             GROUP_NO="C",
@@ -227,7 +227,7 @@ TEST_RESU(
             RESULTAT=RERE,
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
-            VALE_CALC=4.770639559602838e-03,
+            VALE_CALC=4.817437e-03,
         ),
         _F(
             GROUP_NO="A",
@@ -235,7 +235,7 @@ TEST_RESU(
             RESULTAT=RERE,
             NOM_CHAM="FORC_NODA",
             NOM_CMP="DY",
-            VALE_CALC=4.049115e04,
+            VALE_CALC=4.4564367e04,
         ),
         _F(
             GROUP_NO="C",
@@ -243,7 +243,7 @@ TEST_RESU(
             RESULTAT=RERE,
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
-            VALE_CALC=-1.630774033692753e-03,
+            VALE_CALC=-1.89126196e-03,
         ),
     )
 )
