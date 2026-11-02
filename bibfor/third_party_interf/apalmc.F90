@@ -49,25 +49,16 @@ subroutine apalmc(kptsc)
 !     VARIABLES LOCALES
     integer(kind=8) :: rang, nbproc
     integer(kind=8) :: nsmdi, nsmhc, nz, bs, nblloc2
-    integer(kind=8) :: k, ilig, jcol1, jcol2, nbo, nbd, nzdeb, nzfin
-    PetscInt :: mm
     mpi_int :: mpicou
     integer(kind=8), pointer :: smdi(:) => null()
     integer(kind=4), pointer :: smhc(:) => null()
 !
     character(len=19) :: nomat, nosolv
-    character(len=16) :: idxo, idxd
     character(len=14) :: nonu
-!
-    parameter(idxo='&&APALMC.IDXO___')
-    parameter(idxd='&&APALMC.IDXD___')
-!
-    PetscInt, pointer :: v_idxd(:) => null()
-    PetscInt, pointer :: v_idxo(:) => null()
 !
 !----------------------------------------------------------------
 !     Variables PETSc
-    PetscInt :: low2, high2, unused_nz
+    PetscInt :: low2, high2
     PetscErrorCode ::  ierr
     integer(kind=8) :: neq
     Vec :: vtmp
@@ -125,63 +116,6 @@ subroutine apalmc(kptsc)
 
 !   -- NB DE LIGNES QUE L'ON STOCKE LOCALEMENT
     nblloc2 = high2-low2
-
-!   -- CES DEUX VECTEURS SONT LES D_NNZ ET O_NNZ A PASSER A PETSc
-#if ASTER_PETSC_INT_SIZE == 4
-    call wkvect(idxo, 'V V S', nblloc2, vi4=v_idxo)
-    call wkvect(idxd, 'V V S', nblloc2, vi4=v_idxd)
-#else
-    call wkvect(idxo, 'V V I', nblloc2, vi=v_idxo)
-    call wkvect(idxd, 'V V I', nblloc2, vi=v_idxd)
-#endif
-!
-!   -- On commence par s'occuper du nombre de nz par ligne dans le bloc diagonal
-!      Indices C : jcol2
-!      Indices F : jcol1, ilig
-!   -----------------------------------------------------------------------------
-    do jcol2 = low2, high2-1
-        jcol1 = jcol2+1
-        nbo = 0
-        nbd = 0
-        if (jcol1 .eq. 1) then
-            nzdeb = 1
-        else
-            ASSERT(jcol1 .ge. 2)
-            nzdeb = smdi(jcol1-1)+1
-        end if
-        nzfin = smdi(jcol1)
-        do k = nzdeb, nzfin
-            ilig = smhc(k)
-            if (ilig .lt. (low2+1)) then
-                nbo = nbo+1
-            else
-                nbd = nbd+1
-                v_idxd(ilig-low2) = v_idxd(ilig-low2)+to_petsc_int(1)
-            end if
-        end do
-        v_idxd(jcol2+1-low2) = v_idxd(jcol2+1-low2)+to_petsc_int(nbd-1)
-        v_idxo(jcol2+1-low2) = v_idxo(jcol2+1-low2)+to_petsc_int(nbo)
-    end do
-!   -- Ensuite on complete le tableau du bloc hors diagonal
-!      Indices C : jcol2
-!      Indices F : jcol1, ilig
-!   ---------------------------------------------------------
-    do jcol2 = high2, neq-1
-        jcol1 = jcol2+1
-        ASSERT(jcol1 .ge. 2)
-        nzdeb = smdi(jcol1-1)+1
-        nzfin = smdi(jcol1)
-        do k = nzdeb, nzfin
-            ilig = smhc(k)
-            if (ilig .lt. (low2+1)) then
-                continue
-            else if (ilig .le. high2) then
-                v_idxo(ilig-low2) = v_idxo(ilig-low2)+to_petsc_int(1)
-            else
-                exit
-            end if
-        end do
-    end do
 !
     call MatCreate(mpicou, a, ierr)
     ASSERT(ierr .eq. 0)
@@ -196,26 +130,13 @@ subroutine apalmc(kptsc)
     if (nbproc .eq. 1) then
         call MatSetType(a, MATSEQAIJ, ierr)
         ASSERT(ierr .eq. 0)
-        mm = to_petsc_int(nblloc2)
-        unused_nz = -1
-        call MatSeqAIJSetPreallocation(a, unused_nz, v_idxd(1:mm), ierr)
-        ASSERT(ierr .eq. 0)
     else
         call MatSetType(a, MATMPIAIJ, ierr)
-        ASSERT(ierr .eq. 0)
-        mm = to_petsc_int(nblloc2)
-        unused_nz = -1
-        call MatMPIAIJSetPreallocation(a, unused_nz, v_idxd(1:mm), &
-                                       unused_nz, v_idxo(1:mm), ierr)
         ASSERT(ierr .eq. 0)
     end if
 !
     ap(kptsc) = a
 
-!   -- menage :
-!   -----------
-    call jedetr(idxo)
-    call jedetr(idxd)
     call jedema()
 !
 #else

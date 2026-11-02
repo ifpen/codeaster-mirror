@@ -63,31 +63,19 @@ subroutine apalmh(kptsc)
 !
 !     VARIABLES LOCALES
     integer(kind=8) :: nsmdi, nsmhc, ndprop, nz, bs
-    integer(kind=8) :: jsmdi, jsmhc, procol, prolig
-    integer(kind=8) :: k, nzdeb, nzfin, jdelg, jmdla
-    integer(kind=8) :: jnequ, iligl, jcoll, iligg, jcolg
-    integer(kind=8) :: rang, nbproc, jprddl, jnugll, nloc, nglo
-    integer(kind=8) :: nuno1, nuno2, num_ddl_max, imult, ipos, ibid
-    integer(kind=8) :: num_ddl_min, iret, nblag, jdeeq
-    integer(kind=8) :: imults
+    integer(kind=8) :: jsmdi, jsmhc, jnequ, jprddl, jcoll
+    integer(kind=8) :: rang, nbproc, nloc, nglo, procol
 !
     mpi_int :: mrank, msize, mpicou
 !
     character(len=19) :: nomat, nosolv
-    character(len=16) :: idxo, idxd
     character(len=14) :: nonu
 !
-    parameter(idxo='&&APALMC.IDXO___')
-    parameter(idxd='&&APALMC.IDXD___')
-!
-    PetscInt, pointer :: v_idxd(:) => null()
-    PetscInt, pointer :: v_idxo(:) => null()
 !
 !----------------------------------------------------------------
 !     Variables PETSc
-    PetscInt, parameter :: one = to_petsc_int(1)
     PetscErrorCode  :: ierr
-    PetscInt :: low, high, neql, neqg, unused_nz
+    PetscInt :: neql, neqg
     Mat :: a
 !----------------------------------------------------------------
     call jemarq()
@@ -112,10 +100,7 @@ subroutine apalmh(kptsc)
     ASSERT(bs .ge. 1)
 
     call jeveuo(nonu//'.NUME.NEQU', 'L', jnequ)
-    call jeveuo(nonu//'.NUME.NULG', 'L', jnugll)
     call jeveuo(nonu//'.NUME.PDDL', 'L', jprddl)
-    call jeveuo(nonu//'.NUME.DELG', 'L', jdelg)
-    call jeveuo(nonu//'.NUME.DEEQ', 'L', jdeeq)
     nloc = zi(jnequ)
     nglo = zi(jnequ+1)
     neqg = to_petsc_int(nglo)
@@ -132,15 +117,10 @@ subroutine apalmh(kptsc)
     nbproc = to_aster_int(msize)
 !
     ndprop = 0
-!
-    num_ddl_max = 0
-    num_ddl_min = ismaem()
     do jcoll = 1, nloc
         procol = zi(jprddl-1+jcoll)
         if (procol .eq. rang) then
             ndprop = ndprop+1
-            num_ddl_max = max(num_ddl_max, zi(jnugll+jcoll-1))
-            num_ddl_min = min(num_ddl_min, zi(jnugll+jcoll-1))
         end if
     end do
 
@@ -151,105 +131,16 @@ subroutine apalmh(kptsc)
                      ierr)
     ASSERT(ierr .eq. 0)
 !
-!   IL FAUT APPELER MATSETBLOCKSIZE *AVANT* MAT*SETPREALLOCATION
     call MatSetBlockSize(a, to_petsc_int(bs), ierr)
     ASSERT(ierr .eq. 0)
-
+!
     call MatSetType(a, MATMPIAIJ, ierr)
     ASSERT(ierr .eq. 0)
-    low = to_petsc_int(num_ddl_min)
-    high = to_petsc_int(num_ddl_max+1)
 !
-#if ASTER_PETSC_INT_SIZE == 4
-    call wkvect(idxo, 'V V S', ndprop, vi4=v_idxo)
-    call wkvect(idxd, 'V V S', ndprop, vi4=v_idxd)
-#else
-    call wkvect(idxo, 'V V I', ndprop, vi=v_idxo)
-    call wkvect(idxd, 'V V I', ndprop, vi=v_idxd)
-#endif
-!
-    jcolg = zi(jnugll)
-    if (zi(jprddl) .eq. rang) then
-        v_idxd(jcolg-low+1) = v_idxd(jcolg-low+1)+one
-    end if
-!
-!   On commence par s'occuper du nombre de NZ par ligne
-!   dans le bloc diagonal
-    do jcoll = 2, nloc
-        nzdeb = zi(jsmdi+jcoll-2)+1
-        nzfin = zi(jsmdi+jcoll-1)
-        procol = zi(jprddl+jcoll-1)
-        jcolg = zi(jnugll+jcoll-1)
-        nuno2 = 0
-        if (zi(jdeeq+(jcoll-1)*2) .gt. 0) then
-            nuno2 = 1
-        end if
-        do k = nzdeb, nzfin
-            iligl = zi4(jsmhc+k-1)
-            prolig = zi(jprddl+iligl-1)
-            iligg = zi(jnugll+iligl-1)
-            nuno1 = 0
-            if (zi(jdeeq+(iligl-1)*2) .gt. 0) then
-                nuno1 = 1
-            end if
-            if (procol .eq. rang .and. prolig .eq. rang) then
-                v_idxd(iligg-low+1) = v_idxd(iligg-low+1)+one
-                if (iligg .ne. jcolg) then
-                    v_idxd(jcolg-low+1) = v_idxd(jcolg-low+1)+one
-                end if
-            else if (procol .ne. rang .and. prolig .eq. rang) then
-                v_idxo(iligg-low+1) = v_idxo(iligg-low+1)+one
-            else if (procol .eq. rang .and. prolig .ne. rang) then
-                v_idxo(jcolg-low+1) = v_idxo(jcolg-low+1)+one
-            end if
-        end do
-    end do
-!
-    call jeexin(nonu//'.NUME.MDLA', iret)
-    jmdla = 0
-    nblag = 0
-    if (iret .ne. 0) then
-        call jeveuo(nonu//'.NUME.MDLA', 'L', jmdla)
-        call jelira(nonu//'.NUME.MDLA', 'LONMAX', nblag)
-        nblag = nblag/3
-        do ipos = 0, nblag-1
-            iligl = zi(jmdla+ipos*3)
-            imult = zi(jmdla+ipos*3+1)
-            imults = zi(jmdla+ipos*3+2)-imult
-            iligg = zi(jnugll+iligl-1)
-!           Le but ici est de rajouter juste le bon nombre de termes
-!           On utilise le nombre de fois qu'apparaissent les noeuds de Lagrange
-!           dans des mailles tardives (sur tous les procs et sur les autres procs
-!           que le proc courant)
-!           On suppose qu'un ddl de Lagrange sera connecte aux autres ddl de la
-!           même maniere que sur le proc qui les possede
-!           C'est pour cette raison qu'on utilise v_idxd(iligg - low +1)
-!           divise par le nombre de fois qu'apparait un noeud de Lagrange sur le
-!           proc courant
-!           Dans le cas des doubles Lagrange, la division (v_idxd(iligg - low +1)/imults)
-!           ne tombe pas juste à cause des 2 termes diagonaux +1 et -1 qui sont là pour fixer
-!           l'égalité des 2 Lagrange
-!           Dans le cas des simples Lagrange, elle tombe juste
-!           Le "+1" est là dans le cas de double Lagrange qui vivent chacun sur 2 processus
-!           différents (il y a alors un terme de couplage dans le bloc hors-diagonal)
-!           (voir issue31132)
-            !ibid = (v_idxd(iligg - low +1)/imults)*(imult) + 1
-            ibid = imult*6
-            v_idxo(iligg-low+1) = v_idxo(iligg-low+1)+to_petsc_int(ibid)
-        end do
-    end if
-    unused_nz = -1
-    call MatMPIAIJSetPreallocation(a, unused_nz, v_idxd, &
-                                   unused_nz, v_idxo, ierr)
-    ASSERT(ierr .eq. 0)
-
     ap(kptsc) = a
-
-    call jedetr(idxd)
-    call jedetr(idxo)
-
+!
     call jedema()
-
+!
 #else
     integer(kind=8) :: idummy
     idummy = kptsc
