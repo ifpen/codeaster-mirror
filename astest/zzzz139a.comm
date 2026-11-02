@@ -32,10 +32,20 @@ DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 # Lecture du maillage dans le fichier de maillage et creation du concept mail
 mail = LIRE_MAILLAGE(FORMAT="MED", NOM_MED="Plaque_Quad", UNITE=20)
 mail = DEFI_GROUP(CREA_GROUP_MA=_F(NOM="droite_haut", UNION=("droite", "haut")), MAILLAGE=mail)
+nb_group_ma = len(mail.LIST_GROUP_MA())
 table = LIRE_TABLE(FORMAT="TABLEAU", SEPARATEUR=",", UNITE=10)
 coupes = CREA_COUPE(
-    COUPE=table, MAILLAGE=mail, NOM_AUTO="OUI", PREFIXE="section", PAS=100, NUME_INIT=1000
+    COUPE=table,
+    MAILLAGE=mail,
+    NOM_AUTO="OUI",
+    PREFIXE="section",
+    PAS=100,
+    NUME_INIT=1000,
+    DIST_INIT_RELA=0.01,
+    PROCHE="OUI",
+    INFO=2,
 )
+
 keyw = TableCoupes.ALL_KEYWORDS[:6]
 result = [
     [7.682074, 6.40173, 0.0, 100.0, 100 - 100 / 6, 0.0],
@@ -91,7 +101,26 @@ for ipath in range(3):
                 PRECISION=0.001,
                 CRITERE="RELATIF",
             )
-
+# test INFO=2 -> Modification du maillage avec les "petits" groupes (8 groupes en plus car 4 coupes )
+TEST_RESU(
+    MAILLAGE=_F(
+        MAILLAGE=mail,
+        CARA="NB_GROUP_MA",
+        REFERENCE="ANALYTIQUE",
+        VALE_REFE_I=nb_group_ma + 8,
+        VALE_CALC_I=nb_group_ma + 8,
+    )
+)
+TEST_RESU(
+    MAILLAGE=_F(
+        MAILLAGE=mail,
+        CARA="NB_MA_GROUP_MA",
+        NOM_GROUP_MA="section_1300_EXTR",
+        REFERENCE="AUTRE_ASTER",
+        VALE_REFE_I=1,
+        VALE_CALC_I=1,
+    )
+)
 # test REVO
 coupes = CREA_COUPE(
     COUPE=table,
@@ -100,6 +129,7 @@ coupes = CREA_COUPE(
     PREFIXE="section",
     PAS=100,
     NUME_INIT=1000,
+    PROCHE="NON",
     REVOLUTION=_F(
         AXE=(0, 0, 1),
         CENTRE=(0, 0, 0),
@@ -216,9 +246,18 @@ for i, angle in enumerate(angles):
 
 mail = LIRE_MAILLAGE(FORMAT="MED", NOM_MED="Plaque_Lin", UNITE=20)
 mail = DEFI_GROUP(CREA_GROUP_MA=_F(NOM="droite_haut", UNION=("droite", "haut")), MAILLAGE=mail)
+nb_group_ma = len(mail.LIST_GROUP_MA())
 table = LIRE_TABLE(FORMAT="TABLEAU", SEPARATEUR=",", UNITE=10)
 coupes = CREA_COUPE(
-    COUPE=table, MAILLAGE=mail, NOM_AUTO="OUI", PREFIXE="section", PAS=100, NUME_INIT=1000
+    COUPE=table,
+    MAILLAGE=mail,
+    NOM_AUTO="OUI",
+    PREFIXE="section",
+    PAS=100,
+    NUME_INIT=1000,
+    PROCHE="OUI",
+    DIST_INIT=1,
+    INFO=1,
 )
 keyw = TableCoupes.ALL_KEYWORDS[:6]
 result = [
@@ -253,6 +292,26 @@ for ipath in range(3):
                 CRITERE="RELATIF",
             )
 
+# test INFO=1 => No modification of output mesh
+TEST_RESU(
+    MAILLAGE=_F(
+        MAILLAGE=mail,
+        CARA="NB_GROUP_MA",
+        REFERENCE="ANALYTIQUE",
+        VALE_REFE_I=nb_group_ma,
+        VALE_CALC_I=nb_group_ma,
+    )
+)
+TEST_RESU(
+    MAILLAGE=_F(
+        MAILLAGE=mail,
+        CARA="NB_MA_GROUP_MA",
+        NOM_GROUP_MA="section_1300_EXTR",
+        REFERENCE="AUTRE_ASTER",
+        VALE_REFE_I=0,
+        VALE_CALC_I=0,
+    )
+)
 # test REVO
 coupes = CREA_COUPE(
     COUPE=table,

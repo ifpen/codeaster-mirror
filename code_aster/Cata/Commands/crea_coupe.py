@@ -33,6 +33,14 @@ CREA_COUPE = MACRO(
     MAILLAGE=SIMP(statut="o", typ=(maillage_sdaster, maillage_p)),
     # Nommage automatique des coupes
     NOM_AUTO=SIMP(statut="f", typ="TXM", defaut="NON", into=("OUI", "NON")),
+    PROCHE=SIMP(statut="f", typ="TXM", defaut="NON", into=("OUI", "NON")),
+    b_proche=BLOC(
+        condition="""(equal_to("PROCHE", 'OUI'))""",
+        regles=UN_PARMI("DIST_INIT", "DIST_INIT_RELA"),
+        DIST_INIT=SIMP(statut="f", typ="R", val_min=0),
+        DIST_INIT_RELA=SIMP(statut="f", typ="R", val_min=0, val_max=1),
+        DIST_MAX_RELA=SIMP(statut="f", typ="R", val_min=0, val_max=1, defaut=1),
+    ),
     b_nom_auto=BLOC(
         condition="""(equal_to("NOM_AUTO", 'OUI'))""",
         PREFIXE=SIMP(
@@ -87,4 +95,5 @@ CREA_COUPE = MACRO(
             fr=tr("préfixe à ajouter au début du nom des coupes en revolution"),
         ),
     ),
+    INFO=SIMP(statut="f", typ="I", into=(1, 2), defaut=1),
 )  # fin MACRO
