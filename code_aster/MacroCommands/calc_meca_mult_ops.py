@@ -38,10 +38,16 @@ from ..Messages import UTMESS
 
 def adapt_syntax(keywords):
     """
-    Fonction récupérant les informations contenues dans les evol_ther_dict (evol_ther et nom_cas)
-    pour en faire des cas de charge séparés dans le dictionnaire.
-    argument : dictionnaire des mots-clés
-    sortie : dictionnaire modifié
+    Split thermal evolution definitions into individual load cases.
+
+    Extracts the information in evol_ther_dict entries (evol_ther and non_cas) and converts
+    therm into separate load cases in the returned keyword dictionary.
+
+    Arguments:
+        keywords (dict): Dictionary of keywords (containing the evol_ther_dict definition).
+
+    Returns:
+        dict: Modified keywords dictionary expanded into individual load cases.
     """
 
     new_cas_charge = list()
@@ -69,9 +75,11 @@ def adapt_syntax(keywords):
 
 def verif_syntax(kw):
     """
-    Fonction permettant de traiter les erreurs de syntaxe qui ne sont pas gérées automatiquement
-    et d'émettre les messages d'erreur correspondants.
-    argument : dictionnaire des mots-clés
+    Perform additional syntax checks that cannot be validated by the standard parsing mechanisms
+    and emits the corresponding error messages.
+
+    Arguments:
+        dict: Dictionary containing the input keywords.
     """
 
     nom_commande = "CALC_MECA_MULT"
@@ -96,21 +104,26 @@ def verif_syntax(kw):
 
 def check_redundancy(list_cas, nom_cas):
     """
-    Fonction vérifiant que nom_cas n'est pas déjà présent dans list_cas
-    argument : liste des cas (list_cas) et nom du cas (nom_cas)
-    sortie : erreur UTMESS ou booléen False
+    Check wether a load case name is already defined in the list of load cases.
+
+    Arguments:
+        list_cas (list[dict]): List of existing load cases.
+        nom_cas (str): Name of the load case to check
     """
-    for cas in list_cas:
-        if cas["NOM_CAS"] == nom_cas:
-            UTMESS("F", "ELASMULT0_2", valk=(nom_cas))
-    return False
+
+    if nom_cas in list_cas:
+        UTMESS("F", "ELASMULT0_2", valk=nom_cas)
 
 
 def get_list_inst(champ):
     """
-    Fonction récupérant la liste des instants contenus dans le champ variable de commande
-    argument : le champ variable de commande
-    sortie : liste contenant les instants
+    Extract the list of time values from a command variable field.
+
+    Arguments:
+        champ: Command vairable field from which the values are extracted.
+
+    Returns:
+        list[float]: List of time values contained in the field.
     """
 
     liste_instant = [champ.getTime(index) for index in champ.getIndexes()]
@@ -120,27 +133,29 @@ def get_list_inst(champ):
 
 def somme_in_dict(dic, keys):
     """
-    Somme les concepts associés aux clés données
-    en ignorant celles qui n'ont pas été définies.
-    argument : le dictionnaire et la liste des clés
-    sortie : la somme des valeurs associées aux clés
+    Sum the values associated with a set of dictionnary keys.
+
+    Arguments:
+        dic (dict): Dictionary containing the values to be summed.
+        keys (list[str]): Keys whose associated values must be included in the sum.
+
+    Returns:
+        Any: Sum of the values associated with the existing keys.
     """
-    somme = None
 
-    for key in keys:
-        if key in dic:
-            if somme is None:
-                somme = dic[key]
-            else:
-                somme = somme + dic[key]
-
-    return somme
+    return sum([dic[k] for k in keys])
 
 
 def calc_meca_mult_ops(self, **args):
+    """Execute the command CALC_MECA_MULT.
+
+    Arguments:
+        **args (dict): User's keywords.
+
+    Returns:
+        ElasticResultDict: multiple results for linear elasticity problems
     """
-    macro CALC_MECA_MULT
-    """
+
     args = adapt_syntax(_F(args))
     verif_syntax(args)
 
@@ -332,7 +347,7 @@ def calc_meca_mult_ops(self, **args):
         # On ajoute le résultat dans la structure résultat
         calc_meca_dict[cas["NOM_CAS"]] = resu
 
-        # On réinitialise les valeurs cas-dépentantes pour le cas suivant
+        # On réinitialise les valeurs cas-dépendantes pour le cas suivant
         for key in ["MECA_CAS", "VARC_CAS", "CINE_CAS"]:
             CHAM.pop(key, None)
 
