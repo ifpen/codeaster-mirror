@@ -82,10 +82,6 @@ def verif_syntax(kw):
         dict: Dictionary containing the input keywords.
     """
 
-    nom_commande = "CALC_MECA_MULT"
-    err_vale_ref = "Le mot-clé VALE_REF est obligatoire en présence du mot-clé EVOL_THER et en l'absence du mot-clé VALE_REF_GLOBAL."
-    err_list_inst = "En l'absence de champ thermique (mot-clés EVOL_THER_GLOBAL ou EVOL_THER) il est nécessaire de renseigner une liste d'instants de calcul (mots-clés LIST_INST_GLOBAL ou LIST_INST)."
-
     for cas in kw["CAS_CHARGE"]:
         if kw["EVOL_THER_GLOBAL"] is None:
             if (
@@ -93,13 +89,13 @@ def verif_syntax(kw):
                 and cas["EVOL_THER"] is None
                 and cas["LIST_INST"] is None
             ):
-                UTMESS("F", "SUPERVIS_4", valk=(nom_commande, err_list_inst))
+                UTMESS("F", "CALCMECAMULT_2")
             if (
                 cas["EVOL_THER"] is not None
                 and cas["VALE_REF"] is None
                 and kw["VALE_REF_GLOBAL"] is None
             ):
-                UTMESS("F", "SUPERVIS_4", valk=(nom_commande, err_vale_ref))
+                UTMESS("F", "CALCMECAMULT_3")
 
 
 def check_redundancy(list_cas, nom_cas):
@@ -112,7 +108,7 @@ def check_redundancy(list_cas, nom_cas):
     """
 
     if nom_cas in list_cas:
-        UTMESS("F", "ELASMULT0_2", valk=nom_cas)
+        UTMESS("F", "CALCMECAMULT_1", valk=nom_cas)
 
 
 def get_list_inst(champ):
