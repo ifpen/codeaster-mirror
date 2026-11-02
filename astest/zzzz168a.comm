@@ -533,7 +533,7 @@ except CA.AsterError as err:
 
     print(fmt_raison % str(err))
     # check if the error is the expected one
-    if err.id_message == "ELASMULT0_2":
+    if err.id_message == "CALCMECAMULT_1":
         is_ok = 1
     else:
         is_ok = 0
@@ -575,7 +575,7 @@ except CA.AsterError as err:
 
     print(fmt_raison % str(err))
     # check if the error is the expected one
-    if err.id_message == "SUPERVIS_4":
+    if err.id_message == "CALCMECAMULT_3":
         is_ok = 1
     else:
         is_ok = 0
@@ -617,7 +617,7 @@ except CA.AsterError as err:
 
     print(fmt_raison % str(err))
     # check if the error is the expected one
-    if err.id_message == "SUPERVIS_4":
+    if err.id_message == "CALCMECAMULT_2":
         is_ok = 1
     else:
         is_ok = 0

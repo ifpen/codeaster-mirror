@@ -107,7 +107,7 @@ def check_redundancy(list_cas, nom_cas):
         nom_cas (str): Name of the load case to check
     """
 
-    if nom_cas in list_cas:
+    if any(cas["NOM_CAS"] == nom_cas for cas in list_cas):
         UTMESS("F", "CALCMECAMULT_1", valk=nom_cas)
 
 
@@ -136,10 +136,15 @@ def somme_in_dict(dic, keys):
         keys (list[str]): Keys whose associated values must be included in the sum.
 
     Returns:
-        Any: Sum of the values associated with the existing keys.
+        Any: Sum of the values associated with the existing keys, or None if it is empty.
     """
 
-    return sum([dic[k] for k in keys])
+    list_sum = [dic.get(k) for k in keys if k in dic]
+
+    if len(list_sum) == 0:
+        return None
+
+    return sum(list_sum[1:], start=list_sum[0])
 
 
 def calc_meca_mult_ops(self, **args):
