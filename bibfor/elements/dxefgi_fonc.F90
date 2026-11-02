@@ -107,12 +107,15 @@ subroutine dxefgi_fonc(plateCara, plateOrie, &
         call fointe('FM', epsinif(5), nbPara, paraName, paraVale, kyy, paraCode)
         call fointe('FM', epsinif(6), nbPara, paraName, paraVale, kxy, paraCode)
 
+        epxy = 2.d0*epxy
+        kxy = 2.d0*kxy
+
         efge(1+8*(kpg-1)) = dm(1, 1)*epxx+dm(1, 2)*epyy+dm(1, 3)*epxy
         efge(2+8*(kpg-1)) = dm(2, 1)*epxx+dm(2, 2)*epyy+dm(2, 3)*epxy
-        efge(3+8*(kpg-1)) = dm(3, 1)*epxx+dm(3, 2)*epyy+dm(3, 3)*2.d0*epxy
+        efge(3+8*(kpg-1)) = dm(3, 1)*epxx+dm(3, 2)*epyy+dm(3, 3)*epxy
         efge(4+8*(kpg-1)) = df(1, 1)*kxx+df(1, 2)*kyy+df(1, 3)*kxy
         efge(5+8*(kpg-1)) = df(2, 1)*kxx+df(2, 2)*kyy+df(2, 3)*kxy
-        efge(6+8*(kpg-1)) = df(3, 1)*kxx+df(3, 2)*kyy+df(3, 3)*2.d0*kxy
+        efge(6+8*(kpg-1)) = df(3, 1)*kxx+df(3, 2)*kyy+df(3, 3)*kxy
 !
         efge(7+8*(kpg-1)) = zero
         efge(8+8*(kpg-1)) = zero
