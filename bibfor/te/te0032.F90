@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -259,6 +259,12 @@ subroutine te0032(option, nomte)
                 for(j+3, i) = 0.d0
             end do
         end do
+! - La masse est portée par le feuillet moyen, à la distance EXCENTREMENT de la surface de
+!   référence (le maillage) : la pesanteur y est transportée avec son moment m = e e_z ^ f, comme
+!   FORCE_COQUE avec PLAN = 'MOY'. Le second membre a alors la résultante et le moment de M g,
+!   M étant la masse excentrée de l'élément ; sans ce moment, un voile excentré fléchit sous son
+!   poids propre (moment parasite e rho h g par unité de surface). Sans excentrement, il est nul.
+        iplan = 2
     end if
 !
     if (iplan .ne. 0) then
