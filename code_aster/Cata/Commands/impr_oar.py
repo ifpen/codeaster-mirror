@@ -48,7 +48,7 @@ IMPR_OAR = MACRO(
         regles=(AU_MOINS_UN("TEMP", "CONTRAINTE")),
         TEMP=SIMP(statut="f", typ=table_sdaster),
         CONTRAINTE=SIMP(statut="f", typ=table_sdaster),
-        PRECISION=SIMP(statut="f",typ="R",defaut=1.0e-6),
+        PRECISION=SIMP(statut="f", typ="R", defaut=1.0e-6),
         CRITERE=SIMP(statut="f", typ="TXM", defaut="ABSOLU", into=("RELATIF", "ABSOLU")),
     ),
     UNITE=SIMP(

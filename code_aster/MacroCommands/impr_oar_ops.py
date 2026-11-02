@@ -25,7 +25,6 @@ from ..Messages import UTMESS
 from ..Utilities.version import get_version
 from ..Helpers import LogicalUnitFile
 
-
 # Types de chargements possibles
 CHARGEMENT_TYPES = ["PRESSION", "TORSION", "FLEXION_HP", "FLEXION_P", "TEMP", "CONTRAINTE"]
 
@@ -36,7 +35,7 @@ COMPOSANTES_CONTRAINTES = ["SIXX", "SIYY", "SIZZ", "SIXY", "SIXZ", "SIYZ"]
 ORDRE_CONTRAINTES = {
     "PLAN": ["SIXX", "SIZZ", "SIXZ", "SIYY", "SIXY", "SIYZ"],
     "AXIS": ["SIXX", "SIYY", "SIXY", "SIZZ", "SIXZ", "SIYZ"],
-    "3D":   ["SIXX", "SIYY", "SIZZ", "SIXY", "SIXZ", "SIYZ"],
+    "3D": ["SIXX", "SIYY", "SIZZ", "SIXY", "SIXZ", "SIYZ"],
 }
 
 # Mapping des types de chargement vers les étiquettes de sortie
@@ -51,10 +50,7 @@ ETIQUETTES = {
 
 
 def grouper_flottants_proches(
-    arr1: np.ndarray, 
-    arr2: np.ndarray, 
-    rtol: float = 1e-5, 
-    atol: float = 1e-8
+    arr1: np.ndarray, arr2: np.ndarray, rtol: float = 1e-5, atol: float = 1e-8
 ) -> Dict[float, float]:
     """
     Groupe les nombres flottants proches de deux tableaux.
@@ -62,7 +58,7 @@ def grouper_flottants_proches(
     Combine les valeurs uniques des deux tableaux, les trie, puis parcourt la liste
     triée pour regrouper les valeurs qui sont "proches" selon np.isclose.
 
-    Retourne un dictionnaire mappant chaque valeur originale à une valeur 
+    Retourne un dictionnaire mappant chaque valeur originale à une valeur
     "représentative" de son groupe.
     """
     # 1. Rassembler tous les instants uniques et les trier
@@ -78,10 +74,12 @@ def grouper_flottants_proches(
 
     return mapping
 
+
 class OAR_EF:
     """
     Génère un fichier au format OAR.
     """
+
     _COMPOSANTES_CONTRAINTES = COMPOSANTES_CONTRAINTES
 
     def __init__(self, ficsortie: str, typefic: str, titre: Optional[str], modelisation: str):
@@ -89,16 +87,15 @@ class OAR_EF:
         self.typefic = typefic
         self.titre = titre
         self.modelisation = modelisation
-        
+
         self.charg: Dict[str, Optional[Any]] = {ctype: None for ctype in CHARGEMENT_TYPES}
         self.ordre: List[str] = []
-        
+
         self.precision: float = 1e-6
-        self.precision_critere:str = 'ABSOLU'
+        self.precision_critere: str = "ABSOLU"
         self.rtol: Optional[float] = None
         self.atol: Optional[float] = None
         self.set_precision()
-
 
         self._donnees_consolidees: Dict[str, np.ndarray] = {}
         self._azimuts: List[str] = []
@@ -112,7 +109,6 @@ class OAR_EF:
             self.rtol = self.precision
             self.atol = 0.0
 
-        
     @staticmethod
     def _supprime_doublons(liste_entree: list) -> list:
         if not liste_entree:
@@ -131,16 +127,16 @@ class OAR_EF:
         all_azimuts = []
         for key in self.ordre:
             table = self.charg[key]
-            if table is None: 
+            if table is None:
                 continue
             if "INST" not in table.values():
                 table["INST"] = np.zeros(len(table.values()["ABSC_CURV"]))
             data = {k: np.array(v) for k, v in table.values().items()}
-            last_instant = data['INST'][-1]
-            mask_instant = data['INST'] == last_instant
+            last_instant = data["INST"][-1]
+            mask_instant = data["INST"] == last_instant
             data_filt = {k: v[mask_instant] for k, v in data.items()}
             donnees_par_charg[key] = data_filt
-            all_azimuts.extend(data_filt['INTITULE'])
+            all_azimuts.extend(data_filt["INTITULE"])
 
         self._donnees_consolidees = donnees_par_charg
         self._azimuts = self._supprime_doublons(all_azimuts)
@@ -148,24 +144,26 @@ class OAR_EF:
     def _preparer_donnees_temp_numpy(self):
         def creer_ids(data: Dict[str, np.ndarray]) -> np.ndarray:
             """Crée un tableau d'identifiants uniques en concaténant des colonnes."""
-            part1 = np.char.add(data['INST'].astype(str), '_')
-            part2 = np.char.add(part1, data['INTITULE'].astype(str))
-            part3 = np.char.add(part2, '_')
-            final_ids = np.char.add(part3, data['ABSC_CURV'].astype(str))
+            part1 = np.char.add(data["INST"].astype(str), "_")
+            part2 = np.char.add(part1, data["INTITULE"].astype(str))
+            part3 = np.char.add(part2, "_")
+            final_ids = np.char.add(part3, data["ABSC_CURV"].astype(str))
             return final_ids
 
         # 1. Conversion des tables en dictionnaires de tableaux NumPy
         temp_data = {k: np.array(v) for k, v in self.charg["TEMP"].values().items()}
         sigm_data = {k: np.array(v) for k, v in self.charg["CONTRAINTE"].values().items()}
-        
+
         # 2. Arrondir les instants AVANT de créer les IDs pour assurer la correspondance
-        mapping_instants = grouper_flottants_proches(temp_data['INST'], sigm_data['INST'], rtol=self.rtol, atol=self.atol)
-        
+        mapping_instants = grouper_flottants_proches(
+            temp_data["INST"], sigm_data["INST"], rtol=self.rtol, atol=self.atol
+        )
+
         mapper_func = np.vectorize(mapping_instants.get)
 
         # Appliquer le mapping pour obtenir des valeurs "canoniques"
-        temp_data['INST'] = mapper_func(temp_data['INST'])
-        sigm_data['INST'] = mapper_func(sigm_data['INST'])
+        temp_data["INST"] = mapper_func(temp_data["INST"])
+        sigm_data["INST"] = mapper_func(sigm_data["INST"])
 
         temp_ids = creer_ids(temp_data)
         sigm_ids = creer_ids(sigm_data)
@@ -174,18 +172,18 @@ class OAR_EF:
         sorter = np.argsort(sigm_ids)
         sigm_ids_sorted = sigm_ids[sorter]
         indices_reorg = sorter[np.searchsorted(sigm_ids_sorted, temp_ids[mask_commun])]
-        
+
         for comp in self._COMPOSANTES_CONTRAINTES:
             if comp in sigm_data:
                 donnees_jointes[comp] = sigm_data[comp][indices_reorg]
             else:
                 donnees_jointes[comp] = np.zeros(len(indices_reorg))
-        
-        self._donnees_consolidees = donnees_jointes
-        self._azimuts = self._supprime_doublons(list(donnees_jointes['INTITULE']))
-        self._instants_thermo = sorted(list(np.unique(donnees_jointes['INST'])))
 
-        all_instants = np.unique(temp_data['INST'])
+        self._donnees_consolidees = donnees_jointes
+        self._azimuts = self._supprime_doublons(list(donnees_jointes["INTITULE"]))
+        self._instants_thermo = sorted(list(np.unique(donnees_jointes["INST"])))
+
+        all_instants = np.unique(temp_data["INST"])
         instants_non_imprimes = np.setdiff1d(all_instants, self._instants_thermo)
         if instants_non_imprimes.size > 0:
             UTMESS("A", "OAR0_4", valk=", ".join(map(str, instants_non_imprimes)))
@@ -203,14 +201,17 @@ class OAR_EF:
         for azimut in self._azimuts:
             f.write(f"; {azimut}\n\n")
             first_key = self.ordre[0]
-            mask_azim = self._donnees_consolidees[first_key]['INTITULE'] == azimut
-            abscisses = self._donnees_consolidees[first_key]['ABSC_CURV'][mask_azim]
+            mask_azim = self._donnees_consolidees[first_key]["INTITULE"] == azimut
+            abscisses = self._donnees_consolidees[first_key]["ABSC_CURV"][mask_azim]
             self._ecrire_abs(f, abscisses)
             for key in self.ordre:
                 if key in self._donnees_consolidees:
                     data = self._donnees_consolidees[key]
-                    mask_azim_ch = data['INTITULE'] == azimut
-                    contraintes = {comp: data.get(comp, np.zeros(abscisses.shape))[mask_azim_ch] for comp in self._COMPOSANTES_CONTRAINTES}
+                    mask_azim_ch = data["INTITULE"] == azimut
+                    contraintes = {
+                        comp: data.get(comp, np.zeros(abscisses.shape))[mask_azim_ch]
+                        for comp in self._COMPOSANTES_CONTRAINTES
+                    }
                     self._ecrire_contr(f, contraintes, ETIQUETTES[key])
 
     def _ecrire_rapport_temp(self, f: TextIO):
@@ -221,16 +222,19 @@ class OAR_EF:
 
         for azimut in self._azimuts:
             f.write(f"; {azimut}\n\n")
-            mask_azim = data['INTITULE'] == azimut
-            abscisses = np.unique(data['ABSC_CURV'][mask_azim])
+            mask_azim = data["INTITULE"] == azimut
+            abscisses = np.unique(data["ABSC_CURV"][mask_azim])
             self._ecrire_abs(f, abscisses)
             f.write("TEMP SIGM \n\n")
             for instant in self._instants_thermo:
-                mask_inst = (data['INTITULE'] == azimut) & (data['INST'] == instant)
-                if not np.any(mask_inst): continue
+                mask_inst = (data["INTITULE"] == azimut) & (data["INST"] == instant)
+                if not np.any(mask_inst):
+                    continue
                 f.write(f"; INSTANT {instant}\n\n")
-                temperatures = data['TEMP'][mask_inst]
-                contraintes = {comp: data[comp][mask_inst] for comp in self._COMPOSANTES_CONTRAINTES}
+                temperatures = data["TEMP"][mask_inst]
+                contraintes = {
+                    comp: data[comp][mask_inst] for comp in self._COMPOSANTES_CONTRAINTES
+                }
                 self._ecrire_temp(f, temperatures, contraintes)
                 f.write("\n\n")
 
@@ -239,7 +243,9 @@ class OAR_EF:
         if self.typefic == "meca":
             f.write("; IMPRESSION AU FORMAT OAR - Modélisation mécanique \n")
         else:
-            f.write(f"; IMPRESSION AU FORMAT OAR - Modélisation thermo-mécanique {self.modelisation} \n")
+            f.write(
+                f"; IMPRESSION AU FORMAT OAR - Modélisation thermo-mécanique {self.modelisation} \n"
+            )
         f.write(f'; CREATION {time.strftime("LE %d/%m/%Y A %H:%M:%S")} \n\n')
         if self.titre:
             f.write(f"; {self.titre} \n\n")
@@ -254,7 +260,7 @@ class OAR_EF:
         f.write(f"{etiquette}\n")
         label = ORDRE_CONTRAINTES["3D"]
         f.write(f";       {' '.join(f'{name:<15}' for name in label)}\n")
-        
+
         lignes_gen = (
             " ".join(f"{val:15.4E}" for val in ligne) + "\n"
             for ligne in zip(*(contraintes[comp] for comp in label))
@@ -265,7 +271,7 @@ class OAR_EF:
     def _ecrire_temp(self, f: TextIO, temperatures: np.ndarray, contraintes: Dict[str, np.ndarray]):
         label = ORDRE_CONTRAINTES[self.modelisation]
         f.write(f"; TEMPERATURE   {' '.join(f'{name:<15}' for name in label)}\n")
-        
+
         lignes_gen = (
             f"    {ligne[0]:5.1f}     " + " ".join(f"{val:15.4E}" for val in ligne[1:]) + "\n"
             for ligne in zip(temperatures, *(contraintes[comp] for comp in label))
@@ -287,30 +293,34 @@ class OAR_EF:
         except KeyError:
             UTMESS("F", "OAR0_1")
             return
-            
+
         if TABL_MECA is not None:
             instance = cls(ficsortie, "meca", args.get("TITRE"), "3D")
             instance.ordre = list(TABL_MECA[0].keys())
             for key in instance.ordre:
                 instance.charg[key] = TABL_MECA[0][key].EXTR_TABLE()
             instance.impression()
-            
+
         if TABL_THER is not None:
             modele = args.get("MODELE")
             if not modele or not modele.isMechanical():
                 UTMESS("F", "OAR0_3")
                 return
             modelisation_name = modele.getModelisationName()
-            if "PLAN" in modelisation_name: modelisation = "PLAN"
-            elif "AXIS" in modelisation_name: modelisation = "AXIS"
-            else: modelisation = "3D"
-            
+            if "PLAN" in modelisation_name:
+                modelisation = "PLAN"
+            elif "AXIS" in modelisation_name:
+                modelisation = "AXIS"
+            else:
+                modelisation = "3D"
+
             instance = cls(ficsortie, "temp", args.get("TITRE"), modelisation)
             instance.charg["TEMP"] = TABL_THER[0]["TEMP"].EXTR_TABLE()
             instance.charg["CONTRAINTE"] = TABL_THER[0]["CONTRAINTE"].EXTR_TABLE()
             instance.precision = TABL_THER[0].get("PRECISION", 1e-6)
-            instance.precision_critere= TABL_THER[0].get("CRITERE", "ABSOLU")
+            instance.precision_critere = TABL_THER[0].get("CRITERE", "ABSOLU")
             instance.impression()
+
 
 def impr_oar_ops(self, **args):
     """
