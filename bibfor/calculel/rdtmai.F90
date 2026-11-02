@@ -57,7 +57,7 @@ subroutine rdtmai(noma, nomare, base, corrn, corrm, bascor)
 !
     integer(kind=8) :: nbmaou, nbnoin, jnuma, jwk1, jconx2, ima, numa
     integer(kind=8) :: nbno, ino, nuno, iret, nbgma, jgma, nbgno
-    integer(kind=8) :: jcorrm, n1, nbmain, jwk2, nbnoou, jmaor
+    integer(kind=8) :: jcorrm, n1, nbmain, jwk2, nbnoou, jmaor, jwk3
     character(len=8) :: typmcl(2), ttgr
     character(len=16) :: motcle(2)
     character(len=24) :: grpname, grpma
@@ -175,6 +175,23 @@ subroutine rdtmai(noma, nomare, base, corrn, corrm, bascor)
 !
     call mesh_res%update()
 !
+! - Correspondence tables computed from the final mesh: for a ParallelMesh,
+!   update() removes some ghost cells and nodes (not in the ghost layers)
+!
+    call wkvect('&&RDTMAI_WORK_3', 'V V I', max(nbmain, 1), jwk3)
+    nbnoou = mesh_res%nb_nodes
+    do ino = 1, nbnoin
+        if (mesh_res%nodes(ino)%keep) then
+            zi(jwk2+mesh_res%nodes(ino)%id-1) = ino
+        end if
+    end do
+    nbmaou = mesh_res%nb_cells
+    do ima = 1, nbmain
+        if (mesh_res%cells(ima)%keep) then
+            zi(jwk3+mesh_res%cells(ima)%id-1) = ima
+        end if
+    end do
+!
 ! - Copy mesh
 !
     call mesh_res%copy_mesh(nomare)
@@ -239,13 +256,14 @@ subroutine rdtmai(noma, nomare, base, corrn, corrm, bascor)
         if (nbmaou > 0) then
             call wkvect(corrm, bascor//' V I', nbmaou, jcorrm)
             do ima = 1, nbmaou
-                zi(jcorrm-1+ima) = zi(jnuma+ima-1)
+                zi(jcorrm-1+ima) = zi(jwk3+ima-1)
             end do
         end if
     end if
 !
     call jedetr('&&RDTMAI_WORK_1')
     call jedetr('&&RDTMAI_WORK_2')
+    call jedetr('&&RDTMAI_WORK_3')
 !
     call jedema()
 !
