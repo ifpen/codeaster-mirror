@@ -45,8 +45,8 @@ subroutine cpysol(nomat, numddl, rsolu, debglo, vecpet)
 #ifdef ASTER_HAVE_MPI
 #include "mpif.h"
 !
-    integer(kind=8) :: rang, nbproc, lmat, iaux, nloc, iret, numglo
-    integer(kind=8) :: nuno1, nucmp1, step
+    integer(kind=8) :: rang, nbproc, lmat, iaux, nloc, numglo
+    integer(kind=8) :: nuno1, nucmp1, step, jrefn, nuno1glob
     aster_logical :: ldebug
     integer(kind=8), pointer :: v_nuls(:) => null()
     integer(kind=8), pointer :: v_deeg(:) => null()
@@ -57,16 +57,14 @@ subroutine cpysol(nomat, numddl, rsolu, debglo, vecpet)
 !
     mpi_int :: mrank, msize
 !
-    character(len=8) :: k8bid
-    character(len=19) :: nomlig, comm_name, tag_name, joints, nume_equa
-    character(len=24) :: domj, recv, send, gcom, pgid
-    character(len=32) :: nojoine, nojoinr
+    character(len=8) :: mesh
+    character(len=19) :: nume_equa
 !----------------------------------------------------------------------
 !
     call jemarq()
 !
     step = -1
-    ldebug = ASTER_FALSE .and. step == nstep
+    ldebug = ASTER_FALSE
     nstep = nstep+1
 !
     call asmpi_info(rank=mrank, size=msize)
@@ -96,21 +94,28 @@ subroutine cpysol(nomat, numddl, rsolu, debglo, vecpet)
 ! -- debug
     if (ldebug) then
         print *, "DEBUG IN CPYSOL"
-        call jeexin(nume_equa//'.NULS', iret)
-        if (iret == 0) then
-            call crnustd(numddl)
-        end if
-        call jeveuo(nume_equa//'.NULS', 'L', vi=v_nuls)
-        call jeveuo(nume_equa//'.DEEG', 'L', vi=v_deeg)
+        ! call jeexin(nonu//'.NUME.NULS', )
+        ! if ( == 0) then
+        !     call crnustd(nonu)
+        ! end if
+        call jeveuo(numddl//'.NUME.REFN', 'L', jrefn)
+        mesh = zk24(jrefn) (1:8)
+        call jeveuo(mesh//'.NUNOLG', 'L', vi=v_nuls)
+        call jeveuo(numddl//'.NUME.DEEQ', 'L', vi=v_deeg)
         do iaux = 1, nloc
             if (pddl(iaux) .eq. rang) then
                 nuno1 = v_deeg(2*(iaux-1)+1)
                 nucmp1 = v_deeg(2*(iaux-1)+2)
-                write (30+rang, *) nuno1, nucmp1, v_nuls(iaux), rsolu(iaux)
+                if (nuno1 < 1) then
+                    nuno1glob = -1
+                else
+                    nuno1glob = v_nuls(nuno1)+1
+                end if
+                write (301+rang, *) nuno1glob, nucmp1, rsolu(iaux)
                 !,zi(jnulg - 1 + iaux)
             end if
         end do
-        flush (30+rang)
+        flush (301+rang)
     end if
 
     call jedema()

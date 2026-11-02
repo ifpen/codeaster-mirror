@@ -83,7 +83,7 @@ for dist in (True, False):
             _F(GROUP_MA=("s1Eau", "s2Eau"), PRES=0.0),
         ),
         MODELE=MODEL,
-        DOUBLE_LAGRANGE="NON",
+        DOUBLE_LAGRANGE="OUI",
     )
 
     ASSEMBLAGE(

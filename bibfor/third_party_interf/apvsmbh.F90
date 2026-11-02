@@ -50,11 +50,12 @@ subroutine apvsmbh(kptsc, rsolu)
 !----------------------------------------------------------------
 !
 !     VARIABLES LOCALES
-    integer(kind=8) :: jnequ, jnugll, jprddl, iret
-    integer(kind=8) :: nloc, nglo, ndprop
+    integer(kind=8) :: jnequ, jnugll, jprddl, iret, jrefn
+    integer(kind=8) :: nloc, nglo, ndprop, nugoglob
     integer(kind=8) :: bs, jcoll, iterm, nuno, nucmp, step
     integer(kind=8), pointer :: v_nuls(:) => null()
     integer(kind=8), pointer :: v_deeg(:) => null()
+    character(len=8) :: mesh
 
     mpi_int :: mpicomm
 !
@@ -75,7 +76,7 @@ subroutine apvsmbh(kptsc, rsolu)
 !
 ! -- DEBUG
     step = 1
-    dbg = ASTER_FALSE .and. step == nstep
+    dbg = ASTER_FALSE
     nstep = nstep+1
 !
 !   -- COMMUNICATEUR MPI DE TRAVAIL
@@ -90,12 +91,14 @@ subroutine apvsmbh(kptsc, rsolu)
     call jeveuo(nonu//'.NUME.NULG', 'L', jnugll)
     call jeveuo(nonu//'.NUME.PDDL', 'L', jprddl)
     if (dbg) then
-        call jeexin(nonu//'.NUME.NULS', iret)
-        if (iret == 0) then
-            call crnustd(nonu)
-        end if
-        call jeveuo(nonu//'.NUME.NULS', 'L', vi=v_nuls)
-        call jeveuo(nonu//'.NUME.DEEG', 'L', vi=v_deeg)
+        ! call jeexin(nonu//'.NUME.NULS', iret)
+        ! if (iret == 0) then
+        !     call crnustd(nonu)
+        ! end if
+        call jeveuo(nonu//'.NUME.REFN', 'L', jrefn)
+        mesh = zk24(jrefn) (1:8)
+        call jeveuo(mesh//'.NUNOLG', 'L', vi=v_nuls)
+        call jeveuo(nonu//'.NUME.DEEQ', 'L', vi=v_deeg)
         print *, "DEBUG IN APVSMBH"
     end if
     nloc = zi(jnequ)
@@ -130,7 +133,12 @@ subroutine apvsmbh(kptsc, rsolu)
                 nuno = v_deeg(2*(jcoll)+1)
                 nucmp = v_deeg(2*(jcoll)+2)
 !                    numéro noeud global, num comp du noeud, nume eq std, rhs, nume eq glob
-                write (601+rang, *) nuno, nucmp, v_nuls(jcoll+1), rsolu(jcoll+1)
+                if (nuno < 1) then
+                    nugoglob = -1
+                else
+                    nugoglob = v_nuls(nuno)+1
+                end if
+                write (601+rang, *) nugoglob, nucmp, rsolu(jcoll+1)
                 !,zi(jnugll + jcoll)
             end if
         end if

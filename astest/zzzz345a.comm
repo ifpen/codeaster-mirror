@@ -19,16 +19,11 @@
 
 DEBUT(CODE="OUI")
 
-nx = 12
-freq = 1
-n_cables = int(nx / freq) ** 2
-l_gma_cable = []
-for cable in range(n_cables):
-    l_gma_cable.append("Cable%g" % cable)
-
 # Lecture du maillage, duplication des groupes de mailles
 
 MA = LIRE_MAILLAGE(UNITE=20, FORMAT="MED", VERI_MAIL=_F(VERIF="NON"))
+
+l_gma_cable = [c for c in MA.getGroupsOfCells() if "Cable" in c]
 
 MA = DEFI_GROUP(reuse=MA, MAILLAGE=MA, CREA_GROUP_NO=_F(TOUT_GROUP_MA="OUI"))
 
@@ -62,7 +57,7 @@ ELEM = AFFE_CARA_ELEM(
 )
 
 l_kw = []
-for cable in range(n_cables):
+for cable in range(len(l_gma_cable)):
     l_kw.append(
         {"GROUP_MA": "Cable%g" % cable, "GROUP_NO_ANCRAGE": ("Anc%g_1" % cable, "Anc%g_2" % cable)}
     )

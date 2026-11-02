@@ -38,6 +38,7 @@ subroutine apmamh(kptsc)
 #include "asterfort/asmpi_info.h"
 #include "asterfort/crnustd.h"
 #include "asterfort/jeexin.h"
+#include "asterc/asmpi_comm.h"
     integer(kind=8) :: kptsc
 !----------------------------------------------------------------
 !
@@ -60,20 +61,20 @@ subroutine apmamh(kptsc)
 !
 !     VARIABLES LOCALES
     integer(kind=8) :: nz, nvalm, nlong
-    integer(kind=8) :: jsmdi, jsmhc, jdval1, jdval2, jvalm, jvalm2
+    integer(kind=8) :: jsmdi, jsmhc, jdval1, jdval2, jvalm, jvalm2, jrefn
     integer(kind=8) :: k, iligl, jcoll, nzdeb, nzfin, nuno1, nucmp1, nuno2, nbproc, numno1, numno2
     integer(kind=8) :: jcolg, iligg, jnugll, nucmp2, procol, jprddl
     integer(kind=8) :: jnequ, nloc, jdeeq, prolig, rang
-    integer(kind=8) :: jterm, jcolg4(1), iterm
-    integer(kind=8) :: iret, step_dbg
-    mpi_int :: mrank, msize
+    integer(kind=8) :: jterm, jcolg4(1), iterm, jerr, nloc_no_ghost, iloc_no_ghost
+    integer(kind=8) :: iret, step_dbg, nuno1glob, nuno2glob, i
+    mpi_int :: mrank, msize, mpicomm
 !
     character(len=19) :: nomat, nosolv
     character(len=16) :: idxi1, idxi2, trans1, trans2
     character(len=14) :: nonu
 !
     aster_logical :: lmnsy, lgive
-    aster_logical:: ldebug
+    aster_logical:: ldebug, ldebug2
     integer(kind=8), save :: nstep = 0
 !
     real(kind=8) :: valm, valm2
@@ -82,6 +83,7 @@ subroutine apmamh(kptsc)
     PetscInt, pointer :: v_dxi2(:) => null()
     integer(kind=8), pointer :: v_nuls(:) => null()
     integer(kind=8), pointer :: v_deeg(:) => null()
+    character(len=100) ::  dir, name
 !
     parameter(idxi1='&&APMAMC.IDXI1__')
     parameter(idxi2='&&APMAMC.IDXI2__')
@@ -93,7 +95,10 @@ subroutine apmamh(kptsc)
     PetscErrorCode ::  ierr
     PetscInt :: low, high, mm, nn
     PetscInt, parameter :: un = 1
+    IS :: is
     Mat :: a
+    PetscViewer :: viewer
+    PetscInt, dimension(:), allocatable    :: my_idof, my_comp
 !----------------------------------------------------------------
     call jemarq()
 !
@@ -110,6 +115,7 @@ subroutine apmamh(kptsc)
     call jeveuo(nonu//'.NUME.DEEQ', 'L', jdeeq)
     call jeveuo(nonu//'.NUME.PDDL', 'L', jprddl)
     call asmpi_info(rank=mrank, size=msize)
+    call asmpi_comm('GET', mpicomm)
     rang = to_aster_int(mrank)
     nbproc = to_aster_int(msize)
     nloc = zi(jnequ)
@@ -117,16 +123,64 @@ subroutine apmamh(kptsc)
 !
 !   Adresses needed to get the stiffness matrix wrt nodes and dof numbers (see below)
     step_dbg = -1
-    ldebug = ASTER_FALSE .and. nstep == step_dbg
+    ldebug = ASTER_FALSE
+    ldebug2 = ASTER_FALSE
     nstep = nstep+1
-    if (ldebug) then
+    if (ldebug2) then
         print *, "DEBUG IN APMAMH"
         call jeexin(nonu//'.NUME.NULS', iret)
         if (iret == 0) then
             call crnustd(nonu)
         end if
+        ! call jeveuo(nonu//'.NUME.REFN', 'L', jrefn)
+        ! mesh = zk24(jrefn) (1:8)
         call jeveuo(nonu//'.NUME.NULS', 'L', vi=v_nuls)
         call jeveuo(nonu//'.NUME.DEEG', 'L', vi=v_deeg)
+        nloc_no_ghost = 0
+        do i = 1, nloc
+            if (zi(jprddl+i-1) == rang) then
+                nloc_no_ghost = nloc_no_ghost+1
+            end if
+        end do
+        allocate (my_idof(nloc_no_ghost), stat=jerr)
+        ASSERT(jerr == 0)
+        allocate (my_comp(nloc_no_ghost), stat=jerr)
+        ASSERT(jerr == 0)
+        iloc_no_ghost = 0
+        do i = 1, nloc
+            if (zi(jprddl+i-1) == rang) then
+                iloc_no_ghost = iloc_no_ghost+1
+                my_idof(iloc_no_ghost) = to_petsc_int(v_nuls(i))
+                my_comp(iloc_no_ghost) = to_petsc_int(v_deeg(2*(i-1)+2))
+            end if
+        end do
+        ! Print new numbering of dof for debug
+        call ISCreateGeneral(mpicomm, to_petsc_int(nloc_no_ghost), my_idof, &
+                             PETSC_COPY_VALUES, is, ierr)
+        ASSERT(ierr .eq. 0)
+        deallocate (my_idof)
+        dir = "/tmp"
+        write (name, '(A,A,I0.3,A)') trim(dir), "/IS_", msize, ".dat"
+        call PetscViewerBinaryOpen(PETSC_COMM_WORLD, name, FILE_MODE_WRITE, viewer, ierr)
+        ASSERT(ierr .eq. 0)
+        call ISView(is, viewer, ierr)
+        ASSERT(ierr .eq. 0)
+        call PetscViewerDestroy(viewer, ierr)
+        ASSERT(ierr .eq. 0)
+        ! Print the ids of the components
+        call ISCreateGeneral(mpicomm, to_petsc_int(nloc_no_ghost), my_comp, &
+                             PETSC_COPY_VALUES, is, ierr)
+        ASSERT(ierr .eq. 0)
+        deallocate (my_comp)
+        dir = "/tmp"
+        write (name, '(A,A,I0.3,A)') trim(dir), "/DOF_", msize, ".dat"
+        call PetscViewerBinaryOpen(PETSC_COMM_WORLD, name, FILE_MODE_WRITE, viewer, ierr)
+        ASSERT(ierr .eq. 0)
+        call ISView(is, viewer, ierr)
+        ASSERT(ierr .eq. 0)
+        call PetscViewerDestroy(viewer, ierr)
+        ASSERT(ierr .eq. 0)
+
     end if
 !
     call jelira(nomat//'.VALM', 'NMAXOC', nvalm)
@@ -199,13 +253,26 @@ subroutine apmamh(kptsc)
                     zr(jdval2+jterm-1) = valm
                     v_dxi2(jterm) = to_petsc_int(iligg)
 !                   Writings to get the stiffness matrix wrt nodes and dof numbers
-                    if (ldebug .and. valm .ne. 0.d0) then
+                    if (ldebug) then
                         numno1 = v_deeg(2*(iligl-1)+1)
                         nucmp1 = v_deeg(2*(iligl-1)+2)
                         numno2 = v_deeg(2*(jcoll-1)+1)
                         nucmp2 = v_deeg(2*(jcoll-1)+2)
-                        write (11+rang, *) numno1, nucmp1, numno2, nucmp2, valm, &
-                            v_nuls(iligl), v_nuls(jcoll), prolig, procol, rang
+                        if (numno1 < 1) then
+                            nuno1glob = -rang
+                        else
+                            nuno1glob = v_nuls(numno1)+1
+                        end if
+                        if (numno2 < 1) then
+                            nuno2glob = -rang
+                        else
+                            nuno2glob = v_nuls(numno2)+1
+                        end if
+                        if ((nuno1glob == -rang) .and. (nuno2glob == -rang)) then
+                            nucmp1 = iligg
+                            nucmp2 = jcolg
+                        end if
+                        write (11+rang, *) nuno1glob, nucmp1, nuno2glob, nucmp2, valm
                     end if
                     if (procol .eq. rang) then
                         if (iligg .ne. jcolg) then
@@ -213,13 +280,26 @@ subroutine apmamh(kptsc)
                             zr(jdval1+iterm-1) = valm2
                             v_dxi1(iterm) = to_petsc_int(iligg)
 !                           Writings to get the stiffness matrix wrt nodes and dof numbers
-                            if (ldebug .and. valm2 .ne. 0.d0) then
+                            if (ldebug) then
                                 numno1 = v_deeg(2*(iligl-1)+1)
                                 nucmp1 = v_deeg(2*(iligl-1)+2)
                                 numno2 = v_deeg(2*(jcoll-1)+1)
                                 nucmp2 = v_deeg(2*(jcoll-1)+2)
-                                write (11+rang, *) numno2, nucmp2, numno1, nucmp1, valm2, &
-                                    v_nuls(jcoll), v_nuls(iligl), prolig, procol, rang
+                                if (numno1 < 1) then
+                                    nuno1glob = -rang
+                                else
+                                    nuno1glob = v_nuls(numno1)+1
+                                end if
+                                if (numno2 < 1) then
+                                    nuno2glob = -rang
+                                else
+                                    nuno2glob = v_nuls(numno2)+1
+                                end if
+                                if ((nuno1glob == -rang) .and. (nuno2glob == -rang)) then
+                                    nucmp1 = iligg
+                                    nucmp2 = jcolg
+                                end if
+                                write (11+rang, *) nuno2glob, nucmp2, nuno1glob, nucmp1, valm
                             end if
                         end if
                     end if
@@ -228,13 +308,26 @@ subroutine apmamh(kptsc)
                     zr(jdval1+iterm-1) = valm2
                     v_dxi1(iterm) = to_petsc_int(iligg)
 !                   Writings to get the stiffness matrix wrt nodes and dof numbers
-                    if (ldebug .and. valm2 .ne. 0.d0) then
+                    if (ldebug) then
                         numno1 = v_deeg(2*(iligl-1)+1)
                         nucmp1 = v_deeg(2*(iligl-1)+2)
                         numno2 = v_deeg(2*(jcoll-1)+1)
                         nucmp2 = v_deeg(2*(jcoll-1)+2)
-                        write (11+rang, *) numno2, nucmp2, numno1, nucmp1, valm2, &
-                            v_nuls(jcoll), v_nuls(iligl), prolig, procol, rang
+                        if (numno1 < 1) then
+                            nuno1glob = -rang
+                        else
+                            nuno1glob = v_nuls(numno1)+1
+                        end if
+                        if (numno2 < 1) then
+                            nuno2glob = -rang
+                        else
+                            nuno2glob = v_nuls(numno2)+1
+                        end if
+                        if ((nuno1glob == -rang) .and. (nuno2glob == -rang)) then
+                            nucmp1 = iligg
+                            nucmp2 = jcolg
+                        end if
+                        write (11+rang, *) nuno2glob, nucmp2, nuno1glob, nucmp1, valm
                     end if
                 end if
             else
@@ -248,13 +341,26 @@ subroutine apmamh(kptsc)
                     zr(jdval2+jterm-1) = valm
                     v_dxi2(jterm) = to_petsc_int(iligg)
 !                   Writings to get the stiffness matrix wrt nodes and dof numbers
-                    if (ldebug .and. valm .ne. 0.d0) then
+                    if (ldebug) then
                         numno1 = v_deeg(2*(iligl-1)+1)
                         nucmp1 = v_deeg(2*(iligl-1)+2)
                         numno2 = v_deeg(2*(jcoll-1)+1)
                         nucmp2 = v_deeg(2*(jcoll-1)+2)
-                        write (11+rang, *) numno1, nucmp1, numno2, nucmp2, valm, &
-                            v_nuls(iligl), v_nuls(jcoll)
+                        if (numno1 < 1) then
+                            nuno1glob = -rang
+                        else
+                            nuno1glob = v_nuls(numno1)+1
+                        end if
+                        if (numno2 < 1) then
+                            nuno2glob = -rang
+                        else
+                            nuno2glob = v_nuls(numno2)+1
+                        end if
+                        if ((nuno1glob == -rang) .and. (nuno2glob == -rang)) then
+                            nucmp1 = iligg
+                            nucmp2 = jcolg
+                        end if
+                        write (11+rang, *) nuno1glob, nucmp1, nuno2glob, nucmp2, valm
                         !, iligg, jcolg
                     end if
                     if (iligg .ne. jcolg) then
@@ -262,13 +368,26 @@ subroutine apmamh(kptsc)
                         zr(jdval1+iterm-1) = valm2
                         v_dxi1(iterm) = to_petsc_int(iligg)
 !                        Writings to get the stiffness matrix wrt nodes and dof numbers
-                        if (ldebug .and. valm2 .ne. 0.d0) then
+                        if (ldebug) then
                             numno1 = v_deeg(2*(iligl-1)+1)
                             nucmp1 = v_deeg(2*(iligl-1)+2)
                             numno2 = v_deeg(2*(jcoll-1)+1)
                             nucmp2 = v_deeg(2*(jcoll-1)+2)
-                            write (11+rang, *) numno2, nucmp2, numno1, nucmp1, valm2, &
-                                v_nuls(jcoll), v_nuls(iligl)
+                            if (numno1 < 1) then
+                                nuno1glob = -rang
+                            else
+                                nuno1glob = v_nuls(numno1)+1
+                            end if
+                            if (numno2 < 1) then
+                                nuno2glob = -rang
+                            else
+                                nuno2glob = v_nuls(numno2)+1
+                            end if
+                            if ((nuno1glob == -rang) .and. (nuno2glob == -rang)) then
+                                nucmp1 = iligg
+                                nucmp2 = jcolg
+                            end if
+                            write (11+rang, *) nuno2glob, nucmp2, nuno1glob, nucmp1, valm
                             !, jcolg, iligg
                         end if
                     end if
@@ -302,6 +421,21 @@ subroutine apmamh(kptsc)
     call jedetr(trans2)
 !   Close the logical unit dedicated to dump the matrix
     if (ldebug) flush (11+rang)
+    if (ldebug2) then
+        dir = "/tmp"
+        call MatAssemblyBegin(a, MAT_FINAL_ASSEMBLY, ierr)
+        ASSERT(ierr .eq. 0)
+        call MatAssemblyEnd(a, MAT_FINAL_ASSEMBLY, ierr)
+        ASSERT(ierr .eq. 0)
+        write (name, '(A,A,I0.3,A)') trim(dir), "/Mat_", msize, ".dat"
+        call PetscViewerBinaryOpen(PETSC_COMM_WORLD, name, FILE_MODE_WRITE, viewer, ierr)
+        ASSERT(ierr .eq. 0)
+        call MatView(a, viewer, ierr)
+        ASSERT(ierr .eq. 0)
+        call PetscViewerDestroy(viewer, ierr)
+        ASSERT(ierr .eq. 0)
+    end if
+
 !
     call jedema()
 !

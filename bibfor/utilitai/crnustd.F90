@@ -45,6 +45,7 @@ subroutine crnustd(numddl)
 #include "asterfort/jexnom.h"
 #include "asterfort/jexnum.h"
 #include "asterfort/wkvect.h"
+#include "asterfort/debug_print.h"
 #include "MeshTypes_type.h"
 #include "jeveux.h"
 !
@@ -61,6 +62,23 @@ subroutine crnustd(numddl)
 !  .NUME.NULS(nbddl) : iddl -> numéro d'équation globale (différent de .NUME.NULG)
 !    qui ne dépend pas de la partition du maillage
 !
+!  Ddls physiques : numérotés par numéro global de noeud (.NUNOLG) puis par composante.
+!
+!  Ddls de Lagrange : numérotés après tous les ddls physiques, ligrel par ligrel (ordre
+!    global de .LILT). Dans un ligrel, les noeuds tardifs ne sont PAS numérotés avec le
+!    .NULG du ligrel (qui dépend du découpage), mais par un tri global sur une clé
+!    indépendante du découpage :
+!      clé(noeud tardif) = [ liste triée des couples (numéro global du noeud physique,
+!                            type_élément) des éléments tardifs qui le portent ],
+!                          complétée par -1, puis -DELG (1er ou 2nd Lagrange)
+!    Un proc ne porte que les éléments tardifs dont il possède un noeud physique : les
+!    termes d'une relation sont donc répartis sur plusieurs procs. Les couples sont
+!    rassemblés sur tous les procs, regroupés par noeud tardif grâce au .NULG du ligrel
+!    (identique sur tous les procs pour un découpage donné), chaque élément tardif
+!    n'étant compté que par le proprio de son 1er noeud (physique).
+!    Les ex-aequo éventuels (relations portant exactement sur les mêmes termes) sont
+!    départagés de manière stable par le .NULG du ligrel.
+!
 ! --------------------------------------------------------------------------------------------------
 #ifdef ASTER_HAVE_MPI
 #include "mpif.h"
@@ -75,7 +93,11 @@ subroutine crnustd(numddl)
     integer(kind=8) :: lgenve1, lgenvr1, jencod, jenco2, lgenve2, lgenvr2
     integer(kind=8) :: jaux, nb_ddl_envoi, jrecep1, jenvoi1, jenvoi2, jrecep2
     integer(kind=8) :: nbddl, ncmpmx, iad, jcpnec, jcpne2, ico2, icmp, curpos
-    integer(kind=8) :: nbno_lili_lc, nbno_lili_gl, nb_comm, domj_i, numpr2
+    integer(kind=8) :: nb_comm, domj_i, numpr2
+    integer(kind=8) :: nbnema, nbgrel, igr, nel, iel, nnoel, inoel, jnoel, numlat
+    integer(kind=8) :: nphys, nlag_lc, nlag_tot, lterm_max, nkey, ntard
+    integer(kind=8) :: ioff, ipos, ipair, nterm, iterm, kterm, irank, itrip
+    integer(kind=8) :: gno, tel, ntrip_lc, ntrip_tot, idmax, id, irow, nrow
     mpi_int :: mrank, msize, mpicou, nbno4
     mpi_int :: tag4, numpr4, n4e, n4r
     integer(kind=8), pointer :: v_noex(:) => null()
@@ -90,18 +112,32 @@ subroutine crnustd(numddl)
     integer(kind=8), pointer :: v_gddl(:) => null()
     integer(kind=8), pointer :: v_tddl(:) => null()
     integer(kind=8), pointer :: v_deeg(:) => null()
-    integer(kind=8), pointer :: v_linulg(:) => null()
     integer(kind=8), pointer :: v_comm(:) => null()
     integer(kind=8), pointer :: v_tag(:) => null()
     integer(kind=8), pointer :: v_dom(:) => null()
     integer(kind=8), pointer :: v_gco(:) => null()
     integer(kind=4), pointer :: v_pgid(:) => null()
     integer(kind=8), pointer :: v_lilt(:) => null()
-    aster_logical :: lligrel_cp
+    integer(kind=8), pointer :: v_liel(:) => null()
+    integer(kind=8), pointer :: v_nema(:) => null()
+    integer(kind=8), pointer :: v_teel(:) => null()
+    integer(kind=8), pointer :: v_linulg(:) => null()
+    integer(kind=8), pointer :: v_trip(:) => null()
+    integer(kind=8), pointer :: v_iddg(:) => null()
+    integer(kind=8), pointer :: v_idptr(:) => null()
+    integer(kind=8), pointer :: v_idfil(:) => null()
+    integer(kind=8), pointer :: v_idrow(:) => null()
+    integer(kind=8), pointer :: v_tval(:) => null()
+    integer(kind=8), pointer :: v_cnt(:) => null()
+    integer(kind=8), pointer :: v_key(:) => null()
+    integer(kind=8), pointer :: v_perm(:) => null()
+    integer(kind=8), pointer :: v_work(:) => null()
+    integer(kind=8), pointer :: v_rank(:) => null()
+    aster_logical :: lligrel_cp, lpres
 !
     character(len=8) :: k8bid, mesh, nomgdr
     character(len=19) :: nomlig, tag_name, comm_name, nume_equa, meshj, joints
-    character(len=24) :: owner, linulg, gcom, pgid, lilt
+    character(len=24) :: owner, gcom, pgid, lilt
     character(len=32) :: nojoie, nojoir
     character(len=24), pointer :: tco(:) => null()
 !
@@ -126,11 +162,11 @@ subroutine crnustd(numddl)
     nbproc = to_aster_int(msize)
     DEBUG_MPI('crnustd', rang, nbproc)
 !
-    nume_equa = numddl//".NUME"
+    nume_equa = numddl//'.NUME'
     call jeveuo(nume_equa//'.REFN', 'L', jrefn)
     mesh = zk24(jrefn) (1:8)
     nomgdr = zk24(jrefn+1) (1:8)
-    meshj = mesh//".JOIN"
+    meshj = mesh//'.JOIN'
     call jeveuo(meshj//'.GCOM', 'L', vi=v_gco)
     call jeveuo(meshj//'.PGID', 'L', vi4=v_pgid)
     lilt = nume_equa//'.LILT'
@@ -160,7 +196,7 @@ subroutine crnustd(numddl)
     nbddll = v_nequ(1)
 !
     call wkvect(nume_equa//'.DEEG', 'G V I', 2*nbddll, vi=v_deeg)
-    call wkvect(nume_equa//".NULS", 'G V I', nbddll, vi=v_nuls)
+    call wkvect(nume_equa//'.NULS', 'G V I', nbddll, vi=v_nuls)
     v_nuls(:) = -1
 !
 !   RECHERCHE DES ADRESSES DU .PRNO DE .NUME
@@ -257,7 +293,7 @@ subroutine crnustd(numddl)
         call jeveuo(meshj//'.DOMJ', 'L', vi=v_dom)
         call jeveuo(comm_name, 'L', vi=v_comm)
         call jeveuo(tag_name, 'L', vi=v_tag)
-        joints = zk24(jrefn-1+5)
+        joints = zk24(jrefn-1+5) (1:19)
         gcom = joints//'.GCOM'
         pgid = joints//'.PGID'
         call jeveuo(gcom, 'L', vi=v_gco)
@@ -272,8 +308,8 @@ subroutine crnustd(numddl)
 !       RECHERCHE DU JOINT
         domj_i = v_comm(i_join)
         numpro = v_dom(domj_i)
-        numpr2 = v_pgid(numpro+1)
         if (numpro .ne. -1) then
+            numpr2 = v_pgid(numpro+1)
             nojoie = jexnum(meshj//'.SEND', domj_i)
             nojoir = jexnum(meshj//'.RECV', domj_i)
             call jelira(nojoie, 'LONMAX', nbnoee, k8bid)
@@ -407,56 +443,250 @@ subroutine crnustd(numddl)
     call jedetr(comm_name)
     call jedetr(tag_name)
 !
-! -- On compte les lagranges
+! --------------------------------------------------------------------------------------------------
+! -- Numérotation des Lagranges indépendante du découpage
+!
+!    Pour chaque ligrel (ordre global .LILT), toutes les étapes collectives (MPI) sont
+!    exécutées par tous les procs, y compris ceux qui ne portent pas le ligrel.
+! --------------------------------------------------------------------------------------------------
     nbddl_lag = 0
     nbddl_lag_gl = 0
+    call wkvect('&&CRNSTD.LAG.CNT', 'V V I', nbproc, vi=v_cnt)
+!
     do iLigrT = 2, nbLigrTot
-        nbno_lili_lc = 0
+        nlag_lc = 0
+        ntrip_lc = 0
+        idmax = 0
+        lpres = ASTER_FALSE
         if (v_lilt(iLigrT) .ne. -1) then
             ili = v_lilt(iLigrT)
             call jeexin(jexnum(nume_equa//'.PRNO', ili), iret)
-            if (iret .ne. 0) then
-                call jelira(jexnum(nume_equa//'.PRNO', ili), 'LONMAX', lonmax)
-                nbno_prno = lonmax/(nec+2)
-                call jenuno(jexnum(nume_equa//'.LILI', ili), nomlig)
-
-                lligrel_cp = .false.
-                call jeexin(nomlig//'._TCO', iret)
-                if (iret .ne. 0) then
-                    call jeveuo(nomlig//'._TCO', "L", vk24=tco)
-                    lligrel_cp = (tco(1) .eq. 'LIGREL_CP')
-                    ASSERT(.not. lligrel_cp)
-                end if
-
-                owner = nomlig//'.PNOE'
-                linulg = nomlig//'.NULG'
-                call jeveuo(owner, 'L', vi=v_owner)
-                call jeveuo(linulg, 'L', vi=v_linulg)
-                do ino = 1, nbno_prno
-                    ! Le proc est proprio du noeud
-                    i_ddl = zzprno(ili, ino, 1)
-                    nbcmp = zzprno(ili, ino, 2)
-                    ASSERT(nbcmp .eq. 1)
-                    numero_noeud = -nbddl_lag_gl+v_linulg(ino)
-                    numero_cmp = v_deeq((i_ddl-1)*2+2)
-                    v_deeg((i_ddl-1)*2+1) = numero_noeud
-                    v_deeg((i_ddl-1)*2+2) = numero_cmp
-                    if (v_owner(ino) == rang) then
-                        nbno_lili_lc = nbno_lili_lc+1
-                        nbddl_lag = nbddl_lag+1
-                        numloc = numloc+1
-                        ASSERT(nbcmp .eq. 1)
-                        v_nuls(i_ddl) = nbddl_phys_gl-1-v_deeg(2*(i_ddl-1)+1)
-                    end if
-                end do
-            end if
+            lpres = (iret .ne. 0)
         end if
 !
-! -- Nbr de noeud de Lagrange total au ligrel
-        nbno_lili_gl = nbno_lili_lc
-        call asmpi_comm_vect('MPI_SUM', 'I', sci=nbno_lili_gl)
-        nbddl_lag_gl = nbddl_lag_gl+nbno_lili_gl
+! ----- Etape locale : noeuds tardifs et éléments tardifs du ligrel
+        if (lpres) then
+            call jelira(jexnum(nume_equa//'.PRNO', ili), 'LONMAX', lonmax)
+            nbno_prno = lonmax/(nec+2)
+            call jenuno(jexnum(nume_equa//'.LILI', ili), nomlig)
+!
+            lligrel_cp = ASTER_FALSE
+            call jeexin(nomlig//'._TCO', iret)
+            if (iret .ne. 0) then
+                call jeveuo(nomlig//'._TCO', "L", vk24=tco)
+                lligrel_cp = (tco(1) .eq. 'LIGREL_CP')
+                ASSERT(.not. lligrel_cp)
+            end if
+!
+            owner = nomlig//'.PNOE'
+            call jeveuo(owner, 'L', vi=v_owner)
+            call jeveuo(nomlig//'.NULG', 'L', vi=v_linulg)
+!
+! --------- Composante (DEEG) pour toutes les copies, comptage des proprio
+            do ino = 1, nbno_prno
+                i_ddl = zzprno(ili, ino, 1)
+                nbcmp = zzprno(ili, ino, 2)
+                ASSERT(nbcmp .eq. 1)
+                ASSERT(v_delg(i_ddl) .ne. 0)
+                ASSERT(v_linulg(ino) .lt. 0)
+                v_deeg(2*(i_ddl-1)+2) = v_deeq(2*(i_ddl-1)+2)
+                idmax = max(idmax, -v_linulg(ino))
+                if (v_owner(ino) == rang) then
+                    nlag_lc = nlag_lc+1
+                end if
+            end do
+!
+! --------- Type_élément de chaque élément tardif (dernier entier de chaque GREL)
+            nbnema = 0
+            call jeexin(nomlig//'.NEMA', iret)
+            if (iret .ne. 0) then
+                call jelira(nomlig//'.NEMA', 'NUTIOC', nbnema)
+            end if
+            call wkvect('&&CRNSTD.LAG.TEEL', 'V V I', max(1_8, nbnema), vi=v_teel)
+            v_teel(:) = 0
+            call jelira(nomlig//'.LIEL', 'NUTIOC', nbgrel)
+            do igr = 1, nbgrel
+                call jeveuo(jexnum(nomlig//'.LIEL', igr), 'L', vi=v_liel)
+                call jelira(jexnum(nomlig//'.LIEL', igr), 'LONMAX', nel)
+                do iel = 1, nel-1
+                    if (v_liel(iel) .lt. 0) then
+                        v_teel(-v_liel(iel)) = v_liel(nel)
+                    end if
+                end do
+            end do
+!
+! --------- Nombre de triplets (noeud tardif, noeud physique, type_élément) comptés ici :
+!           un élément tardif n'est compté que par le proprio de son 1er noeud (physique)
+            do iel = 1, nbnema
+                call jeveuo(jexnum(nomlig//'.NEMA', iel), 'L', vi=v_nema)
+                call jelira(jexnum(nomlig//'.NEMA', iel), 'LONMAX', nnoel)
+!               le dernier entier de .NEMA est le type de maille
+                ASSERT(v_nema(1) .gt. 0)
+                if (v_noex(v_nema(1)) .ne. rang) cycle
+                nphys = 0
+                ntard = 0
+                do inoel = 1, nnoel-1
+                    if (v_nema(inoel) .gt. 0) nphys = nphys+1
+                    if (v_nema(inoel) .lt. 0) ntard = ntard+1
+                end do
+                ntrip_lc = ntrip_lc+nphys*ntard
+            end do
+        end if
+!
+! ----- Etape collective : tailles
+        call asmpi_comm_vect('MPI_MAX', 'I', sci=idmax)
+        nlag_tot = nlag_lc
+        call asmpi_comm_vect('MPI_SUM', 'I', sci=nlag_tot)
+        v_cnt(1:nbproc) = 0
+        v_cnt(rang+1) = ntrip_lc
+        call asmpi_comm_vect('MPI_SUM', 'I', nbval=nbproc, vi=v_cnt)
+        ntrip_tot = sum(v_cnt(1:nbproc))
+        ioff = sum(v_cnt(1:rang))
+!
+        if (nlag_tot .gt. 0) then
+            ASSERT(ntrip_tot .gt. 0)
+            call wkvect('&&CRNSTD.LAG.TRIP', 'V V I', 3*ntrip_tot, vi=v_trip)
+            call wkvect('&&CRNSTD.LAG.IDDG', 'V V I', idmax, vi=v_iddg)
+            v_trip(:) = 0
+            v_iddg(:) = 0
+!
+! --------- Triplets locaux (dans leur tranche du tableau global) et -DELG de chaque noeud tardif
+            if (lpres) then
+                itrip = ioff
+                do iel = 1, nbnema
+                    call jeveuo(jexnum(nomlig//'.NEMA', iel), 'L', vi=v_nema)
+                    call jelira(jexnum(nomlig//'.NEMA', iel), 'LONMAX', nnoel)
+                    if (v_noex(v_nema(1)) .ne. rang) cycle
+                    ASSERT(v_teel(iel) .gt. 0)
+                    do inoel = 1, nnoel-1
+                        if (v_nema(inoel) .lt. 0) then
+                            numlat = -v_nema(inoel)
+                            do jnoel = 1, nnoel-1
+                                if (v_nema(jnoel) .gt. 0) then
+                                    v_trip(3*itrip+1) = -v_linulg(numlat)
+                                    v_trip(3*itrip+2) = v_nulg(v_nema(jnoel))
+                                    v_trip(3*itrip+3) = v_teel(iel)
+                                    itrip = itrip+1
+                                end if
+                            end do
+                        end if
+                    end do
+                end do
+                ASSERT(itrip-ioff .eq. ntrip_lc)
+                do ino = 1, nbno_prno
+                    i_ddl = zzprno(ili, ino, 1)
+                    v_iddg(-v_linulg(ino)) = -v_delg(i_ddl)
+                end do
+            end if
+!
+! --------- Rassemblement sur tous les procs (chaque triplet écrit par un seul proc)
+            call asmpi_comm_vect('MPI_SUM', 'I', nbval=3*ntrip_tot, vi=v_trip)
+            call asmpi_comm_vect('MPI_MAX', 'I', nbval=idmax, vi=v_iddg)
+!
+! --------- Regroupement des couples par noeud tardif (stockage CSR indexé par .NULG)
+            call wkvect('&&CRNSTD.LAG.IDPTR', 'V V I', idmax+1, vi=v_idptr)
+            call wkvect('&&CRNSTD.LAG.IDFIL', 'V V I', idmax, vi=v_idfil)
+            call wkvect('&&CRNSTD.LAG.IDROW', 'V V I', idmax, vi=v_idrow)
+            call wkvect('&&CRNSTD.LAG.TVAL', 'V V I', 2*ntrip_tot, vi=v_tval)
+            v_idptr(:) = 0
+            v_idfil(:) = 0
+            v_idrow(:) = 0
+            do itrip = 1, ntrip_tot
+                id = v_trip(3*(itrip-1)+1)
+                ASSERT(id .ge. 1 .and. id .le. idmax)
+                v_idptr(id+1) = v_idptr(id+1)+1
+            end do
+            lterm_max = 0
+            nrow = 0
+            do id = 1, idmax
+                if (v_idptr(id+1) .gt. 0) then
+                    nrow = nrow+1
+                    v_idrow(id) = nrow
+                    lterm_max = max(lterm_max, v_idptr(id+1))
+                end if
+            end do
+            ASSERT(nrow .eq. nlag_tot)
+            do id = 2, idmax+1
+                v_idptr(id) = v_idptr(id)+v_idptr(id-1)
+            end do
+            do itrip = 1, ntrip_tot
+                id = v_trip(3*(itrip-1)+1)
+                ipos = v_idptr(id)+v_idfil(id)
+                v_tval(2*ipos+1) = v_trip(3*(itrip-1)+2)
+                v_tval(2*ipos+2) = v_trip(3*(itrip-1)+3)
+                v_idfil(id) = v_idfil(id)+1
+            end do
+!
+! --------- Construction des clés de tous les noeuds tardifs (identique sur tous les procs)
+            nkey = 2*lterm_max+1
+            call wkvect('&&CRNSTD.LAG.KEY', 'V V I', nlag_tot*nkey, vi=v_key)
+            do id = 1, idmax
+                irow = v_idrow(id)
+                if (irow .eq. 0) cycle
+                ipos = (irow-1)*nkey
+                v_key(ipos+1:ipos+2*lterm_max) = -1
+                nterm = v_idptr(id+1)-v_idptr(id)
+!               tri par insertion des couples (noeud global, type_élément)
+                do iterm = 1, nterm
+                    gno = v_tval(2*(v_idptr(id)+iterm-1)+1)
+                    tel = v_tval(2*(v_idptr(id)+iterm-1)+2)
+                    kterm = iterm-1
+                    do while (kterm .ge. 1)
+                        ipair = ipos+2*(kterm-1)
+                        if (v_key(ipair+1) .lt. gno) exit
+                        if (v_key(ipair+1) .eq. gno .and. v_key(ipair+2) .le. tel) exit
+                        v_key(ipair+3) = v_key(ipair+1)
+                        v_key(ipair+4) = v_key(ipair+2)
+                        kterm = kterm-1
+                    end do
+                    ipair = ipos+2*kterm
+                    v_key(ipair+1) = gno
+                    v_key(ipair+2) = tel
+                end do
+!               1er ou 2nd Lagrange de la relation
+                ASSERT(v_iddg(id) .gt. 0)
+                v_key(ipos+nkey) = v_iddg(id)
+            end do
+!
+! --------- Tri stable identique sur tous les procs
+            call wkvect('&&CRNSTD.LAG.PERM', 'V V I', nlag_tot, vi=v_perm)
+            call wkvect('&&CRNSTD.LAG.WORK', 'V V I', nlag_tot, vi=v_work)
+            call wkvect('&&CRNSTD.LAG.RANK', 'V V I', nlag_tot, vi=v_rank)
+            call sort_keys(nlag_tot, nkey, v_key, v_perm, v_work)
+            do irow = 1, nlag_tot
+                v_rank(v_perm(irow)) = irow
+            end do
+!
+! --------- Numérotation des Lagranges proprio
+            if (lpres) then
+                do ino = 1, nbno_prno
+                    if (v_owner(ino) .ne. rang) cycle
+                    irank = v_rank(v_idrow(-v_linulg(ino)))
+                    i_ddl = zzprno(ili, ino, 1)
+                    v_deeg(2*(i_ddl-1)+1) = -(nbddl_lag_gl+irank)
+                    v_nuls(i_ddl) = nbddl_phys_gl-1-v_deeg(2*(i_ddl-1)+1)
+                    numloc = numloc+1
+                end do
+            end if
+            nbddl_lag = nbddl_lag+nlag_lc
+!
+            call jedetr('&&CRNSTD.LAG.TRIP')
+            call jedetr('&&CRNSTD.LAG.IDDG')
+            call jedetr('&&CRNSTD.LAG.IDPTR')
+            call jedetr('&&CRNSTD.LAG.IDFIL')
+            call jedetr('&&CRNSTD.LAG.IDROW')
+            call jedetr('&&CRNSTD.LAG.TVAL')
+            call jedetr('&&CRNSTD.LAG.KEY')
+            call jedetr('&&CRNSTD.LAG.PERM')
+            call jedetr('&&CRNSTD.LAG.WORK')
+            call jedetr('&&CRNSTD.LAG.RANK')
+        end if
+!
+        call jedetr('&&CRNSTD.LAG.TEEL')
+!
+        nbddl_lag_gl = nbddl_lag_gl+nlag_tot
     end do
+    call jedetr('&&CRNSTD.LAG.CNT')
 !
 !   Nombre total de Lagrange
     call asmpi_comm_vect('MPI_SUM', 'I', sci=nbddl_lag)
@@ -471,7 +701,6 @@ subroutine crnustd(numddl)
 !
 ! -- On complete avec les joints
     do iLigrT = 2, nbLigrTot
-        nbno_lili_lc = 0
         if (v_lilt(iLigrT) .eq. -1) then
             cycle
         else
@@ -490,12 +719,12 @@ subroutine crnustd(numddl)
             do i_join = 1, nb_comm
                 domj_i = v_comm(i_join)
                 numpro = v_dom(domj_i)
-                numpr2 = v_pgid(numpro+1)
                 if (numpro .ne. -1) then
+                    numpr2 = v_pgid(numpro+1)
                     numpr4 = to_mpi_int(numpr2)
                     tag4 = to_mpi_int(v_tag(i_join))
-                    nojoie = jexnum(joints//".SEND", domj_i)
-                    nojoir = jexnum(joints//".RECV", domj_i)
+                    nojoie = jexnum(joints//'.SEND', domj_i)
+                    nojoir = jexnum(joints//'.RECV', domj_i)
 
                     call jeexin(nojoie, iret1)
                     if (iret1 .ne. 0) then
@@ -550,7 +779,6 @@ subroutine crnustd(numddl)
         end if
         call jedetr(comm_name)
         call jedetr(tag_name)
-        ! endif
     end do
 !
 ! -- Verif finale
@@ -558,10 +786,17 @@ subroutine crnustd(numddl)
         ASSERT(v_nuls(i_ddl) .ne. -1)
     end do
 !
+! -- DEEG des Lagranges (proprio ou non) : déduit de .NULS, donc cohérent entre procs
+    do i_ddl = 1, nbddll
+        if (v_delg(i_ddl) .ne. 0) then
+            v_deeg(2*(i_ddl-1)+1) = nbddl_phys_gl-1-v_nuls(i_ddl)
+        end if
+    end do
+!
 ! -- On détruit
     call jedetr('&&CRNSTD.NLGDDL')
     call jedetr('&&CRNSTD.NODDLL')
-    call jedetr('&&CRNSTD.NUMDLL')
+    call jedetr('&&CRNSTD.NUMDDL')
     call jedetr('&&CRNSTD.DDLLOC')
     call jedetr('&&CRNSTD.NEC')
     call jedetr('&&CRNSTD.NEC2')
@@ -574,5 +809,72 @@ subroutine crnustd(numddl)
     character(len=14) :: k14
     k14 = numddl
 #endif
+!
+contains
+!
+! --------------------------------------------------------------------------------------------------
+!   Tri fusion itératif STABLE des lignes de key (n lignes de nk entiers, stockage par ligne)
+!   perm(i) = indice de la i-ème plus petite ligne (ordre lexicographique)
+! --------------------------------------------------------------------------------------------------
+    subroutine sort_keys(n, nk, key, perm, work)
+        integer(kind=8), intent(in) :: n, nk
+        integer(kind=8), intent(in) :: key(*)
+        integer(kind=8), intent(inout) :: perm(n), work(n)
+        integer(kind=8) :: width, lo, mid, hi, i, j, k
+!
+        do i = 1, n
+            perm(i) = i
+        end do
+        width = 1
+        do while (width .lt. n)
+            lo = 1
+            do while (lo .le. n)
+                mid = min(lo+width-1, n)
+                hi = min(lo+2*width-1, n)
+                i = lo
+                j = mid+1
+                k = lo
+                do while (i .le. mid .and. j .le. hi)
+                    if (row_lt(key, nk, perm(j), perm(i))) then
+                        work(k) = perm(j)
+                        j = j+1
+                    else
+                        work(k) = perm(i)
+                        i = i+1
+                    end if
+                    k = k+1
+                end do
+                do while (i .le. mid)
+                    work(k) = perm(i)
+                    i = i+1
+                    k = k+1
+                end do
+                do while (j .le. hi)
+                    work(k) = perm(j)
+                    j = j+1
+                    k = k+1
+                end do
+                lo = lo+2*width
+            end do
+            perm(1:n) = work(1:n)
+            width = 2*width
+        end do
+    end subroutine sort_keys
+!
+    function row_lt(key, nk, a, b) result(lt)
+        integer(kind=8), intent(in) :: key(*), nk, a, b
+        aster_logical :: lt
+        integer(kind=8) :: c, ka, kb
+!
+        lt = ASTER_FALSE
+        do c = 1, nk
+            ka = key((a-1)*nk+c)
+            kb = key((b-1)*nk+c)
+            if (ka .ne. kb) then
+                lt = (ka .lt. kb)
+                return
+            end if
+        end do
+    end function row_lt
 !
 end subroutine

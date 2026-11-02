@@ -1,0 +1,230 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+import numpy as np
+from code_aster.Commands import *
+from code_aster import CA
+from code_aster.Utilities import PETSc, SLEPc
+from code_aster.CA import MPI
+import os.path as osp
+
+DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
+
+test = CA.TestCase()
+
+rank = MPI.ASTER_COMM_WORLD.Get_rank()
+
+medfile = osp.join(CA.basedir, "zzzz345a.mmed")
+MA = CA.ParallelMesh().readMedFile(medfile, partitioned=False)
+
+l_gma_cable = [c for c in MA.getGroupsOfCells() if "Cable" in c]
+
+# MA = MA.refine(2)
+
+MOD = AFFE_MODELE(
+    MAILLAGE=MA,
+    AFFE=(
+        _F(GROUP_MA=("Beton", "Encast", "Press"), PHENOMENE="MECANIQUE", MODELISATION="3D"),
+        _F(GROUP_MA=l_gma_cable, PHENOMENE="MECANIQUE", MODELISATION="BARRE"),
+    ),
+)
+
+
+# Orientation de tous les elements de surface
+MA = MODI_MAILLAGE(reuse=MA, MAILLAGE=MA, ORIE_PEAU_3D=_F(GROUP_MA="Press"))
+
+# Definition et effectation des materiaux
+
+BTN_GEN = DEFI_MATERIAU(
+    ELAS=_F(E=30000e6, NU=0.2, RHO=2500.0), BPEL_BETON=_F(PERT_FLUA=0.0, PERT_RETR=0.0)
+)
+
+ACI_CAB = DEFI_MATERIAU(
+    ELAS=_F(E=200000e6, NU=0.0, RHO=7800), BPEL_ACIER=_F(RELAX_1000=0.0, F_PRG=0.0)
+)
+
+
+MATER = AFFE_MATERIAU(
+    MAILLAGE=MA,
+    AFFE=(_F(GROUP_MA="Beton", MATER=BTN_GEN), _F(GROUP_MA=list(l_gma_cable), MATER=ACI_CAB)),
+)
+# Definition et affectation des caracteristiques des elements de structure
+CARA = AFFE_CARA_ELEM(
+    MODELE=MOD, BARRE=_F(GROUP_MA=l_gma_cable, SECTION="CERCLE", CARA="R", VALE=0.005)
+)
+dbl_lag = "NON"
+
+LIAISON = AFFE_CHAR_MECA(
+    DOUBLE_LAGRANGE=dbl_lag,
+    LIAISON_MAIL=(
+        _F(
+            ELIM_MULT="NON",
+            GROUP_MA_ESCL=list(l_gma_cable),
+            GROUP_MA_MAIT="Beton",
+            TYPE_RACCORD="MASSIF",
+        ),
+    ),
+    MODELE=MOD,
+    VERI_NORM="OUI",
+)
+
+
+GRAV = AFFE_CHAR_MECA(
+    MODELE=MOD, DOUBLE_LAGRANGE=dbl_lag, PESANTEUR=_F(GRAVITE=9.81, DIRECTION=(0.0, 0.0, -1.0))
+)
+
+APP = AFFE_CHAR_CINE(MODELE=MOD, MECA_IMPO=_F(GROUP_MA="Encast", DX=0.0, DY=0.0, DZ=0.0))
+
+PRESS = AFFE_CHAR_MECA(
+    MODELE=MOD, DOUBLE_LAGRANGE=dbl_lag, PRES_REP=(_F(GROUP_MA="Press", PRES=1e6),)
+)
+
+ASSEMBLAGE(
+    CARA_ELEM=CARA,
+    CHAM_MATER=MATER,
+    CHARGE=LIAISON,
+    CHAR_CINE=APP,
+    MATR_ASSE=(
+        _F(MATRICE=CO("MASS"), OPTION="MASS_MECA"),
+        _F(MATRICE=CO("RAID"), OPTION="RIGI_MECA"),
+    ),
+    MODELE=MOD,
+    NUME_DDL=CO("NUME"),
+)
+
+Print = PETSc.Sys.Print
+
+# Transfer the assembly matrix to PETSc
+K = RAID.toPetsc()
+M = MASS.toPetsc()
+
+# Build the list of DOFs with Dirichlet BC in global numbering
+loc_diri = np.where(RAID.getDirichletBCDOFs()[:-1])[0]
+l2g = NUME.getLocalToGlobalMapping()
+glo_diri = [l2g[i] for i in loc_diri]
+
+# Fully zero rows and columns
+# code_aster put a 1 on the diagonal of the DOFs with Dirichlet BC
+# -> this causes false rigid body modes
+K.zeroRowsColumns(glo_diri, 0.0)
+M.zeroRowsColumns(glo_diri, 0.0)
+
+
+NbModes = 24
+
+comm = K.comm
+
+# define the Eigenvalue Problem Solver
+eps = SLEPc.EPS().create(comm)
+if False:  # want to try Arpack ?
+    eps.setType(SLEPc.EPS.Type.ARPACK)
+eps.setOperators(K, M)
+eps.setDimensions(NbModes)
+eps.setWhichEigenpairs(SLEPc.EPS.Which.TARGET_MAGNITUDE)
+eps.setProblemType(SLEPc.EPS.ProblemType.GHEP)
+eps.setTarget(0)
+# pc_redistribute is used to fully remove the DOFs with Dirichlet BC
+st = eps.getST()
+st.setType(SLEPc.ST.Type.SINVERT)
+st.setShift(5.0)
+st.getKSP().setType("preonly")
+st.getKSP().getPC().setType("redistribute")
+# Extra options
+optDB = PETSc.Options()
+prefix = "st_redistribute_"
+optDB.setValue(f"-{prefix}ksp_type", "preonly")  # sub ksp
+optDB.setValue(f"-{prefix}pc_type", "lu")  # sub pc lu
+optDB.setValue(f"-{prefix}pc_factor_mat_solver_type", "mumps")  # using mumps
+
+# Build and save
+eps.setFromOptions()
+eps.solve()
+
+# Retrieve eigenvalues
+nconv = eps.getConverged()
+eps.view()
+
+Print = PETSc.Sys.Print
+
+# Prepare the results
+eigs = []
+mode = CA.FieldOnNodesReal(NUME)
+vr = mode.toPetsc()
+vi = mode.toPetsc()
+eigvecs = [None] * nconv
+
+if nconv > 0:
+    # Print the eigenvalues
+    Print()
+    Print("        k          ||Ax-kx||/||kx|| ")
+    Print("----------------- ------------------")
+    for i in range(NbModes):
+        k = eps.getEigenpair(i, vr, vi)
+        error = eps.computeError(i)
+        eigvecs[i] = mode.copy()
+        if k.imag != 0.0:
+            Print(" %9f%+9f j %12g" % (k.real, k.imag, error))
+            Print("But we should not pass here...")
+            assert False
+        else:
+            Print(" %12f      %12g" % (np.sqrt(k.real) / 2.0 / np.pi, error))
+            eigs.append(np.sqrt(k.real) / 2.0 / np.pi)
+            eigvecs[i].fromPetsc(vr)
+    Print()
+
+# Store results in code_aster datastructure
+mc_affe = [
+    {"NOM_CHAM": "DEPL", "CHAM_GD": eigvecs[i], "NUME_MODE": i, "FREQ": eigs[i]}
+    for i in range(NbModes)
+]
+MODES = CREA_RESU(OPERATION="AFFE", TYPE_RESU="MODE_MECA", AFFE=mc_affe)
+
+
+# Reference from sequential solve
+l_eig = [
+    71.902865285,
+    71.902865285,
+    184.218340214,
+    184.218340214,
+    194.151594296,
+    333.852793174,
+    333.852793174,
+    367.466219568,
+    389.630427975,
+    509.810508620,
+    509.810508620,
+    587.771082459,
+    705.955357820,
+    705.955357820,
+    735.593704614,
+    789.922158647,
+    918.736423698,
+    918.736423698,
+    997.451417636,
+    1104.913829529,
+    1146.348152610,
+    1146.348152610,
+    1211.748061478,
+    1388.002710765,
+]
+
+for idx, eig in enumerate(l_eig):
+    test.assertAlmostEqual(eig, eigs[idx], places=6)
+
+FIN()

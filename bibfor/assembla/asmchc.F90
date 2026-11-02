@@ -48,16 +48,18 @@ subroutine asmchc(matas)
     character(len=14) :: nu
     character(len=19) :: mat, nomsto
     integer(kind=8) :: typmat, ielim, jelim, kdeb, kfin, nccva, ilig, jcol
-    integer(kind=8) :: jsmhc, jvalm, jvalm2, jccva, jccll, nelim
     integer(kind=8) :: iret2, jnequ, ieq, k, deciel, nterm, neq, ier, imatd
-    integer(kind=8) :: nblocm, jccii, decjel, iremp, keta
+    integer(kind=8) :: nblocm, decjel, iremp, keta, nelim
     aster_logical :: nonsym
     integer(kind=8), pointer :: elim(:) => null()
     integer(kind=8), pointer :: remplis(:) => null()
     integer(kind=8), pointer :: ccid(:) => null()
     character(len=24), pointer :: refa(:) => null()
     integer(kind=8), pointer :: smdi(:) => null()
-    integer(kind=8), pointer :: nulg(:) => null()
+    integer(kind=8), pointer :: nulg(:) => null(), ccll(:) => null(), ccii(:) => null()
+    integer(kind=4), pointer :: smhc(:) => null()
+    real(kind=8), pointer :: valm_r(:) => null(), valm2_r(:) => null(), ccva_r(:) => null()
+    complex(kind=8), pointer :: valm_c(:) => null(), valm2_c(:) => null(), ccva_c(:) => null()
 !----------------------------------------------------------------------
     call jemarq()
     mat = matas
@@ -125,14 +127,14 @@ subroutine asmchc(matas)
 !
     call jeexin(nomsto//'.SMHC', iret2)
     ASSERT(iret2 .gt. 0)
-    call jeveuo(nomsto//'.SMHC', 'L', jsmhc)
+    call jeveuo(nomsto//'.SMHC', 'L', vi4=smhc)
     call jeveuo(nomsto//'.SMDI', 'L', vi=smdi)
 !
 !
 !
 !     -- CALCUL DE .CCLL :
 !     -----------------------------------------
-    call wkvect(mat//'.CCLL', base//' V I ', 3*nelim, jccll)
+    call wkvect(mat//'.CCLL', base//' V I ', 3*nelim, vi=ccll)
 !
     kfin = 0
     do jcol = 1, neq
@@ -141,18 +143,18 @@ subroutine asmchc(matas)
         jelim = elim(jcol)
 !
         if (jelim .ne. 0) then
-            zi(jccll-1+3*(jelim-1)+1) = jcol
+            ccll(3*(jelim-1)+1) = jcol
             do k = kdeb, kfin-1
-                ilig = zi4(jsmhc-1+k)
+                ilig = smhc(k)
                 ielim = elim(ilig)
-                if (ielim .eq. 0) zi(jccll-1+3*(jelim-1)+2) = zi(jccll-1+3*(jelim-1)+2)+1
+                if (ielim .eq. 0) ccll(3*(jelim-1)+2) = ccll(3*(jelim-1)+2)+1
             end do
 !
         else
             do k = kdeb, kfin-1
-                ilig = zi4(jsmhc-1+k)
+                ilig = smhc(k)
                 ielim = elim(ilig)
-                if (ielim .ne. 0) zi(jccll-1+3*(ielim-1)+2) = zi(jccll-1+3*(ielim-1)+2)+1
+                if (ielim .ne. 0) ccll(3*(ielim-1)+2) = ccll(3*(ielim-1)+2)+1
             end do
         end if
     end do
@@ -162,8 +164,8 @@ subroutine asmchc(matas)
 !     -----------------------------------------
     deciel = 0
     do ielim = 1, nelim
-        nterm = zi(jccll-1+3*(ielim-1)+2)
-        zi(jccll-1+3*(ielim-1)+3) = deciel
+        nterm = ccll(3*(ielim-1)+2)
+        ccll(3*(ielim-1)+3) = deciel
         deciel = deciel+nterm
     end do
     nccva = max(deciel, 1)
@@ -179,14 +181,23 @@ subroutine asmchc(matas)
     call jelira(mat//'.VALM', 'NMAXOC', nblocm)
     ASSERT(nblocm .eq. 1 .or. nblocm .eq. 2)
     if (nblocm .eq. 2) nonsym = .true.
-    call jeveuo(jexnum(mat//'.VALM', 1), 'E', jvalm)
-    if (nonsym) call jeveuo(jexnum(mat//'.VALM', 2), 'E', jvalm2)
+    if (kbid(1:1) .eq. 'R') then
+        call jeveuo(jexnum(mat//'.VALM', 1), 'E', vr=valm_r)
+        if (nonsym) call jeveuo(jexnum(mat//'.VALM', 2), 'E', vr=valm2_r)
+    else
+        call jeveuo(jexnum(mat//'.VALM', 1), 'E', vc=valm_c)
+        if (nonsym) call jeveuo(jexnum(mat//'.VALM', 2), 'E', vc=valm2_c)
+    end if
 !
 !
 !     -- ALLOCATION DE .CCVA ET .CCII :
 !     ------------------------------------
-    call wkvect(mat//'.CCVA', base//' V '//kbid(1:1), nccva, jccva)
-    call wkvect(mat//'.CCII', base//' V I', nccva, jccii)
+    if (kbid(1:1) .eq. 'R') then
+        call wkvect(mat//'.CCVA', base//' V R', nccva, vr=ccva_r)
+    else
+        call wkvect(mat//'.CCVA', base//' V C', nccva, vc=ccva_c)
+    end if
+    call wkvect(mat//'.CCII', base//' V I', nccva, vi=ccii)
 !
 !
 !     -- REMPLISSAGE DE .CCII ET .CCVA :
@@ -200,42 +211,42 @@ subroutine asmchc(matas)
         jelim = elim(jcol)
 !
         if (jelim .ne. 0) then
-            deciel = zi(jccll-1+3*(jelim-1)+3)
+            deciel = ccll(3*(jelim-1)+3)
             do k = kdeb, kfin-1
-                ilig = zi4(jsmhc-1+k)
+                ilig = smhc(k)
                 ielim = elim(ilig)
                 if (ielim .eq. 0) then
                     remplis(jelim) = remplis(jelim)+1
                     iremp = remplis(jelim)
-                    zi(jccii-1+deciel+iremp) = ilig
+                    ccii(deciel+iremp) = ilig
                     if (typmat .eq. 1) then
-                        zr(jccva-1+deciel+iremp) = zr(jvalm-1+k)
+                        ccva_r(deciel+iremp) = valm_r(k)
                     else
-                        zc(jccva-1+deciel+iremp) = zc(jvalm-1+k)
+                        ccva_c(deciel+iremp) = valm_c(k)
                     end if
                 end if
             end do
 !
         else
             do k = kdeb, kfin-1
-                ilig = zi4(jsmhc-1+k)
+                ilig = smhc(k)
                 ielim = elim(ilig)
-                decjel = zi(jccll-1+3*(ielim-1)+3)
+                decjel = ccll(3*(ielim-1)+3)
                 if (ielim .ne. 0) then
                     remplis(ielim) = remplis(ielim)+1
                     iremp = remplis(ielim)
-                    zi(jccii-1+decjel+iremp) = jcol
+                    ccii(decjel+iremp) = jcol
                     if (typmat .eq. 1) then
                         if (nonsym) then
-                            zr(jccva-1+decjel+iremp) = zr(jvalm2-1+k)
+                            ccva_r(decjel+iremp) = valm2_r(k)
                         else
-                            zr(jccva-1+decjel+iremp) = zr(jvalm-1+k)
+                            ccva_r(decjel+iremp) = valm_r(k)
                         end if
                     else
                         if (nonsym) then
-                            zc(jccva-1+decjel+iremp) = zc(jvalm2-1+k)
+                            ccva_c(decjel+iremp) = valm2_c(k)
                         else
-                            zc(jccva-1+decjel+iremp) = zc(jvalm-1+k)
+                            ccva_c(decjel+iremp) = valm_c(k)
                         end if
                     end if
                 end if
@@ -258,36 +269,36 @@ subroutine asmchc(matas)
 !
         if (jelim .ne. 0) then
             if (typmat .eq. 1) then
-                zr(jvalm-1+kfin) = 1.d0
-                if (nonsym) zr(jvalm2-1+kfin) = 1.d0
+                valm_r(kfin) = 1.d0
+                if (nonsym) valm2_r(kfin) = 1.d0
             else
-                zc(jvalm-1+kfin) = dcmplx(1.d0, 0.d0)
-                if (nonsym) zc(jvalm2-1+kfin) = dcmplx(1.d0, 0.d0)
+                valm_c(kfin) = dcmplx(1.d0, 0.d0)
+                if (nonsym) valm2_c(kfin) = dcmplx(1.d0, 0.d0)
             end if
         end if
 !
         if (jelim .ne. 0) then
             do k = kdeb, kfin-1
                 if (typmat .eq. 1) then
-                    zr(jvalm-1+k) = 0.d0
-                    if (nonsym) zr(jvalm2-1+k) = 0.d0
+                    valm_r(k) = 0.d0
+                    if (nonsym) valm2_r(k) = 0.d0
                 else
-                    zc(jvalm-1+k) = dcmplx(0.d0, 0.d0)
-                    if (nonsym) zc(jvalm2-1+k) = dcmplx(0.d0, 0.d0)
+                    valm_c(k) = dcmplx(0.d0, 0.d0)
+                    if (nonsym) valm2_c(k) = dcmplx(0.d0, 0.d0)
                 end if
             end do
 !
         else
             do k = kdeb, kfin-1
-                ilig = zi4(jsmhc-1+k)
+                ilig = smhc(k)
                 ielim = elim(ilig)
                 if (ielim .ne. 0) then
                     if (typmat .eq. 1) then
-                        zr(jvalm-1+k) = 0.d0
-                        if (nonsym) zr(jvalm2-1+k) = 0.d0
+                        valm_r(k) = 0.d0
+                        if (nonsym) valm2_r(k) = 0.d0
                     else
-                        zc(jvalm-1+k) = dcmplx(0.d0, 0.d0)
-                        if (nonsym) zc(jvalm2-1+k) = dcmplx(0.d0, 0.d0)
+                        valm_c(k) = dcmplx(0.d0, 0.d0)
+                        if (nonsym) valm2_c(k) = dcmplx(0.d0, 0.d0)
                     end if
                 end if
             end do
