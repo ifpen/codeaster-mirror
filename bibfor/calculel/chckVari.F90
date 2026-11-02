@@ -135,10 +135,6 @@ subroutine chckVari(comporPrevZ, comporCurrZ, variZ, ligrelZ)
                          ligrel, ligrelPrev, &
                          verbose, &
                          nbSpgDifferent, nbVariDifferent, lModiVari)
-    if (nbSpgDifferent) then
-        error = ASTER_TRUE
-        call utmess(typeStop, 'COMPOR6_4')
-    end if
     if (nbVariDifferent) then
         error = ASTER_TRUE
         call utmess(typeStop, 'COMPOR6_5')
