@@ -64,6 +64,8 @@ module beton_rag_module
         real(kind=8) :: a0 = 0.0
         ! RAG : Déformation visqueuse
         real(kind=8) :: epsi0 = 0.0
+        ! RAG : Temps caractéristique de la viscosité
+        real(kind=8) :: tau_visc = 0.0
     end type beton_rag_mat_gel
 
     type :: beton_rag_materiau
@@ -422,9 +424,8 @@ contains
 
             ! Modèle visqueux :
             ! dérivée de TEpsiVRAG = (commande - valeur_actuelle)/temps_de_reponse
-            ! Divisé par 5. (jours), c'est temporaire !
-            ! Si restitution : mettre un paramètre supplémentaire (temps de réponse viscosité)
-            TEpsiVRAG = (TEpsiVRAG-VersBasePropre(SigmaRP, TEpsiVRAGprec))/5.
+            TEpsiVRAG = (TEpsiVRAG-VersBasePropre(SigmaRP, TEpsiVRAGprec)) &
+                        /mater_br%gel%tau_visc
 
             ! en pratique, il vaut mieux le faire, mais en théorie, ce n'est pas nécessaire
             TEpsiVRAG = max(TEpsiVRAG, 0.0d0)

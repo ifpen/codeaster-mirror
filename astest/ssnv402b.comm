@@ -73,6 +73,8 @@ MBETRAG = DEFI_MATERIAU(
         GEL_MG=26000.0e06,  # [Pa]
         GEL_BG=0.080,  # si 0 plus de pression
         GEL_A0=0.20,
+        # Temps caractéristique
+        GEL_TAU_VISC=10.0,
         #
         RAG_EPSI0=0.0,  # si 0 plus de déformation visqueuse de RAG 3.0E-03
         # Pression capilaire

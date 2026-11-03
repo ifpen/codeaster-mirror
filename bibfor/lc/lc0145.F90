@@ -248,8 +248,9 @@ subroutine lc0145(fami, kpg, ksp, imate, &
         nomres(9) = 'RAG_EPSI0'
         nomres(10) = 'PW_A'
         nomres(11) = 'PW_B'
+        nomres(12) = 'GEL_TAU_VISC'
         call rcvalb(fami, kpg, ksp, '+', imate, ' ', 'BETON_RAG', 0, ' ', [0.0D0], &
-                    11, nomres, valres, icodre, 1)
+                    nbval, nomres, valres, icodre, 1)
         !  Avancement du gel
         mater_bet_rag%gel%alpha0 = valres(1)
         mater_bet_rag%gel%tref = valres(2)
@@ -305,6 +306,14 @@ subroutine lc0145(fami, kpg, ksp, imate, &
         isnogood = (valres(10) < 0.0) .or. (valres(11) <= 1.0)
         if (isnogood) then
             valk(1) = 'PW_A PW_B'
+            call utmess('F', 'COMPOR3_54', nk=1, valk=valk)
+        end if
+        ! Temps caractéristique de la viscosité RAG
+        mater_bet_rag%gel%tau_visc = valres(12)
+        ! vérification des données
+        isnogood = (mater_bet_rag%gel%tau_visc <= 0.0d0)
+        if (isnogood) then
+            valk(1) = 'GEL_TAU_VISC'
             call utmess('F', 'COMPOR3_54', nk=1, valk=valk)
         end if
 
