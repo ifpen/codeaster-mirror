@@ -69,6 +69,7 @@ def C_SOLVEUR(command, base=None):  # COMMUN#
         "MODE_STATIQUE",
         "THER_LINEAIRE",
         "THER_NON_LINE_MO",
+        "FACTORISER",
     ):
         _type = "LIN"
     elif command.startswith("MECA_NON_LINE") or command in (
@@ -315,9 +316,14 @@ def C_SOLVEUR(command, base=None):  # COMMUN#
 
     # --------------------------------------------------------------------
 
-    _BlocMU["GESTION_MEMOIRE"] = SIMP(
-        statut="f", typ="TXM", defaut="AUTO", into=("IN_CORE", "OUT_OF_CORE", "AUTO", "EVAL")
-    )
+    if command == "FACTORISER":
+        _BlocMU["GESTION_MEMOIRE"] = SIMP(
+            statut="f", typ="TXM", defaut="IN_CORE", into=("IN_CORE", "OUT_OF_CORE", "EVAL")
+        )
+    else:
+        _BlocMU["GESTION_MEMOIRE"] = SIMP(
+            statut="f", typ="TXM", defaut="AUTO", into=("IN_CORE", "OUT_OF_CORE", "AUTO", "EVAL")
+        )
 
     # --------------------------------------------------------------------
 
