@@ -24,8 +24,6 @@
 
 import os.path as osp
 import subprocess
-import traceback
-import aster
 
 from ..MedUtils.MedConverter import fromMedFileData, toMedFileData
 from ..Messages import UTMESS
@@ -42,8 +40,6 @@ from ..Utilities import (
     is_number,
     logger,
 )
-from ..CodeCommands import CALC_CHAM_ELEM
-from ..visu import export_xdmf
 
 
 class ResultStateBuilder(InternalStateBuilder):
@@ -561,60 +557,6 @@ class ExtendedResult:
         """
 
         return toMedFileData(self, medmesh, profile, prefix)
-
-    def printXdmfFile(self, fname, fields=[], topo_dims={1, 2, 3}):
-        """
-        Export the field to an XDMF file.
-
-        Arguments:
-        fname str: Path to the output XDMF file.
-        fields [str]: list of the name of the fields to print ('DEPL', 'SIEF_ELGA', ...)
-        topo_dims [set]: dimension of the elements to print
-        """
-        l_fields = self.getFieldsNames()
-        for field in fields:
-            if field not in l_fields:
-                raise RuntimeError(f"The required field {field} is not in {l_fields}")
-        fields = fields if fields else l_fields
-        # we do not print COMPORTEMENT map
-        if "COMPORTEMENT" in fields:
-            fields.remove("COMPORTEMENT")
-
-        l_ordre = self.getAccessParameters()["NUME_ORDRE"]
-        suffix = f"_{MPI.ASTER_COMM_WORLD.rank}" if self.getMesh().isParallel() else ""
-        for name in fields:
-            with export_xdmf.XdmfWriter(
-                fname + "_" + name + suffix, name, topo_dims=topo_dims
-            ) as w:
-                for idx, ordre in enumerate(l_ordre):
-                    field = self.getField(name, ordre)
-                    keys = self.getAccessParameters().keys()
-                    if "INST" in keys:
-                        inst = self.getAccessParameters()["INST"][idx]
-                    elif "FREQ" in keys:
-                        inst = self.getAccessParameters()["FREQ"][idx]
-                    else:
-                        inst = None
-                    if field.getFieldType() == "ELGA":
-                        coor_elga = CALC_CHAM_ELEM(
-                            MODELE=self.getModel(),
-                            OPTION="COOR_ELGA",
-                            CARA_ELEM=self.getElementaryCharacteristics(),
-                        )
-                        try:
-                            w.add_field(field, coor_elga_field=coor_elga, time=inst)
-                        except Exception:
-                            print(
-                                f"Field {name} not printed due to error: {traceback.format_exc()}"
-                            )
-                    else:
-                        try:
-                            w.add_field(field, time=inst)
-                        except Exception:
-                            print(
-                                f"Field {name} not printed due to error: {traceback.format_exc()}"
-                            )
-        return True
 
     @classmethod
     def fromMedCouplingResult(cls, medresult, astermesh=None):

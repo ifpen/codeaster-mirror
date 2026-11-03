@@ -42,7 +42,6 @@ from libaster import (
 
 from ..Objects import PythonBool
 from ..Utilities import MPI, ExecutionParameter, PETSc, config, force_list, injector, SharedTmpdir
-from ..visu import export_xdmf
 
 
 @injector(FieldOnNodesReal)
@@ -101,17 +100,6 @@ class ExtendedFieldOnNodesReal:
         )
         values = self.getValues(dofs)
         return values, description
-
-    def printXdmfFile(self, fname, time=1.0):
-        """
-        Export the field to an XDMF file.
-
-        Arguments:
-        fname : str Path to the output XDMF file.
-        """
-        name = self.getType()
-        export_xdmf.export_field_to_xdmf(self, name, fname, time=time)
-        return True
 
     @property
     @functools.lru_cache()

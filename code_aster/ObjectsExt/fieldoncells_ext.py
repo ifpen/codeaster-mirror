@@ -33,7 +33,6 @@ import subprocess
 from libaster import FieldOnCellsReal, FieldOnCellsLong, FieldOnCellsChar8, FieldOnCellsComplex
 from ..Utilities import injector, force_list
 from ..Utilities import MPI, ExecutionParameter, SharedTmpdir
-from ..visu import export_xdmf
 
 
 @injector(FieldOnCellsReal)
@@ -124,19 +123,6 @@ class ExtendedFieldOnCellsReal:
         if fed:
             ligrel = fed
         return fcs.toFieldOnCells(ligrel)
-
-    def printXdmfFile(self, fname, coor_elga=None, time=1):
-        """
-        Export the field to an XDMF file.
-
-        Arguments:
-        fname [str]: Path to the output XDMF file.
-        coor_elga [field]: coordinates of the quadrature points
-        """
-        name = self.getType()
-
-        export_xdmf.export_field_to_xdmf(self, name, fname, coor_elga_field=coor_elga, time=time)
-        return True
 
 
 @injector(FieldOnCellsLong)
