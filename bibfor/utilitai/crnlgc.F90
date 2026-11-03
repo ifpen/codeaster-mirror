@@ -262,6 +262,8 @@ subroutine crnlgc(nume_equa)
                             zi(jnujoi1+nbddl) = nddl+ico2
                             nbddl = nbddl+1
                         end if
+                    end if
+                    if (zi(jcpnec+icmp-1) .ne. 0) then
                         ico2 = ico2+1
                     end if
                 end do
