@@ -66,7 +66,7 @@ Numérotation locale des mailles
   (permutation node_perm de ASTER_TO_XDMF_TOPOLOGY : HEXA20, HEXA27, PENTA15).
 
 API Code_Aster utilisée
-  Maillage        : getCoordinates().toNumpy(),
+  Maillage        : getCoordinates().getValues(),
                     getConnectivity(), getCellTypeName()
                     getGroupsOfNodes(), getNodes(name)
                     getGroupsOfCells(), getCells(name)
@@ -75,11 +75,19 @@ API Code_Aster utilisée
                       → NOEU         : (values_flat, (nodes_idx, comp_names))
                                        2 éléments dans description
                       → ELNO / ELGA : (values_flat,
-                                       (cells_idx, comp_names, points_idx, _))
+                                       (cells_idx, comp_names, points_idx,
+                                        subpoints_idx))
                                        4 éléments dans description
-                      Dans les deux cas, cells_idx/points_idx/nodes_idx sont
-                      0-based.
-  COOR_ELGA       : même API — composantes X, Y, Z (W ignoré)
+                      Dans les deux cas, les indices sont 0-based.
+  COOR_ELGA       : même API — composantes X, Y, Z (W ignoré), associées
+                    au champ ELGA par (maille, point, sous-point)
+
+Sous-points (coques multicouches, poutres multifibres…)
+  ELGA : chaque sous-point est un point du nuage, placé à la position que
+         donne COOR_ELGA (dans l'épaisseur de la coque pour un multicouche).
+  ELNO : non représentable sur le maillage (une valeur par sous-point en
+         chaque nœud) → erreur explicite ; extraire une couche avec
+         POST_CHAMP(EXTR_COQUE=...) ou exporter le champ ELGA.
 
 Dépendances (hors environnement Code_Aster) :
   pip install h5py numpy
@@ -389,6 +397,14 @@ def _extract_mesh_data_elno(mesh, field_values: dict) -> dict:
                         indices de ses nœuds dupliqués, ordre local VTK
     cell_xdmf_ids     : dict[int → int] — maille globale 0-based → xdmf_id
     """
+    if np.any(field_values["entity_subpoints"] != 0):
+        raise ValueError(
+            "Champ ELNO à sous-points (coque multicouche, poutre multifibre…) : "
+            "un nœud porte une valeur par sous-point et ne peut pas être "
+            "représenté sur le maillage. Extraire d'abord une couche, par ex. "
+            "POST_CHAMP(EXTR_COQUE=_F(NOM_CHAM=..., NUME_COUCHE=..., "
+            "NIVE_COUCHE='MOY')), ou exporter le champ ELGA correspondant."
+        )
     coords_orig = mesh.getCoordinates().toNumpy()
 
     mesh_connectivity = mesh.getConnectivity()  # list[list[int]], 0-based
@@ -731,42 +747,79 @@ def _extract_elga_by_groups(gauss_data: dict, field_values: dict, groups: dict) 
 # ===========================================================================
 
 
-def _extract_gauss_coords(coor_elga_field, field) -> dict:
+def _description_entities(description) -> tuple:
     """
-    Extrait les coordonnées XYZ depuis le champ COOR_ELGA
-    (produit par CALC_CHAM_ELEM OPTION='COOR_ELGA').
+    (mailles, points, sous-points) d'une description ELNO / ELGA renvoyée par
+    getValuesWithDescription : (cells_idx, comp_names, points_idx, subpoints_idx).
+    Un sous-point absent (None) vaut 0 pour toutes les valeurs.
+    """
+    cells_idx, _, points_idx, subpoints_idx = description
+    if subpoints_idx is None:
+        subpoints_idx = [0] * len(cells_idx)
+    return cells_idx, points_idx, subpoints_idx
 
-    Composantes Aster : ['X','Y','Z','W'] en 3D, ['X','Y','W'] en 2D.
-    Le poids W est ignoré — on demande explicitement X, Y, Z via
-    getValuesWithDescription() pour ne pas perturber le reshape.
+
+def _extract_gauss_coords(coor_elga_field, field_values: dict) -> dict:
+    """
+    Coordonnées XYZ de chaque entité (maille, point de Gauss, sous-point) du
+    champ ELGA field_values, lues dans le champ COOR_ELGA (CALC_CHAM_ELEM
+    OPTION='COOR_ELGA'). Composantes Aster : X, Y, Z, W en 3D ; X, Y, W en
+    2D (Z = 0). Le poids W est ignoré.
+
+    Les coordonnées sont associées aux valeurs du champ par le triplet
+    (maille, point, sous-point), sans supposer que les deux champs décrivent
+    leurs entités dans le même ordre ni sur les mêmes mailles. Pour une coque
+    multicouche, COOR_ELGA donne la position de chaque sous-point dans
+    l'épaisseur (calculé avec CARA_ELEM) ; s'il n'a pas de sous-points alors
+    que le champ en a, tous les sous-points d'un point de Gauss sont placés
+    à la position de ce point (feuillet moyen), avec un avertissement.
 
     Retourne
     --------
-    coords : np.ndarray (n_pg, 3)   — Z=0 si maillage 2D
+    coords : np.ndarray (n_pg, 3), n_pg = field_values["n_entities"]
     n_pg   : int
     is_2d  : bool
     """
     all_components = [c.strip().upper() for c in coor_elga_field.getComponents()]
     is_2d = "Z" not in all_components
+    axes = ["X", "Y"] if is_2d else ["X", "Y", "Z"]
+    values, description = coor_elga_field.getValuesWithDescription(axes)
+    cells_idx, points_idx, subpoints_idx = _description_entities(description)
+    comp_names = description[1]
 
-    # On ne demande que les composantes spatiales, pas W
-    coor_elga = coor_elga_field.toSimpleFieldOnCells()
-    sief = field.toSimpleFieldOnCells()
-    sxx = getattr(sief, sief.getComponents()[0])
-    valx = coor_elga.X.onSupportOf(sxx).values.compressed()
-    valy = coor_elga.Y.onSupportOf(sxx).values.compressed()
-    if not is_2d:
-        valz = coor_elga.Z.onSupportOf(sxx).values.compressed()
+    xyz: dict = {}  # (maille, point, sous-point) → [x, y, z]
+    for v, c, p, sp, comp in zip(values, cells_idx, points_idx, subpoints_idx, comp_names):
+        xyz.setdefault((int(c), int(p), int(sp)), [0.0, 0.0, 0.0])[axes.index(comp)] = v
+    coor_has_subpoints = any(key[2] != 0 for key in xyz)
 
-    n_pg = len(valx)
-
-    coords = np.zeros((n_pg, 3), dtype=np.float64)
-    coords[:, 0] = valx  # X
-    coords[:, 1] = valy  # Y
-    if not is_2d:
-        coords[:, 2] = valz  # Z
-
-    return {"coords": coords, "n_pg": n_pg, "is_2d": is_2d}
+    entities = zip(
+        field_values["entity_cells"],
+        field_values["entity_points"],
+        field_values["entity_subpoints"],
+    )
+    coords = np.empty((field_values["n_entities"], 3), dtype=np.float64)
+    missing, mid_surface = [], 0
+    for i, (c, p, sp) in enumerate(entities):
+        key = (int(c), int(p), int(sp))
+        if key not in xyz and not coor_has_subpoints and (key[0], key[1], 0) in xyz:
+            key = (key[0], key[1], 0)
+            mid_surface += 1
+        if key in xyz:
+            coords[i] = xyz[key]
+        else:
+            missing.append(key)
+    if missing:
+        raise ValueError(
+            f"COOR_ELGA ne donne pas la position de {len(missing)} point(s) de Gauss du "
+            f"champ (maille, point, sous-point), par ex. {missing[:3]}. Les deux champs "
+            "doivent être calculés sur la même famille de points de Gauss."
+        )
+    if mid_surface:
+        print(
+            f"[WARN] COOR_ELGA sans sous-points : {mid_surface} sous-point(s) du champ "
+            "placés sur le feuillet moyen (positions superposées)."
+        )
+    return {"coords": coords, "n_pg": len(coords), "is_2d": is_2d}
 
 
 # ===========================================================================
@@ -781,7 +834,7 @@ def _extract_field_values(field) -> dict:
 
     Spécificité Code_Aster
     -----------------------
-    Toutes les entités (nœuds, ou couples maille/nœud-local pour ELNO) n'ont
+    Toutes les entités (nœuds, ou points locaux des mailles pour ELNO/ELGA) n'ont
     pas forcément les mêmes composantes définies (ex. modèle mixte coque +
     3D, présence de DDL de Lagrange sur certains nœuds seulement, modes
     incompatibles...). field.getValuesWithDescription(components) renvoie
@@ -792,15 +845,19 @@ def _extract_field_values(field) -> dict:
         nodes_idx[i]  = numéro de nœud global 0-based associé à la valeur i
 
       ELNO / ELGA (FieldOnCellsReal)
-        description = (cells_idx, comp_names, points_idx, _)  ← 4 éléments
-        cells_idx[i]  = numéro de maille 0-based associé à la valeur i
-        points_idx[i] = numéro de point local (nœud ELNO ou PG ELGA) 0-based
+        description = (cells_idx, comp_names, points_idx, subpoints_idx)
+                                                           ← 4 éléments
+        cells_idx[i]     = numéro de maille 0-based associé à la valeur i
+        points_idx[i]    = numéro de point local (nœud ELNO ou PG ELGA) 0-based
+        subpoints_idx[i] = numéro de sous-point 0-based (couches et points
+                           dans l'épaisseur des coques multicouches, fibres
+                           des poutres multifibres…) ; 0 s'il n'y en a pas
 
     On reconstruit dans tous les cas un tableau dense (n_entities, n_comp)
     rempli de NaN, puis on place chaque valeur à sa position (entité,
     composante) réelle. Une "entité" est :
-      - un nœud du maillage              pour un champ NOEU
-      - un couple (maille, point local)  pour un champ ELNO ou ELGA
+      - un nœud du maillage                           pour un champ NOEU
+      - un triplet (maille, point local, sous-point)  pour un champ ELNO/ELGA
 
     Retourne
     --------
@@ -814,6 +871,8 @@ def _extract_field_values(field) -> dict:
                     grille ELNO)
     entity_points : np.ndarray (n_entities,) int  — point local 0-based
                     (= nœud global pour NOEU)
+    entity_subpoints : np.ndarray (n_entities,) int — sous-point 0-based
+                    (0 partout pour NOEU ou un champ sans sous-points)
     """
     components = [c for c in field.getComponents() if "LAGR" not in c]
     n_components = len(components)
@@ -826,9 +885,11 @@ def _extract_field_values(field) -> dict:
         nodes_idx, comp_names = description
         cells_idx = None  # pas de notion de maille pour NOEU
         points_idx = nodes_idx  # le "point" est directement le nœud global
+        subpoints_idx = [0] * len(nodes_idx)
     elif len(description) == 4:
-        # Champ ELNO / ELGA : description = (cells_idx, comp_names, points_idx, _)
-        cells_idx, comp_names, points_idx, _ = description
+        # Champ ELNO / ELGA : (cells_idx, comp_names, points_idx, subpoints_idx)
+        comp_names = description[1]
+        cells_idx, points_idx, subpoints_idx = _description_entities(description)
     else:
         raise ValueError(
             f"Format de description inattendu ({len(description)} éléments) "
@@ -838,20 +899,23 @@ def _extract_field_values(field) -> dict:
     n_values = len(values_flat)
 
     # --- Construction de la liste ordonnée des entités uniques ------------
-    # Une entité = (maille, point) pour ELNO/ELGA, ou (-1, nœud) pour NOEU.
-    # On préserve l'ordre de première apparition pour rester déterministe.
+    # Une entité = (maille, point, sous-point) pour ELNO/ELGA, ou
+    # (-1, nœud, 0) pour NOEU. Ordre de première apparition (déterministe).
     entity_key_to_idx: dict = {}
     entity_cells_list = []
     entity_points_list = []
+    entity_subpoints_list = []
+    keys = []
 
     for i in range(n_values):
-        cell_i = cells_idx[i] if cells_idx is not None else -1
-        point_i = points_idx[i]
-        key = (cell_i, point_i)
+        cell_i = int(cells_idx[i]) if cells_idx is not None else -1
+        key = (cell_i, int(points_idx[i]), int(subpoints_idx[i]))
+        keys.append(key)
         if key not in entity_key_to_idx:
             entity_key_to_idx[key] = len(entity_key_to_idx)
-            entity_cells_list.append(cell_i)
-            entity_points_list.append(point_i)
+            entity_cells_list.append(key[0])
+            entity_points_list.append(key[1])
+            entity_subpoints_list.append(key[2])
 
     n_entities = len(entity_key_to_idx)
     comp_to_idx = {c: j for j, c in enumerate(components)}
@@ -860,9 +924,7 @@ def _extract_field_values(field) -> dict:
     values = np.full((n_entities, n_components), np.nan, dtype=np.float64)
 
     for i in range(n_values):
-        cell_i = cells_idx[i] if cells_idx is not None else -1
-        point_i = points_idx[i]
-        ent_idx = entity_key_to_idx[(cell_i, point_i)]
+        ent_idx = entity_key_to_idx[keys[i]]
         comp_idx = comp_to_idx.get(comp_names[i])
         if comp_idx is not None:
             values[ent_idx, comp_idx] = values_flat[i]
@@ -875,6 +937,7 @@ def _extract_field_values(field) -> dict:
         "localization": localization,
         "entity_cells": np.array(entity_cells_list, dtype=np.int64),
         "entity_points": np.array(entity_points_list, dtype=np.int64),
+        "entity_subpoints": np.array(entity_subpoints_list, dtype=np.int64),
     }
 
 
@@ -1565,7 +1628,7 @@ class XdmfWriter:
             )
         if self._elga_groups is None:
             print("[INFO] Extraction des coordonnées ELGA et des groupes (une seule fois)...")
-            gauss_data = _extract_gauss_coords(coor_elga_field, field)
+            gauss_data = _extract_gauss_coords(coor_elga_field, field_values)
             self._n_pg = gauss_data["n_pg"]
             groups = _extract_groups(field.getMesh())
             self._elga_groups = _extract_elga_by_groups(gauss_data, field_values, groups)
@@ -1683,6 +1746,72 @@ def _times_of_orders(access_params: dict, orders) -> list:
     return [access_params[key][position[ordre]] for ordre in orders]
 
 
+def _print_result(writer_cls, data, fname, fields, coor_elga, value, para, crit, prec, topo_dims):
+    """
+    Corps commun à printXdmfFile et printVtkhdfFile (cf. leur docstring).
+    writer_cls : classe d'écriture (XdmfWriter, VtkhdfWriter) utilisée comme
+    context manager writer_cls(output_stem, field_name, topo_dims=...) et
+    alimentée par add_field(field, time=..., coor_elga_field=...).
+    """
+    # Vérification du type de l'objet data
+    is_result = isinstance(data, Result)
+    is_field = isinstance(data, DataField)
+    if not is_result and not is_field:
+        raise TypeError(f"data must be a Result or a Field, got {type(data).__name__} instead.")
+
+    # Champ unique : nom affiché = nom de base du fichier
+    if is_field:
+        with writer_cls(fname, os.path.basename(fname), topo_dims=topo_dims) as w:
+            w.add_field(data, coor_elga_field=coor_elga)
+        return True
+
+    # Résultat : sélection des numéros d'ordre
+    if crit not in ("ABSOLU", "RELATIF"):
+        raise ValueError(f"crit must be 'ABSOLU' or 'RELATIF', got {crit!r}")
+
+    access_params = data.getAccessParameters()
+    if value is None:
+        l_ordre = list(access_params["NUME_ORDRE"])
+    else:
+        values = value if isinstance(value, (list, tuple)) else [value]
+        if para == "NUME_ORDRE":
+            l_ordre = list(values)
+        else:
+            l_ordre = []
+            for val in values:
+                ordre = data.getIndexFromParameter(para, val, crit, prec, throw_except=True)
+                if ordre == -1:
+                    UTMESS("F", "RESULT1_9")
+                l_ordre.append(ordre)
+    times = _times_of_orders(access_params, l_ordre)
+
+    fields = _fields_to_print(fields, data.getFieldsNames())
+
+    suffix = f"_{MPI.ASTER_COMM_WORLD.rank}" if data.getMesh().isParallel() else ""
+    for name in fields:
+        with writer_cls(fname + "_" + name + suffix, name, topo_dims=topo_dims) as w:
+            for ordre, inst in zip(l_ordre, times):
+                try:
+                    field = data.getField(name, ordre)
+                    if field.getFieldType() == "ELGA":
+                        # COOR_ELGA : géométrie fixe, calculée une seule fois
+                        if coor_elga is None:
+                            coor_elga = CALC_CHAM_ELEM(
+                                MODELE=data.getModel(),
+                                OPTION="COOR_ELGA",
+                                CARA_ELEM=data.getElementaryCharacteristics(),
+                            )
+                        w.add_field(field, coor_elga_field=coor_elga, time=inst)
+                    else:
+                        w.add_field(field, time=inst)
+                except Exception:
+                    print(
+                        f"Field {name} (NUME_ORDRE={ordre}) not printed due to error: "
+                        f"{traceback.format_exc()}"
+                    )
+    return True
+
+
 def printXdmfFile(
     data,
     fname,
@@ -1713,68 +1842,9 @@ def printXdmfFile(
     topo_dims [set]: topological dimensions of the elements to print for a
         nodal field (default {1, 2, 3})
     """
-    # Vérification du type de l'objet data
-    is_result = isinstance(data, Result)
-    is_field = isinstance(data, DataField)
-    if not is_result and not is_field:
-        raise TypeError(f"data must be a Result or a Field, got {type(data).__name__} instead.")
-
-    # Champ unique : nom affiché = nom de base du fichier
-    if is_field:
-        _export_field_to_xdmf(
-            data,
-            field_name=os.path.basename(fname),
-            output_stem=fname,
-            coor_elga_field=coor_elga,
-            topo_dims=topo_dims,
-        )
-        return True
-
-    # Résultat : sélection des numéros d'ordre
-    if crit not in ("ABSOLU", "RELATIF"):
-        raise ValueError(f"crit must be 'ABSOLU' or 'RELATIF', got {crit!r}")
-
-    access_params = data.getAccessParameters()
-    if value is None:
-        l_ordre = list(access_params["NUME_ORDRE"])
-    else:
-        values = value if isinstance(value, (list, tuple)) else [value]
-        if para == "NUME_ORDRE":
-            l_ordre = list(values)
-        else:
-            l_ordre = []
-            for val in values:
-                ordre = data.getIndexFromParameter(para, val, crit, prec, throw_except=True)
-                if ordre == -1:
-                    UTMESS("F", "RESULT1_9")
-                l_ordre.append(ordre)
-    times = _times_of_orders(access_params, l_ordre)
-
-    fields = _fields_to_print(fields, data.getFieldsNames())
-
-    suffix = f"_{MPI.ASTER_COMM_WORLD.rank}" if data.getMesh().isParallel() else ""
-    for name in fields:
-        with XdmfWriter(fname + "_" + name + suffix, name, topo_dims=topo_dims) as w:
-            for ordre, inst in zip(l_ordre, times):
-                try:
-                    field = data.getField(name, ordre)
-                    if field.getFieldType() == "ELGA":
-                        # COOR_ELGA : géométrie fixe, calculée une seule fois
-                        if coor_elga is None:
-                            coor_elga = CALC_CHAM_ELEM(
-                                MODELE=data.getModel(),
-                                OPTION="COOR_ELGA",
-                                CARA_ELEM=data.getElementaryCharacteristics(),
-                            )
-                        w.add_field(field, coor_elga_field=coor_elga, time=inst)
-                    else:
-                        w.add_field(field, time=inst)
-                except Exception:
-                    print(
-                        f"Field {name} (NUME_ORDRE={ordre}) not printed due to error: "
-                        f"{traceback.format_exc()}"
-                    )
-    return True
+    return _print_result(
+        XdmfWriter, data, fname, fields, coor_elga, value, para, crit, prec, topo_dims
+    )
 
 
 # ===========================================================================
@@ -1998,7 +2068,7 @@ class _FakeFieldElno:
         return "ELNO"
 
     def getValuesWithDescription(self, components):
-        # Champ ELNO réel : description = (cells_idx, comp_names, points_idx, _)
+        # Champ ELNO réel : description = (cells_idx, comp_names, points_idx, subpoints)
         # — 4 éléments, même forme que pour ELGA.
         sigma_gauche = [100e6, 100e6, 200e6, 200e6, 100e6, 100e6, 200e6, 200e6]
         sigma_droite = [300e6, 300e6, 400e6, 400e6, 300e6, 300e6, 400e6, 400e6]
@@ -2013,37 +2083,6 @@ class _FakeFieldElno:
         return values, (cells, names, points, None)
 
 
-class _FakeSimpleFieldComponent:
-    """Simule un accesseur de composante d'un SimpleFieldOnCells (ex. .X, .SIXX)."""
-
-    def __init__(self, flat_values):
-        self._flat_values = np.asarray(flat_values, dtype=np.float64)
-
-    def onSupportOf(self, reference_component):
-        # Dans la vraie API, onSupportOf réaligne sur le support (mailles,
-        # points) de reference_component. Ici les deux champs factices
-        # COOR_ELGA et SIEF_ELGA partagent déjà le même support (2 mailles
-        # × 8 PG), donc on renvoie directement les valeurs.
-        return self
-
-    @property
-    def values(self):
-        # masked array factice : .compressed() retire les valeurs masquées
-        return np.ma.array(self._flat_values, mask=False)
-
-
-class _FakeSimpleFieldOnCells:
-    """Simule un SimpleFieldOnCells avec accès aux composantes par attribut."""
-
-    def __init__(self, components_dict):
-        self._components_dict = components_dict
-        for name, flat_values in components_dict.items():
-            setattr(self, name, _FakeSimpleFieldComponent(flat_values))
-
-    def getComponents(self):
-        return list(self._components_dict.keys())
-
-
 class _FakeCoorElga:
     """Champ COOR_ELGA — 8 PG (2×2×2) sur chacun des 2 HEXA8."""
 
@@ -2054,7 +2093,7 @@ class _FakeCoorElga:
         return "ELGA"
 
     def getValuesWithDescription(self, components):
-        # Champ ELGA réel : description = (cells_idx, comp_names, points_idx, _)
+        # Champ ELGA réel : description = (cells_idx, comp_names, points_idx, subpoints)
         g = 1.0 / np.sqrt(3.0)
         values, cells, points, names = [], [], [], []
         for cell_i, x0 in enumerate([0.0, 1.0]):
@@ -2075,19 +2114,6 @@ class _FakeCoorElga:
                         point_i += 1
         return values, (cells, names, points, None)
 
-    def toSimpleFieldOnCells(self):
-        # 16 PG (2 mailles × 8), dans l'ordre maille puis point local
-        g = 1.0 / np.sqrt(3.0)
-        xs, ys, zs = [], [], []
-        for x0 in [0.0, 1.0]:
-            for xi in [-g, g]:
-                for eta in [-g, g]:
-                    for zeta in [-g, g]:
-                        xs.append(x0 + 0.5 * (1 + xi))
-                        ys.append(0.5 * (1 + eta))
-                        zs.append(0.5 * (1 + zeta))
-        return _FakeSimpleFieldOnCells({"X": xs, "Y": ys, "Z": zs})
-
 
 class _FakeFieldElga:
     """Champ ELGA — contraintes SIEF (6 composantes Voigt) sur 16 PG (2×8).
@@ -2104,7 +2130,7 @@ class _FakeFieldElga:
         return "ELGA"
 
     def getValuesWithDescription(self, components):
-        # Champ ELGA réel : description = (cells_idx, comp_names, points_idx, _)
+        # Champ ELGA réel : description = (cells_idx, comp_names, points_idx, subpoints)
         rng = np.random.default_rng(7)
         values, cells, points, names = [], [], [], []
         for cell_i in range(2):
@@ -2118,10 +2144,6 @@ class _FakeFieldElga:
                     points.append(point_i)
                     names.append(comp)
         return values, (cells, names, points, None)
-
-    def toSimpleFieldOnCells(self):
-        sixx = [1.0] * 16  # peu importe les valeurs : sert juste de support
-        return _FakeSimpleFieldOnCells({"SIXX": sixx})
 
 
 class _FakeFieldElnoMixed:
@@ -2154,6 +2176,107 @@ class _FakeFieldElnoMixed:
                 points.append(point_i)
                 names.append("SIXX")
         return values, (cells, names, points, None)
+
+
+# Scénario coque multicouche : 2 QUAD4 (DKT) côte à côte dans le plan z=0,
+# 4 PG par maille, 3 sous-points par PG (couches / niveaux dans l'épaisseur)
+#   → 24 entités (maille, PG, sous-point), comme SIEF_ELGA sur 2 DKT
+
+
+class _FakeShellMesh(_FakeMixedMesh):
+    """2 QUAD4 : maille 0 (x ∈ [0,1]) = PLAQUE_G, maille 1 (x ∈ [1,2]) = PLAQUE_D."""
+
+    def getCoordinates(self):
+        return _FakeCoordField([0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 1, 1, 0, 2, 1, 0])
+
+    def getConnectivity(self):
+        return [[0, 1, 4, 3], [1, 2, 5, 4]]
+
+    def getCellTypeName(self, index):
+        return "QUAD4"
+
+    def getGroupsOfNodes(self):
+        return []
+
+    def getGroupsOfCells(self):
+        return ["PLAQUE_G", "PLAQUE_D"]
+
+    def getCells(self, group_name):
+        return {"PLAQUE_G": [0], "PLAQUE_D": [1]}[group_name]
+
+
+def _shell_value(cell, point, subpoint, comp_rank):
+    """Valeur factice décodable : 1000·maille + 100·PG + 10·sous-point + composante."""
+    return 1000.0 * cell + 100.0 * point + 10.0 * subpoint + comp_rank
+
+
+def _shell_xyz(cell, point, subpoint):
+    """Position factice d'un sous-point : PG dans la maille, z = niveau dans l'épaisseur."""
+    return (cell + 0.25 + 0.5 * (point % 2), 0.25 + 0.5 * (point // 2), 0.01 * (subpoint - 1))
+
+
+class _FakeFieldElgaCoque:
+    """SIEF_ELGA factice sur _FakeShellMesh : 2 mailles × 4 PG × 3 sous-points."""
+
+    LOCALIZATION = "ELGA"
+
+    def getMesh(self):
+        return _FakeShellMesh()
+
+    def getComponents(self):
+        return ["SIXX", "SIYY", "SIZZ", "SIXY", "SIXZ", "SIYZ"]
+
+    def getLocalization(self):
+        return self.LOCALIZATION
+
+    def getValuesWithDescription(self, components):
+        # Ordre maille → PG → sous-point → composante
+        values, cells, names, points, subpoints = [], [], [], [], []
+        for c in range(2):
+            for p in range(4):
+                for sp in range(3):
+                    for j, comp in enumerate(components):
+                        values.append(_shell_value(c, p, sp, j))
+                        cells.append(c)
+                        names.append(comp)
+                        points.append(p)
+                        subpoints.append(sp)
+        return values, (cells, names, points, subpoints)
+
+
+class _FakeFieldElnoCoque(_FakeFieldElgaCoque):
+    """Même champ en ELNO (4 nœuds × 3 sous-points par maille)."""
+
+    LOCALIZATION = "ELNO"
+
+
+class _FakeCoorElgaCoque:
+    """COOR_ELGA factice : positions des 24 sous-points, décrits dans un ordre
+    différent du champ (sous-point → maille → PG) pour tester l'alignement.
+    with_subpoints=False : COOR_ELGA sans sous-points (feuillet moyen)."""
+
+    def __init__(self, with_subpoints=True):
+        self._n_sp = 3 if with_subpoints else 1
+
+    def getComponents(self):
+        return ["X", "Y", "Z", "W"]
+
+    def getLocalization(self):
+        return "ELGA"
+
+    def getValuesWithDescription(self, components):
+        values, cells, names, points, subpoints = [], [], [], [], []
+        for sp in range(self._n_sp):
+            for c in range(2):
+                for p in range(4):
+                    xyz = _shell_xyz(c, p, sp if self._n_sp > 1 else 1)
+                    for comp in components:
+                        values.append(xyz["XYZ".index(comp)])
+                        cells.append(c)
+                        names.append(comp)
+                        points.append(p)
+                        subpoints.append(sp)
+        return values, (cells, names, points, subpoints)
 
 
 # ===========================================================================
@@ -2565,6 +2688,60 @@ class TestSelectionPrintXdmfFile(unittest.TestCase):
             _fields_to_print(["SIGM_ELNO"], ["DEPL"])
 
 
+class TestSousPoints(_XdmfTestCase):
+    """Coque multicouche : SIEF_ELGA à sous-points (2 DKT × 4 PG × 3 couches)."""
+
+    @classmethod
+    def export(cls):
+        with XdmfWriter(cls.stem("coque"), "SIEF") as w:
+            w.add_field(_FakeFieldElgaCoque(), coor_elga_field=_FakeCoorElgaCoque())
+
+    def test_une_entite_par_sous_point(self):
+        fv = _extract_field_values(_FakeFieldElgaCoque())
+        self.assertEqual(fv["n_entities"], 24)
+        self.assertEqual(set(fv["entity_subpoints"].tolist()), {0, 1, 2})
+        for i, (c, p, sp) in enumerate(
+            zip(fv["entity_cells"], fv["entity_points"], fv["entity_subpoints"])
+        ):
+            with self.subTest(entite=(c, p, sp)):
+                np.testing.assert_array_equal(
+                    fv["values"][i], [_shell_value(c, p, sp, j) for j in range(6)]
+                )
+
+    def test_coor_elga_aligne_par_maille_point_sous_point(self):
+        fv = _extract_field_values(_FakeFieldElgaCoque())
+        coords = _extract_gauss_coords(_FakeCoorElgaCoque(), fv)["coords"]
+        expected = [
+            _shell_xyz(c, p, sp)
+            for c, p, sp in zip(fv["entity_cells"], fv["entity_points"], fv["entity_subpoints"])
+        ]
+        np.testing.assert_allclose(coords, expected)
+
+    def test_coor_elga_sans_sous_points(self):
+        fv = _extract_field_values(_FakeFieldElgaCoque())
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            coords = _extract_gauss_coords(_FakeCoorElgaCoque(with_subpoints=False), fv)["coords"]
+        self.assertIn("feuillet moyen", out.getvalue())
+        np.testing.assert_allclose(coords[:, 2], 0.0)
+
+    def test_export_elga(self):
+        with self.h5("coque") as hf:
+            for gname, n in (("TOUT", 24), ("PLAQUE_G", 12), ("PLAQUE_D", 12)):
+                with self.subTest(groupe=gname):
+                    xyz = hf[f"Groups/{gname}/Coordinates"][:]
+                    sixx = hf[f"Fields/step000000/Groups/{gname}/SIEF_SIXX"][:]
+                    self.assertEqual(xyz.shape, (n, 3))
+                    # la valeur de chaque point correspond à sa position
+                    for x, v in zip(xyz, sixx):
+                        c, p, sp = int(v // 1000), int(v % 1000 // 100), int(v % 100 // 10)
+                        np.testing.assert_allclose(x, _shell_xyz(c, p, sp))
+
+    def test_elno_a_sous_points_refuse(self):
+        with self.assertRaisesRegex(ValueError, "EXTR_COQUE"), _quiet():
+            with XdmfWriter(self.stem("elno_coque"), "SIEF") as w:
+                w.add_field(_FakeFieldElnoCoque())
+
+
 class TestCasParticuliers(_XdmfTestCase):
     """Erreurs attendues et filtre topo_dims."""
 
@@ -2830,6 +3007,9 @@ class _FakeRefFieldElno:
 class TestRelectureVTK(_XdmfTestCase):
     """Ordre local des nœuds, orientation et valeurs, relus par vtkXdmfReader."""
 
+    # Type Aster → (coordonnées de référence, type VTK attendu, dimension)
+    REF_CELLS = _REF_CELLS
+
     @classmethod
     def export(cls):
         cls.vtk = importlib.import_module("vtk")
@@ -2863,12 +3043,12 @@ class TestRelectureVTK(_XdmfTestCase):
     def _check_cell(self, grid, aster_type, value_ok):
         """Contrôle la cellule unique de grid ; value_ok(valeur, x) → bool."""
         vtk = self.vtk
-        _, vtk_type, dim = _REF_CELLS[aster_type]
+        _, vtk_type, dim = self.REF_CELLS[aster_type]
         self.assertEqual(grid.GetNumberOfCells(), 1)
         cell = grid.GetCell(0)
         self.assertEqual(cell.GetCellType(), vtk_type)
         n = cell.GetNumberOfPoints()
-        self.assertEqual(n, len(_REF_CELLS[aster_type][0]))
+        self.assertEqual(n, len(self.REF_CELLS[aster_type][0]))
         X = np.array([grid.GetPoint(cell.GetPointId(k)) for k in range(n)])
 
         if vtk_type != _VTK_POLY_LINE:
@@ -2918,7 +3098,7 @@ class TestRelectureVTK(_XdmfTestCase):
             self.assertTrue(value_ok(val, X[k]), f"{aster_type} : valeur mal alignée au nœud {k}")
 
     def test_noeu_ordre_orientation_valeurs(self):
-        for aster_type in _REF_CELLS:
+        for aster_type in self.REF_CELLS:
             with self.subTest(maille=aster_type):
                 # valeur = n° global du nœud Aster → mêmes coordonnées attendues
                 self._check_cell(
@@ -2928,8 +3108,12 @@ class TestRelectureVTK(_XdmfTestCase):
                 )
 
     def test_elno_ordre_orientation_valeurs(self):
-        for cell_i, aster_type in enumerate(_REF_CELLS):
-            ref_pts = np.array(_REF_CELLS[aster_type][0], dtype=np.float64) + [4.0 * cell_i, 0, 0]
+        for cell_i, aster_type in enumerate(self.REF_CELLS):
+            ref_pts = np.array(self.REF_CELLS[aster_type][0], dtype=np.float64) + [
+                4.0 * cell_i,
+                0,
+                0,
+            ]
             with self.subTest(maille=aster_type):
                 # valeur = 1000 × maille + point local Aster → coordonnées de ce point
                 self._check_cell(
@@ -2938,13 +3122,16 @@ class TestRelectureVTK(_XdmfTestCase):
                     lambda val, x, c=cell_i, ref=ref_pts: int(val) // 1000 == c
                     and np.allclose(ref[int(val) % 1000], x),
                 )
+
+    def test_elno_groupes_de_noeuds(self):
+        # XDMF : pas de groupe de nœuds pour un champ ELNO
         self.assertFalse(any(k.startswith("GROUP_NO") for k in self.blocks_elno))
 
     def test_groupes_de_noeuds(self):
-        for aster_type in _REF_CELLS:
+        for aster_type in self.REF_CELLS:
             with self.subTest(groupe=f"N_{aster_type}"):
                 grid = self.blocks_noeu[f"GROUP_NO/N_{aster_type}"]
-                n = len(_REF_CELLS[aster_type][0])
+                n = len(self.REF_CELLS[aster_type][0])
                 self.assertEqual(grid.GetNumberOfPoints(), n)
                 self.assertEqual(grid.GetNumberOfCells(), n)
                 values = grid.GetPointData().GetArray(0)
@@ -2964,7 +3151,7 @@ class TestRelectureVTK(_XdmfTestCase):
     def test_tout_melange_1d_2d_3d(self):
         tout = self.blocks_noeu["TOUT"]
         types_lus = sorted(tout.GetCellType(i) for i in range(tout.GetNumberOfCells()))
-        self.assertEqual(types_lus, sorted(ref[1] for ref in _REF_CELLS.values()))
+        self.assertEqual(types_lus, sorted(ref[1] for ref in self.REF_CELLS.values()))
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-__all__ = ["printXdmfFile"]
+__all__ = ["printXdmfFile", "printVtkhdfFile"]
 
 from .export_xdmf import printXdmfFile
+from .export_vtkhdf import printVtkhdfFile
