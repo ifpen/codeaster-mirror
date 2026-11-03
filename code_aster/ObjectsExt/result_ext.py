@@ -42,7 +42,7 @@ from ..Utilities import (
     is_number,
     logger,
 )
-from ..Commands import CALC_CHAM_ELEM
+from ..CodeCommands import CALC_CHAM_ELEM
 from ..visu import export_xdmf
 
 
