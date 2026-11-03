@@ -40,7 +40,7 @@ def adapt_syntax(keywords):
     """
     Split thermal evolution definitions into individual load cases.
 
-    Extracts the information in evol_ther_dict entries (evol_ther and non_cas) and converts
+    Extracts the information in evol_ther_dict entries (evol_ther and nom_cas) and converts
     therm into separate load cases in the returned keyword dictionary.
 
     Arguments:
@@ -57,7 +57,11 @@ def adapt_syntax(keywords):
             for key in cas["EVOL_THER"].keys():
                 dfkw = {
                     "EVOL_THER": cas["EVOL_THER"][key],
-                    "VALE_REF": cas["VALE_REF"],
+                    "VALE_REF": (
+                        cas["VALE_REF"]
+                        if cas["VALE_REF"] is not None
+                        else keywords["VALE_REF_GLOBAL"]
+                    ),
                     "NOM_CAS": key,
                     "CHARGE": cas["CHARGE"],
                     "LIST_INST": cas["LIST_INST"],
@@ -147,6 +151,200 @@ def somme_in_dict(dic, keys):
     return sum(list_sum[1:], start=list_sum[0])
 
 
+def split_loads(charges):
+    """
+    Split a list of loads into mechanical and kinematic loads.
+
+    Arguments:
+        charges (list): List of load concepts to be processed.
+
+    Returns:
+        char_meca, char_cine (lists):
+            - List containing "CHAR_MECA" loads (or None)
+            - List containing "CHAR_CINE_MECA loads" (or None)
+    """
+
+    if charges is None:
+        return None, None
+
+    char_meca = [char for char in charges if char.getType() == "CHAR_MECA"]
+    char_cine = [char for char in charges if char.getType() == "CHAR_CINE_MECA"]
+
+    if char_meca == []:
+        char_meca = None
+    if char_cine == []:
+        char_cine = None
+
+    return char_meca, char_cine
+
+
+def build_factorized_system(modele, cham_mater, cara_elem, char_meca, char_cine, solver_kw):
+    """
+    Build and factorize the mechanical stiffness system.
+
+    Arguments:
+        modele: Finite element model.
+        cham_mater: Material field.
+        cara_elem: Element characteristics.
+        char_meca (list | None): List of mechanical loads.
+        char_cine (list | None): List of kinematic loads.
+        solver_kw (dict): Keywords passed to ``FACTORISER``.
+
+    Returns:
+        tuple: A tuple containing:
+
+            - nume_ddl: Degree-of-freedom numbering.
+            - matr_asse: Assembled and factorized stiffness matrix.
+    """
+
+    nume_ddl = NUME_DDL(MODELE=modele, CHARGE=char_meca)
+
+    matr_elem = CALC_MATR_ELEM(
+        OPTION="RIGI_MECA",
+        MODELE=modele,
+        CHAM_MATER=cham_mater,
+        CARA_ELEM=cara_elem,
+        CHARGE=char_meca,
+    )
+
+    matr_asse = ASSE_MATRICE(MATR_ELEM=matr_elem, NUME_DDL=nume_ddl, CHAR_CINE=char_cine)
+
+    matr_asse = FACTORISER(reuse=matr_asse, MATR_ASSE=matr_asse, **solver_kw)
+
+    return nume_ddl, matr_asse
+
+
+def split_solver_kw(solveur):
+    """
+    Split the keywords in SOLVEUR between FACTORISER and RESOUDRE
+
+    Arguments:
+        solveur (dict): dict with SOLVEUR keywords
+
+    Returns:
+        dfkw_fact, dfkw_reso (dict): dict with FACTORISER keywords, dict with RESOUDRE keywords
+    """
+
+    # Sélection des mot-clés pour FACTORISER
+    fact_excl_kw = [
+        "POSTTRAITEMENTS",
+        "REDUCTION_MPI",
+        "NB_RHS",
+        "RESI_RELA",
+        "GESTION_MEMOIRE",
+        "MATR_DISTRIBUEE",
+        "ELIM_LAGR",
+        "ALGORITHME",
+        "NMAX_ITER",
+        "RESI_RELA_PC",
+    ]
+    dfkw_fact = {key: val for key, val in solveur.items() if key not in fact_excl_kw}
+
+    # Sélection des mot-clés pour RESOUDRE
+    reso_incl_kw = ["RESI_RELA", "POSTTRAITEMENTS", "NMAX_ITER", "ALGORITHME"]
+    dfkw_reso = {key: val for key, val in solveur.items() if key in reso_incl_kw}
+
+    return dfkw_fact, dfkw_reso
+
+
+def build_material_field(cas, modele, evol_ther_global, vale_ref_global, cham_mater_global):
+    """
+    Prepare the material field associated with a load case
+    (taking into account global and local definition for the thermal evolution and reference value).
+
+    Arguments:
+        cas (dict): Load case definition.
+        evol_ther_global: Global thermal evolution.
+        vale_ref_global (float): Global reference value.
+        cham_mater_global: Global material field.
+
+    Returns:
+        Material field associated with the thermal load case.
+    """
+
+    evol_ther = cas.get("EVOL_THER", evol_ther_global)
+    vale_ref = cas.get("VALE_REF", vale_ref_global)
+
+    if evol_ther is None:
+        return cham_mater_global
+
+    cham_mater = AFFE_MATERIAU(
+        MODELE=modele,
+        CHAM_MATER=cham_mater_global,
+        AFFE_VARC=_F(NOM_VARC="TEMP", EVOL=evol_ther, VALE_REF=vale_ref),
+    )
+
+    return cham_mater
+
+
+def get_case_time_list(cas, list_inst_global, time_globale):
+    """
+    Determine the time list associated with a load case.
+
+    Args:
+        cas (dict): Load case definition.
+        list_inst_global: Global time list.
+        evol_ther_global: Global thermal evolution.
+
+    Returns:
+        List of instants associated with the load case.
+    """
+
+    if cas["LIST_INST"] is not None:
+        return cas["LIST_INST"]
+
+    if list_inst_global is not None:
+        return list_inst_global
+
+    if cas["EVOL_THER"] is not None:
+        return DEFI_LIST_INST(DEFI_LIST=_F(VALE=get_list_inst(cas["EVOL_THER"])))
+
+    if time_globale:
+        return time_globale
+
+    return None
+
+
+def build_meca_load(charges, time, nume_ddl, cara_elem, cham_mater):
+    """
+    Compute and assemble a mechanical load vector.
+
+    Arguments:
+        charges (list | None): Mechanical loads.
+        time (float): Current time.
+        nume_ddl: Degree-of-freedom numbering.
+        cara_elem: Element characteristics.
+        cham_mater: Material field.
+
+    Returns:
+        Assembled nodal load vector, or None if no load is provided.
+    """
+
+    if not charges:
+        return None
+
+    vect_elem = CALC_VECT_ELEM(
+        OPTION="CHAR_MECA", CHARGE=charges, INST=time, CARA_ELEM=cara_elem, CHAM_MATER=cham_mater
+    )
+
+    return ASSE_VECTEUR(VECT_ELEM=vect_elem, NUME_DDL=nume_ddl)
+
+
+def build_thermal_load(modele, cham_mater, time, nume_ddl, cara_elem):
+    """
+    Compute and assemble thermal load vector.
+
+    Returns:
+        Assembled nodal load vector.
+    """
+
+    vect_elem = CALC_VECT_ELEM(
+        OPTION="FORC_VARC", MODELE=modele, CHAM_MATER=cham_mater, INST=time, CARA_ELEM=cara_elem
+    )
+
+    return ASSE_VECTEUR(VECT_ELEM=vect_elem, NUME_DDL=nume_ddl)
+
+
 def calc_meca_mult_ops(self, **args):
     """Execute the command CALC_MECA_MULT.
 
@@ -169,108 +367,53 @@ def calc_meca_mult_ops(self, **args):
     LIST_INST_GLOBAL = args.get("LIST_INST_GLOBAL")
     CAS_CHARGE = args.get("CAS_CHARGE")
     SOLVEUR = args.get("SOLVEUR")
-
-    # Récupération des options de solveur pour FACTORISER et RESOUDRE
-    # GESTION_MEMOIRE == "AUTO" n'existe pas dans FACTORISER avec la méthode MUMPS
-    # Dans ce cas la valeur est réinitialisée à celle par défaut
-    if SOLVEUR["METHODE"] == "MUMPS" and SOLVEUR["GESTION_MEMOIRE"] == "AUTO":
-        del SOLVEUR["GESTION_MEMOIRE"]
-    # Sélection des mot-clés pour FACTORISER
-    fact_excl_kw = [
-        "POSTTRAITEMENTS",
-        "REDUCTION_MPI",
-        "NB_RHS",
-        "RESI_RELA",
-        "GESTION_MEMOIRE",
-        "MATR_DISTRIBUEE",
-        "ELIM_LAGR",
-        "ALGORITHME",
-        "NMAX_ITER",
-        "RESI_RELA_PC",
-    ]
-    dfkw_fact = {key: val for key, val in SOLVEUR.items() if key not in fact_excl_kw}
-    # Sélection des mot-clés pour RESOUDRE
-    reso_incl_kw = ["RESI_RELA", "POSTTRAITEMENTS", "NMAX_ITER", "ALGORITHME"]
-    dfkw_reso = {key: val for key, val in SOLVEUR.items() if key in reso_incl_kw}
+    solveur_fact, solveur_reso = split_solver_kw(SOLVEUR)
 
     # Initialisation du résultat
     calc_meca_dict = ElasticResultDict()
     CHAM = {}
 
     # Séparer les chargements char_cine et char_meca
+    char_meca_glob, char_cine_glob = split_loads(CHAR_MECA_GLOBAL)
+
+    # Factorisation (globale)
     if CHAR_MECA_GLOBAL is not None:
-        char_cine_glob = [char for char in CHAR_MECA_GLOBAL if char.getType() == "CHAR_CINE_MECA"]
-        char_meca_glob = [char for char in CHAR_MECA_GLOBAL if char.getType() == "CHAR_MECA"]
-        if char_cine_glob == []:
-            char_cine_glob = None
-        if char_meca_glob == []:
-            char_meca_glob = None
+        NU, MATAS = build_factorized_system(
+            MODELE, CHAM_MATER, CARA_ELEM, char_meca_glob, char_cine_glob, solveur_fact
+        )
 
-        dfkw = {"CHARGE": char_meca_glob, "CARA_ELEM": CARA_ELEM}
-
-        NU = NUME_DDL(MODELE=MODELE, CHARGE=char_meca_glob)
-        M_EL = CALC_MATR_ELEM(OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHAM_MATER, **dfkw)
-        MATAS = ASSE_MATRICE(MATR_ELEM=M_EL, NUME_DDL=NU, CHAR_CINE=char_cine_glob)
-        MATAS = FACTORISER(reuse=MATAS, MATR_ASSE=MATAS, **dfkw_fact)
-        # char_cine global
         if char_cine_glob:
             CHAM["CINE_GLOB"] = CALC_CHAR_CINE(NUME_DDL=NU, CHAR_CINE=char_cine_glob)
-    else:
-        char_cine_glob = None
-        char_meca_glob = None
 
-    # AFFE_VARC global et instants
-    if EVOL_THER_GLOBAL:
-        varc_kw = {"VALE_REF": VALE_REF_GLOBAL, "EVOL": EVOL_THER_GLOBAL, "NOM_VARC": "TEMP"}
-        cham_mater_glob = AFFE_MATERIAU(MODELE=MODELE, CHAM_MATER=CHAM_MATER, AFFE_VARC=varc_kw)
-        times_glob = DEFI_LIST_INST(DEFI_LIST=_F(VALE=get_list_inst(EVOL_THER_GLOBAL)))
-    else:
-        cham_mater_glob = CHAM_MATER
+    # Liste instants si evol_ther_global
+    time_ther_global = (
+        DEFI_LIST_INST(DEFI_LIST=_F(VALE=get_list_inst(EVOL_THER_GLOBAL)))
+        if EVOL_THER_GLOBAL
+        else None
+    )
 
+    # Traitement de chaque cas
     for cas in CAS_CHARGE:
 
-        if cas["CHARGE"]:
-            char_meca = [char for char in cas["CHARGE"] if char.getType() == "CHAR_MECA"]
-            char_cine = [char for char in cas["CHARGE"] if char.getType() == "CHAR_CINE_MECA"]
-        else:
-            char_meca = None
-            char_cine = None
+        char_meca, char_cine = split_loads(cas["CHARGE"])
 
+        # Matrice de raideur globale
         if CHAR_MECA_GLOBAL is None:
-            dfkw = {"CHARGE": char_meca, "CARA_ELEM": CARA_ELEM}
-
-            NU = NUME_DDL(MODELE=MODELE, CHARGE=char_meca)
-            M_EL = CALC_MATR_ELEM(OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHAM_MATER, **dfkw)
-            MATAS = ASSE_MATRICE(MATR_ELEM=M_EL, NUME_DDL=NU, CHAR_CINE=char_cine)
-            MATAS = FACTORISER(reuse=MATAS, MATR_ASSE=MATAS, **dfkw_fact)
+            NU, MATAS = build_factorized_system(
+                MODELE, CHAM_MATER, CARA_ELEM, char_meca, char_cine, solveur_fact
+            )
 
         # char_cine cas
         if char_cine:
             CHAM["CINE_CAS"] = CALC_CHAR_CINE(NUME_DDL=NU, CHAR_CINE=char_cine)
 
-        # AFFE_VARC du cas
-        if cas["EVOL_THER"]:
-            if cas["VALE_REF"] is not None:
-                vale_ref = cas["VALE_REF"]
-            else:
-                vale_ref = VALE_REF_GLOBAL
-            varc_kw = {"VALE_REF": vale_ref, "EVOL": cas["EVOL_THER"], "NOM_VARC": "TEMP"}
-            cham_mater_cas = AFFE_MATERIAU(MODELE=MODELE, CHAM_MATER=CHAM_MATER, AFFE_VARC=varc_kw)
-        else:
-            cham_mater_cas = cham_mater_glob
+        # cham_mater cas
+        cham_mater_cas = build_material_field(
+            cas, MODELE, EVOL_THER_GLOBAL, VALE_REF_GLOBAL, CHAM_MATER
+        )
 
-        # Liste d'instants du cas
-        if cas["LIST_INST"] is None:
-            if LIST_INST_GLOBAL is not None:
-                cas["LIST_INST"] = LIST_INST_GLOBAL
-            elif cas["EVOL_THER"] is not None:
-                cas["LIST_INST"] = DEFI_LIST_INST(
-                    DEFI_LIST=_F(VALE=get_list_inst(cas["EVOL_THER"]))
-                )
-            elif EVOL_THER_GLOBAL is not None:
-                cas["LIST_INST"] = times_glob
-        else:
-            pass
+        # instants cas
+        cas["LIST_INST"] = get_case_time_list(cas, LIST_INST_GLOBAL, time_ther_global)
 
         crea_resu_kw = {"AFFE": []}
 
@@ -279,54 +422,23 @@ def calc_meca_mult_ops(self, **args):
 
             # méca globale
             if char_meca_glob:
-                CHMECA_GLOB_EL = CALC_VECT_ELEM(
-                    OPTION="CHAR_MECA",
-                    CHARGE=char_meca_glob,
-                    INST=time,
-                    CARA_ELEM=CARA_ELEM,
-                    CHAM_MATER=cham_mater_cas,
+                CHAM["MECA_GLOB"] = build_meca_load(
+                    char_meca_glob, time, NU, CARA_ELEM, cham_mater_cas
                 )
-                CHAM["MECA_GLOB"] = ASSE_VECTEUR(VECT_ELEM=CHMECA_GLOB_EL, NUME_DDL=NU)
-
             # méca cas charge
             if char_meca:
-                CHMECA_EL = CALC_VECT_ELEM(
-                    OPTION="CHAR_MECA",
-                    CHARGE=char_meca,
-                    INST=time,
-                    CARA_ELEM=CARA_ELEM,
-                    CHAM_MATER=cham_mater_cas,
-                )
-                CHAM["MECA_CAS"] = ASSE_VECTEUR(VECT_ELEM=CHMECA_EL, NUME_DDL=NU)
+                CHAM["MECA_CAS"] = build_meca_load(char_meca, time, NU, CARA_ELEM, cham_mater_cas)
 
             # thermo cas charge
-            if cas["EVOL_THER"]:
-                # thermo
-                VARC_EL = CALC_VECT_ELEM(
-                    OPTION="FORC_VARC",
-                    MODELE=MODELE,
-                    CHAM_MATER=cham_mater_cas,
-                    INST=time,
-                    CARA_ELEM=CARA_ELEM,
-                )
-                CHAM["VARC_CAS"] = ASSE_VECTEUR(VECT_ELEM=VARC_EL, NUME_DDL=NU)
-            # thermo globale
-            elif EVOL_THER_GLOBAL:
-                VARC_GLOB_EL = CALC_VECT_ELEM(
-                    OPTION="FORC_VARC",
-                    MODELE=MODELE,
-                    CHAM_MATER=cham_mater_cas,
-                    INST=time,
-                    CARA_ELEM=CARA_ELEM,
-                )
-                CHAM["VARC_CAS"] = ASSE_VECTEUR(VECT_ELEM=VARC_GLOB_EL, NUME_DDL=NU)
+            if cas["EVOL_THER"] or EVOL_THER_GLOBAL:
+                CHAM["VARC_CAS"] = build_thermal_load(MODELE, cham_mater_cas, time, NU, CARA_ELEM)
 
             cham_tot = somme_in_dict(CHAM, ["MECA_GLOB", "MECA_CAS", "VARC_CAS"])
             cine_tot = somme_in_dict(CHAM, ["CINE_GLOB", "CINE_CAS"])
 
             dfkw_res = {"CHAM_NO": cham_tot, "CHAM_CINE": cine_tot}
 
-            DU = RESOUDRE(MATR=MATAS, **dfkw_res, **dfkw_reso)
+            DU = RESOUDRE(MATR=MATAS, **dfkw_res, **solveur_reso)
 
             crea_resu_kw["AFFE"].append(
                 _F(CHAM_GD=DU, INST=time, NOM_CHAM="DEPL", CARA_ELEM=CARA_ELEM)
