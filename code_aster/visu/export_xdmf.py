@@ -477,159 +477,6 @@ def _extract_groups(mesh) -> dict:
     return groups
 
 
-def _write_groups_noeu(hf, mesh_data: dict, groups: dict) -> None:
-    """
-    Écrit les groupes de nœuds et de mailles dans le HDF5 pour une grille NOEU.
-
-    Structure HDF5 produite :
-      /Groups/<DimName>/Nodes/<group_name>  : indices locaux (int64)
-      /Groups/<DimName>/Cells/<group_name>  : indices locaux (int64)
-
-    Les indices globaux Aster sont remappés en indices locaux par sous-grille
-    dimensionnelle. Un groupe dont aucun membre n'appartient à une dimension
-    donnée est simplement absent pour cette dimension.
-    """
-    hf_groups = hf.require_group("Groups")
-    for dim, dim_data in mesh_data["dims"].items():
-        dim_name = _DIM_NAMES[dim]
-        hf_dim = hf_groups.require_group(dim_name)
-        global_to_local = dim_data["global_to_local"]
-
-        # Groupes de nœuds
-        if groups["nodes"]:
-            hf_ng = hf_dim.require_group("Nodes")
-            for gname, global_ids in groups["nodes"].items():
-                local_ids = np.array(
-                    [global_to_local[int(g)] for g in global_ids if int(g) in global_to_local],
-                    dtype=np.int64,
-                )
-                if local_ids.size > 0:
-                    hf_ng.create_dataset(gname, data=local_ids, compression="gzip")
-
-        # Groupes de mailles
-        if groups["cells"]:
-            global_cell_to_local = {
-                int(g): loc for loc, g in enumerate(dim_data["cell_global_ids"])
-            }
-            hf_cg = hf_dim.require_group("Cells")
-            for gname, global_ids in groups["cells"].items():
-                local_ids = np.array(
-                    [
-                        global_cell_to_local[int(g)]
-                        for g in global_ids
-                        if int(g) in global_cell_to_local
-                    ],
-                    dtype=np.int64,
-                )
-                if local_ids.size > 0:
-                    hf_cg.create_dataset(gname, data=local_ids, compression="gzip")
-
-
-def _write_groups_elno(hf, mesh_data: dict, groups: dict) -> None:
-    """
-    Écrit les groupes de mailles dans le HDF5 pour une grille ELNO.
-
-    Seuls les groupes de mailles sont exportés : les nœuds dupliqués de la
-    grille ELNO ne correspondent pas aux nœuds du maillage d'origine, donc
-    les groupes de nœuds Aster n'ont pas de sens direct dans ce contexte.
-
-    Structure HDF5 produite :
-      /Groups/Cells/<group_name> : indices locaux dans la grille ELNO (int64)
-    """
-    if not groups["cells"]:
-        return
-    cell_global_ids = mesh_data.get("cell_global_ids")
-    if cell_global_ids is None or len(cell_global_ids) == 0:
-        return
-
-    global_cell_to_local = {int(g): loc for loc, g in enumerate(cell_global_ids)}
-    hf_groups = hf.require_group("Groups")
-    hf_cg = hf_groups.require_group("Cells")
-    for gname, global_ids in groups["cells"].items():
-        local_ids = np.array(
-            [global_cell_to_local[int(g)] for g in global_ids if int(g) in global_cell_to_local],
-            dtype=np.int64,
-        )
-        if local_ids.size > 0:
-            hf_cg.create_dataset(gname, data=local_ids, compression="gzip")
-
-
-def _groups_xml_noeu(mesh_data: dict, groups: dict, h5_name: str) -> dict:
-    """
-    Construit les fragments XML <Set> pour les groupes NOEU.
-
-    Retourne un dict {dim (int) → xml_str} : le fragment à insérer dans la
-    <Grid> de chaque dimension. Les dimensions sans groupe ont une chaîne vide.
-    """
-    result = {}
-    for dim, dim_data in mesh_data["dims"].items():
-        dim_name = _DIM_NAMES[dim]
-        global_to_local = dim_data["global_to_local"]
-        xml = ""
-
-        for gname, global_ids in groups["nodes"].items():
-            local_ids = [int(g) for g in global_ids if int(g) in global_to_local]
-            if not local_ids:
-                continue
-            n = len(local_ids)
-            xml += (
-                f'    <Set Name="{gname}" SetType="Node">\n'
-                f'      <DataItem Format="HDF" NumberType="Int" Precision="8" '
-                f'Dimensions="{n}">\n'
-                f"        {h5_name}:/Groups/{dim_name}/Nodes/{gname}\n"
-                f"      </DataItem>\n"
-                f"    </Set>\n"
-            )
-
-        global_cell_to_local = {int(g): loc for loc, g in enumerate(dim_data["cell_global_ids"])}
-        for gname, global_ids in groups["cells"].items():
-            local_ids = [int(g) for g in global_ids if int(g) in global_cell_to_local]
-            if not local_ids:
-                continue
-            n = len(local_ids)
-            xml += (
-                f'    <Set Name="{gname}" SetType="Cell">\n'
-                f'      <DataItem Format="HDF" NumberType="Int" Precision="8" '
-                f'Dimensions="{n}">\n'
-                f"        {h5_name}:/Groups/{dim_name}/Cells/{gname}\n"
-                f"      </DataItem>\n"
-                f"    </Set>\n"
-            )
-
-        result[dim] = xml
-    return result
-
-
-def _groups_xml_elno(mesh_data: dict, groups: dict, h5_name: str) -> str:
-    """
-    Construit les fragments XML <Set> pour les groupes ELNO (mailles uniquement).
-
-    Retourne une chaîne XML à insérer dans la <Grid> ELNO.
-    """
-    if not groups["cells"]:
-        return ""
-    cell_global_ids = mesh_data.get("cell_global_ids")
-    if cell_global_ids is None or len(cell_global_ids) == 0:
-        return ""
-
-    global_cell_to_local = {int(g): loc for loc, g in enumerate(cell_global_ids)}
-    xml = ""
-    for gname, global_ids in groups["cells"].items():
-        local_ids = [int(g) for g in global_ids if int(g) in global_cell_to_local]
-        if not local_ids:
-            continue
-        n = len(local_ids)
-        xml += (
-            f'    <Set Name="{gname}" SetType="Cell">\n'
-            f'      <DataItem Format="HDF" NumberType="Int" Precision="8" '
-            f'Dimensions="{n}">\n'
-            f"        {h5_name}:/Groups/Cells/{gname}\n"
-            f"      </DataItem>\n"
-            f"    </Set>\n"
-        )
-    return xml
-
-
 # ===========================================================================
 # BLOC 1c — Extraction par groupes (sous-grilles IndependentBlock ParaView)
 # ===========================================================================
@@ -1230,7 +1077,6 @@ def _grid_xml_noeu(
     h5_name: str,
     time: Optional[float],
     step: int,
-    groups_xml: dict = None,
 ) -> str:
     """
     Construit le XML d'une <Grid> NOEU (GridCollection Spatial) pour un instant.
@@ -1246,11 +1092,6 @@ def _grid_xml_noeu(
 
     La géométrie pointe vers /Mesh/<dim>/ (partagée entre tous les instants).
     Les attributs pointent vers /Fields/step{N:06d}/<dim>/.
-    Les groupes (optionnels) sont insérés comme <Set> dans chaque sous-grille.
-
-    Paramètres
-    ----------
-    groups_xml : dict {dim → xml_str} retourné par _groups_xml_noeu(), ou None.
     """
 
     def _item(path, shape_str, ntype="Float"):
@@ -1302,10 +1143,9 @@ def _grid_xml_noeu(
         attr_xml = _attributes_xml(
             field_name, field_values, "Node", h5_name, h5_fields, n_entities_override=n_local
         )
-        set_xml = (groups_xml or {}).get(dim, "")
         subgrids_xml += (
             f'  <Grid Name="{dim_name}" GridType="Uniform">\n'
-            f"{topo_xml}{geom_xml}{attr_xml}{set_xml}"
+            f"{topo_xml}{geom_xml}{attr_xml}"
             f"  </Grid>\n"
         )
 
@@ -1347,14 +1187,9 @@ def _grid_xml_elno(
     h5_name: str,
     time: Optional[float],
     step: int,
-    groups_xml: str = "",
 ) -> str:
     """
     Construit le XML d'une <Grid> ELNO pour un instant.
-
-    Paramètres
-    ----------
-    groups_xml : fragment XML <Set> retourné par _groups_xml_elno(), ou "".
     """
 
     def _item(path, dims, ntype="Float"):
@@ -1401,7 +1236,6 @@ def _grid_xml_elno(
         + _item("/Mesh/Coordinates", f"{n_dup} 3")
         + "    </Geometry>\n"
         + _attributes_xml(field_name, field_values, "Node", h5_name, h5_fields)
-        + groups_xml
         + "</Grid>\n"
     )
 
@@ -1824,7 +1658,6 @@ class XdmfWriter:
         self._grids_xml = []  # un élément XML par instant
         self._hf = None  # fichier HDF5 ouvert
         self._groups = None  # groupes extraits du maillage (dict nodes/cells)
-        self._groups_xml = None  # fragment XML des groupes (dict ou str selon loc)
         # Chemin par sous-grilles par groupe (ParaView block visibility)
         self._mesh_data_groups = None  # NOEU : dict group_name → group_data
         self._elno_groups = None  # ELNO : dict group_name → group_data
@@ -1922,10 +1755,8 @@ class XdmfWriter:
                 else:
                     # Pas de groupes de mailles → chemin classique par dimension
                     _write_geometry_noeu(self._hf, self._mesh_data)
-                    self._groups_xml = {}
             else:
                 _write_geometry_noeu(self._hf, self._mesh_data)
-                self._groups_xml = {}
 
         if self._mesh_data_groups is not None:
             # Chemin par sous-grilles par groupe
@@ -1949,13 +1780,7 @@ class XdmfWriter:
             )
             self._grids_xml.append(
                 _grid_xml_noeu(
-                    self._mesh_data,
-                    field_values,
-                    self._field_name,
-                    self._h5_name,
-                    time,
-                    self._step,
-                    groups_xml=self._groups_xml,
+                    self._mesh_data, field_values, self._field_name, self._h5_name, time, self._step
                 )
             )
 
@@ -1979,10 +1804,8 @@ class XdmfWriter:
                     _write_geometry_elno_groups(self._hf, self._elno_groups)
                 else:
                     _write_geometry_elno(self._hf, self._mesh_data)
-                    self._groups_xml = ""
             else:
                 _write_geometry_elno(self._hf, self._mesh_data)
-                self._groups_xml = ""
 
         if self._elno_groups is not None:
             # Chemin par sous-grilles par groupe
@@ -2004,13 +1827,7 @@ class XdmfWriter:
             _write_field_elno_step(self._hf, field_values, self._field_name, self._step)
             self._grids_xml.append(
                 _grid_xml_elno(
-                    self._mesh_data,
-                    field_values,
-                    self._field_name,
-                    self._h5_name,
-                    time,
-                    self._step,
-                    groups_xml=self._groups_xml or "",
+                    self._mesh_data, field_values, self._field_name, self._h5_name, time, self._step
                 )
             )
 
