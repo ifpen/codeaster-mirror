@@ -98,22 +98,57 @@ from typing import Optional
 # ---------------------------------------------------------------------------
 # Correspondance types de mailles Code_Aster → XDMF topology (Mixed)
 # topo_dim : dimension topologique de la maille (1D, 2D, 3D)
+# node_perm : permutation locale Code_Aster → VTK/XDMF (None = identique)
+#
+# Numérotations locales vérifiées contre :
+#   - Code_Aster R3.01.01 (éléments de référence)
+#   - VTK cell types documentation (vtkQuadratic*)
+#
+# Éléments sans permutation (numérotation identique) :
+#   SEG2, SEG3, TRIA3, TRIA6, QUAD4, QUAD8, TETRA4, TETRA10,
+#   HEXA8, PENTA6, PYRAM5, PYRAM13
+#
+# Éléments avec permutation (nœuds milieu dans un ordre différent) :
+#
+#   HEXA20 : Code_Aster ordonne les nœuds milieu en
+#     bas (N9-N12) → vertical (N13-N16) → haut (N17-N20)
+#     VTK les ordonne en
+#     bas (8-11)   → haut (12-15)      → vertical (16-19)
+#     Permutation (0-based) :
+#     [0..7, 8,9,10,11, 16,17,18,19, 12,13,14,15]
+#
+#   PENTA15 : Code_Aster ordonne les nœuds milieu en
+#     face1 tri (N7-N9) → longitudinal (N10-N12) → face2 tri (N13-N15)
+#     VTK les ordonne en
+#     face1 tri (6-8)   → face2 tri (9-11)       → longitudinal (12-14)
+#     Permutation (0-based) :
+#     [0,1,2,3,4,5, 6,7,8, 12,13,14, 9,10,11]
 # ---------------------------------------------------------------------------
 ASTER_TO_XDMF_TOPOLOGY = {
-    "SEG2": {"xdmf_id": 2, "n_nodes": 2, "topo_dim": 1},
-    "SEG3": {"xdmf_id": 34, "n_nodes": 3, "topo_dim": 1},
-    "TRIA3": {"xdmf_id": 4, "n_nodes": 3, "topo_dim": 2},
-    "TRIA6": {"xdmf_id": 36, "n_nodes": 6, "topo_dim": 2},
-    "QUAD4": {"xdmf_id": 5, "n_nodes": 4, "topo_dim": 2},
-    "QUAD8": {"xdmf_id": 37, "n_nodes": 8, "topo_dim": 2},
-    "TETRA4": {"xdmf_id": 6, "n_nodes": 4, "topo_dim": 3},
-    "TETRA10": {"xdmf_id": 38, "n_nodes": 10, "topo_dim": 3},
-    "HEXA8": {"xdmf_id": 9, "n_nodes": 8, "topo_dim": 3},
-    "HEXA20": {"xdmf_id": 48, "n_nodes": 20, "topo_dim": 3},
-    "PENTA6": {"xdmf_id": 8, "n_nodes": 6, "topo_dim": 3},
-    "PENTA15": {"xdmf_id": 40, "n_nodes": 15, "topo_dim": 3},
-    "PYRAM5": {"xdmf_id": 7, "n_nodes": 5, "topo_dim": 3},
-    "PYRAM13": {"xdmf_id": 39, "n_nodes": 13, "topo_dim": 3},
+    "SEG2": {"xdmf_id": 2, "n_nodes": 2, "topo_dim": 1, "node_perm": None},
+    "SEG3": {"xdmf_id": 34, "n_nodes": 3, "topo_dim": 1, "node_perm": None},
+    "TRIA3": {"xdmf_id": 4, "n_nodes": 3, "topo_dim": 2, "node_perm": None},
+    "TRIA6": {"xdmf_id": 36, "n_nodes": 6, "topo_dim": 2, "node_perm": None},
+    "QUAD4": {"xdmf_id": 5, "n_nodes": 4, "topo_dim": 2, "node_perm": None},
+    "QUAD8": {"xdmf_id": 37, "n_nodes": 8, "topo_dim": 2, "node_perm": None},
+    "TETRA4": {"xdmf_id": 6, "n_nodes": 4, "topo_dim": 3, "node_perm": None},
+    "TETRA10": {"xdmf_id": 38, "n_nodes": 10, "topo_dim": 3, "node_perm": None},
+    "HEXA8": {"xdmf_id": 9, "n_nodes": 8, "topo_dim": 3, "node_perm": None},
+    "HEXA20": {
+        "xdmf_id": 48,
+        "n_nodes": 20,
+        "topo_dim": 3,
+        "node_perm": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 12, 13, 14, 15],
+    },
+    "PENTA6": {"xdmf_id": 8, "n_nodes": 6, "topo_dim": 3, "node_perm": None},
+    "PENTA15": {
+        "xdmf_id": 40,
+        "n_nodes": 15,
+        "topo_dim": 3,
+        "node_perm": [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 14, 9, 10, 11],
+    },
+    "PYRAM5": {"xdmf_id": 7, "n_nodes": 5, "topo_dim": 3, "node_perm": None},
+    "PYRAM13": {"xdmf_id": 39, "n_nodes": 13, "topo_dim": 3, "node_perm": None},
 }
 
 # Noms des sous-Grid par dimension topologique (lisibles dans ParaView)
@@ -282,8 +317,12 @@ def _extract_mesh_data(mesh) -> dict:
             continue
         dim = topo["topo_dim"]
         xdmf_id = topo["xdmf_id"]
+        perm = topo["node_perm"]
         for global_cell_idx, nodes in indexed_cells:
             nodes_list = list(nodes)
+            # Appliquer la permutation nœuds Aster → VTK/XDMF si nécessaire
+            if perm is not None:
+                nodes_list = [nodes_list[i] for i in perm]
             dim_cells.setdefault(dim, []).append((global_cell_idx, xdmf_id, nodes_list))
             cell_catalog[global_cell_idx] = (xdmf_id, nodes_list, dim)
             n_cells_total += 1
@@ -408,6 +447,11 @@ def _extract_mesh_data_elno(mesh, field_values: dict) -> dict:
                 "maille ignorée."
             )
             continue
+
+        # Appliquer la permutation nœuds Aster → VTK/XDMF si nécessaire
+        perm = topo["node_perm"]
+        if perm is not None:
+            ent_indices_sorted = [ent_indices_sorted[i] for i in perm]
 
         conn_list.append(topo["xdmf_id"])
         conn_list.extend(ent_indices_sorted)  # indices = nœuds dupliqués
