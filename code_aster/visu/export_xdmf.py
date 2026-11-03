@@ -22,11 +22,12 @@
 """
 Export de champs Code_Aster au format XDMF + HDF5.
 
-Point d'entrée unique : _export_field_to_xdmf()
+Point d'entrée : printXdmfFile(Result ou champ, ...), une paire .xdmf/.h5
+par champ ; XdmfWriter pour piloter soi-même une série temporelle.
   - Champ NOEU  → sous-maillages par groupe, nœuds partagés   (Center="Node")
   - Champ ELNO  → sous-maillages à nœuds dupliqués, discontinu (Center="Node")
   - Champ ELGA  → nuages PolyVertex, un point par PG           (Center="Node")
-                  nécessite de passer coor_elga_field en argument
+                  nécessite le champ COOR_ELGA (calculé par printXdmfFile)
 
 Gestion des composantes hétérogènes (spécificité Code_Aster)
   Dans Code_Aster, les composantes d'un champ ne sont pas nécessairement
@@ -36,6 +37,9 @@ Gestion des composantes hétérogènes (spécificité Code_Aster)
   composantes cible, les valeurs homogénéisées sur toutes les entités,
   avec NaN là où la composante n'est pas définie.
   Les composantes LAGR (multiplicateurs de Lagrange) sont exclues.
+  Vecteur <champ>_vector : une composante ABSENTE du champ (DZ d'un modèle
+  2D) vaut 0, ce qui garde la Magnitude ParaView définie ; une composante du
+  champ seulement non définie sur certaines entités reste NaN.
 
 Champ ELNO — représentation discontinue
   Chaque élément dispose de ses propres copies des nœuds (coordonnées
@@ -79,6 +83,11 @@ API Code_Aster utilisée
 
 Dépendances (hors environnement Code_Aster) :
   pip install h5py numpy
+  (tests de relecture par ParaView/VTK : pip install vtk, facultatif)
+
+Tests
+  python export_xdmf.py            (ou : python -m unittest -v export_xdmf)
+  Les tests TestRelectureVTK sont ignorés si vtk n'est pas installé.
 
 Note MPI / conflit HDF5
   h5py n'est PAS importé au niveau du module mais à l'ouverture du fichier
@@ -869,20 +878,55 @@ def _extract_field_values(field) -> dict:
     }
 
 
+def _vector_columns(components) -> Optional[list]:
+    """
+    Colonnes du champ formant le vecteur 3D exporté (<champ>_vector), ou None
+    si le champ n'a pas de vecteur. Chaque entrée est un indice de colonne,
+    ou None pour une composante à compléter par 0.
+
+      - DX et DY présents (déplacement, éventuellement avec rotations) :
+        (DX, DY, DZ) ; si le champ n'a pas de DZ (modèle 2D), Z = 0.
+        Les rotations (DRX, DRZ…) ne sont jamais prises comme composantes.
+      - sinon, champ à 2 ou 3 composantes : ses composantes dans l'ordre,
+        complétées par Z = 0 s'il n'y en a que 2.
+
+    Le 0 ne concerne que la composante ABSENTE DU CHAMP (extension 2D → 3D,
+    sans ambiguïté). Une composante du champ non définie sur certaines
+    entités (modèle hétérogène) reste NaN.
+    """
+    upper = [c.upper() for c in components]
+    if "DX" in upper and "DY" in upper:
+        return [upper.index("DX"), upper.index("DY"), upper.index("DZ") if "DZ" in upper else None]
+    if len(upper) == 3:
+        return [0, 1, 2]
+    if len(upper) == 2:
+        return [0, 1, None]
+    return None
+
+
+def _voigt_columns(components) -> Optional[list]:
+    """
+    Colonnes (xx, yy, zz, xy, xz, yz) d'un tenseur de Voigt Aster, ou None.
+    Les noms doivent correspondre EXACTEMENT à SIXX…SIYZ ou EPXX…EPYZ : cela
+    exclut DX…DRZ et tout autre champ accidentellement à 6 composantes.
+    """
+    upper = [c.upper() for c in components]
+    for prefix, comps in (("SI", _VOIGT_STRESS_COMPS), ("EP", _VOIGT_STRAIN_COMPS)):
+        if frozenset(upper) == comps and len(upper) == 6:
+            return [upper.index(prefix + s) for s in ("XX", "YY", "ZZ", "XY", "XZ", "YZ")]
+    return None
+
+
 def _write_field_to_hdf5(hf_group, field_name: str, field_values: dict) -> list:
     """
-    Écrit les datasets de valeurs dans un groupe HDF5 ouvert.
+    Écrit les datasets de valeurs dans un groupe HDF5 ouvert :
+      - une composante : <champ>
+      - sinon une série <champ>_<composante>, plus
+          <champ>_vector   (cf. _vector_columns)
+          <champ>_VonMises (tenseur de Voigt uniquement, cf. _voigt_columns)
 
-    Gère :
-      - scalaire (1 composante)
-      - vecteur (2 ou 3 composantes DX/DY/DZ ou U/V/W) → vecteur 3D
-      - tenseur Voigt 6 composantes (SIXX…) → Von Mises
-        Le Von Mises n'est calculé que si les composantes correspondent à un
-        tenseur de contraintes/déformations (noms contenant XX, YY, ZZ, XY,
-        XZ, YZ), pas sur un champ de déplacements+rotations (DX…DRZ).
-
-    Les NaN (composantes absentes sur certaines entités dans un modèle
-    hétérogène) se propagent naturellement dans le vecteur et le Von Mises.
+    Les NaN (composante non définie sur certaines entités d'un modèle
+    hétérogène) se propagent dans le vecteur et le Von Mises.
     """
     values = field_values["values"]
 
@@ -900,53 +944,26 @@ def _write_field_to_hdf5(hf_group, field_name: str, field_values: dict) -> list:
             hf_group.create_dataset(key, data=values[:, i], compression="gzip")
             created.append(key)
 
-        if n_components in (2, 3):
-            if n_components == 3:
-                vec = values
-            else:
-                vec = np.hstack([values, np.full((n_entities, 1), np.nan)])
+        vec_cols = _vector_columns(components)
+        if vec_cols is not None:
+            vec = np.column_stack(
+                [values[:, i] if i is not None else np.zeros(n_entities) for i in vec_cols]
+            )
             key = f"{field_name}_vector"
             hf_group.create_dataset(key, data=vec, compression="gzip")
             created.append(key)
 
-        # Von Mises uniquement pour un vrai tenseur Voigt symétrique :
-        # les composantes doivent correspondre EXACTEMENT aux noms Aster Voigt
-        # (SIXX/SIYY/SIZZ/SIXY/SIXZ/SIYZ ou EPXX/EPYY/EPZZ/EPXY/EPXZ/EPYZ).
-        # Cela exclut sans ambiguïté DX/DY/DZ/DRX/DRY/DRZ et tout autre
-        # champ accidentellement à 6 composantes.
-        if n_components == 6:
-            comp_set = frozenset(c.upper() for c in components)
-            is_voigt = comp_set == _VOIGT_STRESS_COMPS or comp_set == _VOIGT_STRAIN_COMPS
-            if is_voigt:
-                with np.errstate(invalid="ignore"):
-                    s = values
-                    vm = np.sqrt(
-                        0.5
-                        * (
-                            (s[:, 0] - s[:, 1]) ** 2
-                            + (s[:, 1] - s[:, 2]) ** 2
-                            + (s[:, 2] - s[:, 0]) ** 2
-                            + 6.0 * (s[:, 3] ** 2 + s[:, 4] ** 2 + s[:, 5] ** 2)
-                        )
-                    )
-                key = f"{field_name}_VonMises"
-                hf_group.create_dataset(key, data=vm, compression="gzip")
-                created.append(key)
-        if n_components > 3:
-            comp_upper = [c.upper() for c in components]
-            is_depl = "DX" in comp_upper and "DY" in comp_upper
-            if is_depl:
-                # Recherche des indices par nom — pas de position codée en dur
-                ix = comp_upper.index("DX")
-                iy = comp_upper.index("DY")
-                iz = comp_upper.index("DZ") if "DZ" in comp_upper else None
-                if iz is not None:
-                    vec = np.column_stack([values[:, ix], values[:, iy], values[:, iz]])
-                else:
-                    vec = np.column_stack([values[:, ix], values[:, iy], np.full(n_entities, 1.0)])
-                key = f"{field_name}_vector"
-                hf_group.create_dataset(key, data=vec, compression="gzip")
-                created.append(key)
+        voigt = _voigt_columns(components)
+        if voigt is not None:
+            xx, yy, zz, xy, xz, yz = (values[:, i] for i in voigt)
+            with np.errstate(invalid="ignore"):
+                vm = np.sqrt(
+                    0.5 * ((xx - yy) ** 2 + (yy - zz) ** 2 + (zz - xx) ** 2)
+                    + 3.0 * (xy**2 + xz**2 + yz**2)
+                )
+            key = f"{field_name}_VonMises"
+            hf_group.create_dataset(key, data=vm, compression="gzip")
+            created.append(key)
 
     return created
 
@@ -1001,34 +1018,20 @@ def _attributes_xml(
                 + _item(f"{h5_prefix}/{field_name}_{comp}", str(n_entities))
                 + "    </Attribute>\n"
             )
-        if n_components in (2, 3):
+        if _vector_columns(components) is not None:
             xml += (
                 f'    <Attribute Name="{field_name}_vector" '
                 f'AttributeType="Vector" Center="{center}">\n'
                 + _item(f"{h5_prefix}/{field_name}_vector", f"{n_entities} 3")
                 + "    </Attribute>\n"
             )
-        # Von Mises : même condition que dans _write_field_to_hdf5
-        if n_components == 6:
-            comp_set = frozenset(c.upper() for c in components)
-            is_voigt = comp_set == _VOIGT_STRESS_COMPS or comp_set == _VOIGT_STRAIN_COMPS
-            if is_voigt:
-                xml += (
-                    f'    <Attribute Name="{field_name}_VonMises" '
-                    f'AttributeType="Scalar" Center="{center}">\n'
-                    + _item(f"{h5_prefix}/{field_name}_VonMises", str(n_entities))
-                    + "    </Attribute>\n"
-                )
-        if n_components > 3:
-            comp_upper = [c.upper() for c in components]
-            is_depl = "DX" in comp_upper and "DY" in comp_upper
-            if is_depl:
-                xml += (
-                    f'    <Attribute Name="{field_name}_vector" '
-                    f'AttributeType="Vector" Center="{center}">\n'
-                    + _item(f"{h5_prefix}/{field_name}_vector", f"{n_entities} 3")
-                    + "    </Attribute>\n"
-                )
+        if _voigt_columns(components) is not None:
+            xml += (
+                f'    <Attribute Name="{field_name}_VonMises" '
+                f'AttributeType="Scalar" Center="{center}">\n'
+                + _item(f"{h5_prefix}/{field_name}_VonMises", str(n_entities))
+                + "    </Attribute>\n"
+            )
     return xml
 
 
@@ -1652,30 +1655,63 @@ def _export_field_to_xdmf(
         w.add_field(field, time=time, coor_elga_field=coor_elga_field)
 
 
+def _fields_to_print(requested, available) -> list:
+    """
+    Liste des champs à exporter : ceux demandés (tous si aucun), hors carte
+    COMPORTEMENT. Lève RuntimeError si un champ demandé n'existe pas.
+    Ne modifie ni requested ni available.
+    """
+    available = list(available)
+    missing = [name for name in (requested or []) if name not in available]
+    if missing:
+        raise RuntimeError(f"The required fields {missing} are not in {available}")
+    names = list(requested) if requested else available
+    return [name for name in names if name != "COMPORTEMENT"]
+
+
+def _times_of_orders(access_params: dict, orders) -> list:
+    """
+    Instant de chaque numéro d'ordre de `orders` : paramètre INST, à défaut
+    FREQ, à défaut None. La valeur est lue à la POSITION du numéro d'ordre
+    dans access_params["NUME_ORDRE"] (et non au rang dans `orders`, qui peut
+    n'être qu'un sous-ensemble des numéros d'ordre).
+    """
+    key = next((k for k in ("INST", "FREQ") if k in access_params), None)
+    if key is None:
+        return [None] * len(orders)
+    position = {ordre: i for i, ordre in enumerate(access_params["NUME_ORDRE"])}
+    return [access_params[key][position[ordre]] for ordre in orders]
+
+
 def printXdmfFile(
     data,
     fname,
-    fields=[],
+    fields=None,
     coor_elga=None,
     value=None,
     para="NUME_ORDRE",
     crit="RELATIF",
     prec=1e-6,
-    topo_dims={1, 2, 3},
+    topo_dims=None,
 ):
     """
-    Export the data to an XDMF file.
+    Export the data to XDMF files (one .xdmf + .h5 pair per field).
 
     Arguments:
-    data aster_object: code_aster data object containing the fields to export.
-    fname str: Path to the output XDMF file.
-    fields [str]: list of the name of the fields to print ('DEPL', 'SIEF_ELGA', ...)
-    coor_elga_field : champ COOR_ELGA — obligatoire pour les champs ELGA
-    value [float|int|str]: value of the access parameter
-    para str: name of the access parameter (NUME_ORDRE, INST, etc..)
+    data aster_object: Result or DataField containing the fields to export.
+    fname str: output path without extension. For a Result, each field is
+        written to <fname>_<FIELD>[_<rank>] (rank suffix for a ParallelMesh).
+    fields [str]: names of the fields to print ('DEPL', 'SIEF_ELGA', ...);
+        all fields of the Result if None or empty (COMPORTEMENT excluded).
+    coor_elga DataField: COOR_ELGA field, required for ELGA fields. For a
+        Result, it is computed once with CALC_CHAM_ELEM if not provided.
+    value [float|int|str] or list: value(s) of the access parameter; all
+        storage indexes if None.
+    para str: name of the access parameter (NUME_ORDRE, INST, etc.)
     crit str: search criterion ABSOLU or RELATIF
     prec float: precision for the search criterion
-    topo_dims [set]: dimension of the elements to print
+    topo_dims [set]: topological dimensions of the elements to print for a
+        nodal field (default {1, 2, 3})
     """
     # Vérification du type de l'objet data
     is_result = isinstance(data, Result)
@@ -1683,61 +1719,61 @@ def printXdmfFile(
     if not is_result and not is_field:
         raise TypeError(f"data must be a Result or a Field, got {type(data).__name__} instead.")
 
-    # Traitement d'un champ unique (Field) : on l'exporte directement
+    # Champ unique : nom affiché = nom de base du fichier
     if is_field:
-        _export_field_to_xdmf(data, fname, fname, coor_elga_field=coor_elga)
+        _export_field_to_xdmf(
+            data,
+            field_name=os.path.basename(fname),
+            output_stem=fname,
+            coor_elga_field=coor_elga,
+            topo_dims=topo_dims,
+        )
         return True
 
-    # Traitement d'un objet Result : on récupère les champs demandés par les paramètres
-    assert crit in ("ABSOLU", "RELATIF")
+    # Résultat : sélection des numéros d'ordre
+    if crit not in ("ABSOLU", "RELATIF"):
+        raise ValueError(f"crit must be 'ABSOLU' or 'RELATIF', got {crit!r}")
 
-    if value:
-        if para in ("NUME_ORDRE",):
-            l_ordre = value if isinstance(value, list) else [value]
-        else:
-            l_ordre = data.getIndexFromParameter(para, value, crit, prec, throw_except=True)
-
-        if l_ordre == -1:
-            UTMESS("F", "RESULT1_9")
+    access_params = data.getAccessParameters()
+    if value is None:
+        l_ordre = list(access_params["NUME_ORDRE"])
     else:
-        l_ordre = data.getAccessParameters()["NUME_ORDRE"]
+        values = value if isinstance(value, (list, tuple)) else [value]
+        if para == "NUME_ORDRE":
+            l_ordre = list(values)
+        else:
+            l_ordre = []
+            for val in values:
+                ordre = data.getIndexFromParameter(para, val, crit, prec, throw_except=True)
+                if ordre == -1:
+                    UTMESS("F", "RESULT1_9")
+                l_ordre.append(ordre)
+    times = _times_of_orders(access_params, l_ordre)
 
-    l_fields = data.getFieldsNames()
-    for field in fields:
-        if field not in l_fields:
-            raise RuntimeError(f"The required field {field} is not in {l_fields}")
-    fields = fields if fields else l_fields
-    # we do not print COMPORTEMENT map
-    if "COMPORTEMENT" in fields:
-        fields.remove("COMPORTEMENT")
+    fields = _fields_to_print(fields, data.getFieldsNames())
 
     suffix = f"_{MPI.ASTER_COMM_WORLD.rank}" if data.getMesh().isParallel() else ""
     for name in fields:
         with XdmfWriter(fname + "_" + name + suffix, name, topo_dims=topo_dims) as w:
-            for idx, ordre in enumerate(l_ordre):
-                field = data.getField(name, ordre)
-                keys = data.getAccessParameters().keys()
-                if "INST" in keys:
-                    inst = data.getAccessParameters()["INST"][idx]
-                elif "FREQ" in keys:
-                    inst = data.getAccessParameters()["FREQ"][idx]
-                else:
-                    inst = None
-                if field.getFieldType() == "ELGA":
-                    coor_elga = CALC_CHAM_ELEM(
-                        MODELE=data.getModel(),
-                        OPTION="COOR_ELGA",
-                        CARA_ELEM=data.getElementaryCharacteristics(),
-                    )
-                    try:
+            for ordre, inst in zip(l_ordre, times):
+                try:
+                    field = data.getField(name, ordre)
+                    if field.getFieldType() == "ELGA":
+                        # COOR_ELGA : géométrie fixe, calculée une seule fois
+                        if coor_elga is None:
+                            coor_elga = CALC_CHAM_ELEM(
+                                MODELE=data.getModel(),
+                                OPTION="COOR_ELGA",
+                                CARA_ELEM=data.getElementaryCharacteristics(),
+                            )
                         w.add_field(field, coor_elga_field=coor_elga, time=inst)
-                    except Exception:
-                        print(f"Field {name} not printed due to error: {traceback.format_exc()}")
-                else:
-                    try:
+                    else:
                         w.add_field(field, time=inst)
-                    except Exception:
-                        print(f"Field {name} not printed due to error: {traceback.format_exc()}")
+                except Exception:
+                    print(
+                        f"Field {name} (NUME_ORDRE={ordre}) not printed due to error: "
+                        f"{traceback.format_exc()}"
+                    )
     return True
 
 
@@ -2259,6 +2295,82 @@ class TestNoeuMonoInstant(_XdmfTestCase):
             self.assertEqual(hf["Groups/TOUT/Connectivity"][:4].tolist(), [2, 2, 0, 1])
 
 
+class _FakeFieldNoeuComps:
+    """Champ NOEU sur _FakeMixedMesh : composantes définies par nœud.
+    comps_of(node) → liste des composantes présentes ; valeur = 10*nœud + rang."""
+
+    def __init__(self, components, comps_of):
+        self._components = components
+        self._comps_of = comps_of
+
+    def getMesh(self):
+        return _FakeMixedMesh()
+
+    def getComponents(self):
+        return list(self._components)
+
+    def getLocalization(self):
+        return "NOEU"
+
+    def getValuesWithDescription(self, components):
+        values, nodes, names = [], [], []
+        for node in range(11):
+            for comp in self._comps_of(node):
+                values.append(10.0 * node + components.index(comp))
+                nodes.append(node)
+                names.append(comp)
+        return values, (nodes, names)
+
+
+class TestVecteurDeplacement(_XdmfTestCase):
+    """Composante Z du vecteur : 0 si absente du champ, NaN si non définie."""
+
+    @classmethod
+    def export(cls):
+        cases = {
+            "plan": (["DX", "DY"], lambda n: ["DX", "DY"]),
+            "plan_rot": (["DX", "DY", "DRZ"], lambda n: ["DX", "DY", "DRZ"]),
+            # DZ n'existe que sur les nœuds du volume (3-10)
+            "dz_partiel": (
+                ["DX", "DY", "DZ"],
+                lambda n: ["DX", "DY", "DZ"] if n >= 3 else ["DX", "DY"],
+            ),
+        }
+        for name, (comps, comps_of) in cases.items():
+            _export_field_to_xdmf(_FakeFieldNoeuComps(comps, comps_of), "U", cls.stem(name))
+
+    def _vector(self, name):
+        with self.h5(name) as hf:
+            grp = hf["Fields/step000000/Groups/TOUT"]
+            return grp["U_vector"][:], grp["U_DX"][:], grp["U_DY"][:]
+
+    def test_champ_2d_etendu_en_3d_dz_nul(self):
+        vec, dx, dy = self._vector("plan")
+        np.testing.assert_array_equal(vec[:, 0], dx)
+        np.testing.assert_array_equal(vec[:, 1], dy)
+        np.testing.assert_array_equal(vec[:, 2], 0.0)
+        self.assertTrue(np.all(np.isfinite(np.linalg.norm(vec, axis=1))))
+        self.assertIn('<Attribute Name="U_vector" AttributeType="Vector"', self.xdmf("plan"))
+
+    def test_rotation_jamais_prise_pour_dz(self):
+        vec, dx, dy = self._vector("plan_rot")
+        np.testing.assert_array_equal(vec, np.column_stack([dx, dy, np.zeros_like(dx)]))
+
+    def test_dz_non_defini_reste_nan(self):
+        vec, _, _ = self._vector("dz_partiel")
+        with self.h5("dz_partiel") as hf:
+            coords = hf["Groups/TOUT/Coordinates"][:]
+        mesh_coords = np.array(
+            _FakeMixedMesh().getCoordinates().getValues(), dtype=np.float64
+        ).reshape(-1, 3)
+        for local, node in enumerate(_global_node_ids(coords, mesh_coords)):
+            with self.subTest(noeud=node):
+                if node >= 3:
+                    self.assertEqual(vec[local, 2], 10.0 * node + 2)
+                else:
+                    self.assertTrue(np.isnan(vec[local, 2]))
+
+
 class TestNoeuSerieTemporelle(_XdmfTestCase):
     """Champ NOEU sur 3 instants via XdmfWriter."""
 
@@ -2416,6 +2528,41 @@ class TestElgaSerieTemporelle(_XdmfTestCase):
         txt = self.xdmf("elga")
         self.assertEqual(txt.count('TopologyType="PolyVertex"'), len(self.N_PG) * self.N_STEPS)
         self.assertNotIn("GROUP_NO", txt)
+
+
+class TestSelectionPrintXdmfFile(unittest.TestCase):
+    """Fonctions pures utilisées par printXdmfFile."""
+
+    PARAMS = {"NUME_ORDRE": [0, 5, 10, 15], "INST": [0.0, 0.5, 1.0, 1.5]}
+
+    def test_instants_d_un_sous_ensemble_de_numeros_d_ordre(self):
+        # Instant lu à la position du numéro d'ordre, pas au rang dans la liste
+        self.assertEqual(_times_of_orders(self.PARAMS, [10, 15]), [1.0, 1.5])
+        self.assertEqual(_times_of_orders(self.PARAMS, [0]), [0.0])
+
+    def test_freq_a_defaut_de_inst(self):
+        params = {"NUME_ORDRE": [1, 2], "FREQ": [12.5, 40.0]}
+        self.assertEqual(_times_of_orders(params, [2]), [40.0])
+
+    def test_sans_parametre_temporel(self):
+        self.assertEqual(_times_of_orders({"NUME_ORDRE": [1, 2]}, [1, 2]), [None, None])
+
+    def test_tous_les_champs_hors_comportement(self):
+        available = ["DEPL", "COMPORTEMENT", "SIEF_ELGA"]
+        self.assertEqual(_fields_to_print(None, available), ["DEPL", "SIEF_ELGA"])
+        self.assertEqual(_fields_to_print([], available), ["DEPL", "SIEF_ELGA"])
+        self.assertEqual(available, ["DEPL", "COMPORTEMENT", "SIEF_ELGA"])
+
+    def test_champs_demandes_non_modifies(self):
+        requested = ["SIEF_ELGA", "COMPORTEMENT"]
+        self.assertEqual(
+            _fields_to_print(requested, ["DEPL", "SIEF_ELGA", "COMPORTEMENT"]), ["SIEF_ELGA"]
+        )
+        self.assertEqual(requested, ["SIEF_ELGA", "COMPORTEMENT"])
+
+    def test_champ_inexistant(self):
+        with self.assertRaises(RuntimeError):
+            _fields_to_print(["SIGM_ELNO"], ["DEPL"])
 
 
 class TestCasParticuliers(_XdmfTestCase):
