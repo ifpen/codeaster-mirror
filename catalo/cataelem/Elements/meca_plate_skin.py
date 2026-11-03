@@ -52,6 +52,10 @@ EGEOMER = LocatedComponents(
     phys=PHY.GEOM_R, type="ELGA", location="RIGI", components=("X", "Y", "Z")
 )
 
+EGGEOP_R = LocatedComponents(
+    phys=PHY.GEOM_R, type="ELGA", location="RIGI", components=("X", "Y", "Z", "W")
+)
+
 
 ECASECT = LocatedComponents(phys=PHY.NEUT_R, type="ELEM", components=("X[10]",))
 
@@ -134,6 +138,9 @@ class MEBODKT(Element):
                 (OP.TOU_INI_ELNO.PNEUT_R, LC.ENTINIR),
                 (OP.TOU_INI_ELNO.PNEUT_I, LC.ENTINII),
             ),
+        ),
+        OP.COOR_ELGA(
+            te=478, para_in=((SP.PGEOMER, MGEOMER),), para_out=((OP.COOR_ELGA.PCOORPG, EGGEOP_R),)
         ),
     )
 

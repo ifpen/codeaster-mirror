@@ -91,6 +91,7 @@ from .export_xdmf import (
     _extract_node_groups,
     _import_h5py,
     _noeu_local_field_values,
+    _remove_existing,
     _safe_h5_name,
     _vector_columns,
     _voigt_columns,
@@ -352,6 +353,7 @@ class VtkhdfWriter:
 
     def __enter__(self):
         h5py = _import_h5py()
+        _remove_existing(self._path)  # cf. export_xdmf._remove_existing
         self._hf = h5py.File(self._path, "w")
         # VTKHDF et Assembly doivent suivre l'ordre de création (ordre des blocs)
         self._root = self._hf.create_group("VTKHDF", track_order=True)
@@ -787,6 +789,21 @@ class TestLocalisationsVTKHDF(_VtkhdfTestCase):
         with self.assertRaises(RuntimeError):
             VtkhdfWriter(self.stem("err_ctx"), "F").add_field(_xdmf._FakeFieldNoeu())
 
+    def test_fichier_existant_remplace(self):
+        # Fichier déjà présent et encore ouvert (ParaView, export interrompu)
+        path = self.stem("existant") + ".vtkhdf"
+        with self.h5py.File(path, "w") as hf:
+            hf["ancien"] = [1]
+        still_open = self.h5py.File(path, "r")
+        try:
+            with _quiet():
+                self.write("existant", [_xdmf._FakeFieldNoeu()])
+        finally:
+            still_open.close()
+        with self.h5("existant") as hf:
+            self.assertNotIn("ancien", hf)
+            self.assertEqual(hf["VTKHDF"].attrs["Type"], b"MultiBlockDataSet")
+
     def test_filtre_topo_dims(self):
         with _quiet():
             self.write("vol", [_xdmf._FakeFieldNoeu()], writer_kw={"topo_dims": {3}})
@@ -975,7 +992,3 @@ class TestRelectureVTKHDF(_xdmf.TestRelectureVTK):
                     self.assertEqual(dx.GetValue(i), ref[(node, "DX")])
                 magnitude = tout.GetPointData().GetArray("Deplacement_vector")
                 self.assertEqual(magnitude.GetNumberOfComponents(), 3)
-
-
-if __name__ == "__main__":
-    unittest.main(verbosity=2)

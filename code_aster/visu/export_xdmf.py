@@ -264,6 +264,22 @@ _VOIGT_STRESS_COMPS = frozenset({"SIXX", "SIYY", "SIZZ", "SIXY", "SIXZ", "SIYZ"}
 _VOIGT_STRAIN_COMPS = frozenset({"EPXX", "EPYY", "EPZZ", "EPXY", "EPXZ", "EPYZ"})
 
 
+def _remove_existing(*paths) -> None:
+    """
+    Supprime les fichiers de sortie s'ils existent déjà.
+
+    h5py.File(path, "w") tronque un fichier existant, mais HDF5 refuse de
+    tronquer un fichier encore ouvert (lecteur ParaView, export précédent
+    interrompu dans le même process) : « unable to truncate a file which is
+    already open ». Supprimer le fichier avant de le recréer évite l'erreur ;
+    sous Linux, un processus qui l'avait ouvert garde l'ancienne version
+    jusqu'à sa fermeture. Les anciens fichiers sont aussi supprimés pour ne
+    pas laisser un .xdmf périmé à côté d'un .h5 neuf si l'export échoue.
+    """
+    for path in paths:
+        Path(path).unlink(missing_ok=True)
+
+
 def _import_h5py():
     """
     Importe h5py à la demande (et pas au niveau module) pour éviter qu'un
@@ -1499,6 +1515,7 @@ class XdmfWriter:
 
     def __enter__(self):
         h5py = _import_h5py()
+        _remove_existing(self._h5_path, self._xdmf_path)
         self._hf = h5py.File(self._h5_path, "w")
         return self
 
@@ -2763,6 +2780,23 @@ class TestCasParticuliers(_XdmfTestCase):
     def test_topo_dims_sans_maille(self):
         with self.assertRaises(ValueError), _quiet():
             _export_field_to_xdmf(_FakeFieldNoeu(), "D", self.stem("err_dims"), topo_dims=set())
+
+    def test_fichiers_existants_remplaces(self):
+        # Fichiers déjà présents : l'un illisible, l'autre encore ouvert
+        stem = self.stem("existant")
+        Path(stem + ".xdmf").write_text("périmé")
+        with self.h5py.File(stem + ".h5", "w") as hf:
+            hf["ancien"] = [1]
+        still_open = self.h5py.File(stem + ".h5", "r")
+        try:
+            with _quiet():
+                _export_field_to_xdmf(_FakeFieldNoeu(), "D", stem)
+        finally:
+            still_open.close()
+        self.assertIn('<Grid Name="TOUT"', self.xdmf("existant"))
+        with self.h5("existant") as hf:
+            self.assertNotIn("ancien", hf)
+            self.assertIn("Groups/TOUT/Coordinates", hf)
 
     def test_filtre_topo_dims(self):
         with _quiet():

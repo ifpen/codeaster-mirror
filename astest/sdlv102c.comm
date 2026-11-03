@@ -26,6 +26,7 @@ from code_aster.Commands import *
 from code_aster import CA
 from code_aster.Utilities import PETSc, SLEPc, SharedTmpdir
 from code_aster.Applications.dynamic_substructuring import macPlot
+from code_aster.visu import printXdmfFile, printVtkhdfFile
 
 CA.init("--test")
 
@@ -258,5 +259,10 @@ for i in range(nModes):
         test.assertAlmostEqual(mac[i, j], 1.0 if i == j else 0.0)
 
 print("MAC=", mac)
+
+# Export
+with SharedTmpdir("foo") as tmpdir:
+    printXdmfFile(modes_dist, osp.join(tmpdir.path, "modes_dist"))
+    printVtkhdfFile(modes_dist, osp.join(tmpdir.path, "modes_dist"))
 
 FIN()

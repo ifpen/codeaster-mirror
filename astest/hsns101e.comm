@@ -19,6 +19,10 @@
 
 #       MODELISATION E : ECROUISSAGE CINEMATIQUE LINEAIRE DKT
 
+import os.path as osp
+
+from code_aster.visu import printXdmfFile, printVtkhdfFile
+from code_aster.Utilities import SharedTmpdir
 
 DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"), DEBUG=_F(SDVERI="OUI"))
 
@@ -160,5 +164,11 @@ TEST_RESU(
         ),
     )
 )
+
+# Export
+with SharedTmpdir("foo") as tmpdir:
+    printXdmfFile(U2, osp.join(tmpdir.path, "resu"))
+    printVtkhdfFile(U2, osp.join(tmpdir.path, "resu"))
+
 
 FIN()
