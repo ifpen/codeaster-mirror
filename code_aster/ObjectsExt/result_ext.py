@@ -42,6 +42,8 @@ from ..Utilities import (
     is_number,
     logger,
 )
+from ..Commands import CALC_CHAM_ELEM
+from ..visu import export_xdmf
 
 
 class ResultStateBuilder(InternalStateBuilder):
@@ -559,6 +561,46 @@ class ExtendedResult:
         """
 
         return toMedFileData(self, medmesh, profile, prefix)
+
+    def printXdmfFile(self, fname, fields=[], topo_dims={2, 3}):
+        """
+        Export the field to an XDMF file.
+
+        Arguments:
+        fname str: Path to the output XDMF file.
+        fields [str]: list of the name of the fields to print ('DEPL', 'SIEF_ELGA', ...)
+        topo_dims [set]: dimension of the elements to print
+        """
+        l_fields = self.getFieldsNames()
+        for field in fields:
+            if field not in l_fields:
+                raise RuntimeError(f"The required field {field} is not in {l_fields}")
+        fields = fields if fields else l_fields
+
+        l_ordre = self.getAccessParameters()["NUME_ORDRE"]
+        for name in fields:
+            with export_xdmf.XdmfWriter(fname + "_" + name, name, topo_dims=topo_dims) as w:
+                for idx, ordre in enumerate(l_ordre):
+                    field = self.getField(name, ordre)
+                    keys = self.getAccessParameters().keys()
+                    if "INST" in keys:
+                        inst = self.getAccessParameters()["INST"][idx]
+                    elif "FREQ" in keys:
+                        inst = self.getAccessParameters()["FREQ"][idx]
+                    else:
+                        inst = None
+                    if field.getFieldType() == "ELGA":
+                        coor_elga = CALC_CHAM_ELEM(
+                            MODELE=self.getModel(),
+                            OPTION="COOR_ELGA",
+                            CARA_ELEM=self.getElementaryCharacteristics(),
+                        )
+                        # field.printXdmfFile(fname + "_" + name, coor_elga=coor_elga, time=inst)
+                        w.add_field(field, coor_elga_field=coor_elga, time=inst)
+                    else:
+                        # field.printXdmfFile(fname + "_" + name, time=inst)
+                        w.add_field(field, time=inst)
+        return True
 
     @classmethod
     def fromMedCouplingResult(cls, medresult, astermesh=None):
