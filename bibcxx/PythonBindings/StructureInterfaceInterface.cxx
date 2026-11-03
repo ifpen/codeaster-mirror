@@ -33,7 +33,7 @@ Enumeration of interface type.
         .value( "MacNeal", MacNeal )
         .value( "CraigBampton", CraigBampton )
         .value( "HarmonicCraigBampton", HarmonicCraigBampton )
-        .value( "None", NoInterfaceType )
+        .value( "Unset", NoInterfaceType )
         .export_values();
 
     py::class_< StructureInterface, StructureInterface::StructureInterfacePtr, DataStructure >(

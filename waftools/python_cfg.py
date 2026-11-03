@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -39,7 +38,7 @@ def configure(self):
 @Configure.conf
 def check_python(self):
     self.load("python")
-    self.check_python_version((3, 7, 0))
+    self.check_python_version((3, 11, 0))
     self.check_venv()
     self.check_python_headers()
     if self.env.CC_IS_INTEL:
@@ -52,7 +51,7 @@ def check_python(self):
         for feat in ("PYEMBED", "PYEXT"):
             self.remove_flags(lang + "_" + feat, "^-O[0-9]")
             self.remove_flags(lang + "_" + feat, "^-flto")
-            self.remove_flags(lang + "_" + feat, "^-ffat\-lto")
+            self.remove_flags(lang + "_" + feat, r"^-ffat\-lto")
     cfgext = self.env["CONFIG_PARAMETERS"].get("cfgext", "yaml")
     if cfgext in ("", "yaml"):
         try:
@@ -153,7 +152,7 @@ def _get_default_pythonpath(python):
     return system_path
 
 
-check_cfg_old = getattr(Configure.ConfigurationContext, "check_cfg")
+check_cfg_old = Configure.ConfigurationContext.check_cfg
 
 
 @Configure.conf
@@ -165,7 +164,7 @@ def check_cfg(self, *k, **kw):
     to_be_removed = ["-ffat-lto-objects", "-flto", "-flto-partition=none", "-fuse-linker-plugin"]
     if kw["uselib_store"] in ("PYEMBED", "PYEXT"):
         use = kw["uselib_store"]
-        keys = [i for i in self.env.keys() if use in i]
+        keys = [i for i in self.env if use in i]
         for key in keys:
             inval = Utils.to_list(self.env[key])
             Logs.debug(f"{key}: {inval}")

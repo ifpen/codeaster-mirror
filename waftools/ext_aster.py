@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -166,7 +165,7 @@ def customize_configure_output():
         self.line_just = 40  # <--- here is the change
         for x in (self.line_just * "-", msg):
             self.to_log(x)
-        Logs.pprint("NORMAL", "%s :" % msg.ljust(self.line_just), sep="")
+        Logs.pprint("NORMAL", msg.ljust(self.line_just) + " :", sep="")
 
     Context.start_msg = start_msg40
 
@@ -181,17 +180,18 @@ def format_error(self):
     if self.hasrun == CRASHED:
         msg = getattr(self, "last_cmd", "")
         name = getattr(self.generator, "name", "")
-        bldlog = osp.join(self.generator.bld.path.get_bld().abspath(), "%s.log" % name)
+        bldlog = osp.join(self.generator.bld.path.get_bld().abspath(), f"{name}.log")
         try:
             os.makedirs(osp.dirname(bldlog))
-        except Exception:
+        except OSError:
             pass
         slog = ""
         try:
-            open(bldlog, "w").write("task: %r\nlast command:\n%r\n" % (self, msg))
-        except (OSError, IOError) as exc:
-            slog = "\ncan not write the log file: %s" % str(exc)
-        text = text.splitlines()[0] + "\n    task details in: {0}{1}".format(bldlog, slog)
+            with open(bldlog, "w") as flog:
+                flog.write(f"task: {self!r}\nlast command:\n{msg!r}\n")
+        except OSError as exc:
+            slog = f"\ncan not write the log file: {exc}"
+        text = text.splitlines()[0] + f"\n    task details in: {bldlog}{slog}"
     return text
 
 
@@ -353,7 +353,7 @@ class ldd_run(Task):
     def post_run(self):
         ret = Task.post_run(self)
         libname = self.generator.lib
-        re_libpath = re.compile("lib%s.*\s+=>\s+(\S+%s\S+)\s+" % (libname, libname), re.M)
+        re_libpath = re.compile(rf"lib{libname}.*\s+=>\s+(\S+{libname}\S+)\s+", re.MULTILINE)
         m = re_libpath.search(self.outputs[0].read())
         if m:
             self.generator.tmp.append(m.group(1))
@@ -380,7 +380,7 @@ def where_is_shlib(self, lib):
         features="c cprogram ldd_check",
         lib=lib,
         linkflags="-Wl,--no-as-needed",
-        msg="Checking shared library %r" % lib,
+        msg=f"Checking shared library {lib!r}",
         define="LIBFROM",
         tmp=tmp,
         okmsg=get_path,

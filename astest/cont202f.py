@@ -32,6 +32,8 @@ except ImportError:
 
 DEBUT(CODE="OUI", ERREUR=_F(ALARME="ALARME"))
 
+interactive = False
+
 test = CA.TestCase()
 ## -------------------------------------------------------
 #           Parameters
@@ -330,7 +332,7 @@ test.assertIsNotNone(AsterVisu._listQuadraturePts, msg="Check PairingAnalysisAst
 ## -------------------------------------------------------
 #           Plot interactive
 ## -------------------------------------------------------
-if HAS_MATPLOTLIB_TC:
+if interactive and HAS_MATPLOTLIB_TC:
     if specific_visu_option:
         AsterVisu.plotInteractive(
             option_dict[option_test]["optionMesh"],

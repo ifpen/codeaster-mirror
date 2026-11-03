@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -18,9 +17,10 @@
 # --------------------------------------------------------------------
 
 import os
-from itertools import product
 from functools import partial
-from subprocess import Popen, PIPE
+from itertools import product
+from subprocess import PIPE, Popen
+
 from waflib import Configure, Errors, Logs, Utils
 
 BLAS = ("flexiblas", "openblas", "blas")
@@ -274,7 +274,7 @@ def check_math_libs(self, libs, embed, optional=False):
 
     found = None
     for lib in libs:
-        self.start_msg("Checking for library %s" % lib)
+        self.start_msg(f"Checking for library {lib}")
         if check_lib(lib=lib):
             self.end_msg("yes")
             found = lib
@@ -282,7 +282,7 @@ def check_math_libs(self, libs, embed, optional=False):
         self.end_msg("no", color="YELLOW")
     else:
         if not optional:
-            self.fatal("None of these libraries were found: %s" % libs)
+            self.fatal(f"None of these libraries were found: {libs}")
     return found
 
 
@@ -366,7 +366,7 @@ def check_math_libs_call_blas_lapack(self, color="RED"):
         values = map(float, ret and ret.split() or [])
         ref = [10.0, 5.0]
         if list(values) != ref:
-            raise Errors.ConfigurationError("invalid result: %r (expecting %r)" % (values, ref))
+            raise Errors.ConfigurationError(f"invalid result: {values!r} (expecting {ref!r})")
     except Exception as exc:
         # the message must be closed
         self.end_msg("no", color=color)
@@ -405,13 +405,13 @@ def check_math_libs_call_openmp(self, color="RED"):
         nbThreads = int((ret and ret.split() or [])[-1])
         refe = min(self.env["NPROC"], 2) if self.env.BUILD_OPENMP else 1
         if nbThreads < refe:
-            raise ValueError("expected at least {0} thread(s)".format(nbThreads))
+            raise ValueError(f"expected at least {nbThreads} thread(s)")
     except Exception as exc:
         # the message must be closed
         self.end_msg("no", color=color)
         raise Errors.ConfigurationError(str(exc))
     else:
-        self.end_msg("yes (on {0} threads)".format(nbThreads))
+        self.end_msg(f"yes (on {nbThreads} threads)")
 
 
 # program testing a blas and a lapack call, output is 10.0 and 5.0

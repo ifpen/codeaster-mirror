@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -20,7 +19,6 @@
 import os
 import os.path as osp
 import shutil
-import sys
 
 from waflib import Configure, Errors, Logs, Utils
 
@@ -66,7 +64,7 @@ def configure(self):
         self.find_program("sphinx-build", var="SPHINX_BUILD")
         self.env.SPHINX_BUILD = Utils.to_list(pyenv_abspath(self, self.env.SPHINX_BUILD[0]))
         self.check_sphinx()
-        self.env.SPHINX_ARGS = ["-W"]
+        self.env.SPHINX_ARGS = []
     except Errors.ConfigurationError:
         if opts.enable_doc is True:
             raise
@@ -132,14 +130,14 @@ def build_autodoc(self):
         )
 
     self(
-        rule=run_pylibaster,
+        rule=run_build_pyi,
         always=self.options.force_doc,
-        name="pylibaster",
+        name="libaster_pyi",
         source=[
-            self.path.ant_glob("scripts/build_pylibaster.py"),
+            self.path.ant_glob("scripts/build_pyi.py"),
             self.path.parent.get_bld().find_or_declare("bibc/libaster.so"),
         ],
-        target=self.path.find_or_declare("_automatic_/libaster.py"),
+        target=self.path.find_or_declare("_automatic_/libaster.pyi"),
         cwd=self.path.get_bld().abspath(),
     )
     pysrc = self.path.parent.get_src().ant_glob("code_aster/**/*.py")
@@ -152,7 +150,7 @@ def build_autodoc(self):
         source=[
             self.path.ant_glob("scripts/generate_rst.py"),
             elem1,
-            self.path.find_or_declare("_automatic_/libaster.py"),
+            self.path.find_or_declare("_automatic_/libaster.pyi"),
         ]
         + pysrc,
         target=self.path.find_or_declare("_automatic_"),
@@ -166,7 +164,7 @@ def build_html(self):
 
     self.add_group()
     pylib = self.path.get_bld().ant_glob(
-        "_automatic_/libaster.py", remove=False, quiet=True, generator=True
+        "_automatic_/libaster.pyi", remove=False, quiet=True, generator=True
     )
 
     # rst are not changed when libaster is rebuilt, so force to rebuild doctrees and html files
@@ -184,10 +182,11 @@ def build_html(self):
         cwd=self.path.abspath(),
         source=files + [pylib],
         target=self.path.find_or_declare("html/index.html"),
-        use="pylibaster",
+        use="libaster_pyi",
     )
     self.add_manual_dependency(
-        self.path.find_or_declare("html/index.html"), self.path.find_node("_automatic_/libaster.py")
+        self.path.find_or_declare("html/index.html"),
+        self.path.find_node("_automatic_/libaster.pyi"),
     )
     # install html files
     bld = self.path.find_or_declare("html").abspath()
@@ -197,7 +196,7 @@ def build_html(self):
     )
 
 
-def run_pylibaster(task):
+def run_build_pyi(task):
     script = task.inputs[0].abspath()
     dest = task.outputs[0].get_src()
     dest.parent.mkdir()
@@ -221,7 +220,7 @@ def run_autodoc(task):
         os.remove(res.abspath())
 
     env = os.environ.copy()
-    env.update(dict(AUTODOC_DESTDIR=tgt, ASTER_ELEMENTSDIR=tgt))
+    env.update({"AUTODOC_DESTDIR": tgt, "ASTER_ELEMENTSDIR": tgt})
 
     os.makedirs(tgt, exist_ok=True)
     exec_pyaster(task.generator.bld, script, args=[], cwd=task.cwd, env=env)

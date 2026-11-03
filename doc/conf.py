@@ -46,6 +46,7 @@ extensions = [
     "sphinx.ext.inheritance_diagram",
     "sphinx.ext.napoleon",
     "sphinx.ext.extlinks",
+    "autoapi.extension",
 ]
 
 # Add any paths that contain templates here, relative to this directory.
@@ -79,6 +80,7 @@ exclude_patterns = ["_build"]
 
 autodoc_mock_imports = ["aster", "aster_core"]
 autodoc_member_order = "bysource"
+autoapi_dirs = ["./_automatic_"]
 
 # -- Options for HTML output ----------------------------------------------
 html_theme = "pydata_sphinx_theme"

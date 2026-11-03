@@ -1,2 +1,2 @@
 # Recommended prerequisites version
-VERSION="20251026"
+VERSION="20260923"

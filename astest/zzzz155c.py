@@ -17,13 +17,17 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
+import numpy as np
+
 from code_aster.Commands import *
+from code_aster.MedUtils import splitMeshAndFieldsFromMedFile
 from code_aster import CA
 from code_aster.CA import MPI
 
-from zzzz155c_data import valuesDeplRef, valuesSiefRef
-
 CA.init("--test", ERREUR=_F(ALARME="EXCEPTION"))
+
+# data files are copied at init
+from zzzz155c_data import valuesDeplRef, valuesSiefRef  # noqa: E402
 
 test = CA.TestCase()
 
@@ -39,8 +43,6 @@ def splitEntitySet(nbElemT, rank, nbProcs):
         nbElemL = nbElemL - (end - nbElemT)
     return (nbElemL, start)
 
-
-from code_aster.MedUtils import splitMeshAndFieldsFromMedFile
 
 # Read med file and split mesh and fields
 filename = "fort.20"
@@ -72,11 +74,11 @@ nbCells = medMesh.getCellNumberAtSequence(seq[0], seq[1], 1)
 
 # Split cells like if they were read by MedFileReader
 split = splitEntitySet(nbCells, rank, size)
-cellGobalId = [i for i in range(split[1], split[0] + split[1])]
+cellGlobalId = np.arange(split[1], split[0] + split[1], dtype="i")
 
 cBalancer = myTuple[2]
 # Balance cell global id over processes in order to be able to compare ELGA field
-bCellGlobId = cBalancer.balanceVectorOverProcesses(cellGobalId)
+bCellGlobId = cBalancer.balanceVectorOverProcesses(cellGlobalId)
 
 vectSief = myTuple[1]["00000009SIEF_ELGA"][1]
 valuesSief = vectSief.getValues()

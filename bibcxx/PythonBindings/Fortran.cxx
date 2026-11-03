@@ -33,6 +33,10 @@
 #include "aster_utils.h"
 #include "shared_vars.h"
 
+#ifdef ASTER_HAVE_HDF5
+#include <hdf5.h>
+#endif
+
 void jeveux_init( int fcomm ) {
     ASTERINTEGER dbg = 0;
     aster_mpi_init( (MPI_Fint)fcomm );
@@ -49,6 +53,32 @@ void jeveux_finalize( const ASTERINTEGER options ) {
     ASTERINTEGER fopt = options;
     CALL_OP9999( &fopt );
     register_sh_jeveux_status( 0 );
+
+#if defined( ASTER_HAVE_HDF5 ) && defined( ASTER_DEBUG_CXX )
+    ssize_t nbfiles = H5Fget_obj_count( H5F_OBJ_ALL, H5F_OBJ_FILE );
+    ssize_t nbdatasets = H5Fget_obj_count( H5F_OBJ_ALL, H5F_OBJ_DATASET );
+    ssize_t nbgroups = H5Fget_obj_count( H5F_OBJ_ALL, H5F_OBJ_GROUP );
+    ssize_t nbattrs = H5Fget_obj_count( H5F_OBJ_ALL, H5F_OBJ_ATTR );
+    ssize_t nbtypes = H5Fget_obj_count( H5F_OBJ_ALL, H5F_OBJ_DATATYPE );
+    std::cout << '\n'
+              << "----- HDF5 - remaining objects -----" << '\n'
+              << "files    : " << nbfiles << '\n'
+              << "datasets : " << nbdatasets << '\n'
+              << "groups   : " << nbgroups << '\n'
+              << "attrs    : " << nbattrs << '\n'
+              << "types    : " << nbtypes << '\n';
+
+    hid_t ids[32];
+    for ( ssize_t i = 0; i < nbfiles; i++ ) {
+        char name[1024];
+
+        if ( H5Fget_name( ids[i], name, sizeof( name ) ) >= 0 ) {
+            std::cout << "file '" << name << "': id=" << ids[i] << ", ref=" << H5Iget_ref( ids[i] )
+                      << '\n';
+        }
+    }
+    std::cout << std::flush;
+#endif
 }
 
 void call_oper( py::object &syntax, int jxveri ) {

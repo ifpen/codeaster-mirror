@@ -83,7 +83,7 @@ subroutine irmase(nofimd, typsec, nbrcou, nbsect, nummai, &
 ! --------------------------------------------------------------------------------------------------
 !
     if ((typsec .ne. 'COQUE') .and. (typsec .ne. 'GRILLE') .and. &
-        (typsec .ne. 'TUYAU') .and. (typsec .ne. 'PMF')) goto 9999
+        (typsec .ne. 'TUYAU') .and. (typsec .ne. 'PMF')) goto 999
 !
     desmed = ' '
     call as_med_open(idfimd, nofimd, edleaj, codret)
@@ -112,7 +112,7 @@ subroutine irmase(nofimd, typsec, nbrcou, nbsect, nummai, &
             if (nomasu .eq. nomase) lmstro = .true.
         end do
         call jedetr('&&IRMASE.MAIL_SUPP')
-        if (lmstro) goto 9999
+        if (lmstro) goto 998
     end if
 !
     ndim = 0
@@ -206,14 +206,16 @@ subroutine irmase(nofimd, typsec, nbrcou, nbsect, nummai, &
         call utmess('F', 'DVP_97', sk=saux08, si=codret)
     end if
 !
+    call jedetr('&&IRMASE.COOR_PTS')
+!
+998 continue
+!
     call as_mficlo(idfimd, codret)
     if (codret .ne. 0) then
         saux08 = 'mficlo'
         call utmess('F', 'DVP_97', sk=saux08, si=codret)
     end if
 !
-    call jedetr('&&IRMASE.COOR_PTS')
-!
-9999 continue
+999 continue
 !
 end subroutine

@@ -1,4 +1,3 @@
-# coding=utf-8
 # --------------------------------------------------------------------
 # Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
@@ -231,9 +230,9 @@ def configure_data(self):
         self.end_msg(data_path)
         self.env.data_path = data_path
     elif opts.with_data is None:
-        self.end_msg("{0} not found".format(data_path), "YELLOW")
+        self.end_msg(f"{data_path} not found", "YELLOW")
     else:
-        raise Errors.ConfigurationError("{0} not found".format(data_path))
+        raise Errors.ConfigurationError(f"{data_path} not found")
 
 
 def build(self):
@@ -445,11 +444,11 @@ zzzz401a
 
 @Configure.conf
 def _build_def(bindir, datadir, lexport):
-    re_list = re.compile("P +testlist +(.*)$", re.M)
-    re_nod = re.compile("P +mpi_nbnoeud +([0-9]+)", re.M)
-    re_mpi = re.compile("P +mpi_nbcpu +([0-9]+)", re.M)
-    re_thr = re.compile("P +ncpus +([0-9]+)", re.M)
-    re_time = re.compile("P +time_limit +([0-9]+)", re.M)
+    re_list = re.compile("P +testlist +(.*)$", re.MULTILINE)
+    re_nod = re.compile("P +mpi_nbnoeud +([0-9]+)", re.MULTILINE)
+    re_mpi = re.compile("P +mpi_nbcpu +([0-9]+)", re.MULTILINE)
+    re_thr = re.compile("P +ncpus +([0-9]+)", re.MULTILINE)
+    re_time = re.compile("P +time_limit +([0-9]+)", re.MULTILINE)
     text = []
     for exp in lexport:
         if not osp.isfile(exp):
@@ -626,15 +625,13 @@ def check_mpiexec(self):
         user = getpass.getuser()
     except KeyError:
         user = "root"
-    if user == "root":
-        if (
-            self._call_cmd(
-                "Check for mpiexec flag '--allow-run-as-root'",
-                [mpiexec, "--allow-run-as-root", "echo"],
-            )
-            == 0
-        ):
-            root_option.append("--allow-run-as-root")
+    if user == "root" and (
+        self._call_cmd(
+            "Check for mpiexec flag '--allow-run-as-root'", [mpiexec, "--allow-run-as-root", "echo"]
+        )
+        == 0
+    ):
+        root_option.append("--allow-run-as-root")
     # store for future checkings
     self.env["base_mpiexec"] = [mpiexec] + root_option
     # srun vs mpiexec
@@ -679,7 +676,7 @@ def check_mpiexec(self):
         for opt in ("--tag-output", "-print-rank-map", "-prepend-rank", "-ordered-output"):
             if (
                 self._call_cmd(
-                    "Check for mpiexec flag '{0}'".format(opt),
+                    f"Check for mpiexec flag '{opt}'",
                     self.env["base_mpiexec"] + narg + [opt, "echo"],
                 )
                 == 0
@@ -811,7 +808,7 @@ def _check_prog(self, name, programs, mandatory=True, add_paths=None, var_prefix
         if success:
             break
     if not success and mandatory:
-        raise Errors.ConfigurationError("not found in $PATH: {0}".format(programs))
+        raise Errors.ConfigurationError(f"not found in $PATH: {programs}")
 
 
 def is_python_wrapped(interp):
@@ -843,7 +840,7 @@ def config_env(env):
     """
     lines = []
     items = list(os.environ.items())
-    items.extend(list([(var, env[var]) for var in env.keys()]))
+    items.extend([(var, env[var]) for var in env])
     for var, value in items:
         if not var.startswith("CONFIG_ENV_"):
             continue
