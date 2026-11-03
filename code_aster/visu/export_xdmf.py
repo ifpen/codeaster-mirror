@@ -16,7 +16,6 @@
 # You should have received a copy of the GNU General Public License
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
-
 """
 Export de champs Code_Aster au format XDMF + HDF5.
 
@@ -685,28 +684,36 @@ def _write_field_noeu_step(
     """
     Écrit les valeurs du champ NOEU pour un instant donné dans /Fields/step{step}/<dim>/.
 
-    La correspondance nœud global → rang dans field_values["values"] est construite
-    via entity_points (qui contient les nœuds globaux 0-based pour un champ NOEU),
-    pas via global_node_ids utilisé comme indice direct dans values — ce serait
-    faux si l'ordre d'apparition dans getValuesWithDescription diffère de l'ordre
-    global du maillage.
+    Correspondance nœud global → rang dans field_values["values"] construite
+    via entity_points. En contexte MPI, certains nœuds du maillage local peuvent
+    être absents du champ local (portés par un autre rang) : leurs valeurs sont
+    mises à NaN plutôt que de lever une KeyError.
     """
-    # Construire le mapping nœud_global → rang dans field_values["values"]
-    # entity_points[e] = nœud global 0-based associé à la e-ième entité
+    # nœud_global → rang dans field_values["values"]
     global_to_value_rank = {
         int(node): rank for rank, node in enumerate(field_values["entity_points"])
     }
+    n_comp = field_values["n_components"]
 
     for dim, dim_data in mesh_data["dims"].items():
         dim_name = _DIM_NAMES[dim]
         fgrp = hf.require_group(f"Fields/step{step:06d}/{dim_name}")
 
-        # Indices dans field_values["values"] correspondant aux nœuds locaux
-        # de cette sous-grille, dans l'ordre de global_node_ids
-        value_indices = np.array(
-            [global_to_value_rank[int(g)] for g in dim_data["global_node_ids"]], dtype=np.int64
-        )
-        _write_field_to_hdf5(fgrp, field_name, field_values, node_indices=value_indices)
+        n_local = dim_data["n_local_nodes"]
+
+        # Construire le sous-tableau de valeurs aligné sur les nœuds locaux.
+        # Les nœuds absents du champ (autres rangs MPI) reçoivent NaN.
+        local_values = np.full((n_local, n_comp), np.nan, dtype=np.float64)
+        for local_idx, g in enumerate(dim_data["global_node_ids"]):
+            rank = global_to_value_rank.get(int(g))
+            if rank is not None:
+                local_values[local_idx] = field_values["values"][rank]
+
+        # Construire un field_values local pour réutiliser _write_field_to_hdf5
+        local_fv = dict(field_values)
+        local_fv["values"] = local_values
+        local_fv["n_entities"] = n_local
+        _write_field_to_hdf5(fgrp, field_name, local_fv)
 
 
 def _grid_xml_noeu(

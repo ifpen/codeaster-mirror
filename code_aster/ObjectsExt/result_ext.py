@@ -24,7 +24,7 @@
 
 import os.path as osp
 import subprocess
-
+import traceback
 import aster
 
 from ..MedUtils.MedConverter import fromMedFileData, toMedFileData
@@ -576,6 +576,9 @@ class ExtendedResult:
             if field not in l_fields:
                 raise RuntimeError(f"The required field {field} is not in {l_fields}")
         fields = fields if fields else l_fields
+        # we do not print COMPORTEMENT map
+        if "COMPORTEMENT" in fields:
+            fields.remove("COMPORTEMENT")
 
         l_ordre = self.getAccessParameters()["NUME_ORDRE"]
         suffix = f"_{MPI.ASTER_COMM_WORLD.rank}" if self.getMesh().isParallel() else ""
@@ -600,13 +603,17 @@ class ExtendedResult:
                         )
                         try:
                             w.add_field(field, coor_elga_field=coor_elga, time=inst)
-                        except:
-                            print(f"Field {name} not printed")
+                        except Exception:
+                            print(
+                                f"Field {name} not printed due to error: {traceback.format_exc()}"
+                            )
                     else:
                         try:
                             w.add_field(field, time=inst)
-                        except:
-                            print(f"Field {name} not printed")
+                        except Exception:
+                            print(
+                                f"Field {name} not printed due to error: {traceback.format_exc()}"
+                            )
         return True
 
     @classmethod

@@ -220,6 +220,7 @@ CALCULG = STAT_NON_LINE(
     SOLVEUR=_F(METHODE="PETSC", PRE_COND="LDLT_DP", OPTION_PETSC=myOptions),
     INFO=1,
 )
+CALCULG.printXdmfFile("/tmp/test")
 
 u = CALCULG.getField("DEPL", 2)
 
