@@ -578,8 +578,11 @@ class ExtendedResult:
         fields = fields if fields else l_fields
 
         l_ordre = self.getAccessParameters()["NUME_ORDRE"]
+        suffix = f"_{MPI.ASTER_COMM_WORLD.rank}" if self.getMesh().isParallel() else ""
         for name in fields:
-            with export_xdmf.XdmfWriter(fname + "_" + name, name, topo_dims=topo_dims) as w:
+            with export_xdmf.XdmfWriter(
+                fname + "_" + name + suffix, name, topo_dims=topo_dims
+            ) as w:
                 for idx, ordre in enumerate(l_ordre):
                     field = self.getField(name, ordre)
                     keys = self.getAccessParameters().keys()
@@ -595,11 +598,15 @@ class ExtendedResult:
                             OPTION="COOR_ELGA",
                             CARA_ELEM=self.getElementaryCharacteristics(),
                         )
-                        # field.printXdmfFile(fname + "_" + name, coor_elga=coor_elga, time=inst)
-                        w.add_field(field, coor_elga_field=coor_elga, time=inst)
+                        try:
+                            w.add_field(field, coor_elga_field=coor_elga, time=inst)
+                        except:
+                            print(f"Field {name} not printed")
                     else:
-                        # field.printXdmfFile(fname + "_" + name, time=inst)
-                        w.add_field(field, time=inst)
+                        try:
+                            w.add_field(field, time=inst)
+                        except:
+                            print(f"Field {name} not printed")
         return True
 
     @classmethod
