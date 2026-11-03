@@ -19,6 +19,9 @@
 
 from code_aster.Commands import *
 from code_aster import CA
+from code_aster.visu import printXdmfFile, printVtkhdfFile
+from code_aster.Utilities import SharedTmpdir
+import os.path as osp
 
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
@@ -220,7 +223,9 @@ CALCULG = STAT_NON_LINE(
     SOLVEUR=_F(METHODE="PETSC", PRE_COND="LDLT_DP", OPTION_PETSC=myOptions),
     INFO=1,
 )
-CALCULG.printXdmfFile("/tmp/test")
+with SharedTmpdir("foo") as tmpdir:
+    printXdmfFile(CALCULG, osp.join(tmpdir.path, "calculg"))
+    printVtkhdfFile(CALCULG, osp.join(tmpdir.path, "calculg"))
 
 u = CALCULG.getField("DEPL", 2)
 
