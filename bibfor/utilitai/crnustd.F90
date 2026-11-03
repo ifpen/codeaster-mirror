@@ -388,6 +388,9 @@ subroutine crnustd(numddl)
                     end do
                     call isdeco(zi(jencod), zi(jcpnec), ncmpmx)
                     call isdeco(zi(jenco2), zi(jcpne2), ncmpmx)
+!                   ico2 : position de la composante parmi celles du noeud
+!                   sur le proc courant (le proc d'en face peut n'en porter
+!                   qu'une partie, par exemple PRES seule)
                     ico2 = 0
                     do icmp = 1, ncmpmx
 !                   Comme on est sur un noeud possede par le proc courant,
@@ -399,6 +402,8 @@ subroutine crnustd(numddl)
                             ASSERT(nddlg .ne. -1)
                             zi(jenvoi2+nbddl+1) = nddlg+ico2
                             nbddl = nbddl+1
+                        end if
+                        if (zi(jcpnec+icmp-1) .ne. 0) then
                             ico2 = ico2+1
                         end if
                     end do
