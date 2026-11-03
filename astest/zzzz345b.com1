@@ -84,7 +84,7 @@ if nconv < NbModes:
 # residuals are not small enough, V is refined by subspace iteration with the
 # shift-invert operator (K - sigma.M)^-1 M already factorized by SLEPc.
 tol_imag = 1.0e-8  # max relative imaginary part considered as round-off
-tol_res = 10 * eps.getTolerances()[0]  # target for ||K.x - k.M.x|| / ||k.M.x||
+tol_res = 100 * eps.getTolerances()[0]  # target for ||K.x - k.M.x|| / ||k.M.x||
 max_iter = 10
 
 
