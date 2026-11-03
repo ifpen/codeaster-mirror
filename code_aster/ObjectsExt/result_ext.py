@@ -562,7 +562,7 @@ class ExtendedResult:
 
         return toMedFileData(self, medmesh, profile, prefix)
 
-    def printXdmfFile(self, fname, fields=[], topo_dims={2, 3}):
+    def printXdmfFile(self, fname, fields=[], topo_dims={1, 2, 3}):
         """
         Export the field to an XDMF file.
 

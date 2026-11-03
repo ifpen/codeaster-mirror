@@ -40,9 +40,23 @@ Champ ELNO — représentation discontinue
   s'alignent directement sur ces nœuds dupliqués (Center="Node"), ce qui
   permet à ParaView / VisIt de visualiser la discontinuité aux interfaces.
 
+Groupes de nœuds et de mailles
+  Si le maillage expose getGroupsOfNodes() / getGroupsOfCells() / getNodes()
+  / getCells() (API Code_Aster standard), les groupes sont exportés comme
+  éléments <Set> XDMF dans chaque grille. Ils apparaissent dans ParaView
+  sous "Selection / Extract Selection" ou dans le panneau "Find Data".
+  Pour NOEU, les indices sont remappés en local par sous-grille dimensionnelle.
+  Pour ELNO, seuls les groupes de mailles sont exportés (les nœuds dupliqués
+  ne correspondent pas 1:1 aux nœuds du maillage d'origine).
+  Pour ELGA, aucun groupe n'est exporté (les PG n'ont pas de groupes Aster).
+  Si l'API de groupes est absente (maillage sans groupes ou ancienne API),
+  l'export continue sans groupes, sans erreur.
+
 API Code_Aster utilisée
   Maillage        : getCoordinates().getValues(),
                     getConnectivity(), getCellTypeName()
+                    getGroupsOfNodes(), getNodes(name)
+                    getGroupsOfCells(), getCells(name)
   Champ générique : getLocalization(), getComponents(),
                     getValuesWithDescription(components)
                       → NOEU         : (values_flat, (nodes_idx, comp_names))
@@ -75,6 +89,8 @@ Note MPI / conflit HDF5
   généralement le conflit (la première libhdf5.so chargée fait référence).
 """
 
+# aslint: disable=C4008
+
 import numpy as np
 from pathlib import Path
 from typing import Optional
@@ -102,6 +118,56 @@ ASTER_TO_XDMF_TOPOLOGY = {
 
 # Noms des sous-Grid par dimension topologique (lisibles dans ParaView)
 _DIM_NAMES = {1: "Lines", 2: "Surfaces", 3: "Volumes"}
+
+# XDMF topology ids pour les éléments 1D (format Mixed)
+_XDMF_SEG2_ID = 2
+_XDMF_SEG3_ID = 34
+
+# Mapping xdmf_id → (TopologyType XDMF natif, NodesPerElement)
+# Pour les éléments 1D, le lecteur VTK/ParaView n'interprète pas correctement
+# le format Mixed (le préfixe xdmf_id est ignoré ou mal lu).
+# On utilise les TopologyType natifs Polyline (SEG2) et Edge_3 (SEG3) à la place,
+# avec une connectivité plate [n0, n1, n0', n1', ...] sans préfixe.
+_XDMF_1D_NATIVE_TOPO = {_XDMF_SEG2_ID: ("Polyline", 2), _XDMF_SEG3_ID: ("Polyline", 3)}
+
+
+def _conn_is_pure_1d(conn: np.ndarray) -> tuple:
+    """
+    Détecte si une connectivité Mixed ne contient que des éléments 1D
+    d'un seul type (tous SEG2 ou tous SEG3).
+
+    Retourne (True, xdmf_id, n_nodes_per_elem) si homogène 1D,
+             (False, None, None) sinon.
+
+    La détection lit simplement le premier entier : si c'est 2 (SEG2) ou
+    34 (SEG3), on parcourt la connectivité pour vérifier l'homogénéité.
+    """
+    if len(conn) == 0:
+        return False, None, None
+    first_id = int(conn[0])
+    if first_id not in _XDMF_1D_NATIVE_TOPO:
+        return False, None, None
+    n_nodes = _XDMF_1D_NATIVE_TOPO[first_id][1]
+    stride = 1 + n_nodes  # xdmf_id + nœuds
+    # Vérifier que TOUS les blocs commencent par le même xdmf_id
+    for i in range(0, len(conn), stride):
+        if int(conn[i]) != first_id:
+            return False, None, None
+    return True, first_id, n_nodes
+
+
+def _conn_strip_1d_ids(conn: np.ndarray, n_nodes_per_elem: int) -> np.ndarray:
+    """
+    Retire les préfixes xdmf_id d'une connectivité Mixed homogène 1D.
+    Retourne la connectivité plate [n0, n1, n0', n1', ...] attendue
+    par TopologyType="Polyline" avec NodesPerElement fixe.
+    """
+    stride = 1 + n_nodes_per_elem
+    indices = []
+    for i in range(0, len(conn), stride):
+        indices.extend(conn[i + 1 : i + 1 + n_nodes_per_elem])
+    return np.array(indices, dtype=np.int64)
+
 
 # Composantes d'un tenseur Voigt contraintes/déformations (noms Aster)
 # Von Mises n'est calculé QUE si les composantes correspondent exactement
@@ -185,6 +251,9 @@ def _extract_mesh_data(mesh) -> dict:
         "n_local_nodes"    : int  = len(global_node_ids)
         "global_to_local"  : dict[int → int]  — correspondance global→local
                              pour indexer les attributs NOEU dans cette sous-grille
+        "cell_global_ids"  : np.ndarray (n_cells,) int  — indice global 0-based
+                             de chaque maille locale dans l'ordre d'apparition
+                             (utilisé pour remaçer les groupes de mailles)
       }
     n_nodes : int
     n_cells : int  — total toutes dimensions
@@ -193,25 +262,30 @@ def _extract_mesh_data(mesh) -> dict:
     coords = np.array(coords_flat, dtype=np.float64).reshape(-1, 3)
     n_nodes = coords.shape[0]
 
-    # Grouper les mailles par type Aster, en conservant l'ordre
+    # Grouper les mailles par type Aster, en conservant l'ordre et l'index global
     cells_by_type = {}
     for idx_, conn_ in enumerate(mesh.getConnectivity()):
-        cells_by_type.setdefault(mesh.getCellTypeName(idx_), []).append(conn_)
+        cells_by_type.setdefault(mesh.getCellTypeName(idx_), []).append((idx_, conn_))
 
     # Construire une structure par dimension topologique
-    # dim_cells[d] = liste de (xdmf_id, [global_node_0, ...])
+    # dim_cells[d] = liste de (global_cell_idx, xdmf_id, [global_node_0, ...])
     dim_cells: dict[int, list] = {}
+    # cell_catalog : accès rapide par index global pour l'extraction par groupes
+    # global_cell_idx → (xdmf_id, global_nodes_list, topo_dim)
+    cell_catalog: dict = {}
     n_cells_total = 0
 
-    for aster_type, cell_nodes in cells_by_type.items():
+    for aster_type, indexed_cells in cells_by_type.items():
         topo = ASTER_TO_XDMF_TOPOLOGY.get(aster_type)
         if topo is None:
             print(f"[WARN] Type de maille inconnu ignoré : {aster_type}")
             continue
         dim = topo["topo_dim"]
         xdmf_id = topo["xdmf_id"]
-        for nodes in cell_nodes:
-            dim_cells.setdefault(dim, []).append((xdmf_id, list(nodes)))
+        for global_cell_idx, nodes in indexed_cells:
+            nodes_list = list(nodes)
+            dim_cells.setdefault(dim, []).append((global_cell_idx, xdmf_id, nodes_list))
+            cell_catalog[global_cell_idx] = (xdmf_id, nodes_list, dim)
             n_cells_total += 1
 
     # Pour chaque dimension, réindexer les nœuds localement
@@ -220,9 +294,11 @@ def _extract_mesh_data(mesh) -> dict:
         cells = dim_cells[dim]
         global_to_local: dict[int, int] = {}
         global_node_ids: list[int] = []
+        cell_global_ids: list[int] = []
 
         conn_list: list[int] = []
-        for xdmf_id, global_nodes in cells:
+        for global_cell_idx, xdmf_id, global_nodes in cells:
+            cell_global_ids.append(global_cell_idx)
             conn_list.append(xdmf_id)
             for g in global_nodes:
                 if g not in global_to_local:
@@ -236,9 +312,16 @@ def _extract_mesh_data(mesh) -> dict:
             "global_node_ids": np.array(global_node_ids, dtype=np.int64),
             "n_local_nodes": len(global_node_ids),
             "global_to_local": global_to_local,
+            "cell_global_ids": np.array(cell_global_ids, dtype=np.int64),
         }
 
-    return {"coordinates": coords, "dims": dims, "n_nodes": n_nodes, "n_cells": n_cells_total}
+    return {
+        "coordinates": coords,
+        "dims": dims,
+        "n_nodes": n_nodes,
+        "n_cells": n_cells_total,
+        "cell_catalog": cell_catalog,
+    }
 
 
 def _extract_mesh_data_elno(mesh, field_values: dict) -> dict:
@@ -271,11 +354,14 @@ def _extract_mesh_data_elno(mesh, field_values: dict) -> dict:
 
     Retourne
     --------
-    coordinates  : np.ndarray (n_dup, 3)  — n_dup = field_values['n_entities']
-    connectivity : np.ndarray (N,)        — format Mixed XDMF
-    n_nodes      : int  = n_dup
-    n_cells      : int  — nombre de mailles distinctes réellement présentes
-                          dans le champ ELNO
+    coordinates       : np.ndarray (n_dup, 3)  — n_dup = field_values['n_entities']
+    connectivity      : np.ndarray (N,)        — format Mixed XDMF
+    n_nodes           : int  = n_dup
+    n_cells           : int  — nombre de mailles distinctes réellement présentes
+                               dans le champ ELNO
+    cell_global_ids   : np.ndarray (n_cells,) int — indice global 0-based de chaque
+                        maille, dans l'ordre de leur apparition dans la grille ELNO
+                        (utilisé pour remaçer les groupes de mailles)
     """
     coords_orig = np.array(mesh.getCoordinates().getValues(), dtype=np.float64).reshape(-1, 3)
 
@@ -301,6 +387,9 @@ def _extract_mesh_data_elno(mesh, field_values: dict) -> dict:
         cell_to_entities.setdefault(cell_i, []).append(ent_idx)
 
     conn_list = []
+    cell_global_ids = []
+    cell_to_dup_nodes: dict = {}  # global_cell_idx → [dup_idx, ...] sorted par point local
+    cell_xdmf_ids_map: dict = {}  # global_cell_idx → xdmf_id
     n_cells = 0
     for cell_i, ent_indices in cell_to_entities.items():
         # Trier par point local pour respecter l'ordre topologique Aster
@@ -322,6 +411,9 @@ def _extract_mesh_data_elno(mesh, field_values: dict) -> dict:
 
         conn_list.append(topo["xdmf_id"])
         conn_list.extend(ent_indices_sorted)  # indices = nœuds dupliqués
+        cell_global_ids.append(cell_i)
+        cell_to_dup_nodes[cell_i] = ent_indices_sorted
+        cell_xdmf_ids_map[cell_i] = topo["xdmf_id"]
         n_cells += 1
 
     return {
@@ -329,7 +421,412 @@ def _extract_mesh_data_elno(mesh, field_values: dict) -> dict:
         "connectivity": np.array(conn_list, dtype=np.int64),
         "n_nodes": n_dup,
         "n_cells": n_cells,
+        "cell_global_ids": np.array(cell_global_ids, dtype=np.int64),
+        "cell_to_dup_nodes": cell_to_dup_nodes,
+        "cell_xdmf_ids": cell_xdmf_ids_map,
     }
+
+
+# ===========================================================================
+# BLOC 1b — Extraction et écriture des groupes (nœuds et mailles)
+# ===========================================================================
+
+
+def _extract_groups(mesh) -> dict:
+    """
+    Extrait les groupes de nœuds et de mailles d'un maillage Code_Aster.
+
+    Utilise getGroupsOfNodes() / getNodes(name) et getGroupsOfCells() /
+    getCells(name). Si ces méthodes sont absentes (maillage sans groupes,
+    ancienne API, maillage factice en test), retourne des dicts vides.
+
+    Retourne
+    --------
+    dict avec deux clés :
+      "nodes" : dict[str → np.ndarray(int64)]  — indices globaux 0-based des nœuds
+      "cells" : dict[str → np.ndarray(int64)]  — indices globaux 0-based des mailles
+    """
+    groups: dict = {"nodes": {}, "cells": {}}
+
+    # Groupes de nœuds
+    try:
+        node_group_names = mesh.getGroupsOfNodes()
+    except AttributeError:
+        node_group_names = []
+    for gname in node_group_names:
+        try:
+            ids = mesh.getNodes(gname)
+            if ids:
+                groups["nodes"][gname] = np.array(ids, dtype=np.int64)
+        except Exception as exc:
+            print(f"[WARN] Groupe de nœuds '{gname}' ignoré : {exc}")
+
+    # Groupes de mailles
+    try:
+        cell_group_names = mesh.getGroupsOfCells()
+    except AttributeError:
+        cell_group_names = []
+    for gname in cell_group_names:
+        try:
+            ids = mesh.getCells(gname)
+            if ids:
+                groups["cells"][gname] = np.array(ids, dtype=np.int64)
+        except Exception as exc:
+            print(f"[WARN] Groupe de mailles '{gname}' ignoré : {exc}")
+
+    return groups
+
+
+def _write_groups_noeu(hf, mesh_data: dict, groups: dict) -> None:
+    """
+    Écrit les groupes de nœuds et de mailles dans le HDF5 pour une grille NOEU.
+
+    Structure HDF5 produite :
+      /Groups/<DimName>/Nodes/<group_name>  : indices locaux (int64)
+      /Groups/<DimName>/Cells/<group_name>  : indices locaux (int64)
+
+    Les indices globaux Aster sont remappés en indices locaux par sous-grille
+    dimensionnelle. Un groupe dont aucun membre n'appartient à une dimension
+    donnée est simplement absent pour cette dimension.
+    """
+    hf_groups = hf.require_group("Groups")
+    for dim, dim_data in mesh_data["dims"].items():
+        dim_name = _DIM_NAMES[dim]
+        hf_dim = hf_groups.require_group(dim_name)
+        global_to_local = dim_data["global_to_local"]
+
+        # Groupes de nœuds
+        if groups["nodes"]:
+            hf_ng = hf_dim.require_group("Nodes")
+            for gname, global_ids in groups["nodes"].items():
+                local_ids = np.array(
+                    [global_to_local[int(g)] for g in global_ids if int(g) in global_to_local],
+                    dtype=np.int64,
+                )
+                if local_ids.size > 0:
+                    hf_ng.create_dataset(gname, data=local_ids, compression="gzip")
+
+        # Groupes de mailles
+        if groups["cells"]:
+            global_cell_to_local = {
+                int(g): loc for loc, g in enumerate(dim_data["cell_global_ids"])
+            }
+            hf_cg = hf_dim.require_group("Cells")
+            for gname, global_ids in groups["cells"].items():
+                local_ids = np.array(
+                    [
+                        global_cell_to_local[int(g)]
+                        for g in global_ids
+                        if int(g) in global_cell_to_local
+                    ],
+                    dtype=np.int64,
+                )
+                if local_ids.size > 0:
+                    hf_cg.create_dataset(gname, data=local_ids, compression="gzip")
+
+
+def _write_groups_elno(hf, mesh_data: dict, groups: dict) -> None:
+    """
+    Écrit les groupes de mailles dans le HDF5 pour une grille ELNO.
+
+    Seuls les groupes de mailles sont exportés : les nœuds dupliqués de la
+    grille ELNO ne correspondent pas aux nœuds du maillage d'origine, donc
+    les groupes de nœuds Aster n'ont pas de sens direct dans ce contexte.
+
+    Structure HDF5 produite :
+      /Groups/Cells/<group_name> : indices locaux dans la grille ELNO (int64)
+    """
+    if not groups["cells"]:
+        return
+    cell_global_ids = mesh_data.get("cell_global_ids")
+    if cell_global_ids is None or len(cell_global_ids) == 0:
+        return
+
+    global_cell_to_local = {int(g): loc for loc, g in enumerate(cell_global_ids)}
+    hf_groups = hf.require_group("Groups")
+    hf_cg = hf_groups.require_group("Cells")
+    for gname, global_ids in groups["cells"].items():
+        local_ids = np.array(
+            [global_cell_to_local[int(g)] for g in global_ids if int(g) in global_cell_to_local],
+            dtype=np.int64,
+        )
+        if local_ids.size > 0:
+            hf_cg.create_dataset(gname, data=local_ids, compression="gzip")
+
+
+def _groups_xml_noeu(mesh_data: dict, groups: dict, h5_name: str) -> dict:
+    """
+    Construit les fragments XML <Set> pour les groupes NOEU.
+
+    Retourne un dict {dim (int) → xml_str} : le fragment à insérer dans la
+    <Grid> de chaque dimension. Les dimensions sans groupe ont une chaîne vide.
+    """
+    result = {}
+    for dim, dim_data in mesh_data["dims"].items():
+        dim_name = _DIM_NAMES[dim]
+        global_to_local = dim_data["global_to_local"]
+        xml = ""
+
+        for gname, global_ids in groups["nodes"].items():
+            local_ids = [int(g) for g in global_ids if int(g) in global_to_local]
+            if not local_ids:
+                continue
+            n = len(local_ids)
+            xml += (
+                f'    <Set Name="{gname}" SetType="Node">\n'
+                f'      <DataItem Format="HDF" NumberType="Int" Precision="8" '
+                f'Dimensions="{n}">\n'
+                f"        {h5_name}:/Groups/{dim_name}/Nodes/{gname}\n"
+                f"      </DataItem>\n"
+                f"    </Set>\n"
+            )
+
+        global_cell_to_local = {int(g): loc for loc, g in enumerate(dim_data["cell_global_ids"])}
+        for gname, global_ids in groups["cells"].items():
+            local_ids = [int(g) for g in global_ids if int(g) in global_cell_to_local]
+            if not local_ids:
+                continue
+            n = len(local_ids)
+            xml += (
+                f'    <Set Name="{gname}" SetType="Cell">\n'
+                f'      <DataItem Format="HDF" NumberType="Int" Precision="8" '
+                f'Dimensions="{n}">\n'
+                f"        {h5_name}:/Groups/{dim_name}/Cells/{gname}\n"
+                f"      </DataItem>\n"
+                f"    </Set>\n"
+            )
+
+        result[dim] = xml
+    return result
+
+
+def _groups_xml_elno(mesh_data: dict, groups: dict, h5_name: str) -> str:
+    """
+    Construit les fragments XML <Set> pour les groupes ELNO (mailles uniquement).
+
+    Retourne une chaîne XML à insérer dans la <Grid> ELNO.
+    """
+    if not groups["cells"]:
+        return ""
+    cell_global_ids = mesh_data.get("cell_global_ids")
+    if cell_global_ids is None or len(cell_global_ids) == 0:
+        return ""
+
+    global_cell_to_local = {int(g): loc for loc, g in enumerate(cell_global_ids)}
+    xml = ""
+    for gname, global_ids in groups["cells"].items():
+        local_ids = [int(g) for g in global_ids if int(g) in global_cell_to_local]
+        if not local_ids:
+            continue
+        n = len(local_ids)
+        xml += (
+            f'    <Set Name="{gname}" SetType="Cell">\n'
+            f'      <DataItem Format="HDF" NumberType="Int" Precision="8" '
+            f'Dimensions="{n}">\n'
+            f"        {h5_name}:/Groups/Cells/{gname}\n"
+            f"      </DataItem>\n"
+            f"    </Set>\n"
+        )
+    return xml
+
+
+# ===========================================================================
+# BLOC 1c — Extraction par groupes (sous-grilles IndependentBlock ParaView)
+# ===========================================================================
+
+
+def _safe_h5_name(name: str) -> str:
+    """Sanitise un nom de groupe Aster pour l'utiliser comme chemin HDF5/XDMF.
+    Remplace les séparateurs '/' et '\\' qui seraient interprétés comme
+    des niveaux de groupes HDF5 / attributs XML.
+    """
+    return name.replace("/", "_").replace("\\", "_")
+
+
+def _extract_mesh_by_groups(mesh_data: dict, groups: dict, topo_dims: set) -> dict:
+    """
+    Construit un sous-maillage (connectivité + renumérotation locale des nœuds)
+    pour chacun des groupes de mailles, ainsi qu'un groupe synthétique "TOUT"
+    contenant toutes les mailles de topo_dims.
+
+    Seules les mailles appartenant à topo_dims sont retenues dans chaque groupe
+    (même logique que le filtre dimensionnel existant).
+
+    Les nœuds ne sont pas partagés entre groupes : si un nœud appartient à deux
+    groupes, ses coordonnées sont copiées dans chacun des sous-maillages. Cela
+    simplifie l'alignement des champs et permet des overlaps.
+
+    Retourne
+    --------
+    dict {safe_group_name → group_data}
+    group_data = {
+        "connectivity"    : np.ndarray — Mixed XDMF, indices LOCAUX
+        "n_cells"         : int
+        "global_node_ids" : np.ndarray (n_local_nodes,) — idx global de chaque
+                            nœud local, dans l'ordre d'apparition
+        "n_local_nodes"   : int
+        "global_to_local" : dict[int → int]
+    }
+    Renvoie un dict vide si aucune maille ne passe les filtres.
+    """
+    cell_catalog = mesh_data["cell_catalog"]
+
+    def _build(cell_ids_iter):
+        global_to_local: dict = {}
+        global_node_ids: list = []
+        conn_list: list = []
+        n_cells = 0
+        for gci in cell_ids_iter:
+            entry = cell_catalog.get(int(gci))
+            if entry is None:
+                continue
+            xdmf_id, global_nodes, dim = entry
+            if dim not in topo_dims:
+                continue
+            conn_list.append(xdmf_id)
+            for g in global_nodes:
+                if g not in global_to_local:
+                    global_to_local[g] = len(global_node_ids)
+                    global_node_ids.append(g)
+                conn_list.append(global_to_local[g])
+            n_cells += 1
+        if n_cells == 0:
+            return None
+        return {
+            "connectivity": np.array(conn_list, dtype=np.int64),
+            "n_cells": n_cells,
+            "global_node_ids": np.array(global_node_ids, dtype=np.int64),
+            "n_local_nodes": len(global_node_ids),
+            "global_to_local": global_to_local,
+        }
+
+    result = {}
+    for gname, cell_ids in groups["cells"].items():
+        gdata = _build(cell_ids)
+        if gdata is not None:
+            result[_safe_h5_name(gname)] = gdata
+    # Groupe synthétique "TOUT" = toutes les mailles de topo_dims
+    tout = _build(list(cell_catalog.keys()))
+    if tout is not None:
+        result["TOUT"] = tout
+    return result
+
+
+def _extract_elno_by_groups(mesh_data_elno: dict, groups: dict) -> dict:
+    """
+    Construit un sous-maillage ELNO (nœuds dupliqués) pour chaque groupe
+    de mailles, plus un groupe synthétique "TOUT".
+
+    Utilise cell_to_dup_nodes (cell_idx → liste d'indices de nœuds dupliqués)
+    et cell_xdmf_ids (cell_idx → xdmf_id topologique) calculés lors de
+    _extract_mesh_data_elno().
+
+    Retourne
+    --------
+    dict {safe_group_name → group_data}
+    group_data = {
+        "coordinates" : np.ndarray (n_nodes, 3) — coordonnées dupliquées locales
+        "connectivity": np.ndarray  — Mixed XDMF, indices LOCAUX
+        "n_nodes"     : int = len(coordinates)
+        "n_cells"     : int
+        "dup_indices" : np.ndarray (n_nodes,) — indices dans le tableau dup
+                        global, pour aligner les valeurs du champ (field_values
+                        ["values"][dup_indices] donne les valeurs locales)
+    }
+    """
+    coordinates = mesh_data_elno["coordinates"]  # (n_dup, 3) global dup
+    cell_to_dup_nodes = mesh_data_elno["cell_to_dup_nodes"]
+    cell_xdmf_ids = mesh_data_elno["cell_xdmf_ids"]
+
+    def _build(cell_ids_iter):
+        new_coords: list = []
+        conn_list: list = []
+        dup_indices: list = []  # orig dup idx → pour aligner les valeurs
+        n_cells = 0
+        for gci in cell_ids_iter:
+            gci = int(gci)
+            if gci not in cell_to_dup_nodes:
+                continue
+            xdmf_id = cell_xdmf_ids[gci]
+            orig_dups = cell_to_dup_nodes[gci]  # liste triée d'indices dup
+            local_base = len(new_coords)
+            for orig_idx in orig_dups:
+                new_coords.append(coordinates[orig_idx])
+                dup_indices.append(orig_idx)
+            conn_list.append(xdmf_id)
+            for local_i in range(len(orig_dups)):
+                conn_list.append(local_base + local_i)
+            n_cells += 1
+        if n_cells == 0:
+            return None
+        return {
+            "coordinates": np.array(new_coords, dtype=np.float64),
+            "connectivity": np.array(conn_list, dtype=np.int64),
+            "n_nodes": len(new_coords),
+            "n_cells": n_cells,
+            "dup_indices": np.array(dup_indices, dtype=np.int64),
+        }
+
+    result = {}
+    for gname, cell_ids in groups["cells"].items():
+        gdata = _build(cell_ids)
+        if gdata is not None:
+            result[_safe_h5_name(gname)] = gdata
+    # Groupe synthétique "TOUT"
+    tout = _build(list(cell_to_dup_nodes.keys()))
+    if tout is not None:
+        result["TOUT"] = tout
+    return result
+
+
+def _extract_elga_by_groups(gauss_data: dict, field_values: dict, groups: dict) -> dict:
+    """
+    Construit un sous-ensemble de points de Gauss pour chaque groupe
+    de mailles, plus un groupe synthétique "TOUT".
+
+    Utilise entity_cells (field_values["entity_cells"]) pour retrouver
+    quels PG appartiennent à quelles mailles.
+
+    Retourne
+    --------
+    dict {safe_group_name → group_data}
+    group_data = {
+        "coords"     : np.ndarray (n_pg, 3)
+        "n_pg"       : int
+        "pg_indices" : np.ndarray (n_pg,) — indices dans le tableau PG global
+                       pour aligner field_values["values"]
+    }
+    """
+    coords_all = gauss_data["coords"]  # (n_pg_total, 3)
+    entity_cells = field_values["entity_cells"]  # (n_pg_total,), 0-based cell idx
+
+    # Construire la table inverse : cell_idx → [pg_indices]
+    cell_to_pgs: dict = {}
+    for pg_i, cell_i in enumerate(entity_cells):
+        cell_to_pgs.setdefault(int(cell_i), []).append(pg_i)
+
+    def _build(cell_ids_iter):
+        pg_idx_list: list = []
+        for gci in cell_ids_iter:
+            pg_idx_list.extend(cell_to_pgs.get(int(gci), []))
+        if not pg_idx_list:
+            return None
+        pg_idx = np.array(pg_idx_list, dtype=np.int64)
+        return {"coords": coords_all[pg_idx], "n_pg": len(pg_idx), "pg_indices": pg_idx}
+
+    result = {}
+    for gname, cell_ids in groups["cells"].items():
+        gdata = _build(cell_ids)
+        if gdata is not None:
+            result[_safe_h5_name(gname)] = gdata
+    # Groupe synthétique "TOUT" = tous les PG
+    n_total = len(entity_cells)
+    result["TOUT"] = {
+        "coords": coords_all,
+        "n_pg": n_total,
+        "pg_indices": np.arange(n_total, dtype=np.int64),
+    }
+    return result
 
 
 # ===========================================================================
@@ -675,7 +1172,17 @@ def _write_geometry_noeu(hf, mesh_data: dict) -> None:
         coords_local = mesh_data["coordinates"][dim_data["global_node_ids"]]
         grp = hf_mesh.require_group(dim_name)
         grp.create_dataset("Coordinates", data=coords_local, compression="gzip")
-        grp.create_dataset("Connectivity", data=dim_data["connectivity"], compression="gzip")
+        # Pour les sous-grilles purement 1D (SEG2/SEG3), la connectivité Mixed
+        # [xdmf_id, n0, n1, xdmf_id', n0', n1', ...] n'est pas interprétée
+        # correctement par le lecteur XDMF de VTK/ParaView 5.x (les éléments
+        # 1D sont silencieusement ignorés).  On stocke donc la connectivité
+        # PLATE [n0, n1, n0', n1', ...] sans préfixe xdmf_id, cohérente avec
+        # TopologyType="Polyline" NodesPerElement="..." dans le XML.
+        conn = dim_data["connectivity"]
+        is_1d, _xid, n_nodes_1d = _conn_is_pure_1d(conn)
+        if is_1d:
+            conn = _conn_strip_1d_ids(conn, n_nodes_1d)
+        grp.create_dataset("Connectivity", data=conn, compression="gzip")
 
 
 def _write_field_noeu_step(
@@ -723,6 +1230,7 @@ def _grid_xml_noeu(
     h5_name: str,
     time: Optional[float],
     step: int,
+    groups_xml: dict = None,
 ) -> str:
     """
     Construit le XML d'une <Grid> NOEU (GridCollection Spatial) pour un instant.
@@ -738,6 +1246,11 @@ def _grid_xml_noeu(
 
     La géométrie pointe vers /Mesh/<dim>/ (partagée entre tous les instants).
     Les attributs pointent vers /Fields/step{N:06d}/<dim>/.
+    Les groupes (optionnels) sont insérés comme <Set> dans chaque sous-grille.
+
+    Paramètres
+    ----------
+    groups_xml : dict {dim → xml_str} retourné par _groups_xml_noeu(), ou None.
     """
 
     def _item(path, shape_str, ntype="Float"):
@@ -760,11 +1273,27 @@ def _grid_xml_noeu(
         conn = dim_data["connectivity"]
         h5_fields = f"/Fields/step{step:06d}/{dim_name}"
 
-        topo_xml = (
-            f'    <Topology TopologyType="Mixed" NumberOfElements="{n_cells}">\n'
-            + _item(f"/Mesh/{dim_name}/Connectivity", str(conn.shape[0]), "Int")
-            + "    </Topology>\n"
-        )
+        # Détecter si la sous-grille est purement 1D pour choisir le bon
+        # TopologyType : Mixed ne fonctionne pas pour les éléments 1D dans
+        # VTK/ParaView ; on utilise Polyline avec connectivité plate.
+        is_1d, xid, n_nodes_1d = _conn_is_pure_1d(conn)
+        if is_1d:
+            topo_name, npe = _XDMF_1D_NATIVE_TOPO[xid]
+            # HDF5 contient déjà la connectivité plate (sans préfixes)
+            conn_flat_size = n_cells * npe
+            topo_xml = (
+                f'    <Topology TopologyType="{topo_name}"'
+                f' NodesPerElement="{npe}"'
+                f' NumberOfElements="{n_cells}">\n'
+                + _item(f"/Mesh/{dim_name}/Connectivity", str(conn_flat_size), "Int")
+                + "    </Topology>\n"
+            )
+        else:
+            topo_xml = (
+                f'    <Topology TopologyType="Mixed" NumberOfElements="{n_cells}">\n'
+                + _item(f"/Mesh/{dim_name}/Connectivity", str(conn.shape[0]), "Int")
+                + "    </Topology>\n"
+            )
         geom_xml = (
             '    <Geometry GeometryType="XYZ">\n'
             + _item(f"/Mesh/{dim_name}/Coordinates", f"{n_local} 3")
@@ -773,9 +1302,10 @@ def _grid_xml_noeu(
         attr_xml = _attributes_xml(
             field_name, field_values, "Node", h5_name, h5_fields, n_entities_override=n_local
         )
+        set_xml = (groups_xml or {}).get(dim, "")
         subgrids_xml += (
             f'  <Grid Name="{dim_name}" GridType="Uniform">\n'
-            f"{topo_xml}{geom_xml}{attr_xml}"
+            f"{topo_xml}{geom_xml}{attr_xml}{set_xml}"
             f"  </Grid>\n"
         )
 
@@ -796,7 +1326,12 @@ def _write_geometry_elno(hf, mesh_data: dict) -> None:
     """Écrit la géométrie ELNO (nœuds dupliqués) une seule fois dans /Mesh/."""
     grp = hf.require_group("Mesh")
     grp.create_dataset("Coordinates", data=mesh_data["coordinates"], compression="gzip")
-    grp.create_dataset("Connectivity", data=mesh_data["connectivity"], compression="gzip")
+    # Pour les maillages purement 1D, stocker la connectivité plate (Polyline)
+    conn = mesh_data["connectivity"]
+    is_1d, _xid, n_nodes_1d = _conn_is_pure_1d(conn)
+    if is_1d:
+        conn = _conn_strip_1d_ids(conn, n_nodes_1d)
+    grp.create_dataset("Connectivity", data=conn, compression="gzip")
 
 
 def _write_field_elno_step(hf, field_values: dict, field_name: str, step: int) -> None:
@@ -812,8 +1347,15 @@ def _grid_xml_elno(
     h5_name: str,
     time: Optional[float],
     step: int,
+    groups_xml: str = "",
 ) -> str:
-    """Construit le XML d'une <Grid> ELNO pour un instant."""
+    """
+    Construit le XML d'une <Grid> ELNO pour un instant.
+
+    Paramètres
+    ----------
+    groups_xml : fragment XML <Set> retourné par _groups_xml_elno(), ou "".
+    """
 
     def _item(path, dims, ntype="Float"):
         return (
@@ -825,23 +1367,41 @@ def _grid_xml_elno(
 
     n_dup = mesh_data["n_nodes"]
     n_cells = mesh_data["n_cells"]
-    conn_size = mesh_data["connectivity"].shape[0]
+    conn = mesh_data["connectivity"]
     # <Time> enfant direct de cette grille (reconnue par ParaView dans une
     # GridCollection Temporal)
     time_xml = f'  <Time Value="{time:.6g}"/>\n' if time is not None else ""
     h5_fields = f"/Fields/step{step:06d}"
     step_name = f"step_{step:06d}"
 
+    # Maillage purement 1D → Polyline avec connectivité plate (sans préfixe)
+    is_1d, xid, n_nodes_1d = _conn_is_pure_1d(conn)
+    if is_1d:
+        topo_name, npe = _XDMF_1D_NATIVE_TOPO[xid]
+        conn_flat_size = n_cells * npe
+        topo_xml = (
+            f'    <Topology TopologyType="{topo_name}"'
+            f' NodesPerElement="{npe}"'
+            f' NumberOfElements="{n_cells}">\n'
+            + _item("/Mesh/Connectivity", str(conn_flat_size), "Int")
+            + "    </Topology>\n"
+        )
+    else:
+        topo_xml = (
+            f'    <Topology TopologyType="Mixed" NumberOfElements="{n_cells}">\n'
+            + _item("/Mesh/Connectivity", str(conn.shape[0]), "Int")
+            + "    </Topology>\n"
+        )
+
     return (
         f'<Grid Name="{step_name}" GridType="Uniform">\n'
         f"{time_xml}"
-        f'    <Topology TopologyType="Mixed" NumberOfElements="{n_cells}">\n'
-        + _item("/Mesh/Connectivity", str(conn_size), "Int")
-        + "    </Topology>\n"
-        '    <Geometry GeometryType="XYZ">\n'
+        + topo_xml
+        + '    <Geometry GeometryType="XYZ">\n'
         + _item("/Mesh/Coordinates", f"{n_dup} 3")
         + "    </Geometry>\n"
         + _attributes_xml(field_name, field_values, "Node", h5_name, h5_fields)
+        + groups_xml
         + "</Grid>\n"
     )
 
@@ -901,6 +1461,299 @@ def _grid_xml_elga(
 
 
 # ===========================================================================
+# BLOC 8b — Écriture HDF5 et XML par groupes (sous-grilles ParaView)
+# ===========================================================================
+
+
+# --- NOEU par groupes -------------------------------------------------------
+
+
+def _write_geometry_noeu_groups(hf, groups_mesh: dict, coordinates: np.ndarray) -> None:
+    """
+    Écrit la géométrie (coordonnées + connectivité) de chaque groupe NOEU
+    une seule fois dans /Groups/<group_name>/.
+    """
+    for gname, gdata in groups_mesh.items():
+        grp = hf.require_group(f"Groups/{gname}")
+        local_coords = coordinates[gdata["global_node_ids"]]
+        grp.create_dataset("Coordinates", data=local_coords, compression="gzip")
+        # Même correction que pour les sous-grilles dimensionnelles :
+        # les groupes purement 1D doivent stocker la connectivité plate
+        # (sans préfixe xdmf_id) pour être cohérents avec Polyline dans le XML.
+        conn = gdata["connectivity"]
+        is_1d, _xid, n_nodes_1d = _conn_is_pure_1d(conn)
+        if is_1d:
+            conn = _conn_strip_1d_ids(conn, n_nodes_1d)
+        grp.create_dataset("Connectivity", data=conn, compression="gzip")
+
+
+def _write_field_noeu_step_groups(
+    hf, groups_mesh: dict, field_values: dict, field_name: str, step: int
+) -> None:
+    """
+    Écrit les valeurs du champ NOEU pour chaque groupe dans
+    /Fields/step{step}/Groups/<group_name>/.
+    """
+    global_to_value_rank = {
+        int(node): rank for rank, node in enumerate(field_values["entity_points"])
+    }
+    n_comp = field_values["n_components"]
+    for gname, gdata in groups_mesh.items():
+        fgrp = hf.require_group(f"Fields/step{step:06d}/Groups/{gname}")
+        n_local = gdata["n_local_nodes"]
+        local_values = np.full((n_local, n_comp), np.nan, dtype=np.float64)
+        for local_idx, g in enumerate(gdata["global_node_ids"]):
+            rank = global_to_value_rank.get(int(g))
+            if rank is not None:
+                local_values[local_idx] = field_values["values"][rank]
+        local_fv = dict(field_values)
+        local_fv["values"] = local_values
+        local_fv["n_entities"] = n_local
+        _write_field_to_hdf5(fgrp, field_name, local_fv)
+
+
+def _grid_xml_noeu_groups(
+    groups_mesh: dict,
+    field_values: dict,
+    field_name: str,
+    h5_name: str,
+    time: Optional[float],
+    step: int,
+) -> str:
+    """
+    Construit le XML d'une GridCollection Spatial avec une <Grid> par groupe
+    pour un champ NOEU.  Chaque groupe est un bloc indépendant dans ParaView.
+    """
+
+    def _item(path, shape_str, ntype="Float"):
+        return (
+            f'      <DataItem Format="HDF" NumberType="{ntype}" '
+            f'Precision="8" Dimensions="{shape_str}">\n'
+            f"        {h5_name}:{path}\n"
+            f"      </DataItem>\n"
+        )
+
+    time_xml = f'  <Time Value="{time:.6g}"/>\n' if time is not None else ""
+    subgrids_xml = ""
+    for gname, gdata in groups_mesh.items():
+        n_cells = gdata["n_cells"]
+        n_local = gdata["n_local_nodes"]
+        conn = gdata["connectivity"]
+        h5_fields = f"/Fields/step{step:06d}/Groups/{gname}"
+        # Groupe purement 1D → Polyline avec connectivité plate
+        is_1d, xid, n_nodes_1d = _conn_is_pure_1d(conn)
+        if is_1d:
+            topo_name, npe = _XDMF_1D_NATIVE_TOPO[xid]
+            conn_flat_size = n_cells * npe
+            topo_xml = (
+                f'    <Topology TopologyType="{topo_name}"'
+                f' NodesPerElement="{npe}"'
+                f' NumberOfElements="{n_cells}">\n'
+                + _item(f"/Groups/{gname}/Connectivity", str(conn_flat_size), "Int")
+                + "    </Topology>\n"
+            )
+        else:
+            topo_xml = (
+                f'    <Topology TopologyType="Mixed" NumberOfElements="{n_cells}">\n'
+                + _item(f"/Groups/{gname}/Connectivity", str(conn.shape[0]), "Int")
+                + "    </Topology>\n"
+            )
+        geom_xml = (
+            '    <Geometry GeometryType="XYZ">\n'
+            + _item(f"/Groups/{gname}/Coordinates", f"{n_local} 3")
+            + "    </Geometry>\n"
+        )
+        attr_xml = _attributes_xml(
+            field_name, field_values, "Node", h5_name, h5_fields, n_entities_override=n_local
+        )
+        subgrids_xml += (
+            f'  <Grid Name="{gname}" GridType="Uniform">\n'
+            f"{topo_xml}{geom_xml}{attr_xml}"
+            f"  </Grid>\n"
+        )
+    step_name = f"step_{step:06d}"
+    return (
+        f'<Grid Name="{step_name}" GridType="Collection" CollectionType="Spatial">\n'
+        f"{time_xml}{subgrids_xml}"
+        f"</Grid>\n"
+    )
+
+
+# --- ELNO par groupes -------------------------------------------------------
+
+
+def _write_geometry_elno_groups(hf, groups_elno: dict) -> None:
+    """
+    Écrit la géométrie ELNO (nœuds dupliqués + connectivité) de chaque groupe
+    une seule fois dans /Groups/<group_name>/.
+    """
+    for gname, gdata in groups_elno.items():
+        grp = hf.require_group(f"Groups/{gname}")
+        grp.create_dataset("Coordinates", data=gdata["coordinates"], compression="gzip")
+        # Groupes purement 1D ELNO : stocker la connectivité plate (Polyline)
+        conn = gdata["connectivity"]
+        is_1d, _xid, n_nodes_1d = _conn_is_pure_1d(conn)
+        if is_1d:
+            conn = _conn_strip_1d_ids(conn, n_nodes_1d)
+        grp.create_dataset("Connectivity", data=conn, compression="gzip")
+
+
+def _write_field_elno_step_groups(
+    hf, groups_elno: dict, field_values: dict, field_name: str, step: int
+) -> None:
+    """
+    Écrit les valeurs ELNO de chaque groupe dans
+    /Fields/step{step}/Groups/<group_name>/.
+    """
+    for gname, gdata in groups_elno.items():
+        fgrp = hf.require_group(f"Fields/step{step:06d}/Groups/{gname}")
+        dup_idx = gdata["dup_indices"]
+        local_fv = dict(field_values)
+        local_fv["values"] = field_values["values"][dup_idx]
+        local_fv["n_entities"] = len(dup_idx)
+        _write_field_to_hdf5(fgrp, field_name, local_fv)
+
+
+def _grid_xml_elno_groups(
+    groups_elno: dict,
+    field_values: dict,
+    field_name: str,
+    h5_name: str,
+    time: Optional[float],
+    step: int,
+) -> str:
+    """
+    Construit le XML d'une GridCollection Spatial avec une <Grid> par groupe
+    pour un champ ELNO (nœuds dupliqués, discontinu).
+    """
+
+    def _item(path, dims, ntype="Float"):
+        return (
+            f'      <DataItem Format="HDF" NumberType="{ntype}" '
+            f'Precision="8" Dimensions="{dims}">\n'
+            f"        {h5_name}:{path}\n"
+            f"      </DataItem>\n"
+        )
+
+    time_xml = f'  <Time Value="{time:.6g}"/>\n' if time is not None else ""
+    subgrids_xml = ""
+    for gname, gdata in groups_elno.items():
+        n_dup = gdata["n_nodes"]
+        n_cells = gdata["n_cells"]
+        conn = gdata["connectivity"]
+        h5_fields = f"/Fields/step{step:06d}/Groups/{gname}"
+        # Groupe purement 1D ELNO → Polyline avec connectivité plate
+        is_1d, xid, n_nodes_1d = _conn_is_pure_1d(conn)
+        if is_1d:
+            topo_name, npe = _XDMF_1D_NATIVE_TOPO[xid]
+            conn_flat_size = n_cells * npe
+            topo_block = (
+                f'    <Topology TopologyType="{topo_name}"'
+                f' NodesPerElement="{npe}"'
+                f' NumberOfElements="{n_cells}">\n'
+                + _item(f"/Groups/{gname}/Connectivity", str(conn_flat_size), "Int")
+                + "    </Topology>\n"
+            )
+        else:
+            topo_block = (
+                f'    <Topology TopologyType="Mixed" NumberOfElements="{n_cells}">\n'
+                + _item(f"/Groups/{gname}/Connectivity", str(conn.shape[0]), "Int")
+                + "    </Topology>\n"
+            )
+        subgrids_xml += (
+            f'  <Grid Name="{gname}" GridType="Uniform">\n'
+            + topo_block
+            + '    <Geometry GeometryType="XYZ">\n'
+            + _item(f"/Groups/{gname}/Coordinates", f"{n_dup} 3")
+            + "    </Geometry>\n"
+            + _attributes_xml(
+                field_name, field_values, "Node", h5_name, h5_fields, n_entities_override=n_dup
+            )
+            + "  </Grid>\n"
+        )
+    step_name = f"step_{step:06d}"
+    return (
+        f'<Grid Name="{step_name}" GridType="Collection" CollectionType="Spatial">\n'
+        f"{time_xml}{subgrids_xml}"
+        f"</Grid>\n"
+    )
+
+
+# --- ELGA par groupes -------------------------------------------------------
+
+
+def _write_geometry_elga_groups(hf, groups_elga: dict) -> None:
+    """
+    Écrit les coordonnées des PG de chaque groupe une seule fois dans
+    /Groups/<group_name>/Coordinates.
+    """
+    for gname, gdata in groups_elga.items():
+        grp = hf.require_group(f"Groups/{gname}")
+        grp.create_dataset("Coordinates", data=gdata["coords"], compression="gzip")
+
+
+def _write_field_elga_step_groups(
+    hf, groups_elga: dict, field_values: dict, field_name: str, step: int
+) -> None:
+    """
+    Écrit les valeurs ELGA de chaque groupe dans
+    /Fields/step{step}/Groups/<group_name>/.
+    """
+    for gname, gdata in groups_elga.items():
+        fgrp = hf.require_group(f"Fields/step{step:06d}/Groups/{gname}")
+        pg_idx = gdata["pg_indices"]
+        local_fv = dict(field_values)
+        local_fv["values"] = field_values["values"][pg_idx]
+        local_fv["n_entities"] = len(pg_idx)
+        _write_field_to_hdf5(fgrp, field_name, local_fv)
+
+
+def _grid_xml_elga_groups(
+    groups_elga: dict,
+    field_values: dict,
+    field_name: str,
+    h5_name: str,
+    time: Optional[float],
+    step: int,
+) -> str:
+    """
+    Construit le XML d'une GridCollection Spatial avec une <Grid> PolyVertex
+    par groupe pour un champ ELGA.
+    """
+
+    def _item(path, dims, ntype="Float"):
+        return (
+            f'      <DataItem Format="HDF" NumberType="{ntype}" '
+            f'Precision="8" Dimensions="{dims}">\n'
+            f"        {h5_name}:{path}\n"
+            f"      </DataItem>\n"
+        )
+
+    time_xml = f'  <Time Value="{time:.6g}"/>\n' if time is not None else ""
+    subgrids_xml = ""
+    for gname, gdata in groups_elga.items():
+        n_pg = gdata["n_pg"]
+        h5_fields = f"/Fields/step{step:06d}/Groups/{gname}"
+        subgrids_xml += (
+            f'  <Grid Name="{gname}" GridType="Uniform">\n'
+            f'    <Topology TopologyType="PolyVertex" NumberOfElements="{n_pg}"/>\n'
+            + '    <Geometry GeometryType="XYZ">\n'
+            + _item(f"/Groups/{gname}/Coordinates", f"{n_pg} 3")
+            + "    </Geometry>\n"
+            + _attributes_xml(
+                field_name, field_values, "Node", h5_name, h5_fields, n_entities_override=n_pg
+            )
+            + "  </Grid>\n"
+        )
+    step_name = f"step_{step:06d}"
+    return (
+        f'<Grid Name="{step_name}" GridType="Collection" CollectionType="Spatial">\n'
+        f"{time_xml}{subgrids_xml}"
+        f"</Grid>\n"
+    )
+
+
+# ===========================================================================
 # BLOC 8 — XdmfWriter : export multi-instants
 # ===========================================================================
 
@@ -914,6 +1767,10 @@ class XdmfWriter:
     du premier appel à add_field(). Les instants suivants réutilisent cette
     géométrie et n'écrivent que les valeurs dans /Fields/step{N:06d}/.
 
+    Les groupes de nœuds/mailles sont extraits lors du premier appel et écrits
+    une seule fois. Les fragments XML <Set> correspondants sont injectés dans
+    chaque instant (les groupes ne varient pas dans le temps).
+
     Utilisation
     -----------
     with XdmfWriter("/tmp/sigma", "Contraintes") as w:
@@ -924,8 +1781,13 @@ class XdmfWriter:
 
     Paramètres du constructeur
     --------------------------
-    output_stem  : préfixe des fichiers (sans extension)
-    field_name   : nom affiché dans ParaView / VisIt
+    output_stem    : préfixe des fichiers (sans extension)
+    field_name     : nom affiché dans ParaView / VisIt
+    topo_dims      : dimensions topologiques à exporter (défaut : {1,2,3}).
+                     Inclut les éléments 1D (SEG2/SEG3), 2D (TRIA/QUAD) et
+                     3D (HEXA/TETRA/PENTA/PYRAM) présents dans le maillage.
+    export_groups  : si True (défaut), exporte les groupes de nœuds/mailles
+                     comme <Set> XDMF si le maillage les expose
 
     Paramètres de add_field
     -----------------------
@@ -940,15 +1802,17 @@ class XdmfWriter:
     n'est écrite qu'une seule fois et n'est pas vérifiée à chaque instant.
     """
 
-    def __init__(self, output_stem: str, field_name: str, topo_dims: set = None):
+    def __init__(
+        self, output_stem: str, field_name: str, topo_dims: set = None, export_groups: bool = True
+    ):
         self._stem = output_stem
         self._field_name = field_name
-        # Défaut {2,3} : surfaces + volumes uniquement.
-        # Les éléments 1D (SEG2/SEG3) sont exclus car le lecteur XDMF de
-        # ParaView/VTK plante sur une GridCollection Spatial contenant une
-        # sous-grille purement 1D (bug connu vtkXdmfReader).
-        # Passer topo_dims={1,2,3} pour les inclure si nécessaire.
-        self._topo_dims = topo_dims if topo_dims is not None else {2, 3}
+        # Défaut {1,2,3} : toutes les dimensions topologiques.
+        # Une GridCollection Spatial mêlant des dimensions différentes dans la
+        # même <Grid> ferait planter vtkXdmfReader ; c'est évité ici car chaque
+        # dimension (ou chaque groupe, en mode groupes) produit sa propre <Grid>.
+        self._topo_dims = topo_dims if topo_dims is not None else {1, 2, 3}
+        self._export_groups = export_groups
         self._h5_path = Path(output_stem + ".h5")
         self._xdmf_path = Path(output_stem + ".xdmf")
         self._h5_name = self._h5_path.name
@@ -959,6 +1823,12 @@ class XdmfWriter:
         self._gauss_data = None  # coordonnées PG ELGA (fixes)
         self._grids_xml = []  # un élément XML par instant
         self._hf = None  # fichier HDF5 ouvert
+        self._groups = None  # groupes extraits du maillage (dict nodes/cells)
+        self._groups_xml = None  # fragment XML des groupes (dict ou str selon loc)
+        # Chemin par sous-grilles par groupe (ParaView block visibility)
+        self._mesh_data_groups = None  # NOEU : dict group_name → group_data
+        self._elno_groups = None  # ELNO : dict group_name → group_data
+        self._elga_groups = None  # ELGA : dict group_name → group_data
 
     # --- Context manager ---------------------------------------------------
 
@@ -978,8 +1848,9 @@ class XdmfWriter:
         """
         Ajoute un instant à la série temporelle.
 
-        Le premier appel extrait et écrit la géométrie ; les suivants
-        ne font qu'écrire les valeurs du champ pour le nouvel instant.
+        Le premier appel extrait et écrit la géométrie (et les groupes si
+        export_groups=True) ; les suivants ne font qu'écrire les valeurs du
+        champ pour le nouvel instant.
         """
         if self._hf is None:
             raise RuntimeError(
@@ -1032,16 +1903,61 @@ class XdmfWriter:
             self._mesh_data = raw
             dims_str = "+".join(_DIM_NAMES[d] for d in sorted(self._mesh_data["dims"]))
             print(f"       → {self._mesh_data['n_nodes']} nœuds ({dims_str})")
-            _write_geometry_noeu(self._hf, self._mesh_data)
 
-        _write_field_noeu_step(
-            self._hf, self._mesh_data, field_values, self._field_name, self._step
-        )
-        self._grids_xml.append(
-            _grid_xml_noeu(
-                self._mesh_data, field_values, self._field_name, self._h5_name, time, self._step
+            # Extraction des groupes (une seule fois)
+            if self._export_groups:
+                mesh = field.getMesh()
+                self._groups = _extract_groups(mesh)
+                has_cell_groups = bool(self._groups["cells"])
+                if has_cell_groups:
+                    n_cg = len(self._groups["cells"])
+                    print(f"[INFO] Groupes NOEU : {n_cg} groupe(s) de mailles → sous-grilles")
+                    # Chemin par sous-grilles
+                    self._mesh_data_groups = _extract_mesh_by_groups(
+                        self._mesh_data, self._groups, self._topo_dims
+                    )
+                    _write_geometry_noeu_groups(
+                        self._hf, self._mesh_data_groups, self._mesh_data["coordinates"]
+                    )
+                else:
+                    # Pas de groupes de mailles → chemin classique par dimension
+                    _write_geometry_noeu(self._hf, self._mesh_data)
+                    self._groups_xml = {}
+            else:
+                _write_geometry_noeu(self._hf, self._mesh_data)
+                self._groups_xml = {}
+
+        if self._mesh_data_groups is not None:
+            # Chemin par sous-grilles par groupe
+            _write_field_noeu_step_groups(
+                self._hf, self._mesh_data_groups, field_values, self._field_name, self._step
             )
-        )
+            self._grids_xml.append(
+                _grid_xml_noeu_groups(
+                    self._mesh_data_groups,
+                    field_values,
+                    self._field_name,
+                    self._h5_name,
+                    time,
+                    self._step,
+                )
+            )
+        else:
+            # Chemin classique par dimension topologique
+            _write_field_noeu_step(
+                self._hf, self._mesh_data, field_values, self._field_name, self._step
+            )
+            self._grids_xml.append(
+                _grid_xml_noeu(
+                    self._mesh_data,
+                    field_values,
+                    self._field_name,
+                    self._h5_name,
+                    time,
+                    self._step,
+                    groups_xml=self._groups_xml,
+                )
+            )
 
     def _add_elno(self, field, field_values, time):
         if self._mesh_data is None:
@@ -1051,14 +1967,52 @@ class XdmfWriter:
                 f"       → {self._mesh_data['n_cells']} mailles, "
                 f"{self._mesh_data['n_nodes']} nœuds dupliqués"
             )
-            _write_geometry_elno(self._hf, self._mesh_data)
 
-        _write_field_elno_step(self._hf, field_values, self._field_name, self._step)
-        self._grids_xml.append(
-            _grid_xml_elno(
-                self._mesh_data, field_values, self._field_name, self._h5_name, time, self._step
+            if self._export_groups:
+                mesh = field.getMesh()
+                self._groups = _extract_groups(mesh)
+                has_cell_groups = bool(self._groups["cells"])
+                if has_cell_groups:
+                    n_cg = len(self._groups["cells"])
+                    print(f"[INFO] Groupes ELNO : {n_cg} groupe(s) de mailles → sous-grilles")
+                    self._elno_groups = _extract_elno_by_groups(self._mesh_data, self._groups)
+                    _write_geometry_elno_groups(self._hf, self._elno_groups)
+                else:
+                    _write_geometry_elno(self._hf, self._mesh_data)
+                    self._groups_xml = ""
+            else:
+                _write_geometry_elno(self._hf, self._mesh_data)
+                self._groups_xml = ""
+
+        if self._elno_groups is not None:
+            # Chemin par sous-grilles par groupe
+            _write_field_elno_step_groups(
+                self._hf, self._elno_groups, field_values, self._field_name, self._step
             )
-        )
+            self._grids_xml.append(
+                _grid_xml_elno_groups(
+                    self._elno_groups,
+                    field_values,
+                    self._field_name,
+                    self._h5_name,
+                    time,
+                    self._step,
+                )
+            )
+        else:
+            # Chemin classique (grille unique à nœuds dupliqués)
+            _write_field_elno_step(self._hf, field_values, self._field_name, self._step)
+            self._grids_xml.append(
+                _grid_xml_elno(
+                    self._mesh_data,
+                    field_values,
+                    self._field_name,
+                    self._h5_name,
+                    time,
+                    self._step,
+                    groups_xml=self._groups_xml or "",
+                )
+            )
 
     def _add_elga(self, field, field_values, time, coor_elga_field):
         if coor_elga_field is None:
@@ -1073,7 +2027,29 @@ class XdmfWriter:
                 f"       → {self._gauss_data['n_pg']} points de Gauss "
                 f"({'2D' if self._gauss_data['is_2d'] else '3D'})"
             )
-            _write_geometry_elga(self._hf, self._gauss_data)
+
+            if self._export_groups:
+                mesh = None
+                try:
+                    mesh = field.getMesh()
+                except AttributeError:
+                    pass
+                if mesh is not None:
+                    self._groups = _extract_groups(mesh)
+                    has_cell_groups = bool(self._groups["cells"])
+                    if has_cell_groups:
+                        n_cg = len(self._groups["cells"])
+                        print(f"[INFO] Groupes ELGA : {n_cg} groupe(s) de mailles → sous-grilles")
+                        self._elga_groups = _extract_elga_by_groups(
+                            self._gauss_data, field_values, self._groups
+                        )
+                        _write_geometry_elga_groups(self._hf, self._elga_groups)
+                    else:
+                        _write_geometry_elga(self._hf, self._gauss_data)
+                else:
+                    _write_geometry_elga(self._hf, self._gauss_data)
+            else:
+                _write_geometry_elga(self._hf, self._gauss_data)
 
         n_pg = self._gauss_data["n_pg"]
         if field_values["n_entities"] != n_pg:
@@ -1082,12 +2058,34 @@ class XdmfWriter:
                 f"{n_pg} PG vs {field_values['n_entities']} entités."
             )
 
-        _write_field_elga_step(self._hf, field_values, self._field_name, self._step)
-        self._grids_xml.append(
-            _grid_xml_elga(
-                self._gauss_data, field_values, self._field_name, self._h5_name, time, self._step
+        if self._elga_groups is not None:
+            # Chemin par sous-grilles par groupe
+            _write_field_elga_step_groups(
+                self._hf, self._elga_groups, field_values, self._field_name, self._step
             )
-        )
+            self._grids_xml.append(
+                _grid_xml_elga_groups(
+                    self._elga_groups,
+                    field_values,
+                    self._field_name,
+                    self._h5_name,
+                    time,
+                    self._step,
+                )
+            )
+        else:
+            # Chemin classique (nuage global de PG)
+            _write_field_elga_step(self._hf, field_values, self._field_name, self._step)
+            self._grids_xml.append(
+                _grid_xml_elga(
+                    self._gauss_data,
+                    field_values,
+                    self._field_name,
+                    self._h5_name,
+                    time,
+                    self._step,
+                )
+            )
 
     # --- Écriture du fichier XDMF ------------------------------------------
 
@@ -1116,7 +2114,7 @@ class XdmfWriter:
 
 
 # ===========================================================================
-# POINT D'ENTRÉE UNIQUE (mono-instant, rétrocompatible)
+# POINT D'ENTRÉE UNIQUE (mono-instant)
 # ===========================================================================
 
 
@@ -1127,6 +2125,7 @@ def export_field_to_xdmf(
     time: Optional[float] = None,
     coor_elga_field=None,
     topo_dims: set = None,
+    export_groups: bool = True,
 ) -> None:
     """
     Exporte un champ Code_Aster au format XDMF + HDF5 (mono-instant).
@@ -1144,14 +2143,20 @@ def export_field_to_xdmf(
     output_stem     : préfixe des fichiers de sortie (sans extension)
     time            : instant de temps (optionnel)
     coor_elga_field : champ COOR_ELGA — obligatoire pour les champs ELGA
-    topo_dims       : dimensions topologiques à exporter (défaut : {2,3}).
-                      Les éléments 1D sont exclus par défaut car ils font
-                      planter le lecteur XDMF de ParaView (bug vtkXdmfReader).
-                      Passer {1,2,3} pour les inclure explicitement.
+    topo_dims       : dimensions topologiques à exporter (défaut : {1,2,3}).
+                      Inclut 1D (SEG2/SEG3), 2D (TRIA/QUAD) et 3D (HEXA/…).
+                      Passer {2,3} pour ignorer les éléments 1D si désiré.
+    export_groups   : si True (défaut), exporte les groupes de nœuds/mailles
+                      comme éléments <Set> XDMF, visibles dans ParaView.
+                      Passer False pour désactiver.
     """
-    with XdmfWriter(output_stem, field_name, topo_dims=topo_dims) as w:
+    with XdmfWriter(output_stem, field_name, topo_dims=topo_dims, export_groups=export_groups) as w:
         w.add_field(field, time=time, coor_elga_field=coor_elga_field)
 
+
+# ===========================================================================
+# Classes factices pour tests et démonstrations
+# ===========================================================================
 
 # Scénario : maillage mixte réaliste (poutre + coque + volume)
 #   - 1 SEG2  (poutre, nœuds 0-1)
@@ -1175,7 +2180,12 @@ class _FakeCoordField:
 
 
 class _FakeMixedMesh:
-    """Maillage mixte : 1 SEG2 + 1 TRIA3 + 1 HEXA8, 11 nœuds."""
+    """Maillage mixte : 1 SEG2 + 1 TRIA3 + 1 HEXA8, 11 nœuds.
+    Groupes factices pour tester l'export :
+      - Nœuds  : BORD_GAUCHE (0,1), BORD_DROIT (9,10)
+      - Mailles : ZONE_VOLUME (maille 2 = HEXA8), COQUE (maille 1 = TRIA3),
+                  POUTRE (maille 0 = SEG2)
+    """
 
     def getCoordinates(self):
         pts = [
@@ -1221,17 +2231,34 @@ class _FakeMixedMesh:
 
     def getConnectivity(self):
         return [
-            [0, 1],  # SEG2  : poutre
-            [1, 2, 3],  # TRIA3 : coque
-            [3, 4, 5, 6, 7, 8, 9, 10],  # HEXA8 : volume
+            [0, 1],  # SEG2  : poutre  (idx global 0)
+            [1, 2, 3],  # TRIA3 : coque   (idx global 1)
+            [3, 4, 5, 6, 7, 8, 9, 10],  # HEXA8 : volume (idx global 2)
         ]
 
     def getCellTypeName(self, index):
         return ["SEG2", "TRIA3", "HEXA8"][index]
 
+    def getGroupsOfNodes(self):
+        return ["BORD_GAUCHE", "BORD_DROIT"]
+
+    def getGroupsOfCells(self):
+        return ["ZONE_VOLUME", "COQUE", "POUTRE"]
+
+    def getNodes(self, group_name):
+        return {"BORD_GAUCHE": [0, 1], "BORD_DROIT": [9, 10]}[group_name]
+
+    def getCells(self, group_name):
+        # indices globaux 0-based dans getConnectivity()
+        return {"ZONE_VOLUME": [2], "COQUE": [1], "POUTRE": [0]}[group_name]
+
 
 class _FakeMesh(_FakeMixedMesh):
-    """Alias pour la compatibilité avec les démos ELNO/ELGA (2 HEXA8)."""
+    """Maillage simple : 2 HEXA8 côte à côte, 12 nœuds.
+    Groupes factices :
+      - Nœuds : FACE_GAUCHE (0,1,2,3), FACE_DROITE (8,9,10,11)
+      - Mailles : HEXA_GAUCHE (0), HEXA_DROIT (1)
+    """
 
     def getCoordinates(self):
         pts = [
@@ -1279,6 +2306,18 @@ class _FakeMesh(_FakeMixedMesh):
 
     def getCellTypeName(self, index):
         return "HEXA8"
+
+    def getGroupsOfNodes(self):
+        return ["FACE_GAUCHE", "FACE_DROITE"]
+
+    def getGroupsOfCells(self):
+        return ["HEXA_GAUCHE", "HEXA_DROIT"]
+
+    def getNodes(self, group_name):
+        return {"FACE_GAUCHE": [0, 1, 2, 3], "FACE_DROITE": [8, 9, 10, 11]}[group_name]
+
+    def getCells(self, group_name):
+        return {"HEXA_GAUCHE": [0], "HEXA_DROIT": [1]}[group_name]
 
 
 class _FakeFieldNoeu:
@@ -1425,7 +2464,12 @@ class _FakeCoorElga:
 
 
 class _FakeFieldElga:
-    """Champ ELGA — contraintes SIEF (6 composantes Voigt) sur 16 PG (2×8)."""
+    """Champ ELGA — contraintes SIEF (6 composantes Voigt) sur 16 PG (2×8).
+    Défini sur _FakeMesh (2 HEXA8) qui expose des groupes HEXA_GAUCHE/HEXA_DROIT.
+    """
+
+    def getMesh(self):
+        return _FakeMesh()
 
     def getComponents(self):
         return ["SIXX", "SIYY", "SIZZ", "SIXY", "SIXZ", "SIYZ"]
@@ -1452,6 +2496,38 @@ class _FakeFieldElga:
     def toSimpleFieldOnCells(self):
         sixx = [1.0] * 16  # peu importe les valeurs : sert juste de support
         return _FakeSimpleFieldOnCells({"SIXX": sixx})
+
+
+class _FakeFieldElnoMixed:
+    """
+    Champ ELNO — contrainte SIXX sur maillage mixte (SEG2 + TRIA3 + HEXA8).
+    Utilisé pour tester l'export d'éléments 1D (comportement par défaut).
+      - SEG2  (maille 0) : 2 nœuds dupliqués
+      - TRIA3 (maille 1) : 3 nœuds dupliqués
+      - HEXA8 (maille 2) : 8 nœuds dupliqués
+    """
+
+    def getMesh(self):
+        return _FakeMixedMesh()
+
+    def getComponents(self):
+        return ["SIXX"]
+
+    def getLocalization(self):
+        return "ELNO"
+
+    def getValuesWithDescription(self, components):
+        # SEG2 : 2 points locaux, TRIA3 : 3, HEXA8 : 8
+        cell_nodes = {0: 2, 1: 3, 2: 8}
+        rng = np.random.default_rng(99)
+        values, cells, points, names = [], [], [], []
+        for cell_i, n_pts in sorted(cell_nodes.items()):
+            for point_i in range(n_pts):
+                values.append(float(rng.uniform(0, 100e6)))
+                cells.append(cell_i)
+                points.append(point_i)
+                names.append("SIXX")
+        return values, (cells, names, points, None)
 
 
 if __name__ == "__main__":
@@ -1509,63 +2585,214 @@ if __name__ == "__main__":
 
     print()
     print("=" * 60)
-    print("Vérification : NOEU mono-instant — structure GridCollection spatiale")
+    print("Vérification : NOEU mono-instant — structure GridCollection par groupes")
     print("=" * 60)
     xdmf_txt = open("/tmp/demo_xdmf/depl.xdmf").read()
     assert 'CollectionType="Spatial"' in xdmf_txt or 'CollectionType="Temporal"' in xdmf_txt
-    # Lines exclues par défaut (topo_dims={2,3})
-    assert '"Lines"' not in xdmf_txt
-    assert '"Surfaces"' in xdmf_txt
-    assert '"Volumes"' in xdmf_txt
+    # Avec des groupes de mailles, la structure est par groupe (pas par dimension)
+    assert '"Lines"' not in xdmf_txt, "Lines ne devrait pas apparaître"
+    # Les sous-grilles sont maintenant nommées par groupe
+    assert '<Grid Name="ZONE_VOLUME"' in xdmf_txt
+    assert '<Grid Name="COQUE"' in xdmf_txt
+    assert '<Grid Name="TOUT"' in xdmf_txt
     with _h5py.File("/tmp/demo_xdmf/depl.h5", "r") as hf:
-        for dim_name in ("Surfaces", "Volumes"):
-            coords = hf[f"Mesh/{dim_name}/Coordinates"][:]
-            dx = hf[f"Fields/step000000/{dim_name}/Deplacement_DX"][:]
-            assert dx.shape[0] == coords.shape[0], f"Incohérence {dim_name}"
-            print(f"  {dim_name:9s} : {coords.shape[0]:2d} nœuds, DX shape={dx.shape}  ✓")
-        assert "Deplacement_VonMises" not in hf["Fields/step000000/Volumes"]
+        for gname in ("ZONE_VOLUME", "COQUE", "TOUT"):
+            coords = hf[f"Groups/{gname}/Coordinates"][:]
+            dx = hf[f"Fields/step000000/Groups/{gname}/Deplacement_DX"][:]
+            assert dx.shape[0] == coords.shape[0], f"Incohérence {gname}"
+            print(f"  {gname:12s} : {coords.shape[0]:2d} nœuds, DX shape={dx.shape}  ✓")
+        # Von Mises ne doit pas être calculé pour un champ de déplacement
+        assert "Deplacement_VonMises" not in hf[f"Fields/step000000/Groups/TOUT"]
         print("OK : Von Mises absent pour le champ Deplacement.")
-    print("OK : structure NOEU mono-instant correcte (Lines exclues par défaut).")
+    print("OK : structure NOEU mono-instant correcte (sous-grilles par groupe).")
 
     print()
     print("=" * 60)
-    print("Vérification : NOEU multi-instants — géométrie partagée, 3 steps")
+    print("Vérification : NOEU — sous-grilles par groupe de mailles")
+    print("=" * 60)
+    # Les groupes de mailles doivent apparaître comme des <Grid> nommés
+    assert '<Grid Name="ZONE_VOLUME"' in xdmf_txt, "Sous-grille ZONE_VOLUME absente du XDMF"
+    assert '<Grid Name="COQUE"' in xdmf_txt, "Sous-grille COQUE absente du XDMF"
+    assert '<Grid Name="TOUT"' in xdmf_txt, "Sous-grille synthétique TOUT absente du XDMF"
+    # Les anciens <Set> ne doivent plus être présents
+    assert (
+        '<Set Name="ZONE_VOLUME"' not in xdmf_txt
+    ), "<Set> ZONE_VOLUME ne devrait plus exister (remplacé par sous-grille)"
+    print("  Sous-grilles ZONE_VOLUME, COQUE, TOUT présentes ✓")
+    # Le HDF5 doit contenir /Groups/<group_name>/Coordinates et le champ
+    with _h5py.File("/tmp/demo_xdmf/depl.h5", "r") as hf:
+        for gname in ("ZONE_VOLUME", "COQUE", "TOUT"):
+            assert (
+                f"Groups/{gname}/Coordinates" in hf
+            ), f"Géométrie du groupe '{gname}' absente du HDF5"
+            assert (
+                f"Fields/step000000/Groups/{gname}/Deplacement_DX" in hf
+            ), f"Champ DX du groupe '{gname}' absent du HDF5"
+            n_nodes = hf[f"Groups/{gname}/Coordinates"].shape[0]
+            n_vals = hf[f"Fields/step000000/Groups/{gname}/Deplacement_DX"].shape[0]
+            assert (
+                n_nodes == n_vals
+            ), f"Incohérence nœuds/valeurs pour groupe '{gname}' : {n_nodes} vs {n_vals}"
+            print(f"  {gname:12s} : {n_nodes} nœuds, DX aligné ✓")
+    print("OK : sous-grilles NOEU par groupe correctes.")
+
+    print()
+    print("=" * 60)
+    print("Vérification : NOEU multi-instants — sous-grilles partagées, 3 steps")
     print("=" * 60)
     xdmf_txt = open("/tmp/demo_xdmf/depl_serie.xdmf").read()
     assert 'CollectionType="Temporal"' in xdmf_txt, "Collection Temporal absente !"
+    # Chaque sous-grille par groupe doit apparaître une fois par step (3×)
+    assert (
+        xdmf_txt.count('<Grid Name="ZONE_VOLUME"') == 3
+    ), "ZONE_VOLUME devrait apparaître dans les 3 steps"
+    assert xdmf_txt.count('<Grid Name="TOUT"') == 3, "TOUT devrait apparaître dans les 3 steps"
     with _h5py.File("/tmp/demo_xdmf/depl_serie.h5", "r") as hf:
-        # Géométrie écrite une seule fois (Lines exclue par défaut)
-        for dim_name in ("Surfaces", "Volumes"):
-            assert f"Mesh/{dim_name}/Coordinates" in hf
-        print("  Géométrie partagée (Mesh/*) : présente une seule fois ✓")
-        # 3 steps de valeurs
+        # Géométrie écrite une seule fois dans /Groups/
+        for gname in ("ZONE_VOLUME", "COQUE", "TOUT"):
+            assert f"Groups/{gname}/Coordinates" in hf, f"Géométrie du groupe '{gname}' absente"
+        print("  Géométrie partagée (Groups/*) : présente une seule fois ✓")
+        # 3 steps de valeurs dans chaque groupe
         for step in range(3):
-            key = f"Fields/step{step:06d}/Volumes/Deplacement_DX"
-            assert key in hf, f"Dataset manquant : {key}"
-        print(f"  {len(temps)} steps de valeurs (/Fields/step*/) : présents ✓")
-    print("OK : série temporelle NOEU correcte.")
+            for gname in ("ZONE_VOLUME", "COQUE", "TOUT"):
+                key = f"Fields/step{step:06d}/Groups/{gname}/Deplacement_DX"
+                assert key in hf, f"Dataset manquant : {key}"
+        print(f"  {len(temps)} steps × groupes de valeurs (/Fields/step*/Groups/*/) ✓")
+    print("OK : série temporelle NOEU avec sous-grilles par groupe correcte.")
 
     print()
     print("=" * 60)
-    print("Vérification : ELNO multi-instants — discontinuité préservée à chaque step")
+    print("Vérification : ELNO multi-instants — sous-grilles + discontinuité")
     print("=" * 60)
     with _h5py.File("/tmp/demo_xdmf/sigma_elno_serie.h5", "r") as hf:
-        assert "Mesh/Coordinates" in hf
+        # Géométrie par groupe (HEXA_GAUCHE=8 dup nœuds, HEXA_DROIT=8, TOUT=16)
+        assert "Groups/HEXA_GAUCHE/Coordinates" in hf, "Géométrie HEXA_GAUCHE absente du HDF5 ELNO"
+        assert "Groups/TOUT/Coordinates" in hf, "Géométrie TOUT absente du HDF5 ELNO"
+        n_hg = hf["Groups/HEXA_GAUCHE/Coordinates"].shape[0]
+        n_tot = hf["Groups/TOUT/Coordinates"].shape[0]
+        assert n_hg == 8, f"HEXA_GAUCHE devrait avoir 8 nœuds dup, a {n_hg}"
+        assert n_tot == 16, f"TOUT devrait avoir 16 nœuds dup, a {n_tot}"
+        print(f"  Géométrie : HEXA_GAUCHE={n_hg}, TOUT={n_tot} nœuds dup ✓")
         for step in range(3):
-            sigma = hf[f"Fields/step{step:06d}/Sigma_ELNO"][:]
-            assert len(sigma) == 16, f"Step {step} : {len(sigma)} nœuds (attendu 16)"
-            assert sigma[0] != sigma[8], f"Step {step} : discontinuité non préservée"
-        print(f"  3 steps, 16 nœuds dupliqués, discontinuité préservée ✓")
-    print("OK : série temporelle ELNO correcte.")
+            # Valeurs par groupe alignées sur les nœuds dup locaux
+            sg_hg = hf[f"Fields/step{step:06d}/Groups/HEXA_GAUCHE/Sigma_ELNO"][:]
+            sg_tot = hf[f"Fields/step{step:06d}/Groups/TOUT/Sigma_ELNO"][:]
+            assert len(sg_hg) == 8, f"Step {step} HEXA_GAUCHE : {len(sg_hg)} (attendu 8)"
+            assert len(sg_tot) == 16, f"Step {step} TOUT : {len(sg_tot)} (attendu 16)"
+            assert sg_tot[0] != sg_tot[8], f"Step {step} : discontinuité non préservée"
+        print(f"  3 steps, valeurs alignées, discontinuité préservée ✓")
+    xdmf_elno = open("/tmp/demo_xdmf/sigma_elno_serie.xdmf").read()
+    assert '<Grid Name="HEXA_GAUCHE"' in xdmf_elno, "Sous-grille HEXA_GAUCHE absente du XDMF ELNO"
+    assert '<Grid Name="TOUT"' in xdmf_elno, "Sous-grille TOUT absente du XDMF ELNO"
+    assert (
+        '<Set Name="HEXA_GAUCHE"' not in xdmf_elno
+    ), "<Set> HEXA_GAUCHE ne devrait plus exister (remplacé par sous-grille)"
+    print("  Sous-grilles HEXA_GAUCHE, HEXA_DROIT, TOUT dans XDMF ELNO ✓")
+    print("OK : série temporelle ELNO avec sous-grilles par groupe correcte.")
 
     print()
     print("=" * 60)
-    print("Vérification : ELGA multi-instants — coordonnées PG partagées")
+    print("Vérification : ELGA multi-instants — sous-grilles par groupe")
     print("=" * 60)
     with _h5py.File("/tmp/demo_xdmf/sigma_elga_serie.h5", "r") as hf:
-        assert "GaussCoords" in hf
+        # Géométrie par groupe : HEXA_GAUCHE=8 PG, HEXA_DROIT=8 PG, TOUT=16 PG
+        assert "Groups/HEXA_GAUCHE/Coordinates" in hf, "Géométrie HEXA_GAUCHE absente du HDF5 ELGA"
+        assert "Groups/TOUT/Coordinates" in hf, "Géométrie TOUT absente du HDF5 ELGA"
+        n_hg = hf["Groups/HEXA_GAUCHE/Coordinates"].shape[0]
+        n_tot = hf["Groups/TOUT/Coordinates"].shape[0]
+        assert n_hg == 8, f"HEXA_GAUCHE devrait avoir 8 PG, a {n_hg}"
+        assert n_tot == 16, f"TOUT devrait avoir 16 PG, a {n_tot}"
+        print(f"  Géométrie : HEXA_GAUCHE={n_hg}, TOUT={n_tot} PG ✓")
         for step in range(3):
-            vm = hf[f"Fields/step{step:06d}/Contraintes_VonMises"][:]
-            assert len(vm) == 16, f"Step {step} : {len(vm)} PG (attendu 16)"
-        print("  GaussCoords partagées, 16 PG, Von Mises présent à chaque step ✓")
-    print("OK : série temporelle ELGA correcte.")
+            vm_hg = hf[f"Fields/step{step:06d}/Groups/HEXA_GAUCHE/Contraintes_VonMises"][:]
+            vm_tot = hf[f"Fields/step{step:06d}/Groups/TOUT/Contraintes_VonMises"][:]
+            assert len(vm_hg) == 8, f"Step {step} HEXA_GAUCHE : {len(vm_hg)} PG (attendu 8)"
+            assert len(vm_tot) == 16, f"Step {step} TOUT : {len(vm_tot)} PG (attendu 16)"
+        print(f"  3 steps × groupes, Von Mises présent ✓")
+    xdmf_elga = open("/tmp/demo_xdmf/sigma_elga_serie.xdmf").read()
+    assert '<Grid Name="HEXA_GAUCHE"' in xdmf_elga, "Sous-grille HEXA_GAUCHE absente du XDMF ELGA"
+    assert '<Grid Name="TOUT"' in xdmf_elga, "Sous-grille TOUT absente du XDMF ELGA"
+    print("  Sous-grilles HEXA_GAUCHE, HEXA_DROIT, TOUT dans XDMF ELGA ✓")
+    print("OK : série temporelle ELGA avec sous-grilles par groupe correcte.")
+
+    print()
+    print("=" * 60)
+    print("Démo 6 : NOEU + ELNO maillage mixte (SEG2 + TRIA3 + HEXA8)")
+    print("=" * 60)
+    # NOEU — maillage mixte, groupes de mailles présents
+    # → sous-grilles POUTRE, COQUE, ZONE_VOLUME, TOUT
+    export_field_to_xdmf(
+        field=_FakeFieldNoeu(),
+        field_name="Deplacement1D",
+        output_stem="/tmp/demo_xdmf/depl_1d",
+        time=0.0,
+    )
+    # ELNO — maillage mixte, groupes de mailles présents
+    # → sous-grilles POUTRE (2 nœuds dup), COQUE (3), ZONE_VOLUME (8), TOUT (13)
+    export_field_to_xdmf(
+        field=_FakeFieldElnoMixed(),
+        field_name="Sigma1D",
+        output_stem="/tmp/demo_xdmf/sigma_elno_1d",
+        time=0.0,
+    )
+
+    # --- Vérification 6 : NOEU avec 1D ----------------------------------------
+    print()
+    print("=" * 60)
+    print("Vérification 6a : NOEU — sous-grille POUTRE (SEG2) présente")
+    print("=" * 60)
+    xdmf_1d = open("/tmp/demo_xdmf/depl_1d.xdmf").read()
+    assert '<Grid Name="POUTRE"' in xdmf_1d, "Sous-grille POUTRE (SEG2) absente du XDMF NOEU 1D"
+    assert '<Grid Name="COQUE"' in xdmf_1d, "Sous-grille COQUE (TRIA3) absente du XDMF NOEU 1D"
+    assert (
+        '<Grid Name="ZONE_VOLUME"' in xdmf_1d
+    ), "Sous-grille ZONE_VOLUME (HEXA8) absente du XDMF NOEU 1D"
+    assert '<Grid Name="TOUT"' in xdmf_1d, "Sous-grille TOUT absente du XDMF NOEU 1D"
+    print("  Sous-grilles POUTRE, COQUE, ZONE_VOLUME, TOUT présentes ✓")
+    with _h5py.File("/tmp/demo_xdmf/depl_1d.h5", "r") as hf:
+        # POUTRE : SEG2 → 2 nœuds locaux (nœuds 0 et 1 du maillage global)
+        n_poutre = hf["Groups/POUTRE/Coordinates"].shape[0]
+        assert n_poutre == 2, f"POUTRE devrait avoir 2 nœuds, a {n_poutre}"
+        dx_poutre = hf["Fields/step000000/Groups/POUTRE/Deplacement1D_DX"][:]
+        assert len(dx_poutre) == 2, f"DX POUTRE devrait avoir 2 valeurs, a {len(dx_poutre)}"
+        # TOUT : 11 nœuds (toutes dims confondues)
+        n_tout = hf["Groups/TOUT/Coordinates"].shape[0]
+        assert n_tout == 11, f"TOUT devrait avoir 11 nœuds, a {n_tout}"
+        print(f"  POUTRE : {n_poutre} nœuds, DX aligné ✓")
+        print(f"  TOUT   : {n_tout} nœuds ✓")
+    print("OK : NOEU 1D — sous-grille POUTRE (SEG2) correcte.")
+
+    # --- Vérification 6b : ELNO avec 1D ---------------------------------------
+    print()
+    print("=" * 60)
+    print("Vérification 6b : ELNO — sous-grille POUTRE (SEG2) présente")
+    print("=" * 60)
+    xdmf_elno_1d = open("/tmp/demo_xdmf/sigma_elno_1d.xdmf").read()
+    assert '<Grid Name="POUTRE"' in xdmf_elno_1d, "Sous-grille POUTRE absente du XDMF ELNO 1D"
+    assert '<Grid Name="TOUT"' in xdmf_elno_1d, "Sous-grille TOUT absente du XDMF ELNO 1D"
+    print("  Sous-grilles POUTRE, COQUE, ZONE_VOLUME, TOUT présentes ✓")
+    with _h5py.File("/tmp/demo_xdmf/sigma_elno_1d.h5", "r") as hf:
+        # SEG2 : 2 nœuds dupliqués, TRIA3 : 3, HEXA8 : 8
+        n_poutre = hf["Groups/POUTRE/Coordinates"].shape[0]
+        n_coque = hf["Groups/COQUE/Coordinates"].shape[0]
+        n_vol = hf["Groups/ZONE_VOLUME/Coordinates"].shape[0]
+        n_tout = hf["Groups/TOUT/Coordinates"].shape[0]
+        assert n_poutre == 2, f"ELNO POUTRE : {n_poutre} nœuds dup (attendu 2)"
+        assert n_coque == 3, f"ELNO COQUE  : {n_coque} nœuds dup (attendu 3)"
+        assert n_vol == 8, f"ELNO ZONE_VOLUME : {n_vol} nœuds dup (attendu 8)"
+        assert n_tout == 13, f"ELNO TOUT : {n_tout} nœuds dup (attendu 13)"
+        # Valeurs alignées
+        for gname, expected in [("POUTRE", 2), ("COQUE", 3), ("ZONE_VOLUME", 8), ("TOUT", 13)]:
+            sig = hf[f"Fields/step000000/Groups/{gname}/Sigma1D"][:]
+            assert len(sig) == expected, f"ELNO {gname} : {len(sig)} valeurs (attendu {expected})"
+        print(
+            f"  POUTRE={n_poutre}, COQUE={n_coque}, "
+            f"ZONE_VOLUME={n_vol}, TOUT={n_tout} nœuds dup ✓"
+        )
+        print(f"  Valeurs alignées pour les 4 groupes ✓")
+    print("OK : ELNO 1D — sous-grille POUTRE (SEG2) correcte.")
+
+    print()
+    print("=" * 60)
+    print("Toutes les vérifications réussies ✓")
+    print("=" * 60)
