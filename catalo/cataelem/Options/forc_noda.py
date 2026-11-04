@@ -142,6 +142,7 @@ FORC_NODA = Option(
         CondCalcul("-", ((AT.PHENO, "ME"), (AT.FSI, "OUI"), (AT.FORMULATION, "U_P_PHI"))),
         CondCalcul("-", ((AT.PHENO, "ME"), (AT.FSI, "OUI"), (AT.FORMULATION, "U_PSI"))),
         CondCalcul("+", ((AT.PHENO, "ME"), (AT.FSI, "OUI"), (AT.FORMULATION, "U_P"))),
+        CondCalcul("+", ((AT.TYPMOD2, "THM"), (AT.ABSO, "OUI"))),
     ),
     comment="""  FORC_NODA : CALCUL DES FORCES NODALES EQUILIBRANT LES CONTRAINTES
        OU EFFORTS AUX POINTS D'INTEGRATION AU SENS DES TRAVAUX VIRTUELS """,

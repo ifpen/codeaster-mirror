@@ -295,6 +295,7 @@ DEFI_MATERIAU = MACRO(
             "META_PT",
             "META_RE",
             "FLUIDE",
+            "ABSO_THM",
             "COMP_THM",
             "FATIGUE",
             "DOMMA_LEMAITRE",
@@ -3339,6 +3340,15 @@ DEFI_MATERIAU = MACRO(
         COEF_AMOR=SIMP(statut="f", typ="R", defaut=0.0),
         CELE_I=SIMP(statut="f", typ="R", defaut=0.0),
         LONG_CARA=SIMP(statut="f", typ="R", defaut=0.0),
+    ),
+    ABSO_THM=FACT(
+        statut="f",
+        fr=tr("Frontière absorbante hydro-mécanique (modélisation D_PLAN_ABSO_HM)"),
+        BIOT_COEF=SIMP(statut="o", typ="R"),
+        PORO=SIMP(statut="o", typ="R"),
+        UN_SUR_K=SIMP(statut="o", typ="R"),
+        COEF_AMOR=SIMP(statut="o", typ="R"),
+        LONG_CARA=SIMP(statut="f", typ="R"),
     ),
     # =================================================================================
     # COMPORTEMENT THERMO_HYDRO_MECANIQUE

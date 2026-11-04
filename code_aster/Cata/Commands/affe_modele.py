@@ -126,6 +126,7 @@ AFFE_MODELE = OPER(
                     "PLAN_INTERFACE",
                     "PLAN_INTERFACE_S",
                     "D_PLAN_ABSO",
+                    "D_PLAN_ABSO_HM",
                     "D_PLAN_INCO_UPG",
                     "D_PLAN_INCO_UP",
                     "D_PLAN_INCO_UPO",

@@ -158,5 +158,6 @@ RIGI_MECA = Option(
         CondCalcul("-", ((AT.FLUIDE, "OUI"), (AT.FSI, "OUI"), (AT.FORMULATION, "U_P_PHI"))),
         CondCalcul("-", ((AT.PHENO, "ME"), (AT.INTERFACE, "OUI"))),
         CondCalcul("+", ((AT.PHENO, "ME"), (AT.TYPMOD2, "INTSOLPI"))),
+        CondCalcul("+", ((AT.TYPMOD2, "THM"), (AT.ABSO, "OUI"))),
     ),
 )

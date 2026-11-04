@@ -4422,6 +4422,16 @@ phen.add(
 )
 
 phen.add(
+    "D_PLAN_ABSO_HM",
+    Modelisation(
+        dim=(1, 2),
+        code="SH2",
+        attrs=((AT.TYPMOD, "D_PLAN"), (AT.TYPMOD2, "THM"), (AT.ABSO, "OUI"), (AT.FLUIDE, "NON")),
+        elements=((MT.SEG3, EL.MEPASE3_HM),),
+    ),
+)
+
+phen.add(
     "D_PLAN_DIL#1",
     Modelisation(
         dim=(2, 2),

@@ -67,5 +67,6 @@ AMOR_MECA = Option(
         CondCalcul("-", ((AT.PHENO, "ME"), (AT.INTERFACE, "OUI"))),
         CondCalcul("+", ((AT.PHENO, "ME"), (AT.TYPMOD2, "ELEMJOIN"))),
         CondCalcul("+", ((AT.PHENO, "ME"), (AT.TYPMOD2, "EJ_HYME"))),
+        CondCalcul("+", ((AT.TYPMOD2, "THM"), (AT.ABSO, "OUI"))),
     ),
 )

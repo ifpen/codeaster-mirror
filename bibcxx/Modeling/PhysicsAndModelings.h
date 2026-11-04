@@ -173,6 +173,7 @@ enum Modelings {
     PlaneStrain,
     D_PLAN_2DG,
     D_PLAN_ABSO,
+    D_PLAN_ABSO_HM,
     D_PLAN_DIL,
     D_PLAN_GRAD_HHO,
     D_PLAN_GRAD_INCO,
@@ -244,14 +245,14 @@ enum Modelings {
     TUYAU_3M,
     TUYAU_6M,
 };
-const int nbModelings = 200;
+const int nbModelings = 201;
 /**
  * @var ModelingNames
  * @brief Nom Aster des differentes modelisations disponibles
  */
 extern const char *const ModelingNames[nbModelings];
 
-const int nbModelingsMechanics = 188;
+const int nbModelingsMechanics = 189;
 extern const Modelings MechanicsModelings[nbModelingsMechanics];
 
 const int nbModelingsThermal = 17;

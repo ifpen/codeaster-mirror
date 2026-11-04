@@ -161,6 +161,7 @@ Enumeration of modelings.
         .value( "PlaneStrain", PlaneStrain )
         .value( "D_PLAN_2DG", D_PLAN_2DG )
         .value( "D_PLAN_ABSO", D_PLAN_ABSO )
+        .value( "D_PLAN_ABSO_HM", D_PLAN_ABSO_HM )
         .value( "D_PLAN_DIL", D_PLAN_DIL )
         .value( "D_PLAN_GRAD_HHO", D_PLAN_GRAD_HHO )
         .value( "D_PLAN_GRAD_INCO", D_PLAN_GRAD_INCO )
