@@ -204,6 +204,9 @@ void ParallelMesh::setGroupOfCells( const std::string &name, const VectorLong &c
         ASTERLOGICAL isAdded = false;
         const auto name_s = ljust( strip( name ), 24, ' ' );
         auto cell_ids_u = unique( cell_ids );
+        if ( cell_ids_u.back() >= getNumberOfCells() )
+            throw std::runtime_error( "Local cell id " + std::to_string( cell_ids_u.back() ) +
+                                      " out of bound" );
         std::for_each( cell_ids_u.begin(), cell_ids_u.end(), []( ASTERINTEGER &d ) { d += 1; } );
         ASTERINTEGER size = cell_ids_u.size(), un = 1;
         CALLO_ADDGROUPELEM( getName(), &un );
@@ -230,6 +233,10 @@ void ParallelMesh::setGroupOfNodes( const std::string &name, const VectorLong &n
                 }
             }
             node_ids_u = node_g;
+        } else {
+            if ( node_ids_u.back() >= getNumberOfNodes() )
+                throw std::runtime_error( "Local node id " + std::to_string( node_ids_u.back() ) +
+                                          " out of bound" );
         }
         ASTERINTEGER size = node_ids_u.size(), un = 1;
         if ( size > 0 ) {
