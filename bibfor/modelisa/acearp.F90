@@ -22,7 +22,7 @@ subroutine acearp(nbocc, infdonn, infcarte, grplmax, zjdlm)
 !
 !     AFFE_CARA_ELEM
 !
-!     AFFECTATION DES CARACTERISTIQUES POUR LES ELEMENTS DISCRET PAR RAIDEUR REPARTIE
+!     AFFECTATION DES CARACTÉRISTIQUES POUR LES ÉLÉMENTS DISCRET PAR RAIDEUR RÉPARTIE
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -93,7 +93,7 @@ subroutine acearp(nbocc, infdonn, infcarte, grplmax, zjdlm)
     jdme = infdonn%jmodmail
 !   Pour les discrets c'est obligatoirement du 2D ou 3D
     ASSERT((ndim .eq. 2) .or. (ndim .eq. 3))
-!   Si c'est un maillage partionné ==> PLOUF
+!   Si c'est un maillage partitionné ==> PLOUF
     if ( infdonn%IsParaMesh ) then
         call utmess('F', 'AFFECARAELEM_99', sk='RIGI_PARASOL')
     endif
@@ -213,6 +213,9 @@ subroutine acearp(nbocc, infdonn, infcarte, grplmax, zjdlm)
                     enddo
                     idecal = idecal+2
                 endif
+                ! nbparno est écrasé en sortie de rairep, it's live
+                ! Si plusieurs occurrences ou plusieurs type de discret ==> valeur initiale
+                nbparno = MailleMaxOccur*NoeudMaxMaille
                 call rairep(noma, ioc, car(nc), vale, ng, &
                             grplmax, zjdlm, nbparno, zk8(itbno), zr(irgno), rirot, ndim, jdme)
             else if (trarot) then
@@ -240,6 +243,9 @@ subroutine acearp(nbocc, infdonn, infcarte, grplmax, zjdlm)
                     vale(6) = val(3+idecal)
                     idecal = idecal+3
                 endif
+                ! nbparno est écrasé en sortie de rairep, it's live
+                ! Si plusieurs occurrences ou plusieurs type de discret ==> valeur initiale
+                nbparno = MailleMaxOccur*NoeudMaxMaille
                 call rairep(noma, ioc, car(nc), vale, ng, &
                             grplmax, zjdlm, nbparno, zk8(itbno), zr(irgno), rirot, ndim, jdme)
             else
