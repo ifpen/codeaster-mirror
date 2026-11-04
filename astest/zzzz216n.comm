@@ -27,7 +27,7 @@ from code_aster.Coupling import SaturneCoupling
 
 from zzzz216n_meca import coupled_mechanics
 from zzzz216n_flui import coupled_fluid
-from zzzz216n_sat import FakeSaturne
+from zzzz216f_sat import FakeSaturne
 
 
 # Tis test is normally run with:
