@@ -452,8 +452,7 @@ ParallelContactFEDescriptor::ParallelContactFEDescriptor(
     // Add a cell of the connection mesh (cellId) in the current group of elements
     // - as a physical cell if it is owned by the current proc as well as all its nodes
     // - as a virtual cell otherwise (with virtual nodes for nodes not owned)
-    auto addCell = [&]( const ASTERINTEGER cellId, const ASTERINTEGER type,
-                        VectorLong &curLiel ) {
+    auto addCell = [&]( const ASTERINTEGER cellId, const ASTERINTEGER type, VectorLong &curLiel ) {
         const auto &curCell = cMeshExplorer[cellId];
         bool nemaAdd = ( ( *cellOwner )[cellId] != rank );
         VectorLong cellToAddToNema;
