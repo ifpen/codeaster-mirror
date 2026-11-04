@@ -59,5 +59,5 @@ CALC_MECA_MULT = MACRO(
         ),
         LIST_INST=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
     ),
-    SOLVEUR=C_SOLVEUR("FACTORISER"),
+    SOLVEUR=C_SOLVEUR("MECA_STATIQUE"),
 )

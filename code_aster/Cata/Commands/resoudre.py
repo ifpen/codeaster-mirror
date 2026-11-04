@@ -28,7 +28,7 @@ RESOUDRE = OPER(
     sd_prod=cham_no_sdaster,
     reentrant="f:CHAM_NO",
     fr=tr(
-        "Résolution par méthode directe un système d'équations linéaires préalablement factorisé par FACT_LDLT"
+        "Résolution par méthode directe un système d'équations linéaires préalablement factorisé par FACTORISER"
         "ou Résolution d'un système linéaire par la méthode du gradient conjugué préconditionné"
     ),
     reuse=SIMP(statut="c", typ=CO),
