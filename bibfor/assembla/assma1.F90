@@ -47,14 +47,19 @@ subroutine assma1(matas, ldist, lmhpc)
     character(len=*) :: matas
 !---------------------------------------------------------------
     aster_logical :: lmnsy, exilag, ldist, lmhpc
-    integer(kind=8) :: nsmhc, jdelgg, jdelgl, jsmhc, ng, nz, n, imatd, comm(1)
-    integer(kind=8) :: ilig, jcol, kterm, nlong, nvale, jvalm1, jvalm2, jconl
+    integer(kind=8) :: nsmhc, ng, nz, n, imatd, comm(1)
+    integer(kind=8) :: ilig, jcol, kterm, nlong, nvale, jconl, ival
     character(len=1) :: ktyp, base1
     character(len=14) :: nonu
     character(len=19) :: mat19
     real(kind=8) :: rmin, rmax, rcoef
     integer(kind=8), pointer :: smdi(:) => null()
     character(len=24), pointer :: refa(:) => null()
+    integer(kind=4), pointer :: smhc(:) => null()
+    integer(kind=8), pointer :: delgg(:) => null()
+    integer(kind=8), pointer :: delgl(:) => null()
+    real(kind=8), pointer :: valm1_r(:) => null(), valm2_r(:) => null()
+    complex(kind=8), pointer :: valm1_c(:) => null(), valm2_c(:) => null()
 !=================================================================
     call jemarq()
 !
@@ -76,23 +81,27 @@ subroutine assma1(matas, ldist, lmhpc)
     call jelira(nonu//'.SMOS.SMDI', 'LONMAX', n)
     call jeveuo(nonu//'.SMOS.SMDI', 'L', vi=smdi)
     nz = smdi(n)
-    call jeveuo(nonu//'.SMOS.SMHC', 'L', jsmhc)
+    call jeveuo(nonu//'.SMOS.SMHC', 'L', vi4=smhc)
     call jelira(nonu//'.SMOS.SMHC', 'LONMAX', nsmhc)
     ASSERT(nz .le. nsmhc)
 !
-    call jeveuo(nonu//'.NUME.DELG', 'L', jdelgg)
+    call jeveuo(nonu//'.NUME.DELG', 'L', vi=delgg)
     call jelira(nonu//'.NUME.DELG', 'LONMAX', ng)
     call jeexin(nonu//'.NUML.DELG', imatd)
     if (imatd .ne. 0) then
-        call jeveuo(nonu//'.NUML.DELG', 'L', jdelgl)
+        call jeveuo(nonu//'.NUML.DELG', 'L', vi=delgl)
     else
-        jdelgl = jdelgg
+        call jeveuo(nonu//'.NUME.DELG', 'L', vi=delgl)
         ASSERT(ng .eq. n)
     end if
 !
     call jelira(mat19//'.VALM', 'TYPE', cval=ktyp)
     call jelira(mat19//'.VALM', 'CLAS', cval=base1)
-    call jeveuo(jexnum(mat19//'.VALM', 1), 'E', jvalm1)
+    if (ktyp .eq. 'R') then
+        call jeveuo(jexnum(mat19//'.VALM', 1), 'E', vr=valm1_r)
+    else
+        call jeveuo(jexnum(mat19//'.VALM', 1), 'E', vc=valm1_c)
+    end if
     call jelira(jexnum(mat19//'.VALM', 1), 'LONMAX', nlong)
     ASSERT(nlong .eq. nz)
 !
@@ -101,7 +110,11 @@ subroutine assma1(matas, ldist, lmhpc)
     if (nvale .eq. 2) lmnsy = .true.
 !
     if (lmnsy) then
-        call jeveuo(jexnum(mat19//'.VALM', 2), 'E', jvalm2)
+        if (ktyp .eq. 'R') then
+            call jeveuo(jexnum(mat19//'.VALM', 2), 'E', vr=valm2_r)
+        else
+            call jeveuo(jexnum(mat19//'.VALM', 2), 'E', vc=valm2_c)
+        end if
         call jelira(jexnum(mat19//'.VALM', 2), 'LONMAX', nlong)
         ASSERT(nlong .eq. nz)
     end if
@@ -110,7 +123,7 @@ subroutine assma1(matas, ldist, lmhpc)
 !     CALCUL DE EXILAG : .TRUE. : IL EXISTE DES DDLS DE LAGRANGE
     exilag = .false.
     do jcol = 1, n
-        if (zi(jdelgl-1+jcol) .lt. 0) then
+        if (delgl(jcol) .lt. 0) then
             exilag = .true.
             goto 10
         end if
@@ -144,7 +157,7 @@ subroutine assma1(matas, ldist, lmhpc)
 ! ---------------------------------------------------------------
     call wkvect(mat19//'.CONL', base1//' V R', ng, jconl)
     do jcol = 1, ng
-        if (zi(jdelgg-1+jcol) .eq. 0) then
+        if (delgg(jcol) .eq. 0) then
             zr(jconl-1+jcol) = 1.d0
         else
             zr(jconl-1+jcol) = rcoef
@@ -156,19 +169,21 @@ subroutine assma1(matas, ldist, lmhpc)
 ! ---------------------------------------------------------------
     jcol = 1
     do kterm = 1, nz
-        if (smdi(jcol) .lt. kterm) jcol = jcol+1
-        ilig = zi4(jsmhc-1+kterm)
-        if (zi(jdelgl-1+jcol)+zi(jdelgl-1+ilig) .lt. 0) then
+        ival = smdi(jcol)
+        if (ival .lt. kterm) jcol = jcol+1
+        ilig = smhc(kterm)
+        ival = delgl(jcol)+delgl(ilig)
+        if (ival .lt. 0) then
             if (ktyp .eq. 'R') then
-                zr(jvalm1-1+kterm) = rcoef*zr(jvalm1-1+kterm)
+                valm1_r(kterm) = rcoef*valm1_r(kterm)
             else
-                zc(jvalm1-1+kterm) = rcoef*zc(jvalm1-1+kterm)
+                valm1_c(kterm) = rcoef*valm1_c(kterm)
             end if
             if (lmnsy) then
                 if (ktyp .eq. 'R') then
-                    zr(jvalm2-1+kterm) = rcoef*zr(jvalm2-1+kterm)
+                    valm2_r(kterm) = rcoef*valm2_r(kterm)
                 else
-                    zc(jvalm2-1+kterm) = rcoef*zc(jvalm2-1+kterm)
+                    valm2_c(kterm) = rcoef*valm2_c(kterm)
                 end if
             end if
         end if

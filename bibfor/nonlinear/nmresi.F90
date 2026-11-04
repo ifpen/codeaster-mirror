@@ -56,6 +56,7 @@ subroutine nmresi(mesh, list_func_acti, ds_material, &
 #include "asterfort/nmpcin.h"
 #include "asterfort/nmrede.h"
 #include "asterfort/nmvcmx.h"
+#include "asterfort/print_parallel_vector.h"
 #include "asterfort/rescmp.h"
 #include "asterfort/romAlgoNLCorrEFMecaResidual.h"
 #include "asterfort/romAlgoNLMecaResidual.h"
@@ -268,7 +269,8 @@ subroutine nmresi(mesh, list_func_acti, ds_material, &
     cnrefp = cnrefe
     cndfdp = cndfdo
 #endif
-
+    if (.false.) call print_parallel_vector(cndfdo)
+!
 ! - Compute lack of balance forces
     cnequi = '&&CNCHAR.DONN'
     call nmequi(l_disp, l_pilo, l_macr, cnequi, &

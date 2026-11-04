@@ -1,0 +1,209 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+import numpy as np
+from code_aster.Utilities import PETSc, SLEPc
+
+POURSUITE(CODE="OUI")
+
+# Transfer the assembly matrix to PETSc
+K = RAID.toPetsc()
+M = MASS.toPetsc()
+
+# Build the list of DOFs with Dirichlet BC in global numbering
+loc_diri = np.where(RAID.getDirichletBCDOFs()[:-1])[0]
+l2g = NUME.getLocalToGlobalMapping()
+glo_diri = [l2g[i] for i in loc_diri]
+
+# Fully zero rows and columns
+# code_aster put a 1 on the diagonal of the DOFs with Dirichlet BC
+# -> this causes false rigid body modes
+K.zeroRowsColumns(glo_diri, 0.0)
+M.zeroRowsColumns(glo_diri, 0.0)
+
+
+NbModes = 24
+
+comm = K.comm
+
+# define the Eigenvalue Problem Solver
+eps = SLEPc.EPS().create(comm)
+if False:  # want to try Arpack ?
+    eps.setType(SLEPc.EPS.Type.ARPACK)
+eps.setOperators(K, M)
+eps.setDimensions(NbModes)
+eps.setWhichEigenpairs(SLEPc.EPS.Which.TARGET_MAGNITUDE)
+eps.setTarget(0)
+# pc_redistribute is used to fully remove the DOFs with Dirichlet BC
+st = eps.getST()
+st.setType(SLEPc.ST.Type.SINVERT)
+st.setShift(5.0)
+st.getKSP().setType("preonly")
+st.getKSP().getPC().setType("redistribute")
+# Extra options
+optDB = PETSc.Options()
+prefix = "st_redistribute_"
+optDB.setValue(f"-{prefix}ksp_type", "preonly")  # sub ksp
+optDB.setValue(f"-{prefix}pc_type", "lu")  # sub pc lu
+optDB.setValue(f"-{prefix}pc_factor_mat_solver_type", "mumps")  # using mumps
+optDB.setValue(f"-{prefix}mat_mumps_icntl_14", 200)  # increase memory for pivoting
+
+# Build and save
+eps.setFromOptions()
+eps.solve()
+
+# Retrieve eigenvalues
+nconv = eps.getConverged()
+eps.view()
+
+Print = PETSc.Sys.Print
+
+if nconv < NbModes:
+    raise CA.AsterError(f"{nconv} converged eigenpairs, {NbModes} requested")
+
+# The problem is solved as non-symmetric (GNHEP): a multiple real eigenvalue may be
+# returned as a complex conjugate pair k +/- i.eps because of round-off.
+# K and M being symmetric, the real and imaginary parts of such a pair are two real
+# vectors of the eigenspace. All the real vectors are gathered in a basis V and the
+# eigenpairs are recomputed by a symmetric Rayleigh-Ritz projection on V. If the
+# residuals are not small enough, V is refined by subspace iteration with the
+# shift-invert operator (K - sigma.M)^-1 M already factorized by SLEPc.
+tol_imag = 1.0e-8  # max relative imaginary part considered as round-off
+tol_res = 100 * eps.getTolerances()[0]  # target for ||K.x - k.M.x|| / ||k.M.x||
+max_iter = 10
+
+
+def rayleigh_ritz(V):
+    """Eigenpairs of (V^T.K.V, V^T.M.V), sorted by increasing eigenvalue.
+    The Ritz vectors are M-orthonormal."""
+    KV = [K * v for v in V]
+    MV = [M * v for v in V]
+    Kp = np.array([[a.dot(b) for b in KV] for a in V])
+    Mp = np.array([[a.dot(b) for b in MV] for a in V])
+    Kp = 0.5 * (Kp + Kp.T)
+    Mp = 0.5 * (Mp + Mp.T)
+    # M-orthonormalization of V, dropping the (nearly) dependent directions
+    s, Q = np.linalg.eigh(Mp)
+    keep = s > 1.0e-12 * s.max()
+    T = Q[:, keep] / np.sqrt(s[keep])
+    lam, Y = np.linalg.eigh(T.T @ Kp @ T)
+    C = T @ Y
+    X = []
+    for j in range(len(lam)):
+        x = K.createVecRight()
+        x.set(0.0)
+        x.maxpy(C[:, j], V)
+        X.append(x)
+    return lam, X
+
+
+def residuals(lam, X):
+    """Relative residuals ||K.x - k.M.x|| / ||k.M.x||"""
+    res = []
+    for k, x in zip(lam, X):
+        mx = M * x
+        r = K * x
+        r.axpy(-k, mx)
+        res.append(r.norm() / (abs(k) * mx.norm()))
+    return np.array(res)
+
+
+# Real basis of the converged eigenspaces
+vr, vi = K.getVecs()
+basis = []
+npairs = 0  # nb of complex conjugate pairs
+i = 0
+while i < nconv:
+    k = eps.getEigenpair(i, vr, vi)
+    if abs(k.imag) > tol_imag * abs(k.real):
+        raise CA.AsterError(f"eigenvalue #{i} = {k}: significant imaginary part")
+    basis.append(vr.copy())
+    if k.imag != 0.0:
+        Print(f"eigenvalue #{i} = {k}: complex pair taken as a real double eigenvalue")
+        basis.append(vi.copy())
+        npairs += 1
+        # the conjugate eigenpair is already represented by vi
+        if i + 1 < nconv and eps.getEigenvalue(i + 1) == k.conjugate():
+            i += 1
+    i += 1
+
+lam, X = rayleigh_ritz(basis)
+res = residuals(lam[:NbModes], X[:NbModes])
+niter = 0
+while res.max() > tol_res and niter < max_iter:
+    niter += 1
+    W = []
+    for x in X:
+        w = K.createVecLeft()
+        st.apply(x, w)
+        W.append(w)
+    lam, X = rayleigh_ritz(W)
+    res = residuals(lam[:NbModes], X[:NbModes])
+Print(
+    f"{len(basis)} basis vectors ({npairs} complex pairs), {niter} refinement iteration(s), "
+    f"max residual = {res.max():.3e}"
+)
+if res.max() > tol_res:
+    raise CA.AsterError(f"refinement not converged: max residual = {res.max():.3e}")
+if lam[0] <= 0.0:
+    raise CA.AsterError(f"non positive eigenvalue: {lam[0]}")
+
+# Prepare the results
+eigs = []
+eigvecs = [None] * NbModes
+Print()
+Print("        f          ||Kx-kMx||/||kMx|| ")
+Print("----------------- ------------------")
+for i in range(NbModes):
+    eigs.append(np.sqrt(lam[i]) / 2.0 / np.pi)
+    Print(" %16.9f      %12g" % (eigs[i], res[i]))
+Print()
+
+
+# Reference from sequential solve
+l_eig = [
+    71.902865285,
+    71.902865285,
+    184.218340214,
+    184.218340214,
+    194.151594296,
+    333.852793174,
+    333.852793174,
+    367.466219568,
+    389.630427975,
+    509.810508620,
+    509.810508620,
+    587.771082459,
+    705.955357820,
+    705.955357820,
+    735.593704614,
+    789.922158647,
+    918.736423698,
+    918.736423698,
+    997.451417636,
+    1104.913829529,
+    1146.348152610,
+    1146.348152610,
+    1211.748061478,
+    1388.002710765,
+]
+
+for idx, eig in enumerate(l_eig):
+    test.assertAlmostEqual(eig, eigs[idx], places=8)
+
+FIN()
