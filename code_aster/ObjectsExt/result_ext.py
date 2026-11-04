@@ -25,8 +25,6 @@
 import os.path as osp
 import subprocess
 
-import aster
-
 from ..MedUtils.MedConverter import fromMedFileData, toMedFileData
 from ..Messages import UTMESS
 from ..Objects import DirichletBC, MechanicalLoadComplex, Result
