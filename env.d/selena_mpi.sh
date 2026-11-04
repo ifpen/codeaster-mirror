@@ -2,4 +2,4 @@
 # Configuration for selena mpi
 . $(readlink -n -f $(dirname ${BASH_SOURCE:-${(%):-%x}}))/version.sh
 
-. /software/shared/simumeca/aster/prerequisites/${VERSION}/gcc-mkl-ompi509/selena_mpi.sh
+. /software/shared/simumeca/aster/prerequisites/${VERSION}/gcc-mkl-ompi/selena_mpi.sh
