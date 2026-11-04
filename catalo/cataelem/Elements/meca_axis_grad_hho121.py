@@ -264,7 +264,9 @@ CHHOBS = LocatedComponents(
 
 DEPLHHO = LocatedComponents(phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY", "VARI", "LAG_GV"))
 
-DEPLCINE = LocatedComponents(phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY"))
+DEPLCINE = LocatedComponents(
+    phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY", "VARI", "LAG_GV")
+)
 
 PFONC = LocatedComponents(phys=PHY.NEUT_K8, type="ELEM", components=("Z[10]",))
 
@@ -465,13 +467,13 @@ class MECA_AGVQ_HHO121(Element):
             para_out=((OP.HHO_CINE_F_MECA.PCINE, DDL_DEPL),),
         ),
         OP.HHO_CINE_R_MECA(
-            te=458,
+            te=394,
             para_in=(
                 (SP.PGEOMER, LC.EGEOM2D),
                 (OP.HHO_CINE_R_MECA.PCMPVALE, DEPLCINE),
                 (OP.HHO_CINE_R_MECA.PCHHOBS, CHHOBS),
             ),
-            para_out=((OP.HHO_CINE_R_MECA.PCINE, DDL_DEPL),),
+            para_out=((OP.HHO_CINE_R_MECA.PCINE, DDL_MECA),),
         ),
         OP.HHO_PROJ_MECA(
             te=473,

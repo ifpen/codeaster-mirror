@@ -76,7 +76,8 @@ module HHO_GV_module
 !
     public :: HHO_GV_State
     public :: hhoGradVariLC, hhoCalcOpGv, hhoDataGVinit, hhoExtrField
-    private :: check_behavior, gdef_log, hhoAssGVRhs, hhoAssGVLhs, numGVMap
+    public :: hhoAssGVRhs, hhoAssGVLhs, numGVMap
+    private :: check_behavior, gdef_log
     private :: initialize_gv, hhoCalcStabCoeffGV
     private :: hhoComputeLhsLargeLM, hhoComputeLhsLargeML
     private :: hhoComputeLhsLargeVM, hhoComputeLhsLargeMV

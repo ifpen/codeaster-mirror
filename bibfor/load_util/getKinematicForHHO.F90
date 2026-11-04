@@ -82,7 +82,7 @@ subroutine getKinematicForHHO(valeType, model, numeddl, keywordFact, cnsForCharc
     character(len=8) :: chcity(mxcmp), physQuanVale
     integer(kind=8), parameter :: npg = -1, nspt = -1
     character(len=8), parameter ::  paraNameVale = "PCMPVALE"
-    character(len=16) :: cmpNameVale(3)
+    character(len=16) :: cmpNameVale(5)
     integer(kind=8) :: jvElnoSValeL, jvElnoSValeD, jvElnoSValeV
     integer(kind=8), parameter :: nbKeywordLieu = 5
     character(len=16), parameter :: keywordLieu(nbKeywordLieu) = (/'GROUP_MA', 'MAILLE  ', &
@@ -112,8 +112,10 @@ subroutine getKinematicForHHO(valeType, model, numeddl, keywordFact, cnsForCharc
     if (phenom == "MECANIQUE") then
         option = "HHO_CINE_R_MECA"
         physQuanVale = "DEPL_R"
-        nbCmpVale = 3
+        nbCmpVale = 5
         cmpNameVale(1:3) = (/"DX", "DY", "DZ"/)
+        cmpNameVale(4) = "VARI"
+        cmpNameVale(5) = "LAG_GV"
     else
         option = "HHO_CINE_R_THER"
         physQuanVale = "TEMP_R"
@@ -204,6 +206,10 @@ subroutine getKinematicForHHO(valeType, model, numeddl, keywordFact, cnsForCharc
                     cmpNume = 2
                 elseif (currentDOF .eq. "DZ") then
                     cmpNume = 3
+                elseif (currentDOF .eq. "VARI") then
+                    cmpNume = 4
+                elseif (currentDOF .eq. "LAG_GV") then
+                    cmpNume = 5
                 elseif (currentDOF .eq. "TEMP") then
                     cmpNume = 1
                 else
@@ -235,8 +241,6 @@ subroutine getKinematicForHHO(valeType, model, numeddl, keywordFact, cnsForCharc
 ! - Conversion des CHAM_ELNO_S en CHAM_ELNO pour calcul
     call cescel(elnoSVale, modelLigrel, option, paraNameVale, prolZero, &
                 nncp, 'V', elnoVale, 'A', iret)
-!
-    ASSERT(nncp .eq. 0)
 !
 ! - Appel calcul élémentaire (HHO_CINE_*)
     call megeom(model, chgeom)

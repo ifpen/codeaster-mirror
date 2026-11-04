@@ -81,7 +81,7 @@ module HHO_Dirichlet_module
     public :: hhoDiriFuncPrepare, hhoDiriFuncCompute, hhoDiriFuncApply, hhoDiriMecaProjFunc
     public :: hhoGetKinematicValues, hhoDiriReadNameFunc, hhoDiriOffset
     public :: hhoDiriMecaProjReal, hhoDiriTherProjReal, hasHHODoFFromNodes
-    public :: hhoDiriTherProjFunc
+    public :: hhoDiriTherProjFunc, hhoDiriTherCellProjReal
     private :: hhoDiriNum, hhoDiriNodeType
 !
 contains
@@ -846,6 +846,86 @@ contains
                         ASSERT(ASTER_FALSE)
                     end if
                 end do
+            else if (currentDOF .eq. 'VARI') then
+                !! face
+                nbddl = nbddl+1
+                zk8(idnddl+nbddl-1) = 'HHO_VR'
+                if (valeType .eq. 'R') then
+                    zr(idvddl+nbddl-1) = valeDOF
+                else if (valeType .eq. 'F') then
+                    call utmess('F', 'HHO2_11')
+                    ASSERT(currentDOF(1:3) .ne. 'HHO')
+                    zk8(idvddl+nbddl-1) = nomFunc
+                else
+                    ASSERT(ASTER_FALSE)
+                end if
+                do i = 2, max_cmp_f
+                    nbddl = nbddl+1
+                    call codent(i, 'G', code, 'F')
+                    zk8(idnddl+nbddl-1) = 'HHO_VR'//code
+                    if (valeType .eq. 'R') then
+                        zr(idvddl+nbddl-1) = 0.d0
+                    else if (valeType .eq. 'F') then
+                        call utmess('F', 'HHO2_11')
+                        ASSERT(currentDOF(1:3) .ne. 'HHO')
+                        zk8(idvddl+nbddl-1) = nomFunc
+                    else
+                        ASSERT(ASTER_FALSE)
+                    end if
+                end do
+                !! cell
+                nbddl = nbddl+1
+                zk8(idnddl+nbddl-1) = 'HHO_VR1'
+                if (valeType .eq. 'R') then
+                    zr(idvddl+nbddl-1) = valeDOF
+                else if (valeType .eq. 'F') then
+                    call utmess('F', 'HHO2_11')
+                    ASSERT(currentDOF(1:3) .ne. 'HHO')
+                    zk8(idvddl+nbddl-1) = nomFunc
+                else
+                    ASSERT(ASTER_FALSE)
+                end if
+                do i = 2, max_cmp_c
+                    nbddl = nbddl+1
+                    call codent(i, 'G', code, 'F')
+                    zk8(idnddl+nbddl-1) = 'HHO_VR'//code
+                    if (valeType .eq. 'R') then
+                        zr(idvddl+nbddl-1) = 0.d0
+                    else if (valeType .eq. 'F') then
+                        call utmess('F', 'HHO2_11')
+                        ASSERT(currentDOF(1:3) .ne. 'HHO')
+                        zk8(idvddl+nbddl-1) = nomFunc
+                    else
+                        ASSERT(ASTER_FALSE)
+                    end if
+                end do
+            else if (currentDOF .eq. 'LAG_GV') then
+                !! cell - no face components
+                nbddl = nbddl+1
+                zk8(idnddl+nbddl-1) = 'HHO_LG1'
+                if (valeType .eq. 'R') then
+                    zr(idvddl+nbddl-1) = valeDOF
+                else if (valeType .eq. 'F') then
+                    call utmess('F', 'HHO2_11')
+                    ASSERT(currentDOF(1:3) .ne. 'HHO')
+                    zk8(idvddl+nbddl-1) = nomFunc
+                else
+                    ASSERT(ASTER_FALSE)
+                end if
+                do i = 2, max_cmp_c
+                    nbddl = nbddl+1
+                    call codent(i, 'G', code, 'F')
+                    zk8(idnddl+nbddl-1) = 'HHO_LG'//code
+                    if (valeType .eq. 'R') then
+                        zr(idvddl+nbddl-1) = 0.d0
+                    else if (valeType .eq. 'F') then
+                        call utmess('F', 'HHO2_11')
+                        ASSERT(currentDOF(1:3) .ne. 'HHO')
+                        zk8(idvddl+nbddl-1) = nomFunc
+                    else
+                        ASSERT(ASTER_FALSE)
+                    end if
+                end do
             else if (currentDOF .eq. 'TEMP') then
                 !! face part
                 nbddl = nbddl+1
@@ -1164,6 +1244,54 @@ contains
 !
 !===================================================================================================
 !
+    subroutine hhoDiriTherCellProjReal(hhoCell, hhoData, r_vale, rhs_cine)
+!
+        implicit none
+!
+        type(HHO_Cell), intent(in) :: hhoCell
+        type(HHO_Data), intent(in) :: hhoData
+        real(kind=8), intent(in) :: r_vale(*)
+        real(kind=8), intent(out) :: rhs_cine(MSIZE_CELL_SCAL)
+!
+! --------------------------------------------------------------------------------------------------
+!   HHO - AFFE_CHAR_CINE_R
+!
+!   Project Dirichlet loads - cell part only
+!
+!   In hhoCell         : a HHO Cell
+!   In hhoData         : information on HHO methods
+!   In r_vale          : value at nddes
+!   Out nomFunc        : table with the name of the function
+!
+! --------------------------------------------------------------------------------------------------
+!
+        type(HHO_Quadrature) :: hhoQuadCell
+        real(kind=8) :: FuncValuesCellQP(MSIZE_QP_CELL)
+!
+! --------------------------------------------------------------------------------------------------
+!
+! --- Initialisation
+!
+        rhs_cine = 0.d0
+!
+! --- On cell
+!
+        call hhoQuadCell%GetQuadCell(hhoCell, 2*hhoData%cell_degree()+1)
+!
+! -------------- Value of the function at the quadrature point
+!
+        FuncValuesCellQP = 0.d0
+        FuncValuesCellQP(1:hhoQuadCell%nbQuadPoints) = r_vale(hhoCell%node_bar_loc)
+!
+        call hhoL2ProjCellScal(hhoCell, hhoQuadCell, FuncValuesCellQP, hhoData%cell_degree(), &
+                               rhs_cine)
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
     subroutine hhoDiriTherProjReal(hhoCell, hhoData, r_vale, rhs_cine)
 !
         implicit none
@@ -1186,9 +1314,9 @@ contains
 ! --------------------------------------------------------------------------------------------------
 !
         type(HHO_Face) :: hhoFace
-        type(HHO_Quadrature) :: hhoQuadFace, hhoQuadCell
+        type(HHO_Quadrature) :: hhoQuadFace
         integer(kind=8) :: cbs, fbs, total_dofs, iFace, ind
-        real(kind=8) :: FuncValuesQP(MSIZE_QP_FACE), FuncValuesCellQP(MSIZE_QP_CELL)
+        real(kind=8) :: FuncValuesQP(MSIZE_QP_FACE)
         real(kind=8) :: rhs_face(MSIZE_FACE_SCAL), rhs_cell(MSIZE_CELL_SCAL)
 !
 ! --------------------------------------------------------------------------------------------------
@@ -1225,15 +1353,7 @@ contains
 !
 ! --- On cell
 !
-        call hhoQuadCell%GetQuadCell(hhoCell, 2*hhoData%cell_degree()+1)
-!
-! -------------- Value of the function at the quadrature point
-!
-        FuncValuesCellQP = 0.d0
-        FuncValuesCellQP(1:hhoQuadCell%nbQuadPoints) = r_vale(hhoCell%node_bar_loc)
-!
-        call hhoL2ProjCellScal(hhoCell, hhoQuadCell, FuncValuesCellQP, hhoData%cell_degree(), &
-                               rhs_cell)
+        call hhoDiriTherCellProjReal(hhoCell, hhoData, r_vale, rhs_cell)
         call dcopy_1(cbs, rhs_cell, rhs_cine(ind))
         ind = ind+cbs
         ASSERT(ind-1 == total_dofs)

@@ -27,4 +27,5 @@ cata_msg = {
     8: _("""HHO: Initialisations de HHO pour la mécanique non linéaire"""),
     9: _("""On n'a le droit qu'à un seul chargement AFFE_CHAR_CINE de type fonction dans HHO."""),
     10: _("""HHO: Calcul des déplacements aux noeuds"""),
+    11: _("""AFFE_CHAR_CINE_F ne supporte pas les composantes VARI et LAG_GV."""),
 }
