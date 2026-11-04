@@ -1,0 +1,13 @@
+P time_limit 60
+P memory_limit 512
+P ncpus 1
+P mpi_nbcpu 3
+P mpi_nbnoeud 1
+P testlist submit verification parallel
+
+F comm zzzz216n.comm D 1
+F mmed zzzz216n.19 D 19
+F mmed zzzz216n.20 D 20
+F libr zzzz216n_flui.py D 21
+F libr zzzz216n_meca.py D 22
+F libr zzzz216f_sat.py D 23
