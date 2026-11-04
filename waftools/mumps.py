@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -178,14 +178,12 @@ def check_sizeof_mumps_integer(self):
     print *, sizeof(i)
     end
     """
-    fragment = "\n".join(
-        [
-            'include "dmumps_struc.h"',
-            "type(dmumps_struc) :: dmpsk",
-            "print *, sizeof(dmpsk%n)",
-            "end",
-        ]
-    )
+    fragment = "\n".join([
+        'include "dmumps_struc.h"',
+        "type(dmumps_struc) :: dmpsk",
+        "print *, sizeof(dmpsk%n)",
+        "end",
+    ])
     self.code_checker(
         "ASTER_MUMPS_INT_SIZE",
         self.check_fc,

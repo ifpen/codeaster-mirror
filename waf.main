@@ -90,7 +90,7 @@ detect_host()
         printf ${PIXI_PROJECT_NAME}
         return
     fi
-    if [ ! -z "${SINGULARITY_NAME}" ] || [ -f /.dockerenv ]; then
+    if [ ! -z "${SINGULARITY_NAME}" ] || [ -f /.dockerenv ] || [ "${container}" = "podman" ]; then
         local wbe=$(ls /opt/public/*_${WAF_SUFFIX}.sh 2> /dev/null)
         if [ ! -z "${wbe}" ]; then
             plt=$(basename "${wbe}" | sed -e "s%_${WAF_SUFFIX}\.sh$%%")

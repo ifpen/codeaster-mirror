@@ -39,7 +39,7 @@ def configure(self):
 @Configure.conf
 def check_python(self):
     self.load("python")
-    self.check_python_version((3, 5, 0))
+    self.check_python_version((3, 11, 0))
     self.check_python_headers()
     if self.env.CC_IS_INTEL:
         self.env["LIB_PYEMBED"] = list(set(self.env["LIB_PYEMBED"]))
@@ -51,7 +51,7 @@ def check_python(self):
         for feat in ("PYEMBED", "PYEXT"):
             self.remove_flags(lang + "_" + feat, "^-O[0-9]")
             self.remove_flags(lang + "_" + feat, "^-flto")
-            self.remove_flags(lang + "_" + feat, "^-ffat\-lto")
+            self.remove_flags(lang + "_" + feat, r"^-ffat\-lto")
     cfgext = self.env["CONFIG_PARAMETERS"].get("cfgext", "yaml")
     if cfgext in ("", "yaml"):
         try:

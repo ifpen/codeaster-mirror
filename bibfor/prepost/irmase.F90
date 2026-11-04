@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -38,7 +38,6 @@ subroutine irmase(nofimd, typsec, nbrcou, nbsect, nummai, &
     character(len=8) :: sdcarm
     character(len=*) :: nofimd, typsec, nomase
     integer(kind=8) :: nbrcou, nbsect, nummai
-! person_in_charge: nicolas.sellenet at edf.fr
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -84,7 +83,7 @@ subroutine irmase(nofimd, typsec, nbrcou, nbsect, nummai, &
 ! --------------------------------------------------------------------------------------------------
 !
     if ((typsec .ne. 'COQUE') .and. (typsec .ne. 'GRILLE') .and. &
-        (typsec .ne. 'TUYAU') .and. (typsec .ne. 'PMF')) goto 9999
+        (typsec .ne. 'TUYAU') .and. (typsec .ne. 'PMF')) goto 999
 !
     desmed = ' '
     call as_med_open(idfimd, nofimd, edleaj, codret)
@@ -113,7 +112,7 @@ subroutine irmase(nofimd, typsec, nbrcou, nbsect, nummai, &
             if (nomasu .eq. nomase) lmstro = .true.
         end do
         call jedetr('&&IRMASE.MAIL_SUPP')
-        if (lmstro) goto 9999
+        if (lmstro) goto 998
     end if
 !
     ndim = 0
@@ -207,14 +206,16 @@ subroutine irmase(nofimd, typsec, nbrcou, nbsect, nummai, &
         call utmess('F', 'DVP_97', sk=saux08, si=codret)
     end if
 !
+    call jedetr('&&IRMASE.COOR_PTS')
+!
+998 continue
+!
     call as_mficlo(idfimd, codret)
     if (codret .ne. 0) then
         saux08 = 'mficlo'
         call utmess('F', 'DVP_97', sk=saux08, si=codret)
     end if
 !
-    call jedetr('&&IRMASE.COOR_PTS')
-!
-9999 continue
+999 continue
 !
 end subroutine

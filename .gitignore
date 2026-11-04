@@ -20,6 +20,7 @@ vola.*
 .hg*
 .jenkins*
 .vscode/*
+**/.vs-code-aster
 devtools
 
 # pixi/uv environments
@@ -28,3 +29,5 @@ devtools
 *.egg-info
 pixi.lock
 uv.lock
+.python-version
+.codeaster-version
