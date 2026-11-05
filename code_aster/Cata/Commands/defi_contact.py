@@ -258,8 +258,8 @@ DEFI_CONTACT = OPER(
                 statut="f", typ="TXM", defaut="MAIT_ESCL", into=("NODAL", "MAIT_ESCL")
             ),
             #
-            GROUP_MA_MAIT=SIMP(statut="f", typ=grma, max=1),
-            GROUP_MA_ESCL=SIMP(statut="f", typ=grma, max=1),
+            GROUP_MA_MAIT=SIMP(statut="o", typ=grma, max=1),
+            GROUP_MA_ESCL=SIMP(statut="o", typ=grma, max=1),
             #
             NORMALE=SIMP(statut="f", typ="TXM", defaut="MAIT", into=("MAIT", "MAIT_ESCL", "ESCL")),
             #
@@ -350,8 +350,8 @@ DEFI_CONTACT = OPER(
                 statut="f", typ="TXM", defaut="MAIT_ESCL", into=("NODAL", "MAIT_ESCL")
             ),
             #
-            GROUP_MA_MAIT=SIMP(statut="f", typ=grma, max=1),
-            GROUP_MA_ESCL=SIMP(statut="f", typ=grma, max=1),
+            GROUP_MA_MAIT=SIMP(statut="o", typ=grma, max=1),
+            GROUP_MA_ESCL=SIMP(statut="o", typ=grma, max=1),
             #
             NORMALE=SIMP(statut="f", typ="TXM", defaut="MAIT", into=("MAIT", "MAIT_ESCL", "ESCL")),
             #
@@ -529,8 +529,8 @@ DEFI_CONTACT = OPER(
                 condition="""equal_to("ALGO_CONT", 'STANDARD') or equal_to("ALGO_CONT", 'PENALISATION')""",
                 fr=tr("Options d'appariement standard "),
                 APPARIEMENT=SIMP(statut="f", typ="TXM", defaut="MAIT_ESCL", into=("MAIT_ESCL",)),
-                GROUP_MA_MAIT=SIMP(statut="f", typ=grma, max=1),
-                GROUP_MA_ESCL=SIMP(statut="f", typ=grma, max=1),
+                GROUP_MA_MAIT=SIMP(statut="o", typ=grma, max=1),
+                GROUP_MA_ESCL=SIMP(statut="o", typ=grma, max=1),
                 # -------------------- Choice of normals --------------------------------------------------------------------------------------------------
                 NORMALE=SIMP(
                     statut="f", typ="TXM", defaut="MAIT", into=("MAIT", "MAIT_ESCL", "ESCL")
