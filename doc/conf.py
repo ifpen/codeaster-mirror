@@ -12,8 +12,10 @@
 
 import os
 import os.path as osp
+import re
 import sys
 import time
+from pathlib import Path
 
 # If extensions (or modules to document with autodoc) are in another directory,
 # add these directories to sys.path here. If the directory is relative to the
@@ -105,7 +107,31 @@ def purge_libaster(app, env):
     del pyobjs["code_aster.Cata.Language.DataStructure.DataStructure"]
 
 
+def patch_autoapi_rst(app, env, docnames):
+    """Patch ``libaster/index.rst``.
+
+    Some overloads are not correctly documented by pybind11(-stubgen).
+    For example:
+
+    .. code-block:: rst
+        assemble(elemMatrix: collections.abc.Sequence[ElementaryMatrix < double, ...],
+    """
+    rst = Path(app.srcdir) / "autoapi" / "libaster" / "index.rst"
+
+    if not rst.exists():
+        return
+
+    txt = rst.read_text(encoding="utf-8")
+    bck = rst.with_suffix(".orig")
+    bck.write_text(txt)
+    regexp = re.compile(r"\[ElementaryMatrix\s*<.*?\]", re.DOTALL)
+    while regexp.search(txt):
+        txt = regexp.sub("[ElementaryMatrix]", txt)
+    rst.write_text(txt, encoding="utf-8")
+
+
 def setup(app):
+    app.connect("env-before-read-docs", patch_autoapi_rst)
     app.connect("env-updated", purge_libaster)
 
 
