@@ -17,6 +17,20 @@
 ! --------------------------------------------------------------------
 
 subroutine aceama(nomu, noma, lmax, nbocc)
+!
+! --------------------------------------------------------------------------------------------------
+!
+!     AFFECTATION DES CARACTÉRISTIQUES POUR LES ÉLÉMENTS MASSIF
+!
+! --------------------------------------------------------------------------------------------------
+!
+! IN  : NOMU   : Nom utilisateur de la commande
+! IN  : NOMA   : Nom du maillage
+! IN  : LMAX   : Nombre maximum de groupe de maille
+! IN  : NBOCC  : Nombre d'occurrences du mot clef massif
+!
+! --------------------------------------------------------------------------------------------------
+!
     implicit none
 #include "jeveux.h"
 #include "asterfort/alcart.h"
@@ -35,39 +49,39 @@ subroutine aceama(nomu, noma, lmax, nbocc)
 #include "asterfort/utmess.h"
 #include "asterfort/assert.h"
 #include "asterfort/chpchd.h"
+!
+! --------------------------------------------------------------------------------------------------
     integer(kind=8) :: lmax, nbocc
     character(len=8) :: nomu, noma
-!     AFFE_CARA_ELEM
-!     AFFECTATION DES CARACTERISTIQUES POUR LES ELEMENTS MASSIF
-! ----------------------------------------------------------------------
-! IN  : NOMU   : NOM UTILISATEUR DE LA COMMANDE
-! IN  : NOMA   : NOM DU MAILLAGE
-! IN  : LMAX   : LONGUEUR
-! IN  : NBOCC  : NOMBRE D'OCCURENCES DU MOT CLE MASSIF
-! ----------------------------------------------------------------------
-    real(kind=8) :: ang(3), orig(3), angeul(3)
+!
+! --------------------------------------------------------------------------------------------------
+!
+    integer(kind=8)     :: i, ioc, jdcc, jdls, jdvc, naxe, neul
+    integer(kind=8)     :: ng, norig, nrep, jdls2, ncham, ndim
+    real(kind=8)        :: ang(3), orig(3), angeul(3)
+    character(len=4)    :: fieldDisc
+!
+! --------------------------------------------------------------------------------------------------
+!
+!   Pour la construction des cartes et allocation
+!
     character(len=19) :: cartma, chorie
     character(len=24) :: tmpnma, tmpvma
-!     ------------------------------------------------------------------
 !
-! --- CONSTRUCTION DES CARTES ET ALLOCATION
-!-----------------------------------------------------------------------
-    integer(kind=8) :: i, ioc, jdcc, jdls, jdvc, naxe, neul
-    integer(kind=8) :: ng, nm, norig, nrep, jdls2, ncham, ndim
-    character(len=4) :: fieldDisc
-!-----------------------------------------------------------------------
+! --------------------------------------------------------------------------------------------------
+!
     call jemarq()
     cartma = nomu//'.CARMASSI'
 !
-! --- Si on a donné CHAM_ORIE alors on ne peut avoir qu'un seul mot-clé facteur MASSIF
-!     Déjà vérifié par le superviseur.
+!   Si on a donné CHAM_ORIE alors on ne peut avoir qu'un seul mot-clé facteur MASSIF
+!   Déjà vérifié par le superviseur.
     do ioc = 1, nbocc
         call getvid('MASSIF', 'CHAM_ORIE', iocc=ioc, scal=chorie, nbret=ncham)
         if (ncham .ne. 0) then
             ASSERT(nbocc .eq. 1)
         end if
     end do
-
+!
     if (ncham .ne. 0) then
         call dismoi('TYPE_CHAMP', chorie, 'CHAMP', repk=fieldDisc)
         if (fieldDisc .eq. "ELEM") then
@@ -75,24 +89,18 @@ subroutine aceama(nomu, noma, lmax, nbocc)
         else
             call copisd('CHAMP_GD', 'G', chorie(1:19), cartma(1:19))
         end if
-
-!
-
     else
-!
-! --- SINON ON CONSTRUIT LA CARTE AVEC LES INFORMATIONS (GROUP_MA, ANGLE_REP...) DONNEES SOUS MASSIF
+        ! On construit la carte avec les informations (group_ma, angle_rep...) données sous massif
         tmpnma = cartma//'.NCMP'
         tmpvma = cartma//'.VALV'
-!
+        !
         call alcart('G', cartma, noma, 'CAMA_R')
         call jeveuo(tmpnma, 'E', jdcc)
         call jeveuo(tmpvma, 'E', jdvc)
-!
+        !
         call wkvect('&&TMPMASSIF', 'V V K24', lmax, jdls)
-        call wkvect('&&TMPMASSIF2', 'V V K8', lmax, jdls2)
-!
-!     STOCKAGE DE VALEURS NULLES SUR TOUT LE MAILLAGE
-!
+        !
+        ! Stockage de valeurs nulles sur tout le maillage
         zk8(jdcc) = 'C'
         zk8(jdcc+1) = 'ALPHA'
         zk8(jdcc+2) = 'BETA'
@@ -100,7 +108,7 @@ subroutine aceama(nomu, noma, lmax, nbocc)
         zk8(jdcc+4) = 'X'
         zk8(jdcc+5) = 'Y'
         zk8(jdcc+6) = 'Z'
-!
+        !
         zr(jdvc) = 1.d0
         zr(jdvc+1) = 0.d0
         zr(jdvc+2) = 0.d0
@@ -108,32 +116,27 @@ subroutine aceama(nomu, noma, lmax, nbocc)
         zr(jdvc+4) = 0.d0
         zr(jdvc+5) = 0.d0
         zr(jdvc+6) = 0.d0
-!
+        !
         call nocart(cartma, 1, 7)
-!
+        ! Dimension : Pour vérification sur les angles
         call dismoi('DIM_GEOM', noma, 'MAILLAGE', repi=ndim)
-!
-! --- LECTURE DES VALEURS ET AFFECTATION DANS LA CARTE CARTMA
-        do ioc = 1, nbocc
+        ! Lecture des valeurs et affectation dans la carte CARTMA
+        do_nbocc: do ioc = 1, nbocc
             ang(1) = 0.d0
             ang(2) = 0.d0
             ang(3) = 0.d0
             orig(1) = 0.d0
             orig(2) = 0.d0
             orig(3) = 0.d0
-            call getvem(noma, 'GROUP_MA', 'MASSIF', 'GROUP_MA', ioc, &
-                        lmax, zk24(jdls), ng)
-            call getvem(noma, 'MAILLE', 'MASSIF', 'MAILLE', ioc, &
-                        lmax, zk8(jdls2), nm)
-            call getvr8('MASSIF', 'ANGL_REP', iocc=ioc, nbval=3, vect=ang(1), &
-                        nbret=nrep)
-            call getvr8('MASSIF', 'ANGL_EULER', iocc=ioc, nbval=3, vect=angeul(1), &
-                        nbret=neul)
-            call getvr8('MASSIF', 'ANGL_AXE', iocc=ioc, nbval=2, vect=ang(1), &
-                        nbret=naxe)
-            call getvr8('MASSIF', 'ORIG_AXE', iocc=ioc, nbval=3, vect=orig(1), &
-                        nbret=norig)
-!
+            call getvem(noma, 'GROUP_MA', 'MASSIF', 'GROUP_MA', ioc, lmax, zk24(jdls), ng)
+            call getvr8('MASSIF', 'ANGL_REP', iocc=ioc, nbval=3, vect=ang(1), nbret=nrep)
+            call getvr8('MASSIF', 'ANGL_EULER', iocc=ioc, nbval=3, vect=angeul(1), nbret=neul)
+            call getvr8('MASSIF', 'ANGL_AXE', iocc=ioc, nbval=2, vect=ang(1), nbret=naxe)
+            call getvr8('MASSIF', 'ORIG_AXE', iocc=ioc, nbval=3, vect=orig(1), nbret=norig)
+            !
+            ! Si pas de GROUP_MA => on continue à cause du //
+            if (ng .le. 0) cycle do_nbocc
+            !
             if (nrep .ne. 0) then
                 zr(jdvc) = 1.d0
                 zr(jdvc+1) = ang(1)
@@ -168,28 +171,16 @@ subroutine aceama(nomu, noma, lmax, nbocc)
             else
                 ASSERT(.false.)
             end if
-!
-! ---    "GROUP_MA" = TOUTES LES MAILLES DE LA LISTE DE GROUPES MAILLES
-            if (ng .gt. 0) then
-                do i = 1, ng
-                    call nocart(cartma, 2, 7, groupma=zk24(jdls+i-1))
-                end do
-            end if
-!
-! ---    "MAILLE" = TOUTES LES MAILLES DE LA LISTE DE MAILLES
-!
-            if (nm .gt. 0) then
-                call nocart(cartma, 3, 7, mode='NOM', nma=nm, &
-                            limano=zk8(jdls2))
-            end if
-!
-        end do
-!
+            !
+            ! "GROUP_MA" : Toutes les mailles de la liste de groupes mailles
+            do i = 1, ng
+                call nocart(cartma, 2, 7, groupma=zk24(jdls+i-1))
+            end do
+        end do do_nbocc
+        !
         call jedetr('&&TMPMASSIF')
-        call jedetr('&&TMPMASSIF2')
         call jedetr(tmpnma)
         call jedetr(tmpvma)
-!
     end if
 !
     call jedema()

@@ -1,0 +1,112 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+#
+#
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
+
+ma_meca = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+
+mo_meca = AFFE_MODELE(
+    MAILLAGE=ma_meca,
+    AFFE=(
+        _F(GROUP_MA=("base_radier"), PHENOMENE="MECANIQUE", MODELISATION="3D"),
+        _F(GROUP_MA="iss_Ht", PHENOMENE="MECANIQUE", MODELISATION="DIS_T"),
+        _F(GROUP_MA="iss_Bas", PHENOMENE="MECANIQUE", MODELISATION="DIS_T"),
+    ),
+)
+
+# ==============================================================================
+#
+# TOUS LES CAS CI-DESSOUS DOIVENT PASSER
+#
+#   TEST DU NOMBRE DE CAS QUI SONT OK
+#
+# ==============================================================================
+NbCasTest = 0
+is_error = 0
+is_ok = 0
+# ------------------------------------------------------------------------
+NbCasTest += 1
+try:
+    cara_meca = AFFE_CARA_ELEM(
+        MODELE=mo_meca,
+        RIGI_PARASOL=(
+            _F(
+                GROUP_MA="base_radier_Ht",
+                GROUP_MA_POI1="iss_Ht",
+                COOR_CENTRE=(0, 0, -5800.0),
+                COEF_GROUP=1.0,
+                CARA="K_T_D_N",
+                VALE=(34000000.0, 34000000.0, 68000000.0),
+            ),
+            _F(
+                GROUP_MA="base_radier_Bas",
+                GROUP_MA_POI1="iss_Bas",
+                COOR_CENTRE=(0, 0, -7700.0),
+                COEF_GROUP=1.0,
+                CARA="K_T_D_N",
+                VALE=(34000000.0, 34000000.0, 68000000.0),
+            ),
+        ),
+    )
+    is_ok += 1
+except CA.AsterError as err:
+    is_error += 1
+# ------------------------------------------------------------------------
+NbCasTest += 1
+try:
+    cara_meca = AFFE_CARA_ELEM(
+        MODELE=mo_meca,
+        RIGI_PARASOL=(
+            _F(
+                GROUP_MA="base_radier_Bas",
+                GROUP_MA_POI1="iss_Bas",
+                COOR_CENTRE=(0, 0, -7700.0),
+                COEF_GROUP=1.0,
+                CARA="K_T_D_N",
+                VALE=(34000000.0, 34000000.0, 68000000.0),
+            ),
+            _F(
+                GROUP_MA="base_radier_Ht",
+                GROUP_MA_POI1="iss_Ht",
+                COOR_CENTRE=(0, 0, -5800.0),
+                COEF_GROUP=1.0,
+                CARA="K_T_D_N",
+                VALE=(34000000.0, 34000000.0, 68000000.0),
+            ),
+        ),
+    )
+    is_ok += 1
+except CA.AsterError as err:
+    is_error += 1
+
+# ------------------------------------------------------------------------------
+TAB11 = CREA_TABLE(
+    LISTE=(_F(PARA="TEST", TYPE_K="K8", LISTE_K="VALEUR  "), _F(PARA="NBOK", LISTE_I=is_ok))
+)
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC_I=NbCasTest,
+    VALE_REFE_I=NbCasTest,
+    NOM_PARA="NBOK",
+    TABLE=TAB11,
+    FILTRE=_F(NOM_PARA="TEST", VALE_K="VALEUR  "),
+)
+
+FIN()
