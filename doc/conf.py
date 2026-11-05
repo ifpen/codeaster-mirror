@@ -82,7 +82,6 @@ autodoc_mock_imports = ["aster", "aster_core"]
 autodoc_member_order = "bysource"
 
 autoapi_dirs = ["./_automatic_"]
-autoapi_python_ignore = ["*pybind11_detail_function_record*"]
 autoapi_keep_files = True
 
 

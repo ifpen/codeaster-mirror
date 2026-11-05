@@ -108,6 +108,7 @@ doc_html:
     paths:
       - doc/_automatic_/libaster.pyi
       - install/share/doc/html/*
+      - build/mpi/doc_html.log
     expire_in: 3 days
   rules:
     - if: $CI_MERGE_REQUEST_IID
