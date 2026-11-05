@@ -284,7 +284,8 @@ void MedToAsterReader::_readMesh( BaseMeshPtr toReturn, MedFileReader &fr,
         curMeshId = 0;
     }
     const auto curMesh = fr.getMesh( curMeshId );
-    UTMESS( "I", "MED_10", { curMesh->getName() } );
+    if ( verbosity > 0 )
+        UTMESS( "I", "MED_10", { curMesh->getName() } );
     const auto seq = curMesh->getSequence( 0 );
     const auto nodeNbAndStart = curMesh->getSplitNodeNumberAtSequence( seq[0], seq[1] );
 
@@ -428,7 +429,7 @@ void MedToAsterReader::_readMesh( BaseMeshPtr toReturn, MedFileReader &fr,
         }
         // Get contiguous collection start
         if ( count == 0 ) {
-            connexPtr = connectivity->startPointer();
+            connexPtr = connectivity->getDataPtr();
         }
 
         // Read connectivity from file

@@ -162,20 +162,6 @@ Returns:
               py::arg( "version" ) = std::array< int, 3 >( { 0, 0, 0 } ), py::arg( "mode" ) = 'a' )
 
         /* Mesh builder functions */
-        .def( "_initDefinition", &BaseMesh::initDefinition, R"(
-Initialize the mesh creation (*for internal use only*).
-
-Arguments:
-    dimension (int): Dimension of the mesh.
-    coordinates (list[float]): Nodes coordinates (size: 3 x number of nodes).
-    connectivity (list[list[int]]): Connectivity of each cells (size: number of cells).
-    types (list[int]): Types of each cells (size: number of cells).
-    nbGrpCells (int): Number of groups of cells to be defined.
-    nbGrpNodes (int): Number of groups of nodes to be defined.
-        )",
-              py::arg( "dimension" ), py::arg( "coordinates" ), py::arg( "connectivity" ),
-              py::arg( "types" ), py::arg( "nbGrpCells" ), py::arg( "nbGrpNodes" ) )
-
         .def( "_endDefinition", &BaseMesh::endDefinition, R"(
 Terminate the mesh creation (*for internal use only*).
         )" )

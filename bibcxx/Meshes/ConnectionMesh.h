@@ -40,7 +40,6 @@
  */
 class ConnectionMesh : public BaseMesh {
   private:
-    typedef JeveuxCollection< ASTERINTEGER, NamesMapChar24 > JeveuxCollectionLongNamePtr;
     /** @brief Base ParallelMesh */
     ParallelMeshPtr _pMesh;
     /** @brief id of node in local numbering */

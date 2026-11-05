@@ -44,11 +44,11 @@ BaseMesh::BaseMesh( const std::string &name, const std::string &type )
       _dimensionInformations( JeveuxVectorLong( getName() + ".DIME      " ) ),
       _coordinates( new MeshCoordinatesField( getName() + ".COORDO    " ) ),
       _nameOfGrpNodes( NamesMapChar24( getName() + ".PTRNOMNOE " ) ),
-      _groupsOfNodes( JeveuxCollectionLongNamePtr( getName() + ".GROUPENO  ", _nameOfGrpNodes ) ),
+      _groupsOfNodes( JeveuxCollectionLongName( getName() + ".GROUPENO  ", _nameOfGrpNodes ) ),
       _connectivity( JeveuxContiguousCollectionLong( getName() + ".CONNEX    " ) ),
       _cellsType( JeveuxVectorLong( getName() + ".TYPMAIL   " ) ),
       _nameOfGrpCells( NamesMapChar24( getName() + ".PTRNOMMAI " ) ),
-      _groupsOfCells( JeveuxCollectionLongNamePtr( getName() + ".GROUPEMA  ", _nameOfGrpCells ) ),
+      _groupsOfCells( JeveuxCollectionLongName( getName() + ".GROUPEMA  ", _nameOfGrpCells ) ),
       _adapt( JeveuxVectorLong( getName() + ".ADAPTATION" ) ),
       _oriMeshName( JeveuxVectorChar8( getName() + ".MAOR" ) ),
       _resMeshCells( JeveuxVectorLong( getName() + ".CRMA" ) ),
@@ -149,14 +149,14 @@ bool BaseMesh::readMeshFile( const std::filesystem::path &fileName, const std::s
     return build();
 }
 
-const JeveuxContiguousCollectionLong BaseMesh::getMedConnectivity() const {
+JeveuxContiguousCollectionLong BaseMesh::getMedConnectivity() const {
     JeveuxChar24 objv( " " );
     CALLO_GET_MED_CONNECTIVITY( getName(), objv );
     JeveuxContiguousCollectionLong result( objv.toString() );
     return result;
 }
 
-const JeveuxVectorLong BaseMesh::getMedCellsTypes() const {
+JeveuxVectorLong BaseMesh::getMedCellsTypes() const {
     JeveuxChar24 objv( " " );
     CALLO_GET_MED_TYPES( getName(), objv );
     JeveuxVectorLong result( objv.toString() );
@@ -169,7 +169,7 @@ bool BaseMesh::printMedFile( const std::filesystem::path &fileName, bool local,
     return false;
 };
 
-const JeveuxCollectionLong BaseMesh::getInverseConnectivity() const {
+JeveuxCollectionLong BaseMesh::getInverseConnectivity() const {
     JeveuxChar24 objv( DataStructureNaming::getNewName( 24 ) );
     std::string base( "G" );
 
@@ -181,7 +181,7 @@ const JeveuxCollectionLong BaseMesh::getInverseConnectivity() const {
     return result;
 };
 
-const std::vector< VectorLong > BaseMesh::getConnectivityZeroBased() const {
+std::vector< VectorLong > BaseMesh::getConnectivityZeroBased() const {
     std::vector< VectorLong > result;
     if ( !_connectivity->build() || _connectivity->size() < 0 ) {
         return result;
@@ -198,7 +198,7 @@ const std::vector< VectorLong > BaseMesh::getConnectivityZeroBased() const {
     return result;
 }
 
-const std::vector< VectorLong > BaseMesh::getMedConnectivityZeroBased() const {
+std::vector< VectorLong > BaseMesh::getMedConnectivityZeroBased() const {
     std::vector< VectorLong > result;
     auto connectivity = getMedConnectivity();
     if ( !connectivity->build() || connectivity->size() < 0 ) {
@@ -225,7 +225,7 @@ ASTERINTEGER BaseMesh::getCellType( const ASTERINTEGER &index ) const {
     return ( *_cellsType )[index];
 };
 
-JeveuxVectorLong BaseMesh::getCellsType() const {
+const JeveuxVectorLong &BaseMesh::getCellsType() const {
     if ( _cellsType->exists() )
         _cellsType->updateValuePointer();
     return _cellsType;
@@ -253,7 +253,7 @@ std::string BaseMesh::getCellTypeName( const ASTERINTEGER &index ) const {
     return strip( charName.toString() );
 };
 
-bool BaseMesh::hasCellsOfType( const std::string typma ) const {
+bool BaseMesh::hasCellsOfType( const std::string &typma ) const {
 
     if ( isEmpty() )
         return false;
@@ -277,19 +277,17 @@ bool BaseMesh::hasCellsOfType( const std::string typma ) const {
     return false;
 }
 
-bool BaseMesh::isSkin( const std::string groupName ) const {
+bool BaseMesh::isSkin( const std::string &groupName ) const {
 
     if ( isParallel() ) {
         auto meshDime = getDimension();
         return true;
     } else {
         auto meshDime = getDimension();
-        std::cout << "Mesh dime: " << meshDime << std::endl;
         if ( hasGroupOfCells( groupName ) ) {
             const VectorLong cells = getCells( groupName );
             const auto cellsType = getCellsType();
             for ( auto &cellId : cells ) {
-                auto cellType = ( *cellsType )[cellId];
                 auto cellDime = getCellDime( cellId );
                 if ( cellDime != ( meshDime - 1 ) ) {
                     return false;
@@ -309,36 +307,6 @@ bool BaseMesh::build() {
     _patch->build();
     _connectivity->build();
     return update_tables();
-}
-
-void BaseMesh::initDefinition( const int &dim, const VectorReal &coord,
-                               const VectorOfVectorsLong &connectivity, const VectorLong &types,
-                               const int &nbGrpCells, const int &nbGrpNodes ) {
-    int nbNodes = coord.size() / 3;
-    int nbCells = types.size();
-
-    AS_ASSERT( !_dimensionInformations.exists() );
-    _dimensionInformations->allocate( 6 );
-    ( *_dimensionInformations )[0] = nbNodes;
-    ( *_dimensionInformations )[2] = nbCells;
-    ( *_dimensionInformations )[5] = (ASTERINTEGER)dim;
-
-    AS_ASSERT( !_cellsType.exists() );
-    ( *_cellsType ) = types;
-
-    AS_ASSERT( !_connectivity.exists() );
-    _connectivity->allocate( connectivity );
-
-    const JeveuxVectorReal values( "&&TMP", coord );
-    _coordinates->assign( values );
-
-    // created to the max capacity, groups may be added by several calls to addGroupsOfxxx
-    if ( nbGrpCells > 0 ) {
-        _groupsOfCells->allocate( nbGrpCells );
-    }
-    if ( nbGrpNodes > 0 ) {
-        _groupsOfNodes->allocate( nbGrpNodes );
-    }
 }
 
 bool BaseMesh::buildInformations( const int &dim ) {
@@ -365,30 +333,29 @@ void BaseMesh::show( const int verbosity ) const {
     CALLO_INFOMA( getName(), &level );
 }
 
+void BaseMesh::addGroupsImpl( JeveuxCollectionLongName &collection, const VectorString &names,
+                              const VectorOfVectorsLong &groups ) {
+    const int nbGroups = names.size();
+    if ( !collection->exists() ) {
+        collection->allocate( nbGroups );
+    }
+    AS_ASSERT( collection->capacity() >= collection->size() + nbGroups );
+
+    for ( int i = 0; i < nbGroups; ++i ) {
+        collection->push_back( names[i], groups[i] );
+    }
+}
+
 void BaseMesh::addGroupsOfNodes( const VectorString &names,
                                  const VectorOfVectorsLong &groupsOfNodes ) {
-    int nbGroups = names.size();
-    AS_ASSERT( nbGroups == groupsOfNodes.size() );
-    if ( !_groupsOfNodes->exists() )
-        _groupsOfNodes->allocate( nbGroups );
-    AS_ASSERT( _groupsOfNodes->capacity() >= _groupsOfNodes->size() + nbGroups );
-
-    for ( auto i = 0; i < nbGroups; ++i ) {
-        _groupsOfNodes->push_back( names[i], groupsOfNodes[i] );
-    }
+    AS_ASSERT( names.size() == groupsOfNodes.size() );
+    addGroupsImpl( _groupsOfNodes, names, groupsOfNodes );
 }
 
 void BaseMesh::addGroupsOfCells( const VectorString &names,
                                  const VectorOfVectorsLong &groupsOfCells ) {
-    int nbGroups = names.size();
-    AS_ASSERT( nbGroups == groupsOfCells.size() );
-    if ( !_groupsOfCells->exists() )
-        _groupsOfCells->allocate( nbGroups );
-    AS_ASSERT( _groupsOfCells->capacity() >= _groupsOfCells->size() + nbGroups );
-
-    for ( auto i = 0; i < nbGroups; ++i ) {
-        _groupsOfCells->push_back( names[i], groupsOfCells[i] );
-    }
+    AS_ASSERT( names.size() == groupsOfCells.size() );
+    addGroupsImpl( _groupsOfCells, names, groupsOfCells );
 }
 
 void BaseMesh::endDefinition() {

@@ -54,7 +54,6 @@ class BaseMesh : public DataStructure, public ListOfTables {
                       const JeveuxVectorLong & >;
 
   protected:
-    using JeveuxCollectionLongNamePtr = JeveuxCollection< ASTERINTEGER, NamesMapChar24 >;
     /** @brief Objet Jeveux '.DIME' */
     JeveuxVectorLong _dimensionInformations;
     /** @brief Champ aux noeuds '.COORDO' */
@@ -62,7 +61,7 @@ class BaseMesh : public DataStructure, public ListOfTables {
     /** @brief Pointeur de nom Jeveux '.PTRNOMNOE' */
     NamesMapChar24 _nameOfGrpNodes;
     /** @brief Collection Jeveux '.GROUPENO' */
-    JeveuxCollectionLongNamePtr _groupsOfNodes;
+    JeveuxCollectionLongName _groupsOfNodes;
     /** @brief Collection Jeveux '.CONNEX' */
     JeveuxContiguousCollectionLong _connectivity;
     /** @brief Objet Jeveux '.TYPMAIL' */
@@ -70,7 +69,7 @@ class BaseMesh : public DataStructure, public ListOfTables {
     /** @brief Pointeur de nom Jeveux '.PTRNOMMAI' */
     NamesMapChar24 _nameOfGrpCells;
     /** @brief Objet Jeveux '.GROUPEMA' */
-    JeveuxCollectionLongNamePtr _groupsOfCells;
+    JeveuxCollectionLongName _groupsOfCells;
     /** @brief jeveux vector '.ADAPTATION' */
     JeveuxVectorLong _adapt;
     /** @brief jeveux vector '.MAOR' */
@@ -109,6 +108,10 @@ class BaseMesh : public DataStructure, public ListOfTables {
     bool readMeshFile( const std::filesystem::path &fileName, const std::string &format,
                        const int verbosity );
 
+  private:
+    void addGroupsImpl( JeveuxCollectionLongName &collection, const VectorString &names,
+                        const VectorOfVectorsLong &groups );
+
   public:
     using BaseMeshPtr = std::shared_ptr< BaseMesh >;
 
@@ -126,7 +129,7 @@ class BaseMesh : public DataStructure, public ListOfTables {
     /**
      * @brief Return the connectivity
      */
-    const JeveuxContiguousCollectionLong getConnectivity() const { return _connectivity; }
+    const JeveuxContiguousCollectionLong &getConnectivity() const { return _connectivity; }
 
     /**
      * @brief Return cell type vector
@@ -136,7 +139,7 @@ class BaseMesh : public DataStructure, public ListOfTables {
     /**
      * @brief Return the connectivity, node zero based
      */
-    const std::vector< VectorLong > getConnectivityZeroBased() const;
+    std::vector< VectorLong > getConnectivityZeroBased() const;
 
     virtual std::vector< VectorString > getCellFamilyGroups() const {
         return std::vector< VectorString >();
@@ -146,22 +149,22 @@ class BaseMesh : public DataStructure, public ListOfTables {
         return std::vector< VectorString >();
     };
 
-    const JeveuxCollectionLong getInverseConnectivity() const;
+    JeveuxCollectionLong getInverseConnectivity() const;
 
     /**
      * @brief Return the connectivity with MED numberings
      */
-    const JeveuxContiguousCollectionLong getMedConnectivity() const;
+    JeveuxContiguousCollectionLong getMedConnectivity() const;
 
     /**
      * @brief Return the connectivity with MED numberings, node zero based
      */
-    const std::vector< VectorLong > getMedConnectivityZeroBased() const;
+    std::vector< VectorLong > getMedConnectivityZeroBased() const;
 
     /**
      * @brief Return the MED type for each cell
      */
-    const JeveuxVectorLong getMedCellsTypes() const;
+    JeveuxVectorLong getMedCellsTypes() const;
 
     /**
      * @brief Recuperation des coordonnees du maillage
@@ -196,15 +199,15 @@ class BaseMesh : public DataStructure, public ListOfTables {
 
     virtual VectorLong getNodeFamily() const { return VectorLong(); };
 
-    JeveuxVectorLong getCellsType() const;
+    const JeveuxVectorLong &getCellsType() const;
 
     ASTERINTEGER getCellDime( const ASTERINTEGER &index ) const;
 
     std::string getCellTypeName( const ASTERINTEGER &index ) const;
 
-    bool hasCellsOfType( const std::string ) const;
+    bool hasCellsOfType( const std::string &typma ) const;
 
-    bool isSkin( const std::string groupName ) const;
+    bool isSkin( const std::string &groupName ) const;
 
     /**
      * @brief Recuperation de la dimension du maillage
@@ -228,6 +231,18 @@ class BaseMesh : public DataStructure, public ListOfTables {
         AS_ASSERT( false );
         return false;
     };
+
+    /**
+     * @brief Returns the collection of the groups of cells
+     * @return Collection
+     */
+    const JeveuxCollectionLongName &getGroupsOfCellsPtr() const { return _groupsOfCells; };
+
+    /**
+     * @brief Returns the collection of the groups of cells
+     * @return Collection
+     */
+    const JeveuxCollectionLongName &getGroupsOfNodesPtr() const { return _groupsOfNodes; };
 
     /**
      * @brief Returns the names of the groups of cells
@@ -462,11 +477,6 @@ class BaseMesh : public DataStructure, public ListOfTables {
     const std::map< int, std::set< int > > &buildReverseConnectivity();
 
     void deleteReverseConnectivity();
-
-    /* Mesh builder functions */
-    void initDefinition( const int &dim, const VectorReal &coord,
-                         const VectorOfVectorsLong &connectivity, const VectorLong &types,
-                         const int &nbGrpCells, const int &nbGrpNodes );
 
     bool buildInformations( const int &dim );
 

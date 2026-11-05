@@ -185,12 +185,12 @@ class MeshCoordinatesField : public DataField {
     /**
      * @brief Get _descriptor
      */
-    const JeveuxVectorLong getDescriptor() const { return _descriptor; };
+    const JeveuxVectorLong &getDescriptor() const { return _descriptor; };
 
     /**
      * @brief Get _valuesList
      */
-    const JeveuxVectorReal getValues() const { return _valuesList; };
+    const JeveuxVectorReal &getValues() const { return _valuesList; };
 
     /**
      * @brief Surcharge de l'operateur []

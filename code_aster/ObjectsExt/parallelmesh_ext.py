@@ -310,6 +310,17 @@ class ExtendedParallelMesh:
 
         return convertMesh2MedCoupling(self, spacedim_3d)
 
+    def buildFromMedCouplingMesh(self, mcmesh, verbose=0):
+        """Build mesh from medcoupling mesh.
+
+        Arguments:
+            mcmesh (*medcoupling.MEDFileUMesh*): The MEDCoupling mesh.
+            verbose (int) : 0 - warnings
+                            1 - informations about main steps
+                            2 - informations about all steps
+        """
+        mesh_builder.buildFromMedCouplingMesh(self, mcmesh, verbose)
+
     @classmethod
     def buildSquare(cls, l=1, refine=0, ghost=1, info=1, deterministic=False):
         """Build the quadrilateral mesh of a square.

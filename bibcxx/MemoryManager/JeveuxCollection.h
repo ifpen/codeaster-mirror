@@ -166,7 +166,7 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
         _isBuilt = true;
         if ( storage == Contiguous ) {
             if ( totalSize <= 0 ) {
-                AS_ABORT( "Total size of a contiguous collection must be grower than 0" );
+                AS_ABORT( "Total size of a contiguous collection must be greater than 0" );
             }
             std::string strParam( "LONT" );
             taille = totalSize;
@@ -189,6 +189,36 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
 
         return newIndex;
     };
+
+    // CCollection Nommée (AccessType != ASTERINTEGER) -> Enregistre dans _namesMap
+    template < typename T1 = AccessType, typename = typename std::enable_if<
+                                             !std::is_same< T1, ASTERINTEGER >::value >::type >
+    std::string registerNames( const VectorString &names, ASTERINTEGER nbObjects ) {
+        if ( !_namesMap->exists() ) {
+            _namesMap->allocate( nbObjects );
+        }
+        _mapNumObject.clear();
+        _mapNumObject.reserve( nbObjects );
+
+        for ( ASTERINTEGER i = 0; i < nbObjects; ++i ) {
+            const std::string cleanName = strip( names[i] );
+            _namesMap->add( cleanName );
+            _mapNumObject[cleanName] = i + 1;
+        }
+        return _namesMap->getName();
+    }
+
+    // Collection Numérotée (AccessType == ASTERINTEGER) -> Interdit de passer des noms
+    template < typename T1 = AccessType,
+               typename = typename std::enable_if< std::is_same< T1, ASTERINTEGER >::value >::type,
+               int Dummy = 0 >
+    std::string registerNames( const VectorString &names, ASTERINTEGER /*nbObjects*/ ) {
+        if ( !names.empty() ) {
+            AS_ABORT( "Cannot set names on a strictly numbered collection (AccessType is "
+                      "ASTERINTEGER)." );
+        }
+        return "";
+    }
 
   public:
     /**
@@ -226,7 +256,7 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
     };
 
     /**
-     * @brief
+     * @brief Itérateurs
      */
     auto begin() const { return _listObjects.begin(); };
 
@@ -237,10 +267,7 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
     auto cend() const { return _listObjects.cend(); };
 
     /**
-     * @brief Allocation
-     * @param size number of objets in collection
-     * @param access type of access
-     * @param objectSizes size of objects (constant or variable)
+     * @brief Allocation pour collections Sparse et Nommées
      */
     template < typename T1 = AccessType, typename = IsNotSame< T1, ASTERINTEGER > >
     typename std::enable_if< !std::is_same< T1, ASTERINTEGER >::value && MemoryType == Sparse,
@@ -258,10 +285,7 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
     };
 
     /**
-     * @brief Allocation
-     * @param size number of objets in collection
-     * @param access type of access
-     * @param objectSizes size of objects (constant or variable)
+     * @brief Allocation pour collections Sparse et Numérotées
      */
     template < typename T1 = AccessType, typename = IsSame< T1, ASTERINTEGER > >
     typename std::enable_if< std::is_same< T1, ASTERINTEGER >::value && MemoryType == Sparse,
@@ -271,10 +295,7 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
     };
 
     /**
-     * @brief Allocation
-     * @param size number of objets in collection
-     * @param totalSize total size of the collection
-     * @param objectSizes size of objects (constant or variable)
+     * @brief Allocation pour collections Contiguës et Nommées
      */
     template < typename T1 = AccessType, typename = IsNotSame< T1, ASTERINTEGER > >
     typename std::enable_if< !std::is_same< T1, ASTERINTEGER >::value && MemoryType == Contiguous,
@@ -294,11 +315,7 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
     };
 
     /**
-     * @brief Allocation
-     * @param size number of objets in collection
-     * @param totalSize total size of the collection
-     * @param access type of access
-     * @param objectSizes size of objects (constant or variable)
+     * @brief Allocation pour collections Contiguës et Numérotées
      */
     template < typename T1 = AccessType, typename = IsSame< T1, ASTERINTEGER > >
     typename std::enable_if< std::is_same< T1, ASTERINTEGER >::value && MemoryType == Contiguous,
@@ -309,11 +326,132 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
     };
 
     /**
-     * @brief Allocation
-     * @param size number of objets in collection
-     * @param totalSize total size of the collection
-     * @param access type of access
-     * @param objectSizes size of objects (constant or variable)
+     * @brief Allocation d'une collection contiguë à partir d'un pointeur brut de tailles
+     */
+    template < typename T1 = AccessType,
+               typename = typename std::enable_if< std::is_same< T1, ASTERINTEGER >::value &&
+                                                   MemoryType == Contiguous >::type >
+    bool allocateFromSizes( const ASTERINTEGER *sizes, ASTERINTEGER nbObjects,
+                            ASTERINTEGER totalSize, const VectorString &names = {},
+                            JeveuxCollectionObjectSizes objectSizes = Variable ) {
+        if ( nbObjects <= 0 || totalSize <= 0 ) {
+            AS_ABORT( "Cannot allocate an empty contiguous collection." );
+        }
+
+        const bool hasNames = !names.empty();
+        if ( hasNames && static_cast< ASTERINTEGER >( names.size() ) != nbObjects ) {
+            AS_ABORT( "Size mismatch: names count (" + std::to_string( names.size() ) +
+                      ") != nbObjects (" + std::to_string( nbObjects ) + ")" );
+        }
+
+        // 1. Gestion des noms
+        const std::string namesMapJeveuxName = registerNames( names, nbObjects );
+
+        // 2. Création de la collection Jeveux (JECREC + LONT)
+        const JeveuxCollectionAccessType accessType = hasNames ? Named : Numbered;
+        genericAllocation( nbObjects, accessType, Contiguous, objectSizes, namesMapJeveuxName,
+                           totalSize );
+
+        // 3. Initialisation des tailles selon le mode
+        if ( objectSizes == Variable ) {
+            // Mode VARIABLE : Remplissage direct de LONCUM ($$LONO)
+            ASTERINTEGER *ploncum = nullptr;
+            JeveuxChar32 attrName;
+            JeveuxChar8 paramName( "LONCUM" );
+            CALLO_JEXATR( attrName, _name, paramName );
+
+            const std::string writeMode( "E" );
+            CALLO_JEVEUOC( attrName, writeMode, (void **)&ploncum );
+            AS_ASSERT( ploncum != nullptr );
+
+            ploncum[0] = 1;
+            for ( ASTERINTEGER i = 0; i < nbObjects; ++i ) {
+                ploncum[i + 1] = ploncum[i] + sizes[i];
+            }
+            AS_ASSERT( ploncum[nbObjects] - 1 == totalSize );
+        } else {
+            // Mode CONSTANT : Pas de LONCUM ! Écriture de la taille unique scalaire
+            ASTERINTEGER singleSize = sizes ? sizes[0] : ( totalSize / nbObjects );
+            AS_ASSERT( singleSize * nbObjects == totalSize );
+
+            JeveuxChar8 paramLong( "LONMAX" );
+            CALLO_JEECRA_WRAP( _name, paramLong, &singleSize );
+        }
+
+        // 4. Déclaration UNIQUE du nombre d'objets actifs
+        //    Met à jour $$NUM et calcule automatiquement tous les LONMAX ($$LONG) en mode Variable
+        {
+            JeveuxChar8 paramNut( "NUTIOC" );
+            ASTERINTEGER nb = nbObjects;
+            CALLO_JEECRA_WRAP( _name, paramNut, &nb );
+        }
+
+        // 5. Récupération du pointeur en mode écriture ('E' -> active le statut 'UD' pour la
+        // persistance)
+        ValueType *const startData = this->getDataPtr();
+        AS_ASSERT( startData != nullptr );
+
+        // 6. Instanciation locale des wrappers C++
+        _listObjects.resize( nbObjects );
+        ASTERINTEGER offset = 0;
+        for ( ASTERINTEGER i = 0; i < nbObjects; ++i ) {
+            const ASTERINTEGER valSize =
+                ( objectSizes == Variable ) ? sizes[i] : ( totalSize / nbObjects );
+            const ASTERINTEGER idx = i + 1;
+            ValueType *const subObjPtr = startData + offset;
+
+            _listObjects[i] = JeveuxCollObjValType( *this, idx, valSize, subObjPtr );
+            offset += valSize;
+        }
+
+        _objectCount = nbObjects;
+        _isBuilt = true;
+
+        return true;
+    }
+
+    /**
+     * @brief Surcharge sans noms (permet d'appeler allocateFromSizes(sizes, n, total, objectSizes))
+     */
+    template < typename T1 = AccessType,
+               typename = typename std::enable_if< std::is_same< T1, ASTERINTEGER >::value &&
+                                                   MemoryType == Contiguous >::type >
+    bool allocateFromSizes( const ASTERINTEGER *sizes, ASTERINTEGER nbObjects,
+                            ASTERINTEGER totalSize,
+                            JeveuxCollectionObjectSizes objectSizes = Variable ) {
+        return allocateFromSizes( sizes, nbObjects, totalSize, {}, objectSizes );
+    }
+
+    /**
+     * @brief Surcharge pour conteneurs STL / Numpy (avec noms)
+     */
+    template < typename Container, typename T1 = AccessType,
+               typename = typename std::enable_if<
+                   std::is_same< T1, ASTERINTEGER >::value && MemoryType == Contiguous &&
+                   !std::is_pointer< typename std::decay< Container >::type >::value >::type >
+    bool allocateFromSizes( const Container &sizes, ASTERINTEGER totalSize,
+                            const VectorString &names,
+                            JeveuxCollectionObjectSizes objectSizes = Variable ) {
+        return allocateFromSizes( sizes.data(), static_cast< ASTERINTEGER >( sizes.size() ),
+                                  totalSize, names, objectSizes );
+    }
+
+    /**
+     * @brief Surcharge pour conteneurs STL / Numpy (sans noms)
+     */
+    template < typename Container, typename T1 = AccessType,
+               typename = typename std::enable_if<
+                   std::is_same< T1, ASTERINTEGER >::value && MemoryType == Contiguous &&
+                   !std::is_pointer< typename std::decay< Container >::type >::value >::type,
+               int Dummy = 0 >
+    bool allocateFromSizes( const Container &sizes, ASTERINTEGER totalSize,
+                            JeveuxCollectionObjectSizes objectSizes = Variable ) {
+        return allocateFromSizes( sizes.data(), static_cast< ASTERINTEGER >( sizes.size() ),
+                                  totalSize, {}, objectSizes );
+    }
+
+    /**
+     * @brief Allocation à partir d'un vecteur de vecteurs
      */
     template < typename T1 = AccessType, typename = IsSame< T1, ASTERINTEGER > >
     typename std::enable_if< std::is_same< T1, ASTERINTEGER >::value && MemoryType == Contiguous,
@@ -321,57 +459,87 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
     allocate( const std::vector< std::vector< ValueType > > &values,
               JeveuxCollectionObjectSizes objectSizes = Variable ) {
 
-        ASTERINTEGER totalSize = 0;
-        for ( auto &val : values ) {
-            totalSize += val.size();
+        AS_ASSERT( !exists() );
+
+        if ( values.empty() ) {
+            AS_ABORT( "Cannot allocate an empty contiguous collection." );
         }
 
-        genericAllocation( values.size(), Numbered, Contiguous, objectSizes, "", totalSize );
+        const ASTERINTEGER nbObjects = values.size();
+        VectorLong sizes( nbObjects );
+        ASTERINTEGER totalSize = 0;
 
-        for ( auto &val : values ) {
-            push_back( val );
+        for ( ASTERINTEGER i = 0; i < nbObjects; ++i ) {
+            const ASTERINTEGER valSize = values[i].size();
+            if ( valSize <= 0 ) {
+                AS_ABORT( "Contiguous collection objects must have a size greater than 0." );
+            }
+            sizes[i] = valSize;
+            totalSize += valSize;
+        }
+
+        // Allocation de la structure
+        allocateFromSizes( sizes.data(), nbObjects, totalSize, objectSizes );
+
+        // Copie des données
+        ValueType *const start = getDataPtr();
+        ASTERINTEGER offset = 0;
+        for ( const auto &val : values ) {
+            std::copy( val.begin(), val.end(), start + offset );
+            offset += val.size();
         }
 
         return true;
-    };
+    }
 
     /**
-     * @brief Allocation of one object by name
+     * @brief Pré-alloue N objets.
      */
-    JeveuxCollObjValType allocateObject( const std::string &name, const ASTERINTEGER &nbValues ) {
-        if ( size() > capacity() ) {
-            AS_ABORT( "Out of collection bounds: " + std::to_string( size() ) + " vs " +
-                      std::to_string( capacity() ) );
+    void reserveBatch( ASTERINTEGER nbNewObjects ) {
+        if ( !exists() ) {
+            allocate( nbNewObjects );
         }
+        AS_ASSERT( capacity() >= size() + nbNewObjects );
 
-        if ( !isNamed() ) {
-            AS_ABORT( "Collection is not named" );
-        }
+        _mapNumObject.reserve( _mapNumObject.size() + nbNewObjects );
+        _listObjects.resize( _objectCount + nbNewObjects );
+    }
 
+    /**
+     * @brief Alloue un objet nommé.
+     */
+    template < typename T1 = AccessType, typename = IsNotSame< T1, ASTERINTEGER > >
+    JeveuxCollObjValType allocateObject( std::string objname, ASTERINTEGER objSize,
+                                         const ValueType *data = nullptr ) {
         auto newIndex = getNewIndex();
-        JeveuxCollObjValType obj( *this, newIndex, name, nbValues );
+        ASTERINTEGER ibid = 0;
+        ValueType *destPtr = nullptr;
 
-        _mapNumObject[std::string( strip( name.c_str() ) )] = newIndex;
+        CALLO_JUCROC_WRAP( _name, objname, &ibid, &objSize, (void *)( &destPtr ) );
 
-        ++_objectCount;
+        if ( objSize > 0 && data != nullptr ) {
+            std::copy( data, data + objSize, destPtr );
+        }
+
+        JeveuxCollObjValType obj( *this, newIndex, objSize, destPtr );
         _listObjects[newIndex - 1] = obj;
+        _mapNumObject[strip( std::move( objname ) )] = newIndex;
+        ++_objectCount;
 
         return obj;
-    };
+    }
 
     /**
-     * @brief Allocation of one object by name
+     * @brief Surcharges courtes déléguant directement à la méthode principale
      */
-    JeveuxCollObjValType allocateObject( const std::string &name,
+    template < typename T1 = AccessType, typename = IsNotSame< T1, ASTERINTEGER > >
+    JeveuxCollObjValType allocateObject( std::string objname,
                                          const std::vector< ValueType > &values ) {
-        auto obj = allocateObject( name, values.size() );
-        obj->setValues( values );
-
-        return obj;
-    };
+        return allocateObject( std::move( objname ), values.size(), values.data() );
+    }
 
     /**
-     * @brief Allocation of one object at the end of a existing collection
+     * @brief Allocation of one object at the end of an existing collection
      */
     JeveuxCollObjValType allocateObject( const ASTERINTEGER &index, const ASTERINTEGER &nbValues ) {
         if ( contains( index ) ) {
@@ -383,10 +551,6 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
                       std::to_string( capacity() ) );
         }
 
-        if ( !isNumeroted() ) {
-            AS_ABORT( "Collection is not numeroted" );
-        }
-
         JeveuxCollObjValType obj( *this, index, nbValues );
 
         ++_objectCount;
@@ -396,24 +560,39 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
     };
 
     /**
-     * @brief Fast access to start of a existing collection (contiguous)
+     * @brief Accès en ÉCRITURE (non-const) -> Mode 'E' (Active le statut 'UD')
      */
     template < typename T1 = AccessType, typename = IsSame< T1, ASTERINTEGER > >
     typename std::enable_if< std::is_same< T1, ASTERINTEGER >::value && MemoryType == Contiguous,
                              ValueType * >::type
-    startPointer() {
-        ValueType *valuePtr;
-        std::string charJeveuxName( 32, ' ' );
-        ASTERINTEGER num = 1;
-        CALLO_JEXNUM( charJeveuxName, _name, &num );
-        const std::string read( "L" );
-        CALLO_JEVEUOC( charJeveuxName, read, (void *)( &valuePtr ) );
+    getDataPtr() {
+        ValueType *valuePtr = nullptr;
+        JeveuxChar32 charJeveuxName( _name );
+
+        const std::string writeMode( "E" );
+        CALLO_JEVEUOC( charJeveuxName, writeMode, (void **)( &valuePtr ) );
 
         return valuePtr;
     };
 
     /**
-     * @brief Allocation of one object at the end of a existing collection
+     * @brief Accès en LECTURE SEULE (const) -> Mode 'L' (Clean / Non modifié)
+     */
+    template < typename T1 = AccessType, typename = IsSame< T1, ASTERINTEGER > >
+    typename std::enable_if< std::is_same< T1, ASTERINTEGER >::value && MemoryType == Contiguous,
+                             const ValueType * >::type
+    getDataPtr() const {
+        ValueType *valuePtr = nullptr;
+        JeveuxChar32 charJeveuxName( _name );
+
+        const std::string readMode( "L" );
+        CALLO_JEVEUOC( charJeveuxName, readMode, (void **)( &valuePtr ) );
+
+        return valuePtr;
+    };
+
+    /**
+     * @brief Allocation of one object at the end of an existing collection
      */
     JeveuxCollObjValType allocateObject( const ASTERINTEGER &index,
                                          const std::vector< ValueType > &values ) {
@@ -424,14 +603,14 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
     };
 
     /**
-     * @brief Allocation of one object at the end of a existing collection
+     * @brief Allocation of one object at the end of an existing collection
      */
     void push_back( const std::vector< ValueType > &values ) {
         auto obj = allocateObject( getNewIndex(), values.size() );
         obj->setValues( values );
     };
     /**
-     * @brief Allocation of one object at the end of a existing collection
+     * @brief Allocation of one object at the end of an existing collection
      */
     void push_back( const JeveuxCollObjValType &values ) {
         values->updateValuePointer();
@@ -516,16 +695,7 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
         return valTmp;
     };
 
-    std::vector< JeveuxCollObjValType > getObjects() const {
-        std::vector< JeveuxCollObjValType > ret;
-        ret.reserve( size() );
-
-        for ( const auto &obj : _listObjects ) {
-            ret.push_back( obj );
-        }
-
-        return ret;
-    };
+    std::vector< JeveuxCollObjValType > getObjects() const { return _listObjects; };
 
     inline const JeveuxCollObjValType &operator[]( const ASTERINTEGER &position ) const {
 #ifdef ASTER_DEBUG_CXX_OBJECTS
@@ -533,7 +703,7 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
             AS_ABORT( "Collection not built: " + _name );
         }
 
-        if ( _listObjects.count( position - 1 ) == 0 ) {
+        if ( position - 1 >= _listObjects.size() ) {
             AS_ABORT( "Position not in collection: " + std::to_string( position ) );
         }
 #endif
@@ -546,7 +716,7 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
             AS_ABORT( "Collection not built: " + _name );
         }
 
-        if ( _listObjects.count( position - 1 ) == 0 ) {
+        if ( position - 1 >= _listObjects.size() ) {
             AS_ABORT( "Position not in collection: " + std::to_string( position ) );
         }
 #endif
@@ -598,8 +768,6 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
 
     inline ASTERBOOL isNamed() const { return _isNamed; };
 
-    inline ASTERBOOL isNumeroted() const { return ( !_isNamed ); };
-
     inline bool isContiguous() const {
         ASTERINTEGER nothin;
         JeveuxChar8 param( "STOCKAGE" );
@@ -628,12 +796,10 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
         return *this;
     };
 
-    bool operator==( JeveuxCollectionClass< ValueType, AccessType > &toCompar ) {
+    bool operator==( JeveuxCollectionClass< ValueType, AccessType, MemoryType > &toCompar ) {
 
         if ( this->size() != toCompar.size() )
             return false;
-
-        auto size = this->size();
 
         int key = 1;
         for ( auto &obj : _listObjects ) {
@@ -650,9 +816,9 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
         return true;
     };
 
-    JeveuxCollectionClass< ValueType, AccessType > &operator*=( const ValueType &scal ) {
+    JeveuxCollectionClass< ValueType, AccessType, MemoryType > &
+    operator*=( const ValueType &scal ) {
         this->build( false );
-        auto size = this->size();
 
         for ( auto &obj : _listObjects ) {
             ( *obj ) *= scal;
@@ -669,9 +835,8 @@ class JeveuxCollectionClass : public JeveuxObjectClass,
         os << "Size: " << std::to_string( toPrint.size() )
            << ", and capacity: " << std::to_string( toPrint.capacity() ) << ".\n";
 
-        const auto size = toPrint.size();
         os << "List of objects: \n";
-        for ( auto &[key, obj] : toPrint ) {
+        for ( const auto &obj : toPrint ) {
             obj->updateValuePointer();
             os << *obj << " \n";
         }
@@ -687,14 +852,12 @@ bool JeveuxCollectionClass< ValueType, AccessType, MemoryType >::build( bool for
         return false;
     }
 
-    ASTERINTEGER nbColObj, valTmp;
+    ASTERINTEGER nbColObj = 0;
     JeveuxChar8 param( "NUTIOC" );
     std::string charval( 32, ' ' );
     CALLO_JELIRA( _name, param, &nbColObj, charval );
 
 #ifdef ASTER_DEBUG_CXX
-    // This is very stange that the size is 0
-    // The most probable is that NUTIOC has not been setted
     if ( nbColObj <= 0 ) {
 #ifdef ASTER_HAVE_MPI
         std::cout << getName() + " seems empty" << std::endl;
@@ -707,29 +870,40 @@ bool JeveuxCollectionClass< ValueType, AccessType, MemoryType >::build( bool for
     JeveuxChar8 param2( "NMAXOC" );
     CALLO_JELIRA( _name, param2, &_capacity, charval );
 
-    if ( !force && _isBuilt && size() == nbColObj ) {
+    if ( !force && _isBuilt && _objectCount == nbColObj ) {
         return true;
     }
 
     _listObjects.clear();
+    _listObjects.reserve( nbColObj );
 
     param = "ACCES ";
     charval = std::string( 32, ' ' );
+    ASTERINTEGER valTmp = 0;
     CALLO_JELIRA( _name, param, &valTmp, charval );
     const std::string resu( charval, 0, 2 );
 
-    if ( resu == "NO" ) {
-        _isNamed = true;
+    _isNamed = ( resu == "NO" );
+    if ( _isNamed ) {
+        _mapNumObject.clear();
+        _mapNumObject.reserve( nbColObj );
     }
 
     _objectCount = 0;
+    const bool isFull = ( nbColObj == _capacity );
+
     for ( ASTERINTEGER i = 1; i <= _capacity; ++i ) {
-        if ( contains( i ) ) {
-            const auto &ref = _listObjects.emplace_back( *this, i, _isNamed );
+        if ( isFull || contains( i ) ) {
+            _listObjects.emplace_back( *this, i, _isNamed );
             ++_objectCount;
 
             if ( _isNamed ) {
+                const auto &ref = _listObjects.back();
                 _mapNumObject[ref->getStringName()] = i;
+            }
+
+            if ( _objectCount == nbColObj ) {
+                break;
             }
         }
     }
@@ -882,5 +1056,7 @@ typedef JeveuxCollection< JeveuxChar24, ASTERINTEGER, Contiguous > JeveuxContigu
 typedef JeveuxCollection< JeveuxChar32, ASTERINTEGER, Contiguous > JeveuxContiguousCollectionChar32;
 /** @typedef Definition d'une collection de JeveuxChar80 */
 typedef JeveuxCollection< JeveuxChar80, ASTERINTEGER, Contiguous > JeveuxContiguousCollectionChar80;
+/** @typedef Definition d'une collection de NamesMapChar24 */
+typedef JeveuxCollection< ASTERINTEGER, NamesMapChar24 > JeveuxCollectionLongName;
 
 #endif /* JEVEUXCOLLECTION_H_ */

@@ -281,7 +281,9 @@ subroutine infoma(nomu, niv_)
             end do
         end if
     end if
-    write (ifm, 809)
+    if (niv .ge. 1) then
+        write (ifm, 809)
+    end if
 !
     call jedema()
 !
