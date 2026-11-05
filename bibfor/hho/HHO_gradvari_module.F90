@@ -76,7 +76,8 @@ module HHO_GV_module
 !
     public :: HHO_GV_State
     public :: hhoGradVariLC, hhoCalcOpGv, hhoDataGVinit, hhoExtrField
-    private :: check_behavior, gdef_log, hhoAssGVRhs, hhoAssGVLhs, numGVMap
+    public :: hhoAssGVRhs, hhoAssGVLhs, numGVMap
+    private :: check_behavior, gdef_log
     private :: initialize_gv, hhoCalcStabCoeffGV
     private :: hhoComputeLhsLargeLM, hhoComputeLhsLargeML
     private :: hhoComputeLhsLargeVM, hhoComputeLhsLargeMV
@@ -738,7 +739,7 @@ contains
             call prodmt(dsl_de, pe, dsl_dF)
 !
 ! ----- Verify symmetry
-            norm = max(1.d0, dsv_dl)
+            norm = max(1.d0, abs(dsv_dl), abs(dsl_dv))
             ASSERT(abs(dsv_dl-dsl_dv) < 1d-10*norm)
         end if
 ! print *, hhoCS%option
@@ -1246,7 +1247,9 @@ contains
                 call hhoReloadPreCalcMeca(hhoCell, hhoDataMk, l_largestrains, hhoMecaState%grad)
             end if
 !
-            if (hhoDataMk%grad_degree() == hhoDataGv%grad_degree()) then
+            if (hhoDataMk%grad_degree() == hhoDataGv%grad_degree() .and. &
+                hhoDataMk%cell_degree() == hhoDataGv%cell_degree() .and. &
+                hhoDataMk%face_degree() == hhoDataGv%face_degree()) then
                 call hhoTherNLDofs(hhoCell, hhoDataGv, gv_cbs, gv_fbs, gv_total_dofs, gv_gbs)
 
                 call hhoGVState%grad%initialize(gv_gbs, gv_total_dofs, 0.d0)
@@ -1624,6 +1627,7 @@ contains
 !
 ! -------- Compute (cphi, dsv_dEps:sgphi)
 ! -------- (RAPPEL: the composents of the gradient are saved by G11, G22, G33, G12, G13, G23)
+        qp_Agphi = 0.d0
         qp_dsv_dEps = weight*dsv_dEps
         deca = 1
         do i = 1, hhoCell%ndim
@@ -1759,6 +1763,7 @@ contains
 !
 ! -------- Compute (dsl_dEps : gsphi)
 ! -------- (RAPPEL: the composents of the gradient are saved by G11, G22, G33, G12, G13, G23)
+        qp_Agphi = 0.d0
         qp_dsl_dEps = weight*dsl_dEps
         deca = 1
         do i = 1, hhoCell%ndim
@@ -1897,7 +1902,7 @@ contains
 !
         ASSERT(lteatt('TYPMOD2', 'HHO') .or. lteatt('TYPMOD2', 'HHO_GRAD'))
 !
-        if (lteatt('FORMULATION', 'HHO_LINE')) then
+        if (lteatt('FORMULATION', 'HHO_LINE') .or. lteatt('FORMULATION', 'HHO_MLINE')) then
             face_deg = 1
             cell_deg = 1
             grad_deg = 1
@@ -1905,7 +1910,7 @@ contains
             face_deg = 0
             cell_deg = 0
             grad_deg = 0
-        elseif (lteatt('FORMULATION', 'HHO_QUAD')) then
+        elseif (lteatt('FORMULATION', 'HHO_QUAD') .or. lteatt('FORMULATION', 'HHO_MQUAD')) then
             face_deg = 2
             cell_deg = 2
             grad_deg = 2

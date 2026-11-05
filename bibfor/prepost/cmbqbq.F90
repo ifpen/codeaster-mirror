@@ -53,7 +53,7 @@ subroutine cmbqbq(main, maout, degree, info)
 !
 ! - Create new mesh
 !
-    call mesh_conv%init(main, convert_max=logical(degree .ne. 1, kind=1))
+    call mesh_conv%init(main, info=info, convert_max=logical(degree .ne. 1, kind=1))
 !
 ! - Add conversion
 !

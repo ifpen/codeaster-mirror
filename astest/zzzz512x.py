@@ -183,12 +183,20 @@ for form in ["LINEAIRE", "QUADRATIQUE"]:
             "HHO_CX4",
             "HHO_CX5",
             "HHO_CX6",
+            "HHO_CX7",
+            "HHO_CX8",
+            "HHO_CX9",
+            "HHO_CX10",
             "HHO_CY1",
             "HHO_CY2",
             "HHO_CY3",
             "HHO_CY4",
             "HHO_CY5",
             "HHO_CY6",
+            "HHO_CY7",
+            "HHO_CY8",
+            "HHO_CY9",
+            "HHO_CY10",
         ]
     )
 

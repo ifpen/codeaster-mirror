@@ -141,7 +141,8 @@ contains
         if (df .le. 0.d0) then
             ! Fonction decroissante -> Newton sort des bornes -> Dichotomie
             xnew = 0.5d0*(mem%xmin+mem%xmax)
-     else if (mem%eximin .and. mem%eximax .and. abs(f) .gt. accel*abs(mem%fn) .and. ite .ge. 2) then
+        else if (mem%eximin .and. mem%eximax .and. abs(f) .gt. accel*abs(mem%fn) &
+                 .and. ite .ge. 2) then
             ! Gain insuffisant -> Dichotomie
             xnew = 0.5d0*(mem%xmin+mem%xmax)
         else if (is_small(df, f)) then

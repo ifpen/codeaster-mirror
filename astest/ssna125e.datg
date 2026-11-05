@@ -1,0 +1,206 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+# =====================================================
+# PARAMETRES
+# =====================================================
+
+Ri = 1.0
+Re = 10.0
+
+Pi = 300.0
+Pe = 150.0
+
+E = 100000.0
+nu = 0.4999
+
+# =====================================================
+# CONSTANTES DE LAME
+# =====================================================
+
+lam = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu))
+mu = E / (2.0 * (1.0 + nu))
+
+C2 = ((-Pi + Pe) * Re**3 * Ri**3) / (4.0 * mu * (Ri**3 - Re**3))
+
+C1 = (-Pi + 4.0 * mu * C2 / Ri**3) / (3.0 * lam + 2.0 * mu)
+
+# =====================================================
+# SOLUTION ANALYTIQUE
+# =====================================================
+
+
+def sigma_rr(r):
+    return 3.0 * lam * C1 + 2.0 * mu * (C1 - 2.0 * C2 / r**3)
+
+
+def sigma_tt(r):
+    return 3.0 * lam * C1 + 2.0 * mu * (C1 + C2 / r**3)
+
+
+def trace_sigma(r):
+    return sigma_rr(r) + 2.0 * sigma_tt(r)
+
+
+def ur(r):
+    return C1 * r + C2 / r**2
+
+
+# =====================================================
+# LECTURE DES RESULTATS
+# =====================================================
+
+df_hho = pd.read_csv(
+    "/home/C00976/tmp/sphere_results_hho.txt", sep=";", comment="#", skipinitialspace=True
+)
+
+df_grad = pd.read_csv(
+    "/home/C00976/tmp/sphere_results_gradhho.txt", sep=";", comment="#", skipinitialspace=True
+)
+
+df_hho.columns = df_hho.columns.str.strip()
+df_grad.columns = df_grad.columns.str.strip()
+
+# =====================================================
+# EXTRACTION HHO
+# =====================================================
+
+r_hho = np.asarray(df_hho["RCOOR"])
+
+srr_hho = np.asarray(df_hho["S_RR"])
+stt_hho = np.asarray(df_hho["S_TT"])
+
+tr_hho = np.asarray(df_hho["S_RR"]) + np.asarray(df_hho["S_ZZ"]) + np.asarray(df_hho["S_TT"])
+
+# =====================================================
+# EXTRACTION GRAD_HHO
+# =====================================================
+
+r_grad = np.asarray(df_grad["RCOOR"])
+
+srr_grad = np.asarray(df_grad["S_RR"])
+stt_grad = np.asarray(df_grad["S_TT"])
+
+tr_grad = np.asarray(df_grad["S_RR"]) + np.asarray(df_grad["S_ZZ"]) + np.asarray(df_grad["S_TT"])
+
+# =====================================================
+# ERREURS
+# =====================================================
+
+err_hho = np.abs(tr_hho - trace_sigma(r_hho))
+err_grad = np.abs(tr_grad - trace_sigma(r_grad))
+
+print()
+print("===== HHO =====")
+print("Erreur max trace =", err_hho.max())
+print("Erreur L2 trace =", np.sqrt(np.mean(err_hho**2)))
+
+print()
+print("===== GRAD_HHO =====")
+print("Erreur max trace =", err_grad.max())
+print("Erreur L2 trace =", np.sqrt(np.mean(err_grad**2)))
+
+# =====================================================
+# TRI
+# =====================================================
+
+idx = np.argsort(r_hho)
+
+r_hho = r_hho[idx]
+srr_hho = srr_hho[idx]
+stt_hho = stt_hho[idx]
+tr_hho = tr_hho[idx]
+
+idx = np.argsort(r_grad)
+
+r_grad = r_grad[idx]
+srr_grad = srr_grad[idx]
+stt_grad = stt_grad[idx]
+tr_grad = tr_grad[idx]
+
+# =====================================================
+# ANALYTIQUE
+# =====================================================
+
+r_ref = np.linspace(Ri, Re, 2000)
+
+srr_ref = sigma_rr(r_ref)
+stt_ref = sigma_tt(r_ref)
+tr_ref = trace_sigma(r_ref)
+
+# =====================================================
+# SIGMA_RR
+# =====================================================
+
+plt.figure(figsize=(9, 6))
+
+plt.plot(r_ref, srr_ref, "k-", linewidth=2, label="Analytique")
+
+plt.scatter(r_hho, srr_hho, s=12, color="red", label="HHO")
+
+plt.scatter(r_grad, srr_grad, s=12, color="blue", label="GRAD_HHO")
+
+plt.xlabel("r")
+plt.ylabel(r"$\sigma_{rr}$")
+plt.title(r"Comparaison $\sigma_{rr}$")
+plt.grid(True)
+plt.legend()
+plt.tight_layout()
+
+# =====================================================
+# SIGMA_TT
+# =====================================================
+
+plt.figure(figsize=(9, 6))
+
+plt.plot(r_ref, stt_ref, "k-", linewidth=2, label="Analytique")
+
+plt.scatter(r_hho, stt_hho, s=12, color="red", label="HHO")
+
+plt.scatter(r_grad, stt_grad, s=12, color="blue", label="GRAD_HHO")
+
+plt.xlabel("r")
+plt.ylabel(r"$\sigma_{\theta\theta}$")
+plt.title(r"Comparaison $\sigma_{\theta\theta}$")
+plt.grid(True)
+plt.legend()
+plt.tight_layout()
+
+# =====================================================
+# TRACE SIGMA
+# =====================================================
+
+plt.figure(figsize=(9, 6))
+
+plt.plot(r_ref, tr_ref, "k-", linewidth=2, label="Analytique")
+
+plt.scatter(r_hho, tr_hho, s=12, color="red", label="HHO")
+
+plt.scatter(r_grad, tr_grad, s=12, color="blue", label="GRAD_HHO")
+
+plt.xlabel("r")
+plt.ylabel(r"tr($\sigma$)")
+plt.title(r"Comparaison tr($\sigma$)")
+plt.grid(True)
+plt.legend()
+plt.tight_layout()
+
+# =====================================================
+# ERREUR TRACE
+# =====================================================
+
+plt.figure(figsize=(9, 6))
+
+plt.semilogy(r_hho, err_hho, "r.", label="HHO")
+
+plt.semilogy(r_grad, err_grad, "b.", label="GRAD_HHO")
+
+plt.xlabel("r")
+plt.ylabel(r"$|tr(\sigma)-tr(\sigma_{ana})|$")
+plt.title("Erreur sur la trace")
+plt.grid(True, which="both")
+plt.legend()
+plt.tight_layout()
+
+plt.show()
