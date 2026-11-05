@@ -463,6 +463,7 @@ verification_test_pkg:
 # --- variant win for nightly build / weekly testing
 prepare_win:
   variables:
+    PREREQ_VERSION: 20251026
     OSNAME: win
   extends: .prepare
   script:
@@ -475,6 +476,7 @@ prepare_win:
 
 compile_win:
   variables:
+    PREREQ_VERSION: 20251026
     OSNAME: win
   extends: .compile
   needs:
@@ -485,6 +487,7 @@ compile_win:
 
 verification_test_win:
   variables:
+    PREREQ_VERSION: 20251026
     OSNAME: win
   extends: .verification_test
   needs:
