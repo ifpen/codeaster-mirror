@@ -738,8 +738,11 @@ FieldOnNodesRealPtr DiscreteComputation::getContactForces(
     if ( calcul->hasOutputElementaryTerm( "PVECTCR" ) ) {
 #ifdef ASTER_HAVE_MPI
         if ( pCFED ) {
-            elemVect->addElementaryTerm( transfertToParallelFEDesc(
-                calcul->getOutputElementaryTermReal( "PVECTCR" ), pCFED ) );
+            // no term on a proc without contact element (as for an empty FED)
+            const auto term = transfertToParallelFEDesc(
+                calcul->getOutputElementaryTermReal( "PVECTCR" ), pCFED );
+            if ( term->exists() )
+                elemVect->addElementaryTerm( term );
         } else {
 #endif
             elemVect->addElementaryTerm( calcul->getOutputElementaryTermReal( "PVECTCR" ) );
@@ -750,8 +753,11 @@ FieldOnNodesRealPtr DiscreteComputation::getContactForces(
     if ( calcul->hasOutputElementaryTerm( "PVECTFR" ) ) {
 #ifdef ASTER_HAVE_MPI
         if ( pCFED ) {
-            elemVect->addElementaryTerm( transfertToParallelFEDesc(
-                calcul->getOutputElementaryTermReal( "PVECTFR" ), pCFED ) );
+            // no term on a proc without contact element (as for an empty FED)
+            const auto term = transfertToParallelFEDesc(
+                calcul->getOutputElementaryTermReal( "PVECTFR" ), pCFED );
+            if ( term->exists() )
+                elemVect->addElementaryTerm( term );
         } else {
 #endif
             elemVect->addElementaryTerm( calcul->getOutputElementaryTermReal( "PVECTFR" ) );

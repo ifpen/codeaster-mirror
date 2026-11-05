@@ -936,8 +936,11 @@ ElementaryMatrixDisplacementRealPtr DiscreteComputation::getContactMatrix(
     if ( calcul->hasOutputElementaryTerm( "PMATUUR" ) ) {
 #ifdef ASTER_HAVE_MPI
         if ( pCFED ) {
-            elemMatr->addElementaryTerm( transfertToParallelFEDesc(
-                calcul->getOutputElementaryTermReal( "PMATUUR" ), pCFED ) );
+            // no term on a proc without contact element (as for an empty FED)
+            const auto term = transfertToParallelFEDesc(
+                calcul->getOutputElementaryTermReal( "PMATUUR" ), pCFED );
+            if ( term->exists() )
+                elemMatr->addElementaryTerm( term );
         } else {
 #endif
             elemMatr->addElementaryTerm( calcul->getOutputElementaryTermReal( "PMATUUR" ) );
@@ -948,8 +951,11 @@ ElementaryMatrixDisplacementRealPtr DiscreteComputation::getContactMatrix(
     if ( calcul->hasOutputElementaryTerm( "PMATUNS" ) ) {
 #ifdef ASTER_HAVE_MPI
         if ( pCFED ) {
-            elemMatr->addElementaryTerm( transfertToParallelFEDesc(
-                calcul->getOutputElementaryTermReal( "PMATUNS" ), pCFED ) );
+            // no term on a proc without contact element (as for an empty FED)
+            const auto term = transfertToParallelFEDesc(
+                calcul->getOutputElementaryTermReal( "PMATUNS" ), pCFED );
+            if ( term->exists() )
+                elemMatr->addElementaryTerm( term );
         } else {
 #endif
             elemMatr->addElementaryTerm( calcul->getOutputElementaryTermReal( "PMATUNS" ) );

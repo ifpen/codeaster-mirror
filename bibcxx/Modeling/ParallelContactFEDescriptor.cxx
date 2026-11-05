@@ -443,70 +443,18 @@ ParallelContactFEDescriptor::ParallelContactFEDescriptor(
 
     VectorOfVectorsLong vCellToAdd;
     std::set< int > cellAldreadyAdd;
-    const bool addSlaveNodes = true;
 
-    for ( const auto &cellTypeIter : cellsByType ) {
+    const auto &localNum = mesh->getNodesLocalNumbering();
+    localNum->updateValuePointer();
+    cellOwner->updateValuePointer();
+    cellLocalId->updateValuePointer();
 
-        const ASTERINTEGER &type = cellTypeIter.first;
-
-        const auto &cellVector = cellTypeIter.second;
-        for ( const auto &cellId : cellVector ) {
-            const auto &curCell = cMeshExplorer[cellId];
-            bool nemaAdd = false;
-            VectorLong cellToAddToNema;
-            int nodeCount = 0;
-            for ( const auto &nodeId : curCell ) {
-                const auto &curOwner = owner[nodeId];
-                if ( addedVirtualNodes.count( nodeId ) == 0 ) {
-                    addedVirtualNodes[nodeId] = DNInformations();
-                    addedVirtualNodes[nodeId].globalNum = globalVNodeNumber;
-                    ++globalVNodeNumber;
-                    if ( curOwner != rank ) {
-                        addedVirtualNodes[nodeId].localNum = localVNodeNumber;
-                        ++localVNodeNumber;
-                    }
-                    if ( addSlaveNodes )
-                        addedVirtualNodes[nodeId].slaveDN = true;
-                    auto &rankSet = addedVirtualNodes[nodeId].ranks;
-                    for ( int i = 0; i < nbProcs; ++i ) {
-                        rankSet.insert( i );
-                    }
-                }
-                if ( curOwner != rank ) {
-                    nemaAdd = true;
-                    cellToAddToNema.push_back( -addedVirtualNodes[nodeId].localNum - 1 );
-                } else {
-                    cellToAddToNema.push_back( nodeId + 1 );
-                }
-                ++nodeCount;
-            }
-            if ( addSlaveNodes ) {
-                if ( nemaAdd ) {
-                    --nbElemToKeep;
-                    totalSizeToKeep += nodeCount;
-                    totalCollSize += 1;
-                    cellToAddToNema.push_back( type );
-                    vCellToAdd.push_back( cellToAddToNema );
-                    toLiel[nbCollObj - 1].push_back( nbElemToKeep );
-                } else {
-                    toLiel[nbCollObj - 1].push_back( ( *cellLocalId )[cellId] );
-                    totalCollSize += 1;
-                }
-                cellAldreadyAdd.insert( cellId );
-            }
-        }
-        if ( addSlaveNodes )
-            toLiel[nbCollObj - 1].push_back( type );
-        nbCollObj++;
-    }
-
-    // On commence par regarder les noeuds et elements qui doivent etre
-    // gardes dans le nouveau ligrel
-    for ( const auto meshElem : explorer ) {
-        const auto numElem = meshElem.getId();
-
-        const auto &curCell = cMeshExplorer[numElem];
-        bool nemaAdd = false;
+    // Add a cell of the connection mesh (cellId) in the current group of elements
+    // - as a physical cell if it is owned by the current proc as well as all its nodes
+    // - as a virtual cell otherwise (with virtual nodes for nodes not owned)
+    auto addCell = [&]( const ASTERINTEGER cellId, const ASTERINTEGER type, VectorLong &curLiel ) {
+        const auto &curCell = cMeshExplorer[cellId];
+        bool nemaAdd = ( ( *cellOwner )[cellId] != rank );
         VectorLong cellToAddToNema;
         int nodeCount = 0;
         for ( const auto &nodeId : curCell ) {
@@ -519,8 +467,7 @@ ParallelContactFEDescriptor::ParallelContactFEDescriptor(
                     addedVirtualNodes[nodeId].localNum = localVNodeNumber;
                     ++localVNodeNumber;
                 }
-                if ( addSlaveNodes )
-                    addedVirtualNodes[nodeId].slaveDN = true;
+                addedVirtualNodes[nodeId].slaveDN = true;
                 auto &rankSet = addedVirtualNodes[nodeId].ranks;
                 for ( int i = 0; i < nbProcs; ++i ) {
                     rankSet.insert( i );
@@ -530,32 +477,56 @@ ParallelContactFEDescriptor::ParallelContactFEDescriptor(
                 nemaAdd = true;
                 cellToAddToNema.push_back( -addedVirtualNodes[nodeId].localNum - 1 );
             } else {
-                cellToAddToNema.push_back( nodeId + 1 );
+                cellToAddToNema.push_back( ( *localNum )[nodeId] );
             }
             ++nodeCount;
         }
-        if ( addSlaveNodes ) {
-            if ( nemaAdd ) {
-                --nbElemToKeep;
-                totalSizeToKeep += nodeCount;
-                totalCollSize += 1;
-                cellToAddToNema.push_back( meshElem.getType() );
-                vCellToAdd.push_back( cellToAddToNema );
-                toLiel[nbCollObj - 1].push_back( nbElemToKeep );
-            } else {
-                toLiel[nbCollObj - 1].push_back( numElem + 1 );
-                totalCollSize += 1;
-            }
-            cellAldreadyAdd.insert( numElem );
+        if ( nemaAdd ) {
+            --nbElemToKeep;
+            totalSizeToKeep += nodeCount;
+            cellToAddToNema.push_back( type );
+            vCellToAdd.push_back( cellToAddToNema );
+            curLiel.push_back( nbElemToKeep );
+        } else {
+            curLiel.push_back( ( *cellLocalId )[cellId] );
         }
-        if ( addSlaveNodes )
-            toLiel[nbCollObj - 1].push_back( meshElem.getType() );
+        totalCollSize += 1;
+        cellAldreadyAdd.insert( cellId );
+    };
+
+    // Master cells (one group of elements by type)
+    for ( const auto &[type, cellVector] : cellsByType ) {
+        auto &curLiel = toLiel[nbCollObj - 1];
+        for ( const auto &cellId : cellVector ) {
+            addCell( cellId, type, curLiel );
+        }
+        curLiel.push_back( type );
         nbCollObj++;
     }
 
+    // Slave cells: loop on the cells of each group of elements of the contact
+    // finite element descriptor (defined on the connection mesh)
+    for ( const auto &colObj : liel ) {
+        const ASTERINTEGER type = colObj.getType();
+        auto &curLiel = toLiel[nbCollObj - 1];
+        for ( const auto &val : colObj ) {
+            // Si on est sur un element tardif...
+            if ( val < 0 ) {
+                throw std::runtime_error(
+                    "No virtual cells allowed in contact finite element descriptor" );
+            }
+            const ASTERINTEGER cellId = val - 1;
+            if ( cellAldreadyAdd.count( cellId ) == 0 ) {
+                addCell( cellId, type, curLiel );
+            }
+        }
+        if ( curLiel.size() != 0 ) {
+            curLiel.push_back( type );
+            nbCollObj++;
+        }
+    }
+
     auto nbPartialNodes = mesh->getNumberOfNodes();
-    const auto &localNum = mesh->getNodesLocalNumbering();
-    localNum->updateValuePointer();
     const auto &pNodesComp = FEDesc->getPhysicalNodesComponentDescriptor();
     // Calcul du nombre d'entier code
     int nec = pNodesComp->size() / nbPartialNodes;
