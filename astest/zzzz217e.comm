@@ -17,17 +17,16 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-# This test is a copy of zzzz216a with a different mesh
+# This test is a copy of zzzz217a with a different mesh
 # since medcoupling supports only linear tetra meshes in 3D.
 # It allows to test MPI-coupling with two instance of code_aster
 
 from mpi4py import MPI
 
-from code_aster.Coupling import SaturneCoupling
+from code_aster.Coupling import ExternalCoupling
 
-from zzzz216f_meca import coupled_mechanics
-from zzzz216f_flui import coupled_fluid
-from zzzz216f_sat import FakeSaturne
+from zzzz217b_ma1 import proj_ma1
+from zzzz217b_ma2 import proj_ma2
 
 
 # Tis test is normally run with:
@@ -45,20 +44,18 @@ global_size = comm.size
 # definition of the coupled cpl
 ################################################################################
 
-
 if global_rank < global_size / 2:
     # define thermal coupling
-    cpl_fluid = FakeSaturne()
-    cpl_fluid.init_coupling("mechanics")
+    cpl_ma1 = ExternalCoupling("ma1", starter=True)
+    cpl_ma1.init_coupling("ma2")
 
-    coupled_fluid(cpl_fluid, 19)
+    proj_ma1(cpl_ma1, 20, 6120.4095571542575, 6143.503611918124)
 else:
     # define mechanical coupling
-    cpl_meca = SaturneCoupling("mechanics")
-    cpl_meca.init_coupling("code_saturne")
+    cpl_ma2 = ExternalCoupling("ma2", starter=False)
+    cpl_ma2.init_coupling("ma1")
 
-    coupled_mechanics(
-        cpl_meca,
-        20,
-        [-5.084087607895538, -8.019446136721388, -2.5572311330051436, -5.866953482631801],
+    # not the same value for projection since projections are differents
+    proj_ma2(
+        cpl_ma2, 22, 6225.204474435037, 6216.992796837181, 6225.204474435038, 6131.897963708051
     )

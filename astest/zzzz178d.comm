@@ -28,8 +28,10 @@ from code_aster.Coupling import ExternalCoupling
 from zzzz178d_meca import coupled_mechanics
 from zzzz178d_ther import coupled_thermics
 
+# This test is a copy of zzzz138b but use Coupling algorith with
+# medcoupling projection in parallel
 
-# Tis test is normally run with:
+# This test is normally run with:
 #   mpiexec --tag-output -n 1 run_aster coupled_mechanics.py : \
 #                        -n 1 run_aster coupled_thermics.py | tee $@
 # but it is not possible here.

@@ -160,8 +160,8 @@ def coupled_fluid(cpl, UNITE_MA):
 
     cpl.setup(
         interface=(MAFLUIDE, ["Face2", "Face3", "Face4", "Face5", "Face6"]),
-        input_fields=[("DEPL", ["DX", "DY", "DZ"], "NODES")],
-        output_fields=[("PRES", ["PRES"], "NODES")],
+        input_fields=[("DEPL", ["DX", "DY", "DZ"], "NODES_FE")],
+        output_fields=[("PRES", ["PRES"], "NODES_FE")],
     )
 
     cpl.run(fluid_solv, time_list=L_INST0.getValues(), nb_iter=10, epsilon=fluid_solv.epsilon)

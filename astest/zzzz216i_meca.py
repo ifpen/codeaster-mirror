@@ -158,8 +158,8 @@ def coupled_mechanics(cpl, UNITE_MA, test_vale):
 
     cpl.setup(
         interface=(MASOLIDE, ["Face2", "Face3", "Face4", "Face5", "Face6"]),
-        input_fields=[("PRES", ["PRES"], "NODES")],
-        output_fields=[("DEPL", ["DX", "DY", "DZ"], "NODES")],
+        input_fields=[("PRES", ["PRES"], "NODES_FE")],
+        output_fields=[("DEPL", ["DX", "DY", "DZ"], "NODES_FE")],
     )
 
     cpl.run(mech_solv)

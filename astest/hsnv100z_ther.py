@@ -34,12 +34,12 @@ def coupled_thermics(cpl):
     # send signal 6 (abort) to produce a traceback
     CA.init("--test", comm=cpl.MPI.ASTER_COMM_WORLD, debug=False, ERREUR=_F(ERREUR_F="ABORT"))
 
-    MAIL = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+    MAIL = LIRE_MAILLAGE(FORMAT="MED", UNITE=20).convertToQuadratic()
 
     cpl.setup(
         interface=(MAIL, ["M1"]),
-        input_fields=[("DEPL", ["DX", "DY"], "NODES")],
-        output_fields=[("TEMP", ["TEMP"], "NODES")],
+        input_fields=[("DEPL", ["DX", "DY"], "NODES_FE")],
+        output_fields=[("TEMP", ["TEMP"], "NODES_FE")],
     )
 
     model = AFFE_MODELE(

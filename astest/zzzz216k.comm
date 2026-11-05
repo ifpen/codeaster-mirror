@@ -46,12 +46,12 @@ global_size = comm.size
 ################################################################################
 
 
-if global_rank < global_size / 2:
+if global_rank < global_size - 1:
     # define thermal coupling
     cpl_fluid = FakeSaturne(debug=True)
     cpl_fluid.init_coupling("mechanics")
 
-    coupled_fluid(cpl_fluid, 20)
+    coupled_fluid(cpl_fluid, 19)
 else:
     # define mechanical coupling
     cpl_meca = SaturneCoupling("mechanics", debug=True)
@@ -60,5 +60,5 @@ else:
     coupled_mechanics(
         cpl_meca,
         20,
-        [-2.137037456376715, -9.794269891352764, -0.6805586546742765, -2.237912597974376],
+        [-2.138867385239647, -9.80245682399264, -0.6788359710085283, -2.230132277986071],
     )

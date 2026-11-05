@@ -38,10 +38,6 @@ from ..Utilities import medcoupling as MEDC
 from ..Utilities import no_new_attributes
 from ..Utilities import force_list
 
-# need mecoupling >= 9.16.0 to use InterpKernelDECWithOverlap
-# remove PMM.InterpKernelDEC later
-IKDEC = getattr(PMM, "InterpKernelDECWithOverlap", PMM.InterpKernelDEC)
-
 
 class CoupledField(PMM.ParaFIELD):
     """Define the properties of an coupled field.
@@ -277,7 +273,7 @@ class CoupledField(PMM.ParaFIELD):
         return "Unknown"
 
 
-class ExtendedInterpKernelDECWithOverlap(IKDEC):
+class ExtendedInterpKernelDECWithOverlap(PMM.InterpKernelDECWithOverlap):
     """Object that represents a DEC and the necessary properties.
 
     Arguments:
@@ -372,10 +368,6 @@ class MEDCoupler:
 
     __setattr__ = no_new_attributes(object.__setattr__)
 
-    def supportOverlap(self):
-        # To remove with IKDEC
-        return hasattr(PMM, "InterpKernelDECWithOverlap")
-
     def __init__(self, logfunc=None, debug=False):
         self.dec = {}
         self.mesh_interf = self.mc_interf = self.mesh = None
@@ -405,6 +397,8 @@ class MEDCoupler:
 
             self.dec[MEDC.ON_CELLS] = ExtendedInterpKernelDECWithOverlap(ranks1, ranks2)
             self.dec[MEDC.ON_CELLS].setMethod("P0")
+            # fix the minimal cosinus between the two surface - we chose 66 deg for the moment
+            self.dec[MEDC.ON_CELLS].setMinDotBtwPlane3DSurfIntersect(0.4)
 
         if MEDC.ON_NODES in dec_to_create:
             self.log(

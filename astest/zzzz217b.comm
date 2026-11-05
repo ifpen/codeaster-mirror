@@ -1,0 +1,61 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# This test is a copy of zzzz217a with a different mesh
+# since medcoupling supports only linear tetra meshes in 3D.
+# It allows to test MPI-coupling with two instance of code_aster
+
+from mpi4py import MPI
+
+from code_aster.Coupling import ExternalCoupling
+
+from zzzz217b_ma1 import proj_ma1
+from zzzz217b_ma2 import proj_ma2
+
+
+# Tis test is normally run with:
+#   mpiexec --tag-output -n 2 run_aster coupled_mechanics.py : \
+#                        -n 2 run_aster coupled_fluid.py | tee $@
+# but it is not possible here.
+
+# Get the rank and size in the original communicator
+comm = MPI.COMM_WORLD
+global_rank = comm.rank
+global_size = comm.size
+
+
+################################################################################
+# definition of the coupled cpl
+################################################################################
+
+if global_rank < global_size - 1:
+    # define thermal coupling
+    cpl_ma1 = ExternalCoupling("ma1", starter=True)
+    cpl_ma1.init_coupling("ma2")
+
+    proj_ma1(cpl_ma1, 20, 6115.707022855344, 11633.269855207001)
+else:
+    # define mechanical coupling
+    cpl_ma2 = ExternalCoupling("ma2", starter=False)
+    cpl_ma2.init_coupling("ma1")
+
+    # not the same value for projection since projections are differents
+    proj_ma2(
+        cpl_ma2, 21, 6283.146232895448, 6267.959895317771, 6280.40770433089, 11663.652150214402
+    )

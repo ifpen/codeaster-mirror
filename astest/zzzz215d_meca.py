@@ -148,8 +148,8 @@ def coupled_mechanics(cpl):
 
     cpl.setup(
         interface=(MASOLIDE, ["Face2", "Face3", "Face4", "Face5", "Face6"]),
-        input_fields=[("PRES", ["PRES"], "NODES")],
-        output_fields=[("DEPL", ["DX", "DY", "DZ"], "NODES")],
+        input_fields=[("PRES", ["PRES"], "NODES_FE")],
+        output_fields=[("DEPL", ["DX", "DY", "DZ"], "NODES_FE")],
     )
 
     cpl.run(mech_solv)
@@ -164,7 +164,7 @@ def coupled_mechanics(cpl):
                 NOM_CHAM="DEPL",
                 GROUP_NO="N134",
                 NOM_CMP="DX",
-                VALE_CALC=-9.323277465885031,
+                VALE_CALC=-9.360327660951764,
             ),
             _F(
                 INST=1.0,
@@ -172,7 +172,7 @@ def coupled_mechanics(cpl):
                 NOM_CHAM="DEPL",
                 GROUP_NO="N134",
                 NOM_CMP="DY",
-                VALE_CALC=-2.3117208947423626,
+                VALE_CALC=-2.3152019377960418,
             ),
             _F(
                 INST=1.0,
@@ -180,7 +180,7 @@ def coupled_mechanics(cpl):
                 NOM_CHAM="DEPL",
                 GROUP_NO="N134",
                 NOM_CMP="DZ",
-                VALE_CALC=-6.949019476525089,
+                VALE_CALC=-6.972056479324966,
             ),
         )
     )

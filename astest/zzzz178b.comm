@@ -99,6 +99,7 @@ TEMP = THER_LINEAIRE(
 
 # Extract the field from the result
 temp = TEMP.getField("TEMP", 1)
+test.assertAlmostEqual(temp.norm("NORM_2"), 222.30279737024622)
 
 # Project the field from the linear to the quadratic thermal model
 TEMP2 = PROJ_CHAMP(METHODE="COLLOCATION", RESULTAT=TEMP, MODELE_1=MODE_TL, MODELE_2=MODE_TQ)
@@ -106,6 +107,7 @@ TEMP2 = PROJ_CHAMP(METHODE="COLLOCATION", RESULTAT=TEMP, MODELE_1=MODE_TL, MODEL
 # Validate the result
 temp2 = TEMP2.getField("TEMP", 1)
 test.assertAlmostEqual(temp2.norm("NORM_INFINITY"), temp.norm("NORM_INFINITY"))
+test.assertAlmostEqual(temp2.norm("NORM_INFINITY"), 22.133692419119033)
 
 test.assertAlmostEqual(temp2.norm("NORM_2"), 412.46150094775635)
 
