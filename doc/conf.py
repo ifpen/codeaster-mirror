@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-#
 # code_aster documentation build configuration file, created by
 # sphinx-quickstart on Wed Oct  4 08:11:50 2017.
 #
@@ -80,7 +78,36 @@ exclude_patterns = ["_build"]
 
 autodoc_mock_imports = ["aster", "aster_core"]
 autodoc_member_order = "bysource"
+
 autoapi_dirs = ["./_automatic_"]
+autoapi_python_ignore = ["*pybind11_detail_function_record*"]
+autoapi_keep_files = True
+
+
+def purge_libaster(app, env):
+    """Remove objects from libaster.
+
+    It avoids "multiple targets found" warnings for objects that also exist
+    in ``code_aster.Objects``.
+    """
+    from allds_names import DSNAMES
+
+    py = env.domains["py"]
+    pyobjs = py.objects
+
+    for name in list(pyobjs):
+        name_path = name.split(".")
+        if len(name_path) < 2:
+            continue
+        if name_path[0] == "libaster" and name_path[1] in DSNAMES:
+            del pyobjs[name]
+            continue
+    del pyobjs["code_aster.Cata.Language.DataStructure.DataStructure"]
+
+
+def setup(app):
+    app.connect("env-updated", purge_libaster)
+
 
 # -- Options for HTML output ----------------------------------------------
 html_theme = "pydata_sphinx_theme"
