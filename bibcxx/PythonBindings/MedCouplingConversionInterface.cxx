@@ -40,17 +40,17 @@ Arguments:
  Returns:
     dict[dict]: A dictionary where each key represents a unique cell's ID and maps to
     its quadrature data. Each quadrature data dictionary includes:
-        - 'QUADRATURE_FAMILY' (str): Integration family (e.g., 'FPG27').
-        - 'REF_ELEMENT' (str): Reference element identifier.
-        - 'REF_DIM' (int): Reference element dimension.
-        - 'CELL' (str): Cell identifier.
-        - 'NB_CORNER_NODES' (int): Number of corner nodes.
-        - 'NB_TOTAL_NODES' (int): Total number of nodes.
-        - 'NB_GAUSS_POINTS' (int): Number of Gauss integration points.
-        - 'DIM' (int): Element dimension.
-        - 'REF_COOR' (list of float): Gauss point coordinates in reference space.
-        - 'GAUSS_COOR' (list of float): Gauss point coordinates in global space.
-        - 'GAUSS_WEIGHTS' (list of float): Gauss point weights.
+    - 'QUADRATURE_FAMILY' (str): Integration family (e.g., 'FPG27').
+    - 'REF_ELEMENT' (str): Reference element identifier.
+    - 'REF_DIM' (int): Reference element dimension.
+    - 'CELL' (str): Cell identifier.
+    - 'NB_CORNER_NODES' (int): Number of corner nodes.
+    - 'NB_TOTAL_NODES' (int): Total number of nodes.
+    - 'NB_GAUSS_POINTS' (int): Number of Gauss integration points.
+    - 'DIM' (int): Element dimension.
+    - 'REF_COOR' (list of float): Gauss point coordinates in reference space.
+    - 'GAUSS_COOR' (list of float): Gauss point coordinates in global space.
+    - 'GAUSS_WEIGHTS' (list of float): Gauss point weights.
         )",
              py::arg( "field" ) ),
         mod.def( "getCellTypeName", &getCellTypeName, R"(
