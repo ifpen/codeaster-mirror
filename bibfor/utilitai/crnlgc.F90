@@ -83,6 +83,7 @@ subroutine crnlgc(nume_equa)
     integer(kind=8), pointer :: v_gco(:) => null()
     integer(kind=8), pointer :: v_refp(:) => null()
     integer(kind=4), pointer :: v_pgid(:) => null()
+    integer(kind=8), pointer :: v_mdla(:) => null()
     aster_logical :: lligrel_cp
 !
     character(len=8) :: mesh, k8bid, nomgdr
@@ -465,8 +466,8 @@ subroutine crnlgc(nume_equa)
 !
         call jeexin(nume_equa//'.MDLA', iret)
         if (iret .ne. 0) then
-            call jelira(nume_equa//'.MDLA', 'LONMAX', nlag, k8bid)
-            nlag = nlag/3
+            call jeveuo(nume_equa//'.MDLA', 'L', vi=v_mdla)
+            nlag = v_mdla(1)
         else
             nlag = 0
         end if

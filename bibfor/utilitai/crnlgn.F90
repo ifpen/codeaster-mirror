@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -202,16 +202,14 @@ subroutine crnlgn(nume_equa)
     zi(jnbddl-1+1) = 0
 !
     if (nbddl_lag .ne. 0) then
-        call wkvect(nume_equa//'.MDLA', 'G V I', 3*nbddl_lag, vi=v_mdlag)
+        call wkvect(nume_equa//'.MDLA', 'G V I', 1, vi=v_mdlag)
+        v_mdlag(1) = nbddl_lag
     end if
 
     pos = 0
 !   Decalage de la numerotation
     do i_ddl = 1, nbddll
         if (v_delg(i_ddl) .ne. 0 .and. v_posdd(i_ddl) == rang) then
-            v_mdlag(3*pos+1) = i_ddl
-            v_mdlag(3*pos+2) = v_mult(i_ddl)
-            v_mdlag(3*pos+3) = v_mults(i_ddl)
             pos = pos+1
         end if
         if (v_nugll(i_ddl) .ne. -1) then
