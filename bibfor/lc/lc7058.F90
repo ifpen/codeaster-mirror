@@ -32,9 +32,11 @@ subroutine lc7058(BEHInteg, &
 !
 #include "asterc/mgis_get_number_of_props.h"
 #include "asterc/mgis_integrate.h"
+#include "asterc/mgis_set_external_state_variables.h"
 #include "asterc/mgis_set_gradients.h"
 #include "asterc/mgis_set_internal_state_variables.h"
 #include "asterc/mgis_set_material_properties.h"
+#include "asterc/mgis_set_thermodynamic_forces.h"
 #include "asterfort/assert.h"
 #include "asterfort/Behaviour_type.h"
 #include "asterfort/BehaviourMGIS_type.h"
@@ -164,6 +166,9 @@ subroutine lc7058(BEHInteg, &
 ! - Prepare strains
     call mfrontPrepareStrain(lGreenLagr, neps, epsm, deps, stran, dstran)
 
+! - Input stresses
+    sigp_loc(1:nforc) = sigm(1:nforc)
+
 ! - Input internal state variables
     vi_loc(1:nstatv) = vim(1:nstatv)
 
@@ -199,8 +204,20 @@ subroutine lc7058(BEHInteg, &
     call mgis_set_gradients(extern_addr, s0, stran, nstran)
     call mgis_set_gradients(extern_addr, s1, stran+dstran, nstran)
 
+! - Set stresses
+    call mgis_set_thermodynamic_forces(extern_addr, s0, sigp_loc, nforc)
+
 ! - Set internal state variables
     call mgis_set_internal_state_variables(extern_addr, s0, vi_loc, nstatv)
+
+! - Set external state variables (begin and end of current time step)
+    call mgis_set_external_state_variables(extern_addr, s0, &
+                                           BEHInteg%behavESVA%behavESVAExte%scalESVAPrev, &
+                                           BEHInteg%behavESVA%behavESVAExte%nbESVAScal)
+    call mgis_set_external_state_variables(extern_addr, s1, &
+                                           BEHInteg%behavESVA%behavESVAExte%scalESVAPrev+ &
+                                           BEHInteg%behavESVA%behavESVAExte%scalESVAIncr, &
+                                           BEHInteg%behavESVA%behavESVAExte%nbESVAScal)
 
 ! - Désactivation de l'augmentation du pas de temps dans la LdC
     rdt = 1.d0
@@ -254,7 +271,7 @@ subroutine lc7058(BEHInteg, &
         dsidep = 0.d0
         do i = 1, nmatr
             do j = 1, nmatr
-                dsidep(i, j) = dsidep_loc(j, i)
+                dsidep(i, j) = dsidep_loc(i, j)
             end do
         end do
     end if

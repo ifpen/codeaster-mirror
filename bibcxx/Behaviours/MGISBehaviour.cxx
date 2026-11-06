@@ -307,6 +307,8 @@ int MGISBehaviour::integrate() {
         // material frame to global frame
         MGB::rotateThermodynamicForces( _data->s1.thermodynamic_forces, *_behav, _rotmatrix );
         MGB::rotateTangentOperatorBlocks( _data->K, *_behav, _rotmatrix );
+        _rotmatrix.clear();
+        _rotmatrixT.clear();
     }
     return iret;
 }

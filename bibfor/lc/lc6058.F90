@@ -238,6 +238,7 @@ subroutine lc6058(BEHInteg, &
         call lcicma(dsidepMGIS, nmatr, nmatr, nmatr, nmatr, &
                     1, 1, dsig_ddeto, nmatr, nmatr, &
                     1, 1)
+        dsig_ddeto = transpose(dsig_ddeto)
         dsig_ddphi = dsidepMGIS(2*ndim*2*ndim+1:2*ndim*(2*ndim+1))
         da_ddeto = dsidepMGIS(2*ndim*(2*ndim+1)+1:2*ndim*(2*ndim+2))
         da_ddphi = dsidepMGIS(2*ndim*(2*ndim+2)+1)

@@ -14,7 +14,9 @@ r.setEntryName("PenaLagr");
   auto Ke = tmatrix<N,N,real>{0.};
   Ke(0,0) = 1. / (kn+r);
   Ke(1,1) = 1. / (kt+r);
-  Ke(2,2) = 1. / (kt+r);
+  if constexpr (N == 3) {
+    Ke(2,2) = 1. / (kt+r);
+  }
   t = Ke * (u+du);
 }
 
@@ -23,6 +25,8 @@ r.setEntryName("PenaLagr");
   auto Kt = tmatrix<N,N,real>{0.};
   Kt(0,0) = 1. / (kn+r);
   Kt(1,1) = 1. / (kt+r);
-  Kt(2,2) = 1. / (kt+r);
+  if constexpr (N == 3) {
+    Kt(2,2) = 1. / (kt+r);
+  }
   Dt = Kt;
 }
