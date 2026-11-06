@@ -1,0 +1,336 @@
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# WDNP103C : colonne poroelastique saturee (D_PLAN_HM), modele reduit H = 50 m
+#            frontiere absorbante HYDRO-MECANIQUE en base (D_PLAN_ABSO_HM, "HM")
+#            excitation : ONDE PLANE P verticale ascendante imposee en base
+#            (AFFE_CHAR_MECA_F / ONDE_PLANE -> option ONDE_PLAN, te0057)
+#            surface libre, bords lateraux periodiques (LIAISON_GROUP DX, DY)
+#
+# Signal (cf. fdlv116a) : acceleration incidente = Ricker f = 5 Hz, T_0 = 0.2 s,
+#   amplitude 1 m/s2 ; FONC_SIGNAL = vitesse = primitive exacte du Ricker.
+#   COOR_SOURCE en base (y = -50) : le front incident atteint la base a t = 0.
+#   COOR_REFLECHI en surface (y = 0) : champ libre = incident + reflechi ; l'onde
+#   reflechie descendante verifie sigma.n = -C.v en base -> contribution nulle
+#   (resultats identiques a 1e-13 pres au calcul sans COOR_REFLECHI).
+#
+# Solution analytique NON DRAINEE (regime non draine, c = C_P^nd = 1804 m/s,
+# onde incidente ascendante + onde reflechie en surface libre, absorbee en base) :
+#   t1 = t - (H-d)/c ,  t2 = t - (H+d)/c   (d : profondeur, H = 50 m)
+#   v_y(d,t) = V(t1) + V(t2) ,  a_y = A(t1) + A(t2) ,  u_y = D(t1) + D(t2)
+#   p(d,t)   = (b M / c) [V(t1) - V(t2)]           (p_inc = - b M tr(eps_inc))
+#   A(s) = Ricker,  V(s) = (s-T_0) exp(-(pi f (s-T_0))^2),
+#   D(s) = [exp(-(pi f T_0)^2) - exp(-(pi f (s-T_0))^2)] / (2 (pi f)^2)
+# A kappa = 1e-2 le drainage partiel de Biot ecarte la reponse de 2 a 6 % de cette
+#   analytique (tolerances des tests ANALYTIQUE adaptees en consequence).
+#
+# Frontiere HM : a_p = rho*C_P^nd = 3.61e6 ,  a_s = rho*C_S = 3.00e5   (kg/m2/s)
+# Pas de LONG_CARA : pas de raideur de bord.
+
+import numpy as np
+
+DEBUT(CODE="OUI")
+
+# ----------------------------------------------------------------
+# Parametres materiau (materiau de reference, E = 117 MPa)
+# ----------------------------------------------------------------
+YOUNG = 117.0e6
+NU = 0.3
+RHO = 2000.0  # masse volumique homogeneisee (totale)
+INV_K_EAU = 4.5e-10
+KAPPA = 1.0e-2  # conductivite hydraulique [m/s]
+RHO_F = 1000.0
+VISC = 1.0e-3
+PESA = 9.81
+K_INT = KAPPA * VISC / (RHO_F * PESA)  # permeabilite intrinseque = 1.02e-9 m2
+PORO = 0.35
+BIOT = 1.0
+
+VISCOLIQ = DEFI_CONSTANTE(VALE=VISC)
+DVISCOL = DEFI_CONSTANTE(VALE=0.0)
+KINT = DEFI_CONSTANTE(VALE=K_INT)
+
+# ----------------------------------------------------------------
+# Maillage : colonne 1 m x 50 m, QUAD8 de 1 m
+#   Sol (QUAD8), Haut / Bas / Gauche / Droite (SEG3)
+#   Left / Right (noeuds des bords lateraux), Point_0, Point_1, Point_2, Point_5
+# ----------------------------------------------------------------
+MAIL = LIRE_MAILLAGE(UNITE=20, FORMAT="MED")
+
+MAIL = MODI_MAILLAGE(
+    reuse=MAIL, MAILLAGE=MAIL, ORIE_PEAU=_F(GROUP_MA_PEAU=("Haut", "Bas"), GROUP_MA_INTERNE="Sol")
+)
+
+# ----------------------------------------------------------------
+# Materiaux
+# ----------------------------------------------------------------
+MAT = DEFI_MATERIAU(
+    ELAS=_F(E=YOUNG, NU=NU, RHO=RHO, ALPHA=0.0),
+    COMP_THM="LIQU_SATU",
+    THM_INIT=_F(PRE1=0.0, PORO=PORO),
+    THM_DIFFU=_F(RHO=RHO, BIOT_COEF=BIOT, PESA_X=0.0, PESA_Y=0.0, PESA_Z=0.0, PERM_IN=KINT),
+    THM_LIQU=_F(RHO=RHO_F, UN_SUR_K=INV_K_EAU, VISC=VISCOLIQ, D_VISC_TEMP=DVISCOL),
+)
+
+# frontiere HM : proprietes du milieu adjacent (ELAS : E, NU, RHO total ; ABSO_THM : couplage)
+MAT_ABSO = DEFI_MATERIAU(
+    ELAS=_F(E=YOUNG, NU=NU, RHO=RHO),
+    ABSO_THM=_F(BIOT_COEF=BIOT, PORO=PORO, UN_SUR_K=INV_K_EAU, COEF_AMOR=1.0),
+)
+
+CHMAT = AFFE_MATERIAU(
+    MAILLAGE=MAIL, AFFE=(_F(GROUP_MA="Sol", MATER=MAT), _F(GROUP_MA="Bas", MATER=MAT_ABSO))
+)
+
+# ----------------------------------------------------------------
+# Modele
+# ----------------------------------------------------------------
+MODELE = AFFE_MODELE(
+    MAILLAGE=MAIL,
+    AFFE=(
+        _F(GROUP_MA=("Sol", "Haut"), PHENOMENE="MECANIQUE", MODELISATION="D_PLAN_HM"),
+        _F(GROUP_MA="Bas", PHENOMENE="MECANIQUE", MODELISATION="D_PLAN_ABSO_HM"),
+    ),
+)
+
+# ----------------------------------------------------------------
+# Excitation : acceleration de Ricker f = 5 Hz, T_0 = 1/f (cf. fdlv116a)
+#   FONC_SIGNAL = vitesse incidente = primitive EXACTE du Ricker :
+#   V(t) = (t - T_0) exp(-(pi f (t - T_0))^2)
+#   (pas d'integration numerique par CALC_FONCTION : signal suspecte d'un biais
+#    d'amplitude (~6 %) et d'une derive residuelle du deplacement au 1er calcul)
+# ----------------------------------------------------------------
+T_max = 1.0
+Pdt = 0.005
+f = 5.0
+T_0 = 1.0 / f
+
+T = np.arange(0.0, T_max, Pdt)
+
+n = len(T)
+
+V_r = np.zeros((n))
+
+for i in range(n):
+    V_r[i] = (T[i] - T_0) * np.e ** (-((np.pi * f * (T[i] - T_0)) ** 2.0))
+
+Time_Real = T.tolist()
+Vite_Real = V_r.tolist()
+
+VITE = DEFI_LIST_REEL(VALE=Vite_Real)
+LINST_F = DEFI_LIST_REEL(VALE=Time_Real)
+
+Vite_Int = DEFI_FONCTION(
+    NOM_PARA="INST",
+    VALE_PARA=LINST_F,
+    VALE_FONC=VITE,
+    PROL_DROITE="CONSTANT",
+    PROL_GAUCHE="CONSTANT",
+)
+
+# fenetre d'analyse
+T_max = 0.6
+
+LINST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=T_max, PAS=Pdt))
+
+# ----------------------------------------------------------------
+# Chargements et conditions aux limites
+# ----------------------------------------------------------------
+# onde P verticale ascendante, front incident en base (y = -50 m) a t = 0
+ONDEP = AFFE_CHAR_MECA_F(
+    MODELE=MODELE,
+    ONDE_PLANE=_F(
+        DIRECTION=(0.0, 1.0, 0.0),
+        TYPE_ONDE="P",
+        FONC_SIGNAL=Vite_Int,
+        COOR_SOURCE=(0.0, -50.0),
+        COOR_REFLECHI=(0.0, 0.0),
+        GROUP_MA="Bas",
+    ),
+)
+
+CH_PERIO = AFFE_CHAR_MECA(
+    MODELE=MODELE,
+    LIAISON_GROUP=(
+        _F(
+            GROUP_NO_1="Left",
+            GROUP_NO_2="Right",
+            DDL_1="DX",
+            DDL_2="DX",
+            COEF_MULT_1=1.0,
+            COEF_MULT_2=-1.0,
+            COEF_IMPO=0.0,
+        ),
+        _F(
+            GROUP_NO_1="Left",
+            GROUP_NO_2="Right",
+            DDL_1="DY",
+            DDL_2="DY",
+            COEF_MULT_1=1.0,
+            COEF_MULT_2=-1.0,
+            COEF_IMPO=0.0,
+        ),
+    ),
+)
+
+# ----------------------------------------------------------------
+# Calcul dynamique (Newmark, etat initial nul)
+# ----------------------------------------------------------------
+RESU = DYNA_NON_LINE(
+    MODELE=MODELE,
+    CHAM_MATER=CHMAT,
+    EXCIT=(_F(CHARGE=ONDEP), _F(CHARGE=CH_PERIO)),
+    COMPORTEMENT=_F(
+        RELATION="KIT_HM", RELATION_KIT=("ELAS", "LIQU_SATU", "HYDR_UTIL"), GROUP_MA="Sol"
+    ),
+    INCREMENT=_F(LIST_INST=LINST),
+    SCHEMA_TEMPS=_F(SCHEMA="NEWMARK", FORMULATION="DEPLACEMENT"),
+    NEWTON=_F(MATRICE="TANGENTE", REAC_ITER=1),
+    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-8, ITER_GLOB_MAXI=20),
+)
+
+# ----------------------------------------------------------------
+# Tests : U_y, A_y et P aux points 0, 1, 2, 5 (y = 0, -12, -25, -50 m)
+#   NON_REGRESSION sur l'ensemble des grandeurs.
+#   ANALYTIQUE :
+#   - injection : en surface libre, le mouvement vaut 2 fois le mouvement
+#     incident, retarde de H/c : a_y(0,t) = 2 A(t - H/c), u_y(0,t) = 2 D(t - H/c)
+#     (c = C_P^nd, regime non draine). A t = 0.23 s (passage du pic en surface) ;
+#     tolerance 5 % : le drainage partiel de Biot (kappa = 1e-2) reduit
+#     l'amplitude de 2 a 5 %.
+#   - absorption : a t = 0.45 s, l'onde reflechie par la surface est ressortie
+#     par la base ; toute reflexion parasite en base reviendrait en surface apres
+#     2H/c = 0.055 s, bien avant. U_y au point 2, reference nulle, tolerance
+#     absolue = 1 % du pic (4e-3 m -> 4e-5 m). Pas de test sur la pression a
+#     cet instant : un residu de pression quasi statique (diffusion de Biot,
+#     colonne hydrauliquement fermee) subsiste apres le passage de l'onde.
+# ----------------------------------------------------------------
+TEST_RESU(
+    RESU=(
+        _F(
+            RESULTAT=RESU,
+            INST=0.23,
+            NOM_CHAM="DEPL",
+            GROUP_NO="Point_0",
+            NOM_CMP="DY",
+            VALE_CALC=-0.003967374254448524,
+        ),
+        _F(
+            RESULTAT=RESU,
+            INST=0.23,
+            NOM_CHAM="ACCE",
+            GROUP_NO="Point_0",
+            NOM_CMP="DY",
+            VALE_CALC=1.9014923983112788,
+        ),
+        _F(
+            RESULTAT=RESU,
+            INST=0.23,
+            NOM_CHAM="DEPL",
+            GROUP_NO="Point_1",
+            NOM_CMP="DY",
+            VALE_CALC=-0.003939537769381911,
+        ),
+        _F(
+            RESULTAT=RESU,
+            INST=0.23,
+            NOM_CHAM="DEPL",
+            GROUP_NO="Point_1",
+            NOM_CMP="PRE1",
+            VALE_CALC=44585.92275506586,
+        ),
+        _F(
+            RESULTAT=RESU,
+            INST=0.23,
+            NOM_CHAM="DEPL",
+            GROUP_NO="Point_2",
+            NOM_CMP="DY",
+            VALE_CALC=-0.003797431025161155,
+        ),
+        _F(
+            RESULTAT=RESU,
+            INST=0.23,
+            NOM_CHAM="DEPL",
+            GROUP_NO="Point_2",
+            NOM_CMP="PRE1",
+            VALE_CALC=89599.01461988177,
+        ),
+        _F(
+            RESULTAT=RESU,
+            INST=0.23,
+            NOM_CHAM="DEPL",
+            GROUP_NO="Point_5",
+            NOM_CMP="DY",
+            VALE_CALC=-0.003293450038147299,
+        ),
+        _F(
+            RESULTAT=RESU,
+            INST=0.23,
+            NOM_CHAM="DEPL",
+            GROUP_NO="Point_5",
+            NOM_CMP="PRE1",
+            VALE_CALC=151340.8661620469,
+        ),
+        _F(
+            RESULTAT=RESU,
+            INST=0.45,
+            NOM_CHAM="DEPL",
+            GROUP_NO="Point_2",
+            NOM_CMP="DY",
+            VALE_CALC=-1.06579387444021e-06,
+        ),
+        _F(
+            RESULTAT=RESU,
+            INST=0.23,
+            NOM_CHAM="ACCE",
+            GROUP_NO="Point_0",
+            NOM_CMP="DY",
+            VALE_CALC=1.9014923983112788,
+            REFERENCE="ANALYTIQUE",
+            VALE_REFE=1.9923171015e00,
+            CRITERE="RELATIF",
+            PRECISION=0.05,
+        ),
+        _F(
+            RESULTAT=RESU,
+            INST=0.23,
+            NOM_CHAM="DEPL",
+            GROUP_NO="Point_0",
+            NOM_CMP="DY",
+            VALE_CALC=-0.003967374254448524,
+            REFERENCE="ANALYTIQUE",
+            VALE_REFE=-4.0474458992e-03,
+            CRITERE="RELATIF",
+            PRECISION=0.05,
+        ),
+        _F(
+            RESULTAT=RESU,
+            INST=0.45,
+            NOM_CHAM="DEPL",
+            GROUP_NO="Point_2",
+            NOM_CMP="DY",
+            VALE_CALC=-1.06579387444021e-06,
+            REFERENCE="ANALYTIQUE",
+            VALE_REFE=0.0,
+            CRITERE="ABSOLU",
+            PRECISION=4.0e-5,
+        ),
+    )
+)
+
+FIN()
