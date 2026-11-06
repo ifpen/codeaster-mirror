@@ -31,6 +31,17 @@ def post_champ_prod(RESULTAT, **args):
     raise CataError("type de concept resultat non prevu")
 
 
+def compat_syntax(keywords):
+    """Remove COQU_EXCENT/MODI_PLAN.
+
+    Arguments:
+        keywords (dict): Keywords arguments of user's keywords, changed
+            in place.
+    """
+    if "COQU_EXCENT" in keywords:
+        keywords["COQU_EXCENT"].pop("MODI_PLAN", None)
+
+
 # liste des options possibles pour les 4 mots clés EXTR_COQUE, EXTR_TUYAU, EXTR_PMF et MIN_MAX_SP :
 liste_option_extr = (
     "EPEQ_ELGA",
@@ -62,6 +73,7 @@ POST_CHAMP = OPER(
     sd_prod=post_champ_prod,
     reentrant="n",
     fr=tr("extraction de champs sur un sous-point. "),
+    compat_syntax=compat_syntax,
     regles=(
         UN_PARMI("EXTR_COQUE", "EXTR_TUYAU", "EXTR_PMF", "MIN_MAX_SP", "COQU_EXCENT"),
         EXCLUS(
@@ -197,6 +209,5 @@ POST_CHAMP = OPER(
         max=2,
         fr=tr("Calcul des efforts d'une coque 'excentrée' sur le feuillet moyen de la coque"),
         NOM_CHAM=SIMP(statut="o", typ="TXM", into=("EFGE_ELNO", "EFGE_ELGA")),
-        MODI_PLAN=SIMP(statut="o", typ="TXM", into=("OUI",)),
     ),
 )
