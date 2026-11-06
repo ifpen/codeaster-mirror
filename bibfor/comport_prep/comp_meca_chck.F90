@@ -64,6 +64,7 @@ subroutine comp_meca_chck(model, mesh, chmate, &
 !
     character(len=16), parameter :: factorKeyword = 'COMPORTEMENT'
     character(len=24), parameter :: cellAffe = '&&COMPMECASAVE.LIST'
+    character(len=16), parameter :: deborst = 'DEBORST'
     aster_logical :: lAllCellAffe
     integer(kind=8) :: nbCellAffe, iexi
     integer(kind=8) :: iFactorKeyword, nbFactorKeyword, exteDefo, lctestIret
@@ -215,7 +216,7 @@ subroutine comp_meca_chck(model, mesh, chmate, &
 
 ! - General
     if (lNeedDeborst) then
-        call utmess('I', 'COMPOR5_20')
+        call utmess('I', 'COMPOR5_20', nk=1, valk=deborst)
     end if
     if (lElasByDefault) then
         call utmess('I', 'COMPOR5_21')
