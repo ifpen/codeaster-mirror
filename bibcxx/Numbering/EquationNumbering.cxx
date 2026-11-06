@@ -42,6 +42,7 @@ EquationNumbering::EquationNumbering( const std::string &baseName )
       _namesOfGroupOfCells( getName() + ".LILI" ),
       _indexationVector( getName() + ".NUEQ" ),
       _nodeAndComponentsIdFromDOF( getName() + ".DEEQ" ),
+      _lagrangeNumber( getName() + ".MDLA" ),
       _mesh( nullptr ),
       _model( nullptr ) {};
 
