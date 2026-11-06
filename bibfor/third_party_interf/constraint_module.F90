@@ -273,7 +273,7 @@ contains
         is_indep = (abs(diag_u) > tol)
         nindep = count(is_indep)
         if (niv .ge. 2) then
-            call utmess('I', 'ELIMLAGR_12', ni=2, vali=(/a%n, nindep/))
+            call utmess('I', 'ELIMLAGR_12', ni=int(2, 8), vali=(/a%n, nindep/))
         end if
         ! Toutes les colonnes sont indépendantes
         if (nindep == a%n) then
