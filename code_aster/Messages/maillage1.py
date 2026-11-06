@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -57,6 +57,19 @@ Il n'est pas possible de créer les joints avec.
   * Supprimer les noeuds doubles.
   * Utiliser un nombre différents de processus MPI pour ne plus avoir de noeuds doubles
   à une interface.
+  * Faire la conversion en séquentiel avant.
+"""
+    ),
+    5: _(
+        """
+Il y a des mailles doubles à l'interface de deux sous-domaines.
+Il n'est pas possible de créer la numérotation globale des mailles.
+
+ Conseils :
+  * Supprimer les mailles doubles.
+  * Utiliser un nombre différents de processus MPI pour ne plus avoir de mailles doubles
+  à une interface.
+  * Faire la conversion en séquentiel avant.
 """
     ),
 }

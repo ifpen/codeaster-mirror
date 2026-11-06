@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -35,26 +35,30 @@ subroutine deflg4(gn, lamb, logl, F, pe)
     real(kind=8), intent(in) :: gn(3, 3), lamb(3), logl(3), F(3, 3)
     real(kind=8), intent(out) :: pe(3, 3, 3, 3)
     real(kind=8) :: di(3), theta(3, 3), fgn(3, 3)
+    real(kind=8) :: kg11(3, 3), kg22(3, 3), kg33(3, 3)
+    real(kind=8) :: kg12(3, 3), kg13(3, 3), kg23(3, 3)
+    real(kind=8) :: m11, m22, m33, m12, m13, m23
     real(kind=8) :: me(3, 3, 3, 3)
-    integer(kind=8) :: nbvec, i, icas, j, k, l, a, b
+    real(kind=8) :: tole
+    integer(kind=8) :: i, icas, j, k, l, a, b
 ! ----------------------------------------------------------------------
 !
-    nbvec = 3
+    tole = r8miem()
 !
     do i = 1, 3
         di(i) = 1.d0/lamb(i)
     end do
 !
-    if (abs(lamb(1)-lamb(2)) .lt. r8miem()) then
-        if (abs(lamb(1)-lamb(3)) .lt. r8miem()) then
+    if (abs(lamb(1)-lamb(2)) .lt. tole) then
+        if (abs(lamb(1)-lamb(3)) .lt. tole) then
             icas = 123
         else
             icas = 12
         end if
     else
-        if (abs(lamb(1)-lamb(3)) .lt. r8miem()) then
+        if (abs(lamb(1)-lamb(3)) .lt. tole) then
             icas = 13
-        else if (abs(lamb(2)-lamb(3)) .lt. r8miem()) then
+        else if (abs(lamb(2)-lamb(3)) .lt. tole) then
             icas = 23
         else
             icas = 1
@@ -70,8 +74,8 @@ subroutine deflg4(gn, lamb, logl, F, pe)
         theta(1, 3) = (logl(1)-logl(3))/(lamb(1)-lamb(3))
         theta(3, 1) = (logl(3)-logl(1))/(lamb(3)-lamb(1))
     else if (icas .eq. 12) then
-        theta(1, 2) = di(1)/2.d0
-        theta(2, 1) = di(1)/2.d0
+        theta(1, 2) = di(1)*0.5d0
+        theta(2, 1) = di(1)*0.5d0
         theta(1, 3) = (logl(1)-logl(3))/(lamb(1)-lamb(3))
         theta(3, 1) = (logl(3)-logl(1))/(lamb(3)-lamb(1))
         theta(3, 2) = (logl(3)-logl(2))/(lamb(3)-lamb(2))
@@ -79,8 +83,8 @@ subroutine deflg4(gn, lamb, logl, F, pe)
     else if (icas .eq. 13) then
         theta(1, 2) = (logl(1)-logl(2))/(lamb(1)-lamb(2))
         theta(2, 1) = (logl(2)-logl(1))/(lamb(2)-lamb(1))
-        theta(1, 3) = di(1)/2.d0
-        theta(3, 1) = di(1)/2.d0
+        theta(1, 3) = di(1)*0.5d0
+        theta(3, 1) = di(1)*0.5d0
         theta(3, 2) = (logl(3)-logl(2))/(lamb(3)-lamb(2))
         theta(2, 3) = (logl(2)-logl(3))/(lamb(2)-lamb(3))
     else if (icas .eq. 23) then
@@ -88,15 +92,15 @@ subroutine deflg4(gn, lamb, logl, F, pe)
         theta(2, 1) = (logl(2)-logl(1))/(lamb(2)-lamb(1))
         theta(1, 3) = (logl(1)-logl(3))/(lamb(1)-lamb(3))
         theta(3, 1) = (logl(3)-logl(1))/(lamb(3)-lamb(1))
-        theta(3, 2) = di(1)/2.d0
-        theta(2, 3) = di(1)/2.d0
+        theta(3, 2) = di(2)*0.5d0
+        theta(2, 3) = di(2)*0.5d0
     else if (icas .eq. 123) then
-        theta(1, 2) = di(1)/2.d0
-        theta(2, 1) = di(1)/2.d0
-        theta(1, 3) = di(1)/2.d0
-        theta(3, 1) = di(1)/2.d0
-        theta(3, 2) = di(1)/2.d0
-        theta(2, 3) = di(1)/2.d0
+        theta(1, 2) = di(1)*0.5d0
+        theta(2, 1) = di(1)*0.5d0
+        theta(1, 3) = di(1)*0.5d0
+        theta(3, 1) = di(1)*0.5d0
+        theta(3, 2) = di(1)*0.5d0
+        theta(2, 3) = di(1)*0.5d0
     end if
 !
     do i = 1, 3
@@ -107,8 +111,8 @@ subroutine deflg4(gn, lamb, logl, F, pe)
     me = 0.d0
 !
 !     calcul de M_E (Lagrangien) pour chaque direction propre
-    do i = 1, nbvec
-        do j = 1, nbvec
+    do i = 1, 3
+        do j = 1, 3
             do a = 1, 3
                 do b = 1, 3
                     me(a, b, i, j) = fgn(a, i)*gn(b, j)+fgn(a, j)*gn(b, i)
@@ -117,24 +121,31 @@ subroutine deflg4(gn, lamb, logl, F, pe)
         end do
     end do
 !
+! Build the tensors acting on the first two indices of pe.
+    do l = 1, 3
+        do k = 1, 3
+            kg11(k, l) = 0.5d0*di(1)*gn(k, 1)*gn(l, 1)
+            kg22(k, l) = 0.5d0*di(2)*gn(k, 2)*gn(l, 2)
+            kg33(k, l) = 0.5d0*di(3)*gn(k, 3)*gn(l, 3)
+            kg12(k, l) = theta(1, 2)*(gn(k, 1)*gn(l, 2)+gn(k, 2)*gn(l, 1))
+            kg13(k, l) = theta(1, 3)*(gn(k, 1)*gn(l, 3)+gn(k, 3)*gn(l, 1))
+            kg23(k, l) = theta(2, 3)*(gn(k, 2)*gn(l, 3)+gn(k, 3)*gn(l, 2))
+        end do
+    end do
+!
     pe = 0.d0
 !
-    do k = 1, 3
-        do l = 1, 3
-            do a = 1, 3
-                do b = 1, 3
-                    pe(k, l, a, b) &
-                        = theta(1, 2)*gn(k, 1)*gn(l, 2)*me(a, b, 1, 2) &
-                          +theta(1, 3)*gn(k, 1)*gn(l, 3)*me(a, b, 1, 3) &
-                          +theta(2, 1)*gn(k, 2)*gn(l, 1)*me(a, b, 2, 1) &
-                          +theta(2, 3)*gn(k, 2)*gn(l, 3)*me(a, b, 2, 3) &
-                          +theta(3, 1)*gn(k, 3)*gn(l, 1)*me(a, b, 3, 1) &
-                          +theta(3, 2)*gn(k, 3)*gn(l, 2)*me(a, b, 3, 2) &
-                          +di(1)*gn(k, 1)*gn(l, 1)*me(a, b, 1, 1)/2.d0 &
-                          +di(2)*gn(k, 2)*gn(l, 2)*me(a, b, 2, 2)/2.d0 &
-                          +di(3)*gn(k, 3)*gn(l, 3)*me(a, b, 3, 3)/2.d0
-                end do
-            end do
+    do b = 1, 3
+        do a = 1, 3
+
+            m11 = me(a, b, 1, 1)
+            m22 = me(a, b, 2, 2)
+            m33 = me(a, b, 3, 3)
+            m12 = me(a, b, 1, 2)
+            m13 = me(a, b, 1, 3)
+            m23 = me(a, b, 2, 3)
+
+            pe(:, :, a, b) = m11*kg11+m22*kg22+m33*kg33+m12*kg12+m13*kg13+m23*kg23
         end do
     end do
 !

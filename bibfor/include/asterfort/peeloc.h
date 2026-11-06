@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -19,18 +19,10 @@
 !
 !
 interface
-    subroutine peenca2(champ, long, vr, nbmail, nummai, ligrel, nbgr, ztot,&
-                      option, nbproc, rang)
-        integer(kind=8) :: long
-        character(len=*) :: champ
-        real(kind=8) :: vr(long)
-        integer(kind=8) :: nbmail
-        integer(kind=8) :: nummai(*)
-        character(len=19) :: ligrel
-        integer(kind=8) :: nbgr
-        real(kind=8) :: ztot
-        integer(kind=8) :: option
-        integer(kind=8) :: nbproc
-        integer(kind=8) :: rang
-    end subroutine peenca2
+    subroutine peeloc(champ, nbmail, nummai, ztot, max_mail, mail_to_loc, vr)
+        character(len=*), intent(in) :: champ
+        integer(kind=8), intent(in) :: nbmail, nummai(*), max_mail, mail_to_loc(2*max_mail)
+        real(kind=8), intent(in) :: ztot
+        real(kind=8), intent(out) :: vr(2)
+    end subroutine peeloc
 end interface
