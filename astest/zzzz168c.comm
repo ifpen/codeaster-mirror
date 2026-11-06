@@ -1,0 +1,341 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+from code_aster.Objects import ThermalResultDict
+
+
+def get_diff_norm2(result1, result2, num_ordre, nom_champ):
+
+    if nom_champ == "DEPL":
+        type_champ = "NOEU_DEPL_R"
+    elif nom_champ == "SIEF_ELGA":
+        type_champ = "ELGA_SIEF_R"
+
+    result1 = CREA_CHAMP(
+        NOM_CHAM=nom_champ,
+        NUME_ORDRE=num_ordre,
+        OPERATION="EXTR",
+        RESULTAT=result1,
+        TYPE_CHAM=type_champ,
+    )
+
+    result2 = CREA_CHAMP(
+        NOM_CHAM=nom_champ,
+        NUME_ORDRE=num_ordre,
+        OPERATION="EXTR",
+        RESULTAT=result2,
+        TYPE_CHAM=type_champ,
+    )
+
+    diff_norm2 = (result1 - result2).norm("NORM_2")
+    ref_norm2 = result1.norm("NORM_2")
+    criteria = diff_norm2 / ref_norm2
+
+    return criteria
+
+
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"), IGNORE_ALARM=("MESH4_6"))
+
+# Validation test on 3D model (parallel)
+# --------------------------------------
+
+# Read the mesh
+cube = LIRE_MAILLAGE(UNITE=20, PARTITIONNEUR="PTSCOTCH")
+# Mechanical model
+m_cube = AFFE_MODELE(AFFE=_F(MODELISATION="3D", PHENOMENE="MECANIQUE", TOUT="OUI"), MAILLAGE=cube)
+# Materials
+mat_m1 = DEFI_MATERIAU(ELAS=_F(ALPHA=1.2e-03, E=200000.0, NU=0.3))
+mat_m2 = DEFI_MATERIAU(ELAS=_F(ALPHA=1.2e-08, E=20000.0, NU=0.3))
+mat_m3 = DEFI_MATERIAU(ELAS=_F(ALPHA=1.2e-05, E=200000.0, NU=0.3))
+# Material fields
+fiel_f1 = AFFE_MATERIAU(AFFE=_F(MATER=(mat_m1,), TOUT="OUI"), MODELE=m_cube)
+fiel_f2 = AFFE_MATERIAU(
+    AFFE=(
+        _F(GROUP_MA=("VOLA", "VOLC"), MATER=(mat_m1,)),
+        _F(GROUP_MA=("VOLB", "VOLD"), MATER=(mat_m2,)),
+    ),
+    MODELE=m_cube,
+)
+fiel_f3 = AFFE_MATERIAU(
+    AFFE=(_F(MATER=(mat_m1,), TOUT="OUI"), _F(GROUP_MA=("VOLB", "VOLD"), MATER=(mat_m2,))),
+    MODELE=m_cube,
+)
+# Mechanical limit conditions
+BLOC = AFFE_CHAR_MECA(
+    DDL_IMPO=(
+        _F(DZ=0.0, GROUP_MA=("SBOT",)),
+        _F(DX=0.0, GROUP_MA=("SX0", "SX1")),
+        # _F(DX=0.0, GROUP_NO=("P0",)),
+        _F(DY=0.0, GROUP_MA=("EX",)),
+    ),
+    MODELE=m_cube,
+)
+
+PRES_A = AFFE_CHAR_MECA(PRES_REP=_F(PRES=200.0, GROUP_MA="STOP"), MODELE=m_cube)
+
+pres_func = DEFI_CONSTANTE(VALE=200.0)
+PRES_B = AFFE_CHAR_MECA_F(PRES_REP=_F(PRES=pres_func, GROUP_MA="STOP"), MODELE=m_cube)
+
+# Time stepping
+# times = DEFI_LIST_INST(DEFI_LIST=_F(VALE=(0.0, 2.5, 5.0, 7.5, 10.0)))
+listr_A = DEFI_LIST_REEL(VALE=(0.0, 10.0))
+listr_B = DEFI_LIST_REEL(VALE=(0.0, 2.5, 5.0, 7.5, 10.0))
+times_A = DEFI_LIST_INST(DEFI_LIST=_F(LIST_INST=listr_A))
+times = DEFI_LIST_INST(DEFI_LIST=_F(LIST_INST=listr_B))
+
+# Thermal field creation
+# homogeneous temperatures
+T_INIT1 = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=cube,
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=0),
+)
+CHT1 = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=cube,
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=50),
+)
+# non homogeneous temperatures
+T_INIT2 = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=cube,
+    AFFE=(
+        _F(GROUP_MA=("VOLA", "VOLB", "VOLC"), NOM_CMP="TEMP", VALE=0),
+        _F(GROUP_MA=("VOLD"), NOM_CMP="TEMP", VALE=0),
+    ),
+)
+CHT2 = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=cube,
+    AFFE=(
+        _F(GROUP_MA=("VOLA", "VOLB", "VOLC"), NOM_CMP="TEMP", VALE=25),
+        _F(GROUP_MA=("VOLD"), NOM_CMP="TEMP", VALE=50),
+    ),
+)
+# thermal results type creation
+# homogeneous temperatures
+CRT1 = CREA_RESU(
+    AFFE=(
+        _F(CHAM_GD=T_INIT1, INST=0.0, NOM_CHAM="TEMP"),
+        _F(CHAM_GD=CHT1, INST=10.0, NOM_CHAM="TEMP"),
+    ),
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_THER",
+)
+# non homogeneous temperatures
+CRT2 = CREA_RESU(
+    AFFE=(
+        _F(CHAM_GD=T_INIT2, INST=0.0, NOM_CHAM="TEMP"),
+        _F(CHAM_GD=CHT2, INST=10.0, NOM_CHAM="TEMP"),
+    ),
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_THER",
+)
+
+
+# ---------------------------------------------------------------------------------------------------
+## FIRST TEST :
+## CHAR_MECA_GLOBAL -> char_meca
+## EVOL_THER_GLOBAL -> NON
+## CHARGE -> char_meca
+## EVOL_THER = evol_ther
+## SOLVEUR -> MUMPS (defaut)
+## PARALELLISM -> ON
+
+# Reference cases (MECA_STATIQUE)
+# meca only
+REF1_C1 = MECA_STATIQUE(
+    MODELE=m_cube, CHAM_MATER=fiel_f1, EXCIT=(_F(CHARGE=BLOC), _F(CHARGE=PRES_A)), LIST_INST=listr_A
+)
+# ther only (CRT1)
+fiel_f11 = AFFE_MATERIAU(
+    AFFE=_F(MATER=(mat_m1,), TOUT="OUI"),
+    AFFE_VARC=_F(EVOL=CRT1, NOM_VARC="TEMP", VALE_REF=0.0),
+    MODELE=m_cube,
+)
+REF1_C2 = MECA_STATIQUE(
+    MODELE=m_cube, CHAM_MATER=fiel_f11, EXCIT=(_F(CHARGE=BLOC)), LIST_INST=listr_A
+)
+
+# ther (CRT2) + meca
+fiel_f12 = AFFE_MATERIAU(
+    AFFE=_F(MATER=(mat_m1,), TOUT="OUI"),
+    AFFE_VARC=_F(EVOL=CRT2, NOM_VARC="TEMP", VALE_REF=0.0),
+    MODELE=m_cube,
+)
+REF1_C3 = MECA_STATIQUE(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f12,
+    EXCIT=(_F(CHARGE=BLOC), _F(CHARGE=PRES_A)),
+    LIST_INST=listr_A,
+)
+# ther only (CRT1) VALE_REF = 20
+fiel_f13 = AFFE_MATERIAU(
+    AFFE=_F(MATER=(mat_m1,), TOUT="OUI"),
+    AFFE_VARC=_F(EVOL=CRT1, NOM_VARC="TEMP", VALE_REF=20.0),
+    MODELE=m_cube,
+)
+REF1_C4 = MECA_STATIQUE(
+    MODELE=m_cube, CHAM_MATER=fiel_f13, EXCIT=(_F(CHARGE=BLOC),), LIST_INST=listr_A
+)
+
+# CALC_MECA_MULT
+TEST1 = CALC_MECA_MULT(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f1,
+    CHAR_MECA_GLOBAL=(BLOC),
+    CAS_CHARGE=(
+        # meca only
+        _F(CHARGE=PRES_A, NOM_CAS="CAS_1", LIST_INST=times_A),
+        # ther only (CRT1)
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_2", VALE_REF=0.0, LIST_INST=listr_A),
+        # ther (CRT2) + meca
+        _F(EVOL_THER=CRT2, CHARGE=PRES_B, NOM_CAS="CAS_3", VALE_REF=0.0),
+        # ther only (CRT1) VALE_REF = 20
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_4", VALE_REF=20.0),
+    ),
+)
+
+
+TAB_TEST1 = CREA_TABLE(
+    LISTE=_F(
+        LISTE_R=(
+            get_diff_norm2(TEST1["CAS_1"], REF1_C1, 2, "DEPL"),
+            get_diff_norm2(TEST1["CAS_1"], REF1_C1, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST1["CAS_2"], REF1_C2, 2, "DEPL"),
+            get_diff_norm2(TEST1["CAS_2"], REF1_C2, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST1["CAS_3"], REF1_C3, 2, "DEPL"),
+            get_diff_norm2(TEST1["CAS_3"], REF1_C3, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST1["CAS_4"], REF1_C4, 2, "DEPL"),
+            get_diff_norm2(TEST1["CAS_4"], REF1_C4, 2, "SIEF_ELGA"),
+        ),
+        PARA="TEST",
+    )
+)
+
+TEST_TABLE(
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    PRECISION=1e-7,
+    CRITERE="ABSOLU",
+    REFERENCE="AUTRE_ASTER",
+    NOM_PARA="TEST",
+    TYPE_TEST="SOMM_ABS",
+    ORDRE_GRANDEUR=1e-3,
+    TOLE_MACHINE=1e-6,
+    TABLE=TAB_TEST1,
+)
+
+
+# ---------------------------------------------------------------------------------------------------
+## SECOND TEST :
+## CHAR_MECA_GLOBAL -> char_meca
+## EVOL_THER_GLOBAL -> NON
+## CHARGE -> char_meca
+## EVOL_THER = evol_ther
+## SOLVEUR -> PETSC
+## PARALELLISM -> ON
+
+
+# Reference cases (MECA_STATIQUE)
+# meca only
+REF2_C1 = MECA_STATIQUE(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f1,
+    EXCIT=(_F(CHARGE=BLOC), _F(CHARGE=PRES_A)),
+    LIST_INST=listr_A,
+    SOLVEUR=_F(METHODE="PETSC"),
+)
+REF2_C2 = MECA_STATIQUE(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f11,
+    EXCIT=(_F(CHARGE=BLOC)),
+    LIST_INST=listr_A,
+    SOLVEUR=_F(METHODE="PETSC"),
+)
+
+REF2_C3 = MECA_STATIQUE(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f12,
+    EXCIT=(_F(CHARGE=BLOC), _F(CHARGE=PRES_A)),
+    LIST_INST=listr_A,
+    SOLVEUR=_F(METHODE="PETSC"),
+)
+
+REF2_C4 = MECA_STATIQUE(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f13,
+    EXCIT=(_F(CHARGE=BLOC),),
+    LIST_INST=listr_A,
+    SOLVEUR=_F(METHODE="PETSC"),
+)
+
+# CALC_MECA_MULT
+TEST2 = CALC_MECA_MULT(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f1,
+    CHAR_MECA_GLOBAL=(BLOC),
+    CAS_CHARGE=(
+        # meca only
+        _F(CHARGE=PRES_A, NOM_CAS="CAS_1", LIST_INST=times_A),
+        # ther only (CRT1)
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_2", VALE_REF=0.0, LIST_INST=listr_A),
+        # ther (CRT2) + meca
+        _F(EVOL_THER=CRT2, CHARGE=PRES_B, NOM_CAS="CAS_3", VALE_REF=0.0),
+        # ther only (CRT1) VALE_REF = 20
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_4", VALE_REF=20.0),
+    ),
+    SOLVEUR=_F(METHODE="PETSC"),
+)
+
+
+TAB_TEST2 = CREA_TABLE(
+    LISTE=_F(
+        LISTE_R=(
+            get_diff_norm2(TEST2["CAS_1"], REF2_C1, 2, "DEPL"),
+            get_diff_norm2(TEST2["CAS_1"], REF2_C1, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST2["CAS_2"], REF2_C2, 2, "DEPL"),
+            get_diff_norm2(TEST2["CAS_2"], REF2_C2, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST2["CAS_3"], REF2_C3, 2, "DEPL"),
+            get_diff_norm2(TEST2["CAS_3"], REF2_C3, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST2["CAS_4"], REF2_C4, 2, "DEPL"),
+            get_diff_norm2(TEST2["CAS_4"], REF2_C4, 2, "SIEF_ELGA"),
+        ),
+        PARA="TEST",
+    )
+)
+
+TEST_TABLE(
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    PRECISION=1e-7,
+    CRITERE="ABSOLU",
+    REFERENCE="AUTRE_ASTER",
+    NOM_PARA="TEST",
+    TYPE_TEST="SOMM_ABS",
+    ORDRE_GRANDEUR=1e-3,
+    TOLE_MACHINE=1e-6,
+    TABLE=TAB_TEST2,
+)
+
+FIN()

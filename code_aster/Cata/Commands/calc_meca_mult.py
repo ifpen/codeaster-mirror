@@ -25,7 +25,7 @@ from ..Language.Syntax import *
 CALC_MECA_MULT = MACRO(
     nom="CALC_MECA_MULT",
     op=OPS("code_aster.MacroCommands.calc_meca_mult_ops.calc_meca_mult_ops"),
-    sd_prod=evol_noli_dict,
+    sd_prod=evol_elas_dict,
     fr=tr("Obtenir les résultats thermo-mécaniques à partir de champs thermiques"),
     reentrant="n",
     #  Modèle mécanique:
@@ -33,23 +33,31 @@ CALC_MECA_MULT = MACRO(
     MODELE=SIMP(statut="o", typ=modele_sdaster),
     CHAM_MATER=SIMP(statut="o", typ=cham_mater),
     CARA_ELEM=SIMP(statut="f", typ=cara_elem),
-    CHAR_MECA_GLOBAL=SIMP(statut="o", typ=(char_meca, char_cine_meca)),
-    # liste d'instants:
+    #  Chargement global:
     #  ----------------------------------------------
-    LIST_INST=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
-    #  affectation des variables de commande :
-    #  --------------------------------------------------
-    #
+    CHAR_MECA_GLOBAL=SIMP(statut="f", typ=(char_meca, char_cine_meca), max="**"),
+    EVOL_THER_GLOBAL=SIMP(statut="f", typ=(evol_ther)),
+    b_vale_ref_glob_o=BLOC(
+        condition="""exists("EVOL_THER_GLOBAL")""", VALE_REF_GLOBAL=SIMP(statut="o", typ="R")
+    ),
+    b_vale_ref_glob_f=BLOC(
+        condition="""not exists("EVOL_THER_GLOBAL")""", VALE_REF_GLOBAL=SIMP(statut="f", typ="R")
+    ),
+    LIST_INST_GLOBAL=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
+    #  Cas de charge:
+    #  ----------------------------------------------
     CAS_CHARGE=FACT(
         statut="o",
         max="**",
-        EVOL_THER=SIMP(statut="o", typ=(evol_ther, evol_ther_dict)),
-        b_evol_ther=BLOC(
-            condition="""is_type("EVOL_THER") == evol_ther""", NOM_CAS=SIMP(statut="o", typ="TXM")
+        regles=(AU_MOINS_UN("CHARGE", "EVOL_THER")),
+        CHARGE=SIMP(statut="f", typ=(char_meca, char_cine_meca), max="**"),
+        EVOL_THER=SIMP(statut="f", typ=(evol_ther, evol_ther_dict)),
+        VALE_REF=SIMP(statut="f", typ="R"),
+        b_NOM_CAS=BLOC(
+            condition="""is_type("EVOL_THER") != evol_ther_dict""",
+            NOM_CAS=SIMP(statut="o", typ="TXM"),
         ),
-        VALE_REF=SIMP(statut="f", typ="R", defaut=0.0),
+        LIST_INST=SIMP(statut="f", typ=(listr8_sdaster, list_inst)),
     ),
-    CONVERGENCE=C_CONVERGENCE("MECA_NON_LINE"),
-    SOLVEUR=C_SOLVEUR("STAT_NON_LINE"),
-    NEWTON=C_NEWTON("STAT_NON_LINE"),
+    SOLVEUR=C_SOLVEUR("MECA_STATIQUE"),
 )

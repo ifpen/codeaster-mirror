@@ -17,6 +17,39 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
+from code_aster.Objects import ThermalResultDict
+
+
+def get_diff_norm2(result1, result2, num_ordre, nom_champ):
+
+    if nom_champ == "DEPL":
+        type_champ = "NOEU_DEPL_R"
+    elif nom_champ == "SIEF_ELGA":
+        type_champ = "ELGA_SIEF_R"
+
+    result1 = CREA_CHAMP(
+        NOM_CHAM=nom_champ,
+        NUME_ORDRE=num_ordre,
+        OPERATION="EXTR",
+        RESULTAT=result1,
+        TYPE_CHAM=type_champ,
+    )
+
+    result2 = CREA_CHAMP(
+        NOM_CHAM=nom_champ,
+        NUME_ORDRE=num_ordre,
+        OPERATION="EXTR",
+        RESULTAT=result2,
+        TYPE_CHAM=type_champ,
+    )
+
+    diff_norm2 = (result1 - result2).norm("NORM_2")
+    ref_norm2 = result1.norm("NORM_2")
+    criteria = diff_norm2 / ref_norm2
+
+    return criteria
+
+
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
 # Validation test on 3D model
@@ -47,15 +80,33 @@ fiel_f3 = AFFE_MATERIAU(
 BLOC = AFFE_CHAR_MECA(
     DDL_IMPO=(
         _F(DZ=0.0, GROUP_MA=("SBOT",)),
-        _F(DX=0.0, GROUP_NO=("P0",)),
+        _F(DX=0.0, GROUP_MA=("SX0", "SX1")),
+        # _F(DX=0.0, GROUP_NO=("P0",)),
         _F(DY=0.0, GROUP_MA=("EX",)),
     ),
     MODELE=m_cube,
 )
 
+BLOC_CINE = AFFE_CHAR_CINE(
+    MECA_IMPO=(
+        _F(DZ=0.0, GROUP_MA=("SBOT",)),
+        _F(DX=0.0, GROUP_MA=("SX0", "SX1")),
+        _F(DY=0.0, GROUP_MA=("EX",)),
+    ),
+    MODELE=m_cube,
+)
+
+PRES_A = AFFE_CHAR_MECA(PRES_REP=_F(PRES=200.0, GROUP_MA="STOP"), MODELE=m_cube)
+
+pres_func = DEFI_CONSTANTE(VALE=200.0)
+PRES_B = AFFE_CHAR_MECA_F(PRES_REP=_F(PRES=pres_func, GROUP_MA="STOP"), MODELE=m_cube)
+
 # Time stepping
-times = DEFI_LIST_INST(DEFI_LIST=_F(VALE=(0.0, 10.0)))
-listr = DEFI_LIST_REEL(VALE=(0.0, 10.0))
+# times = DEFI_LIST_INST(DEFI_LIST=_F(VALE=(0.0, 2.5, 5.0, 7.5, 10.0)))
+listr_A = DEFI_LIST_REEL(VALE=(0.0, 10.0))
+listr_B = DEFI_LIST_REEL(VALE=(0.0, 2.5, 5.0, 7.5, 10.0))
+times_A = DEFI_LIST_INST(DEFI_LIST=_F(LIST_INST=listr_A))
+times = DEFI_LIST_INST(DEFI_LIST=_F(LIST_INST=listr_B))
 
 # Thermal field creation
 # homogeneous temperatures
@@ -65,12 +116,11 @@ T_INIT1 = CREA_CHAMP(
     MAILLAGE=cube,
     AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=0),
 )
-
 CHT1 = CREA_CHAMP(
     TYPE_CHAM="NOEU_TEMP_R",
     OPERATION="AFFE",
     MAILLAGE=cube,
-    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=100),
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=50),
 )
 # non homogeneous temperatures
 T_INIT2 = CREA_CHAMP(
@@ -87,8 +137,8 @@ CHT2 = CREA_CHAMP(
     OPERATION="AFFE",
     MAILLAGE=cube,
     AFFE=(
-        _F(GROUP_MA=("VOLA", "VOLB", "VOLC"), NOM_CMP="TEMP", VALE=10),
-        _F(GROUP_MA=("VOLD"), NOM_CMP="TEMP", VALE=100),
+        _F(GROUP_MA=("VOLA", "VOLB", "VOLC"), NOM_CMP="TEMP", VALE=25),
+        _F(GROUP_MA=("VOLD"), NOM_CMP="TEMP", VALE=50),
     ),
 )
 # thermal results type creation
@@ -111,366 +161,467 @@ CRT2 = CREA_RESU(
     TYPE_RESU="EVOL_THER",
 )
 
+
 # ---------------------------------------------------------------------------------------------------
-# FIRST TEST : 1 material field with 1 material
-# CALC_MECA_MULT with 2 thermal fields
-TEST1 = CALC_MECA_MULT(
-    MODELE=m_cube,
-    CHAM_MATER=fiel_f1,
-    CHAR_MECA_GLOBAL=BLOC,
-    LIST_INST=times,
-    CAS_CHARGE=(
-        _F(EVOL_THER=CRT1, NOM_CAS="CAS_1", VALE_REF=0.0),
-        _F(EVOL_THER=CRT2, NOM_CAS="CAS_2", VALE_REF=0.0),
-    ),
-    CONVERGENCE=_F(RESI_GLOB_RELA=1e-5, ITER_GLOB_MAXI=80),
+## FIRST TEST :
+## CHAR_MECA_GLOBAL -> char_meca
+## EVOL_THER_GLOBAL -> NON
+## CHARGE -> char_meca
+## EVOL_THER = evol_ther
+
+# Reference cases (MECA_STATIQUE)
+# meca only
+REF1_C1 = MECA_STATIQUE(
+    MODELE=m_cube, CHAM_MATER=fiel_f1, EXCIT=(_F(CHARGE=BLOC), _F(CHARGE=PRES_A)), LIST_INST=listr_A
 )
-
-
-# Reference cases for the 2 thermal fields (STAT_NON_LINE)
-# Reference for case 1
+# ther only (CRT1)
 fiel_f11 = AFFE_MATERIAU(
     AFFE=_F(MATER=(mat_m1,), TOUT="OUI"),
     AFFE_VARC=_F(EVOL=CRT1, NOM_VARC="TEMP", VALE_REF=0.0),
     MODELE=m_cube,
 )
-REF1_C1 = STAT_NON_LINE(
+REF1_C2 = MECA_STATIQUE(
+    MODELE=m_cube, CHAM_MATER=fiel_f11, EXCIT=(_F(CHARGE=BLOC)), LIST_INST=listr_A
+)
+# ther only (CRT1) with cine_char
+REF1_C2_CINE = MECA_STATIQUE(
+    MODELE=m_cube, CHAM_MATER=fiel_f11, EXCIT=(_F(CHARGE=BLOC_CINE)), LIST_INST=listr_A
+)
+# ther only (CRT1) with PETSC
+REF1_C2_PETSC = MECA_STATIQUE(
     MODELE=m_cube,
     CHAM_MATER=fiel_f11,
-    EXCIT=(_F(CHARGE=BLOC),),
-    INCREMENT=_F(LIST_INST=times),
-    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-5, ITER_GLOB_MAXI=80),
+    EXCIT=(_F(CHARGE=BLOC)),
+    LIST_INST=listr_A,
+    SOLVEUR=_F(
+        METHODE="PETSC",
+        ELIM_LAGR="NON",
+        ALGORITHME="GMRES",
+        PRE_COND="LDLT_SP",
+        RENUM="PARMETIS",
+        RESI_RELA=10e-6,
+    ),
 )
-# Reference for case 2
+
+# ther (CRT2) + meca
 fiel_f12 = AFFE_MATERIAU(
     AFFE=_F(MATER=(mat_m1,), TOUT="OUI"),
     AFFE_VARC=_F(EVOL=CRT2, NOM_VARC="TEMP", VALE_REF=0.0),
     MODELE=m_cube,
 )
-REF1_C2 = STAT_NON_LINE(
+REF1_C3 = MECA_STATIQUE(
     MODELE=m_cube,
     CHAM_MATER=fiel_f12,
-    EXCIT=(_F(CHARGE=BLOC),),
-    INCREMENT=_F(LIST_INST=times),
-    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-5, ITER_GLOB_MAXI=80),
+    EXCIT=(_F(CHARGE=BLOC), _F(CHARGE=PRES_A)),
+    LIST_INST=listr_A,
 )
-
-# Verification process
-# Test on NUME_ORDRE 1 on case 1
-TEST1_fc1 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST1["CAS_1"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-REF1_fc1 = CREA_CHAMP(
-    NOM_CHAM="DEPL", NUME_ORDRE=1, OPERATION="EXTR", RESULTAT=REF1_C1, TYPE_CHAM="NOEU_DEPL_R"
-)
-
-# Test on NUME_ORDRE 1 on case 2
-TEST1_fc2 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST1["CAS_2"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-REF1_fc2 = CREA_CHAMP(
-    NOM_CHAM="DEPL", NUME_ORDRE=1, OPERATION="EXTR", RESULTAT=REF1_C2, TYPE_CHAM="NOEU_DEPL_R"
-)
-
-# ---------------------------------------------------------------------------------------------------
-# SECOND TEST : 1 material field with 2 materials
-# CALC_MECA_MULT with 2 thermal fields
-TEST2 = CALC_MECA_MULT(
-    MODELE=m_cube,
-    CHAM_MATER=fiel_f2,
-    CHAR_MECA_GLOBAL=BLOC,
-    LIST_INST=times,
-    CAS_CHARGE=(
-        _F(EVOL_THER=CRT1, NOM_CAS="CAS_1", VALE_REF=0.0),
-        _F(EVOL_THER=CRT2, NOM_CAS="CAS_2", VALE_REF=0.0),
-    ),
-)
-# Reference cases for the 2 thermal field (STAT_NON_LINE)
-# Reference for case 1
-fiel_f21 = AFFE_MATERIAU(
-    AFFE=(
-        _F(GROUP_MA=("VOLA", "VOLC"), MATER=(mat_m1,)),
-        _F(GROUP_MA=("VOLB", "VOLD"), MATER=(mat_m2,)),
-    ),
-    AFFE_VARC=_F(EVOL=CRT1, NOM_VARC="TEMP", VALE_REF=0.0),
+# ther only (CRT1) VALE_REF = 20
+fiel_f13 = AFFE_MATERIAU(
+    AFFE=_F(MATER=(mat_m1,), TOUT="OUI"),
+    AFFE_VARC=_F(EVOL=CRT1, NOM_VARC="TEMP", VALE_REF=20.0),
     MODELE=m_cube,
 )
-REF2_C1 = STAT_NON_LINE(
-    MODELE=m_cube,
-    CHAM_MATER=fiel_f21,
-    EXCIT=(_F(CHARGE=BLOC),),
-    INCREMENT=_F(LIST_INST=times),
-    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6, ITER_GLOB_MAXI=100),
-)
-# Reference for case 2
-fiel_f22 = AFFE_MATERIAU(
-    AFFE=(
-        _F(GROUP_MA=("VOLA", "VOLC"), MATER=(mat_m1,)),
-        _F(GROUP_MA=("VOLB", "VOLD"), MATER=(mat_m2,)),
-    ),
-    AFFE_VARC=_F(EVOL=CRT2, NOM_VARC="TEMP", VALE_REF=0.0),
-    MODELE=m_cube,
-)
-REF2_C2 = STAT_NON_LINE(
-    MODELE=m_cube,
-    CHAM_MATER=fiel_f22,
-    EXCIT=(_F(CHARGE=BLOC),),
-    INCREMENT=_F(LIST_INST=times),
-    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6, ITER_GLOB_MAXI=100),
+REF1_C4 = MECA_STATIQUE(
+    MODELE=m_cube, CHAM_MATER=fiel_f13, EXCIT=(_F(CHARGE=BLOC),), LIST_INST=listr_A
 )
 
-# Verification process
-# Test on NUME_ORDRE 1 on case 1
-TEST2_fc1 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST2["CAS_1"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-REF2_fc1 = CREA_CHAMP(
-    NOM_CHAM="DEPL", NUME_ORDRE=1, OPERATION="EXTR", RESULTAT=REF2_C1, TYPE_CHAM="NOEU_DEPL_R"
-)
-
-# Test on NUME_ORDRE 1on case 2
-TEST2_fc2 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST2["CAS_2"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-REF2_fc2 = CREA_CHAMP(
-    NOM_CHAM="DEPL", NUME_ORDRE=1, OPERATION="EXTR", RESULTAT=REF2_C2, TYPE_CHAM="NOEU_DEPL_R"
-)
-
-# ---------------------------------------------------------------------------------------------------
-# THIRD TEST: 1 material field : use of "TOUT" + 2 materials (subsitution)
-# CALC_MECA_MULT with 2 thermal fields
-TEST3 = CALC_MECA_MULT(
-    MODELE=m_cube,
-    CHAM_MATER=fiel_f3,
-    CHAR_MECA_GLOBAL=BLOC,
-    LIST_INST=times,
-    CAS_CHARGE=(
-        _F(EVOL_THER=CRT1, NOM_CAS="CAS_1", VALE_REF=0.0),
-        _F(EVOL_THER=CRT2, NOM_CAS="CAS_2", VALE_REF=0.0),
-    ),
-)
-# Reference cases for the 2 thermal field (STAT_NON_LINE)
-# Reference for case 1
-fiel_f31 = AFFE_MATERIAU(
-    AFFE=(_F(MATER=(mat_m1,), TOUT="OUI"), _F(GROUP_MA=("VOLB", "VOLD"), MATER=(mat_m2,))),
-    AFFE_VARC=_F(EVOL=CRT1, NOM_VARC="TEMP", VALE_REF=0.0),
-    MODELE=m_cube,
-)
-REF3_C1 = STAT_NON_LINE(
-    MODELE=m_cube,
-    CHAM_MATER=fiel_f31,
-    EXCIT=(_F(CHARGE=BLOC),),
-    INCREMENT=_F(LIST_INST=times),
-    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6, ITER_GLOB_MAXI=100),
-)
-# Reference for case 2
-fiel_f32 = AFFE_MATERIAU(
-    AFFE=(_F(MATER=(mat_m1,), TOUT="OUI"), _F(GROUP_MA=("VOLB", "VOLD"), MATER=(mat_m2,))),
-    AFFE_VARC=_F(EVOL=CRT2, NOM_VARC="TEMP", VALE_REF=0.0),
-    MODELE=m_cube,
-)
-REF3_C2 = STAT_NON_LINE(
-    MODELE=m_cube,
-    CHAM_MATER=fiel_f32,
-    EXCIT=(_F(CHARGE=BLOC),),
-    INCREMENT=_F(LIST_INST=times),
-    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6, ITER_GLOB_MAXI=100),
-)
-
-# Verification process
-# Test on NUME_ORDRE 1 on case 1
-TEST3_fc1 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST3["CAS_1"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-REF3_fc1 = CREA_CHAMP(
-    NOM_CHAM="DEPL", NUME_ORDRE=1, OPERATION="EXTR", RESULTAT=REF3_C1, TYPE_CHAM="NOEU_DEPL_R"
-)
-
-# Test on NUME_ORDRE 1 on case 2
-TEST3_fc2 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST3["CAS_2"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-REF3_fc2 = CREA_CHAMP(
-    NOM_CHAM="DEPL", NUME_ORDRE=1, OPERATION="EXTR", RESULTAT=REF3_C2, TYPE_CHAM="NOEU_DEPL_R"
-)
-
-
-# ---------------------------------------------------------------------------------------------------
-# FOURTH TEST: 1 material field with 1 material, LIST_INST empty
-# CALC_MECA_MULT with 2 thermal fields
-TEST4 = CALC_MECA_MULT(
+# CALC_MECA_MULT
+TEST1 = CALC_MECA_MULT(
     MODELE=m_cube,
     CHAM_MATER=fiel_f1,
-    CHAR_MECA_GLOBAL=BLOC,
+    CHAR_MECA_GLOBAL=(BLOC),
     CAS_CHARGE=(
-        _F(EVOL_THER=CRT1, NOM_CAS="CAS_1", VALE_REF=0.0),
-        _F(EVOL_THER=CRT2, NOM_CAS="CAS_2", VALE_REF=0.0),
-    ),
-)
-
-# Verification process
-# Test on NUME_ORDRE 1 on case 1
-TEST4_fc1 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST4["CAS_1"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-
-# Test on NUME_ORDRE 1 on case 2
-TEST4_fc2 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST4["CAS_2"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-
-# ---------------------------------------------------------------------------------------------------
-# FIFTH TEST: compatibility with evol_ther_dict (CALC_THER_MULT)
-# CALC_MECA_MULT chained with CALC_THER_MULT
-
-# -----CALC_THER_MULT
-# Thermal model
-mod_th = AFFE_MODELE(
-    AFFE=(_F(TOUT="OUI", MODELISATION="3D", PHENOMENE="THERMIQUE"),), MAILLAGE=cube
-)
-# Materials
-LAMBDA = DEFI_CONSTANTE(VALE=0.003)
-RHOCP = DEFI_CONSTANTE(VALE=1e-05)
-mat = DEFI_MATERIAU(THER_NL=_F(LAMBDA=LAMBDA, RHO_CP=RHOCP))
-# Material field
-fiel1 = AFFE_MATERIAU(AFFE=_F(MATER=(mat,), TOUT="OUI"), MODELE=mod_th)
-# Common thermal loading
-CL = AFFE_CHAR_THER(MODELE=mod_th, TEMP_IMPO=_F(GROUP_MA=("SBOT",), TEMP=0))
-# CALC_THER_MULT
-calc_ther_mult = CALC_THER_MULT(
-    MODELE=mod_th,
-    CHAM_MATER=fiel1,
-    CHAR_THER_GLOBAL=CL,
-    PARM_THETA=1,
-    CAS_CHARGE=(
-        _F(COEF_H=1e-3, DUREE_CHOC=0.001, LIST_INST=times, GROUP_MA=("SY0"), NOM_CAS="CAS_1"),
-        _F(COEF_H=1e-2, DUREE_CHOC=0.009, LIST_INST=times, GROUP_MA=("SY1"), NOM_CAS="CAS_2"),
+        # meca only
+        _F(CHARGE=PRES_A, NOM_CAS="CAS_1", LIST_INST=times_A),
+        # ther only (CRT1)
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_2", VALE_REF=0.0, LIST_INST=listr_A),
+        # ther (CRT2) + meca
+        _F(EVOL_THER=CRT2, CHARGE=PRES_B, NOM_CAS="CAS_3", VALE_REF=0.0),
+        # ther only (CRT1) VALE_REF = 20
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_4", VALE_REF=20.0),
     ),
 )
 
 
-extr_51 = EXTR_CONCEPT(NOM="CAS_1", DICT=calc_ther_mult)
-extr_52 = EXTR_CONCEPT(NOM="CAS_2", DICT=calc_ther_mult)
-
-# -----
-fiel_f51 = AFFE_MATERIAU(
-    AFFE=_F(MATER=(mat_m1,), TOUT="OUI"),
-    AFFE_VARC=_F(EVOL=extr_51, NOM_VARC="TEMP", VALE_REF=0.0),
-    MODELE=m_cube,
-)
-
-fiel_f52 = AFFE_MATERIAU(
-    AFFE=_F(MATER=(mat_m1,), TOUT="OUI"),
-    AFFE_VARC=_F(EVOL=extr_52, NOM_VARC="TEMP", VALE_REF=0.0),
-    MODELE=m_cube,
-)
-
-REF5_C1 = STAT_NON_LINE(
-    MODELE=m_cube,
-    CHAM_MATER=fiel_f51,
-    EXCIT=(_F(CHARGE=BLOC),),
-    INCREMENT=_F(LIST_INST=times),
-    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-5, ITER_GLOB_MAXI=80),
-)
-
-REF5_C2 = STAT_NON_LINE(
-    MODELE=m_cube,
-    CHAM_MATER=fiel_f52,
-    EXCIT=(_F(CHARGE=BLOC),),
-    INCREMENT=_F(LIST_INST=times),
-    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-5, ITER_GLOB_MAXI=80),
-)
-
-TEST5 = CALC_MECA_MULT(
-    MODELE=m_cube,
-    CHAM_MATER=fiel_f1,
-    CHAR_MECA_GLOBAL=BLOC,
-    CAS_CHARGE=(_F(EVOL_THER=calc_ther_mult, VALE_REF=0.0),),
-)
-
-# Verification process
-# Test on NUME_ORDRE 1 on case 1
-TEST5_fc1 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST5["CAS_1"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-REF5_fc1 = CREA_CHAMP(
-    NOM_CHAM="DEPL", NUME_ORDRE=1, OPERATION="EXTR", RESULTAT=REF5_C1, TYPE_CHAM="NOEU_DEPL_R"
-)
-
-# Test on NUME_ORDRE 1 on case 2
-TEST5_fc2 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST5["CAS_2"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-REF5_fc2 = CREA_CHAMP(
-    NOM_CHAM="DEPL", NUME_ORDRE=1, OPERATION="EXTR", RESULTAT=REF5_C2, TYPE_CHAM="NOEU_DEPL_R"
-)
-
-# ---------------------------------------------------------------------------------------------------
-# TEST_TABLE
-
-# Table creation : diff in norm between sequential results and CALC_MECA_MULT results
-TAB_TEST = CREA_TABLE(
+TAB_TEST1 = CREA_TABLE(
     LISTE=_F(
         LISTE_R=(
-            (TEST1_fc1 - REF1_fc1).norm("NORM_2"),
-            (TEST1_fc2 - REF1_fc2).norm("NORM_2"),
-            (TEST2_fc1 - REF2_fc1).norm("NORM_2"),
-            (TEST2_fc2 - REF2_fc2).norm("NORM_2"),
-            (TEST3_fc1 - REF3_fc1).norm("NORM_2"),
-            (TEST3_fc2 - REF3_fc2).norm("NORM_2"),
-            (TEST3_fc1 - TEST2_fc1).norm("NORM_2"),  # TEST3 and TEST2 should be identical
-            (TEST3_fc2 - TEST2_fc2).norm("NORM_2"),
-            (TEST4_fc1 - REF1_fc1).norm("NORM_2"),
-            (TEST4_fc2 - REF1_fc2).norm("NORM_2"),
-            (TEST5_fc2 - REF5_fc2).norm("NORM_2"),
-            (TEST5_fc2 - REF5_fc2).norm("NORM_2"),
+            get_diff_norm2(TEST1["CAS_1"], REF1_C1, 2, "DEPL"),
+            get_diff_norm2(TEST1["CAS_1"], REF1_C1, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST1["CAS_2"], REF1_C2, 2, "DEPL"),
+            get_diff_norm2(TEST1["CAS_2"], REF1_C2, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST1["CAS_3"], REF1_C3, 2, "DEPL"),
+            get_diff_norm2(TEST1["CAS_3"], REF1_C3, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST1["CAS_4"], REF1_C4, 2, "DEPL"),
+            get_diff_norm2(TEST1["CAS_4"], REF1_C4, 2, "SIEF_ELGA"),
         ),
         PARA="TEST",
     )
 )
 
-# Test that all the table values are equal to zero
+TEST_TABLE(
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    PRECISION=1e-7,
+    CRITERE="ABSOLU",
+    REFERENCE="AUTRE_ASTER",
+    NOM_PARA="TEST",
+    TYPE_TEST="SOMM_ABS",
+    ORDRE_GRANDEUR=1e-3,
+    TOLE_MACHINE=1e-6,
+    TABLE=TAB_TEST1,
+)
 
-TEST_TABLE(VALE_CALC=0, NOM_PARA="TEST", TYPE_TEST="SOMM_ABS", ORDRE_GRANDEUR=1e-9, TABLE=TAB_TEST)
+
+# ---------------------------------------------------------------------------------------------------
+## SECOND TEST :
+## CHAR_MECA_GLOBAL = char_meca
+## EVOL_THER_GLOBAL = evol_ther
+## VALE_REF_GLOBAL -> oui
+## LIST_INST_GLOBAL -> oui
+## CHARGE = char_meca
+## EVOL_THER = evol_ther
+
+# CALC_MECA_MULT
+TEST2 = CALC_MECA_MULT(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f1,
+    EVOL_THER_GLOBAL=CRT2,
+    LIST_INST_GLOBAL=listr_A,
+    VALE_REF_GLOBAL=20.0,
+    CHAR_MECA_GLOBAL=(BLOC),
+    CAS_CHARGE=(
+        # ther only (CRT1)
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_2", VALE_REF=0.0),
+        # ther (CRT2) + meca
+        _F(EVOL_THER=CRT2, NOM_CAS="CAS_3", VALE_REF=0.0, CHARGE=PRES_A),
+        # ther only (CRT1) VALE_REF = 20
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_4"),
+    ),
+)
+
+TAB_TEST2 = CREA_TABLE(
+    LISTE=_F(
+        LISTE_R=(
+            get_diff_norm2(TEST2["CAS_2"], REF1_C2, 2, "DEPL"),
+            get_diff_norm2(TEST2["CAS_2"], REF1_C2, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST2["CAS_3"], REF1_C3, 2, "DEPL"),
+            get_diff_norm2(TEST2["CAS_3"], REF1_C3, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST2["CAS_4"], REF1_C4, 2, "DEPL"),
+            get_diff_norm2(TEST2["CAS_4"], REF1_C4, 2, "SIEF_ELGA"),
+        ),
+        PARA="TEST",
+    )
+)
+
+TEST_TABLE(
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    PRECISION=1e-7,
+    CRITERE="ABSOLU",
+    REFERENCE="AUTRE_ASTER",
+    NOM_PARA="TEST",
+    TYPE_TEST="SOMM_ABS",
+    ORDRE_GRANDEUR=1e-3,
+    TOLE_MACHINE=1e-6,
+    TABLE=TAB_TEST2,
+)
+
+
+# ---------------------------------------------------------------------------------------------------
+## THIRD TEST :
+## CHAR_MECA_GLOBAL = char_meca
+## EVOL_THER_GLOBAL -> Non
+## CHARGE -> Non
+## EVOL_THER -> evol_ther + evol_ther_dict (type de résultat de CALC_THER_MULT)
+
+# Create evol_ther_dict
+evol_th_dict = ThermalResultDict()
+evol_th_dict["TH_DICT_1"] = CRT1
+evol_th_dict["TH_DICT_2"] = CRT2
+
+evol_th_dict2 = ThermalResultDict()
+evol_th_dict2["TH_DICT_3"] = CRT1
+evol_th_dict2["TH_DICT_4"] = CRT2
+
+# CALC_MECA_MULT
+TEST3 = CALC_MECA_MULT(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f1,
+    CHAR_MECA_GLOBAL=(BLOC),
+    VALE_REF_GLOBAL=0.0,
+    CAS_CHARGE=(
+        # same as TEST1 and TEST2
+        _F(EVOL_THER=CRT2, CHARGE=PRES_A, NOM_CAS="CAS_3"),
+        # evol_ther_dict
+        _F(EVOL_THER=evol_th_dict),
+        # evol_ther_dict + meca load
+        _F(EVOL_THER=evol_th_dict2, CHARGE=PRES_A),
+        # same as TEST1 and TEST2
+        _F(EVOL_THER=CRT1, NOM_CAS="CAS_4", VALE_REF=20.0),
+    ),
+)
+
+
+TAB_TEST3 = CREA_TABLE(
+    LISTE=_F(
+        LISTE_R=(
+            get_diff_norm2(TEST3["CAS_3"], REF1_C3, 2, "DEPL"),
+            get_diff_norm2(TEST3["CAS_3"], REF1_C3, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST3["CAS_4"], REF1_C4, 2, "DEPL"),
+            get_diff_norm2(TEST3["CAS_4"], REF1_C4, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST3["TH_DICT_1"], REF1_C2, 2, "DEPL"),
+            get_diff_norm2(TEST3["TH_DICT_1"], REF1_C2, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST3["TH_DICT_4"], REF1_C3, 2, "DEPL"),
+            get_diff_norm2(TEST3["TH_DICT_4"], REF1_C3, 2, "SIEF_ELGA"),
+        ),
+        PARA="TEST",
+    )
+)
+
+TEST_TABLE(
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    PRECISION=1e-7,
+    CRITERE="ABSOLU",
+    REFERENCE="AUTRE_ASTER",
+    NOM_PARA="TEST",
+    TYPE_TEST="SOMM_ABS",
+    ORDRE_GRANDEUR=1e-3,
+    TOLE_MACHINE=1e-6,
+    TABLE=TAB_TEST3,
+)
+
+
+# ---------------------------------------------------------------------------------------------------
+## FOURTH TEST :
+## CHAR_MECA_GLOBAL -> No
+## EVOL_THER_GLOBAL -> No
+## CHARGE = char_meca / char_cine
+## EVOL_THER = evol_ther
+
+# CALC_MECA_MULT
+TEST4 = CALC_MECA_MULT(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f1,
+    CAS_CHARGE=(
+        # ther only (CRT1) + char_meca
+        _F(CHARGE=(BLOC), EVOL_THER=CRT1, NOM_CAS="CAS_2", VALE_REF=0.0, LIST_INST=times_A),
+        # ther only (CRT1) + char_cine
+        _F(
+            CHARGE=(BLOC_CINE),
+            EVOL_THER=CRT1,
+            NOM_CAS="CAS_2_CINE",
+            VALE_REF=0.0,
+            LIST_INST=times_A,
+        ),
+    ),
+)
+
+
+TAB_TEST4 = CREA_TABLE(
+    LISTE=_F(
+        LISTE_R=(
+            get_diff_norm2(TEST4["CAS_2"], REF1_C2, 2, "DEPL"),
+            get_diff_norm2(TEST4["CAS_2"], REF1_C2, 2, "SIEF_ELGA"),
+            get_diff_norm2(TEST4["CAS_2_CINE"], REF1_C2_CINE, 2, "DEPL"),
+            get_diff_norm2(TEST4["CAS_2_CINE"], REF1_C2_CINE, 2, "SIEF_ELGA"),
+        ),
+        PARA="TEST",
+    )
+)
+
+TEST_TABLE(
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    PRECISION=1e-7,
+    CRITERE="ABSOLU",
+    REFERENCE="AUTRE_ASTER",
+    NOM_PARA="TEST",
+    TYPE_TEST="SOMM_ABS",
+    ORDRE_GRANDEUR=1e-3,
+    TOLE_MACHINE=1e-6,
+    TABLE=TAB_TEST4,
+)
+
+
+# ---------------------------------------------------------------------------------------------------
+## FIFTH TEST :
+## CHAR_MECA_GLOBAL -> No
+## EVOL_THER_GLOBAL -> No
+## CHARGE -> Yes
+## EVOL_THER = evol_ther
+## SOLVEUR -> PETSC
+
+
+# CALC_MECA_MULT
+TEST5 = CALC_MECA_MULT(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f1,
+    CAS_CHARGE=(
+        # ther only (CRT1)
+        _F(CHARGE=(BLOC), EVOL_THER=CRT1, NOM_CAS="CAS_2_PETSC", VALE_REF=0.0, LIST_INST=times_A),
+    ),
+    SOLVEUR=_F(
+        METHODE="PETSC",
+        ELIM_LAGR="NON",
+        ALGORITHME="GMRES",
+        PRE_COND="LDLT_SP",
+        RENUM="PARMETIS",
+        RESI_RELA=10e-6,
+    ),
+)
+
+TAB_TEST5 = CREA_TABLE(
+    LISTE=_F(
+        LISTE_R=(
+            get_diff_norm2(TEST5["CAS_2_PETSC"], REF1_C2_PETSC, 2, "DEPL"),
+            get_diff_norm2(TEST5["CAS_2_PETSC"], REF1_C2_PETSC, 2, "SIEF_ELGA"),
+        ),
+        PARA="TEST",
+    )
+)
+
+TEST_TABLE(
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    PRECISION=1e-7,
+    CRITERE="ABSOLU",
+    REFERENCE="AUTRE_ASTER",
+    NOM_PARA="TEST",
+    TYPE_TEST="SOMM_ABS",
+    ORDRE_GRANDEUR=1e-3,
+    TOLE_MACHINE=1e-6,
+    TABLE=TAB_TEST5,
+)
+
+# ---------------------------------------------------------------------------------------------------
+## SIXTH TEST :
+## CHAR_MECA_GLOBAL -> Yes
+## EVOL_THER_GLOBAL -> No
+## CHARGE -> No
+## EVOL_THER = evol_ther + evol_ther_dict
+## Other -> raise an alarm for redundancy of NOM_CAS
+
+try:
+    # CALC_MECA_MULT
+    TEST6 = CALC_MECA_MULT(
+        MODELE=m_cube,
+        CHAM_MATER=fiel_f1,
+        CHAR_MECA_GLOBAL=(BLOC),
+        CAS_CHARGE=(
+            _F(EVOL_THER=CRT2, NOM_CAS="TH_DICT_2", VALE_REF=0.0),
+            # evol_ther_dict with "TH_DICT_2"
+            _F(EVOL_THER=evol_th_dict, VALE_REF=0.0),
+        ),
+    )
+
+except CA.AsterError as err:
+    fmt_raison = (
+        "-" * 80
+        + """
+
+   Exception interceptee
+   Message : %s
+
+    """
+        + "-" * 80
+        + "\n"
+    )
+
+    print(fmt_raison % str(err))
+    # check if the error is the expected one
+    if err.id_message == "CALCMECAMULT_1":
+        is_ok = 1
+    else:
+        is_ok = 0
+
+TAB_TEST6 = CREA_TABLE(
+    LISTE=(_F(PARA="TEST", TYPE_K="K8", LISTE_K="VALEUR  "), _F(PARA="BOOLEEN", LISTE_I=is_ok))
+)
+
+
+# ---------------------------------------------------------------------------------------------------
+## SEVENTH TEST :
+## CHAR_MECA_GLOBAL -> Yes
+## EVOL_THER_GLOBAL -> No
+## CHARGE -> No
+## EVOL_THER = evol_ther
+## Other -> raise an alarm for absence of VALE_REF
+
+try:
+    # CALC_MECA_MULT
+    TEST7 = CALC_MECA_MULT(
+        MODELE=m_cube,
+        CHAM_MATER=fiel_f1,
+        CHAR_MECA_GLOBAL=(BLOC),
+        CAS_CHARGE=(_F(EVOL_THER=CRT2, NOM_CAS="CAS_ERROR"),),
+    )
+
+except CA.AsterError as err:
+    fmt_raison = (
+        "-" * 80
+        + """
+
+   Exception interceptee
+   Message : %s
+
+    """
+        + "-" * 80
+        + "\n"
+    )
+
+    print(fmt_raison % str(err))
+    # check if the error is the expected one
+    if err.id_message == "CALCMECAMULT_3":
+        is_ok = 1
+    else:
+        is_ok = 0
+
+TAB_TEST7 = CREA_TABLE(
+    LISTE=(_F(PARA="TEST", TYPE_K="K8", LISTE_K="VALEUR  "), _F(PARA="BOOLEEN", LISTE_I=is_ok))
+)
+
+
+# ---------------------------------------------------------------------------------------------------
+## EIGHTH TEST :
+## CHAR_MECA_GLOBAL -> Yes
+## EVOL_THER_GLOBAL -> No
+## CHARGE -> Yes
+## EVOL_THER -> No
+## Other -> raise an alarm for absence of LIST_INST
+
+try:
+    # CALC_MECA_MULT
+    TEST8 = CALC_MECA_MULT(
+        MODELE=m_cube,
+        CHAM_MATER=fiel_f1,
+        CHAR_MECA_GLOBAL=(BLOC),
+        CAS_CHARGE=(_F(CHARGE=PRES_A, NOM_CAS="CAS_ERROR"),),
+    )
+
+except CA.AsterError as err:
+    fmt_raison = (
+        "-" * 80
+        + """
+
+   Exception interceptee
+   Message : %s
+
+    """
+        + "-" * 80
+        + "\n"
+    )
+
+    print(fmt_raison % str(err))
+    # check if the error is the expected one
+    if err.id_message == "CALCMECAMULT_2":
+        is_ok = 1
+    else:
+        is_ok = 0
+
+TAB_TEST8 = CREA_TABLE(
+    LISTE=(_F(PARA="TEST", TYPE_K="K8", LISTE_K="VALEUR  "), _F(PARA="BOOLEEN", LISTE_I=is_ok))
+)
 
 FIN()

@@ -17,6 +17,37 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
+
+def get_diff_norm2(result1, result2, num_ordre, nom_champ):
+
+    if nom_champ == "DEPL":
+        type_champ = "NOEU_DEPL_R"
+    elif nom_champ == "SIEF_ELGA":
+        type_champ = "ELGA_SIEF_R"
+
+    result1 = CREA_CHAMP(
+        NOM_CHAM=nom_champ,
+        NUME_ORDRE=num_ordre,
+        OPERATION="EXTR",
+        RESULTAT=result1,
+        TYPE_CHAM=type_champ,
+    )
+
+    result2 = CREA_CHAMP(
+        NOM_CHAM=nom_champ,
+        NUME_ORDRE=num_ordre,
+        OPERATION="EXTR",
+        RESULTAT=result2,
+        TYPE_CHAM=type_champ,
+    )
+
+    diff_norm2 = (result1 - result2).norm("NORM_2")
+    ref_norm2 = result1.norm("NORM_2")
+    criteria = diff_norm2 / ref_norm2
+
+    return criteria
+
+
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
 # Validation test on 2D model
@@ -28,11 +59,11 @@ plate = LIRE_MAILLAGE(UNITE=20)
 m_plate = AFFE_MODELE(
     AFFE=_F(MODELISATION="DKT", PHENOMENE="MECANIQUE", TOUT="OUI"), MAILLAGE=plate
 )
-elem_m = AFFE_CARA_ELEM(COQUE=_F(EPAIS=10.0, GROUP_MA=("FACE_ALL",)), MODELE=m_plate)
+elem_m = AFFE_CARA_ELEM(COQUE=_F(EPAIS=10.0, COQUE_NCOU=1, GROUP_MA=("FACE_ALL",)), MODELE=m_plate)
 # Materials
-mat_m1 = DEFI_MATERIAU(ELAS=_F(ALPHA=1.2e-03, E=200000.0, NU=0.3))
-mat_m2 = DEFI_MATERIAU(ELAS=_F(ALPHA=1.2e-08, E=20000.0, NU=0.3))
-mat_m3 = DEFI_MATERIAU(ELAS=_F(ALPHA=1.2e-05, E=200000.0, NU=0.3))
+mat_m1 = DEFI_MATERIAU(ELAS=_F(ALPHA=1e-03, E=200000.0, NU=0.3, RHO=1e-6))
+mat_m2 = DEFI_MATERIAU(ELAS=_F(ALPHA=1e-08, E=20000.0, NU=0.3, RHO=1e-6))
+mat_m3 = DEFI_MATERIAU(ELAS=_F(ALPHA=1e-05, E=200000.0, NU=0.3, RHO=1e-6))
 # Material fields
 fiel_f1 = AFFE_MATERIAU(
     AFFE=(
@@ -53,12 +84,12 @@ BLOC = AFFE_CHAR_MECA(
     MODELE=m_plate,
 )
 
+PES = AFFE_CHAR_MECA(MODELE=m_plate, PESANTEUR=_F(GRAVITE=9.81e3, DIRECTION=(0.0, 0.0, -1.0)))
+
 # Time stepping
-times = DEFI_LIST_INST(DEFI_LIST=_F(VALE=(0.0, 10.0)))
 listr = DEFI_LIST_REEL(VALE=(0.0, 10.0))
 
 # homogeneous temperatures
-
 T_INIT1 = CREA_CHAMP(
     OPERATION="AFFE",
     TYPE_CHAM="NOEU_TEMP_R",
@@ -69,7 +100,6 @@ T_INIT1 = CREA_CHAMP(
         _F(TOUT="OUI", NOM_CMP="TEMP_SUP", VALE=0),
     ),
 )
-
 CHT1 = CREA_CHAMP(
     OPERATION="AFFE",
     TYPE_CHAM="NOEU_TEMP_R",
@@ -80,6 +110,7 @@ CHT1 = CREA_CHAMP(
         _F(TOUT="OUI", NOM_CMP="TEMP_SUP", VALE=100),
     ),
 )
+
 
 # non homogeneous temperatures
 T_INIT2 = CREA_CHAMP(
@@ -95,7 +126,6 @@ T_INIT2 = CREA_CHAMP(
         _F(GROUP_MA=("FACED"), NOM_CMP="TEMP_SUP", VALE=0),
     ),
 )
-
 CHT2 = CREA_CHAMP(
     OPERATION="AFFE",
     TYPE_CHAM="CART_TEMP_R",
@@ -122,7 +152,6 @@ CRT_1 = CREA_RESU(
         _F(CHAM_GD=CHT1, INST=10.0, NOM_CHAM="TEMP"),
     ),
 )
-
 CRT1 = CREA_RESU(
     OPERATION="PREP_VARC",
     TYPE_RESU="EVOL_THER",
@@ -138,7 +167,6 @@ CRT_2 = CREA_RESU(
         _F(CHAM_GD=CHT2, INST=10.0, NOM_CHAM="TEMP"),
     ),
 )
-
 CRT2 = CREA_RESU(
     OPERATION="PREP_VARC",
     TYPE_RESU="EVOL_THER",
@@ -146,7 +174,7 @@ CRT2 = CREA_RESU(
 )
 
 # ---------------------------------------------------------------------------------------------------
-# FIRST TEST : 1 material field with 1 material
+# TEST1 : thermal loading
 # CALC_MECA_MULT with 2 thermal fields
 
 TEST1 = CALC_MECA_MULT(
@@ -154,7 +182,7 @@ TEST1 = CALC_MECA_MULT(
     CHAM_MATER=fiel_f1,
     CARA_ELEM=elem_m,
     CHAR_MECA_GLOBAL=BLOC,
-    LIST_INST=times,
+    LIST_INST_GLOBAL=listr,
     CAS_CHARGE=(
         _F(EVOL_THER=CRT1, NOM_CAS="CAS_1", VALE_REF=0.0),
         _F(EVOL_THER=CRT2, NOM_CAS="CAS_2", VALE_REF=0.0),
@@ -175,14 +203,41 @@ fiel_f11 = AFFE_MATERIAU(
 )
 
 
-REF1_C1 = STAT_NON_LINE(
-    MODELE=m_plate,
-    CARA_ELEM=elem_m,
-    CHAM_MATER=fiel_f11,
-    EXCIT=(_F(CHARGE=BLOC),),
-    INCREMENT=_F(LIST_INST=times),
-    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6, ITER_GLOB_MAXI=100),
+REF1_C1 = MECA_STATIQUE(
+    MODELE=m_plate, CARA_ELEM=elem_m, CHAM_MATER=fiel_f11, EXCIT=(_F(CHARGE=BLOC),), LIST_INST=listr
 )
+
+
+def get_diff_norm2(result1, result2, num_ordre, nom_champ):
+
+    if nom_champ == "DEPL":
+        type_champ = "NOEU_DEPL_R"
+    elif nom_champ == "SIEF_ELGA":
+        type_champ = "ELGA_SIEF_R"
+
+    result1 = CREA_CHAMP(
+        NOM_CHAM=nom_champ,
+        NUME_ORDRE=num_ordre,
+        OPERATION="EXTR",
+        RESULTAT=result1,
+        TYPE_CHAM=type_champ,
+    )
+
+    result2 = CREA_CHAMP(
+        NOM_CHAM=nom_champ,
+        NUME_ORDRE=num_ordre,
+        OPERATION="EXTR",
+        RESULTAT=result2,
+        TYPE_CHAM=type_champ,
+    )
+
+    diff_norm2 = (result1 - result2).norm("NORM_2")
+    ref_norm2 = result1.norm("NORM_2")
+    criteria = diff_norm2 / ref_norm2
+
+    return criteria
+
+
 # Reference for case 2
 
 fiel_f12 = AFFE_MATERIAU(
@@ -196,60 +251,81 @@ fiel_f12 = AFFE_MATERIAU(
 )
 
 
-REF1_C2 = STAT_NON_LINE(
-    MODELE=m_plate,
-    CARA_ELEM=elem_m,
-    CHAM_MATER=fiel_f12,
-    EXCIT=(_F(CHARGE=BLOC),),
-    INCREMENT=_F(LIST_INST=times),
-    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6, ITER_GLOB_MAXI=100),
+REF1_C2 = MECA_STATIQUE(
+    MODELE=m_plate, CARA_ELEM=elem_m, CHAM_MATER=fiel_f12, EXCIT=(_F(CHARGE=BLOC),), LIST_INST=listr
 )
 
 
 # Verification process
-# Test on NUME_ORDRE 1 on case 1
-TEST1_fc1 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST1["CAS_1"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-REF1_fc1 = CREA_CHAMP(
-    NOM_CHAM="DEPL", NUME_ORDRE=1, OPERATION="EXTR", RESULTAT=REF1_C1, TYPE_CHAM="NOEU_DEPL_R"
-)
 
-# Test on NUME_ORDRE 1 on case 2
-TEST1_fc2 = CREA_CHAMP(
-    NOM_CHAM="DEPL",
-    NUME_ORDRE=1,
-    OPERATION="EXTR",
-    RESULTAT=TEST1["CAS_2"],
-    TYPE_CHAM="NOEU_DEPL_R",
-)
-REF1_fc2 = CREA_CHAMP(
-    NOM_CHAM="DEPL", NUME_ORDRE=1, OPERATION="EXTR", RESULTAT=REF1_C2, TYPE_CHAM="NOEU_DEPL_R"
-)
-
-# ---------------------------------------------------------------------------------------------------
 # TEST_TABLE
 
 # Table creation : diff in norm between sequential results and CALC_MECA_MULT results
 TAB_TEST = CREA_TABLE(
     LISTE=_F(
-        LISTE_R=((TEST1_fc1 - REF1_fc1).norm("NORM_2"), (TEST1_fc2 - REF1_fc2).norm("NORM_2")),
+        LISTE_R=(
+            get_diff_norm2(TEST1["CAS_1"], REF1_C1, 2, "DEPL"),
+            get_diff_norm2(TEST1["CAS_2"], REF1_C2, 2, "DEPL"),
+        ),
         PARA="TEST",
     )
 )
 
 # Test that all the table values are equal to zero
 TEST_TABLE(
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    PRECISION=1e-7,
     CRITERE="ABSOLU",
-    VALE_CALC=0,
+    REFERENCE="AUTRE_ASTER",
     NOM_PARA="TEST",
     TYPE_TEST="SOMM_ABS",
-    ORDRE_GRANDEUR=1e-6,
+    TOLE_MACHINE=1e-6,
+    ORDRE_GRANDEUR=1e-3,
     TABLE=TAB_TEST,
+)
+
+
+# ---------------------------------------------------------------------------------------------------
+# TEST 2 : mechanical loading
+
+TEST2 = CALC_MECA_MULT(
+    MODELE=m_plate,
+    CHAM_MATER=fiel_f1,
+    CARA_ELEM=elem_m,
+    CHAR_MECA_GLOBAL=BLOC,
+    LIST_INST_GLOBAL=listr,
+    CAS_CHARGE=(_F(CHARGE=PES, NOM_CAS="CAS_1", VALE_REF=0.0),),
+)
+
+
+REF2_C1 = MECA_STATIQUE(
+    MODELE=m_plate,
+    CARA_ELEM=elem_m,
+    CHAM_MATER=fiel_f1,
+    EXCIT=(_F(CHARGE=BLOC), _F(CHARGE=PES)),
+    LIST_INST=listr,
+)
+
+# Verification process
+
+# TEST_TABLE
+
+TAB_TEST2 = CREA_TABLE(
+    LISTE=_F(LISTE_R=(get_diff_norm2(TEST2["CAS_1"], REF2_C1, 2, "DEPL"),), PARA="TEST")
+)
+
+TEST_TABLE(
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    PRECISION=1e-7,
+    CRITERE="ABSOLU",
+    REFERENCE="AUTRE_ASTER",
+    NOM_PARA="TEST",
+    TYPE_TEST="SOMM_ABS",
+    TOLE_MACHINE=1e-6,
+    ORDRE_GRANDEUR=1e-3,
+    TABLE=TAB_TEST2,
 )
 
 FIN()
