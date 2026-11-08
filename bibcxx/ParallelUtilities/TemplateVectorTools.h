@@ -103,12 +103,12 @@ int getTotalSize( const ArrayWrapper< T > &toCopy ) {
 
 template < typename T >
 const T *getAddress( const std::vector< T > &toCopy ) {
-    return &toCopy[0];
+    return toCopy.data();
 };
 
 template < typename T >
 T *getAddress( std::vector< T > &toCopy ) {
-    return &toCopy[0];
+    return toCopy.data();
 };
 
 template < typename T >
