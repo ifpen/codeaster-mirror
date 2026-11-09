@@ -885,6 +885,7 @@ class BaseRunner:
                 # envelope spectra at cutting frequency
                 S_r_freq_cut = [
                     spectre["nappe"](self._amors[-1], self._freq_coup) * spectre["coefficient"]
+                    for spectre in spectres[direction]
                 ]
                 spectre = spectres[direction][S_r_freq_cut.index(max(S_r_freq_cut))]
 
