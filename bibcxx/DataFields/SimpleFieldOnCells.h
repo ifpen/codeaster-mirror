@@ -30,7 +30,6 @@
 
 #include "DataFields/DataField.h"
 #include "MemoryManager/JeveuxVector.h"
-#include "MemoryManager/NumpyAccess.h"
 #include "Modeling/FiniteElementDescriptor.h"
 #include "ParallelUtilities/AsterMPI.h"
 #include "Supervis/Exceptions.h"

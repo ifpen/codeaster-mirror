@@ -287,9 +287,7 @@ docker:
   script:
     - echo "+ $(date) - building code_aster Docker image from ${baseimage}..."
     - echo "${DOCKER_NEXUS_PASSWD}" | docker login ${DOCKER_NEXUS_URL} -u "${DOCKER_NEXUS_USER}" --password-stdin
-    - imgtag="main-${variant}"
-    - test "${VERSION_DISTANCE}" = "0" && imgtag="${VERSION_TAG}-${variant}"
-    - dest="${DOCKER_NEXUS_URL}/codeaster:${imgtag}"
+    - dest="${DOCKER_NEXUS_URL}/codeaster:main-${variant}"
     - docker build
         --build-arg baseimage=${baseimage}
         --build-arg variant=${variant}
@@ -298,6 +296,12 @@ docker:
         -t ${dest}
         -f containers/Containerfile .
     - docker image push ${dest}
+    - |
+      if [ "${VERSION_DISTANCE}" = "0" ]; then
+        vers="${DOCKER_NEXUS_URL}/codeaster:${VERSION_TAG}-${variant}"
+        docker image tag ${dest} ${vers}
+        docker image push ${vers}
+      fi
 
   allow_failure: true
   rules:

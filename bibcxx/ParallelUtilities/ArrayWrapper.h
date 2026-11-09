@@ -26,9 +26,7 @@
 
 #include "aster_pybind.h"
 
-// #include "IOManager/ArrayWrapper< ClassWrap >.h"
 #include "MemoryManager/JeveuxVector.h"
-#include "MemoryManager/NumpyAccess.h"
 
 #include <iostream>
 #include <memory>
