@@ -1011,9 +1011,7 @@ class BaseRunner:
                 # field of unit value for acce_absolu
                 acce_unitaire = self._mode_meca.getField("DEPL", 1).copy()
                 acce_unitaire.setValues({f"D{direction}": 1.0}, [])
-                s_r_freq_cut = (
-                    spectre["nappe"](self._amors[-1], self._freq_coup) * spectre["coefficient"]
-                )
+                s_r_freq_cut = self._s_r_freq_cut(spectre)
 
                 R_tt = (acce_unitaire.getValues() - pr_wr2_phi) * s_r_freq_cut
                 # add to combined modale responses in square
