@@ -70,7 +70,7 @@ def coupled_fluid(cpl, UNITE_MA):
             """cpl (ExternalCoupling): coupler."""
 
             self._medcpl = cpl.medcpl
-            self.epsilon = 1e-7
+            self.epsilon = 1e-9
             self.depl_prev = None
             self.result = []
             self._use_CFEMDEC = cpl._use_CFEMDEC
