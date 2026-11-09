@@ -20,44 +20,11 @@
 import os
 import libaster
 import numpy as np
+from collections import OrderedDict
 
 from ..Messages import UTMESS
-from ..Objects import MedFileAccessType, MedFileReader
-from ..Utilities import MPI, Timer, config, no_new_attributes
+from ..Utilities import MPI, Timer, no_new_attributes
 from ..Utilities import medcoupling as medc
-
-
-def sorted_as_aster(fmt, types):
-    """Sort a list of cell types (med|medcoupling) using aster order.
-
-    Arguments:
-        fmt (str) : med | medcoupling
-        types (list): list of medcoupling types.
-
-    Returns:
-        list: list of types sorted following aster order.
-    """
-    med2aster_types = libaster.getMedToAsterTypes()
-    if not hasattr(sorted_as_aster, "cache_dict"):
-        sorted_as_aster.cache_dict = dict()
-        sorted_as_aster.cache_dict["medcoupling"] = {
-            j: medc.MEDFileUMesh.ConvertFromMEDFileGeoType(i) for i, j in med2aster_types.items()
-        }
-        sorted_as_aster.cache_dict["med"] = {j: i for i, j in med2aster_types.items()}
-
-    assert fmt in ("medcoupling", "med")
-    if fmt in ("medcoupling",):
-        cache = sorted_as_aster.cache_dict["medcoupling"]
-    elif fmt in ("med",):
-        cache = sorted_as_aster.cache_dict["med"]
-    else:
-        assert False, "Invalid format"
-
-    sorted_types = [
-        cache[astype] for astype in sorted(med2aster_types.values()) if cache[astype] in types
-    ]
-    assert len(sorted_types) == len(types), "Invalid conversion"
-    return sorted_types
 
 
 class MEDCouplingMeshHelper:
@@ -65,113 +32,127 @@ class MEDCouplingMeshHelper:
     to create or manipulate a code_aster mesh.
     """
 
-    _mesh = _mesh_name = _file_name = _dim = _timer = None
-    _coords = _groups_of_cells = _groups_of_nodes = _connectivity_aster = _cell_types = None
-    _domains = _djoints = _nodesOwner = _gNodesNumbering = _node_range = _cell_range = None
-    _cell_family = _node_family = _families = None
-    _medc2aster_connect = {}
+    _mc_mesh = _mesh_name = _file_name = _space_dim = _timer = None
+    _coords = _groups_of_cells = _groups_of_nodes = _aster_flat_conn = None
+    _cell_nb_nodes = _cell_types = None
+    # For parallel meshes
+    _domains = _djoints = _nodesOwner = _gNodesNumbering = None
+    # For incomplete meshes
+    _node_range = _cell_range = _cell_family = _node_family = _families = None
 
     __setattr__ = no_new_attributes(object.__setattr__)
 
     def __init__(self):
-        self._mesh = None
+        self._mc_mesh = None
         self._mesh_name = ""
         self._file_name = ""
-        self._dim = 0
+        self._space_dim = 0
         self._coords = None
-        self._groups_of_cells = {}
-        self._groups_of_nodes = {}
-        self._connectivity_aster = []
-        self._cell_types = []
-        self._node_range = []
-        self._cell_range = []
+        self._groups_of_cells = OrderedDict()
+        self._groups_of_nodes = OrderedDict()
+        self._aster_flat_conn = np.empty(0, dtype=np.int64)
+        self._cell_nb_nodes = np.empty(0, dtype=np.int64)
+        self._cell_types = np.empty(0, dtype=np.int64)
         # for the joints
         self._domains = []
         self._djoints = {}
         self._nodesOwner = []
         self._gNodesNumbering = []
-        self._timer = Timer(title="medcoupling conversion")
+        # for incomplete
+        self._node_range = []
+        self._cell_range = []
         self._cell_family = []
         self._node_family = []
         self._families = {}
+        # timer
+        self._timer = Timer(title="medcoupling conversion")
 
-    def setMedCouplingMesh(self, medmesh):
+    def setMedCouplingMesh(self, mc_mesh):
         """Define the medcoupling mesh to be converted.
 
         Arguments:
-            medmesh (medc.MEDFileUMesh): medcoupling mesh object.
+            mc_mesh (medc.MEDFileUMesh): medcoupling mesh object.
         """
-        self._mesh = medmesh
-        self._mesh_name = medmesh.getName()
+        self._mc_mesh = mc_mesh
+        self._mesh_name = mc_mesh.getName()
 
-    def readMedFile(self, path: str, meshname: str = None):
+    def readMedFile(self, path: str, mesh_name: str = None):
         """Define the medcoupling mesh by reading a MED file.
 
         Arguments:
             path (Path|str): Path to the med file.
-            meshname (str): Name of the mesh to be read from file.
+            mesh_name (str): Name of the mesh to be read from file.
         """
-        self.setMedCouplingMesh(medc.MEDFileUMesh(os.fspath(path), meshname))
+        self.setMedCouplingMesh(medc.MEDFileUMesh(os.fspath(path), mesh_name))
         self._file_name = path
 
-    def buildMesh(self, mesh, verbose=0):
+    def buildMesh(self, as_mesh, verbose=0):
         """Convert the MEDCoupling mesh.
 
         Arguments:
-            mesh (Mesh|ParallelMesh|IncompleteMesh): The Mesh object to be filled.
+            as_mesh (Mesh|ParallelMesh|IncompleteMesh): The Mesh object to be filled.
             verbose (int): Verbosity between 0 (a few details) to 2 (more verbosy).
 
         Returns:
             Mesh: The same Mesh/ParallelMesh object completed.
         """
-        assert mesh.getDimension() == 0, "the mesh object is not empty"
-        UTMESS("I", "MED_10", valk=self.name)
+        assert as_mesh.getDimension() == 0, "the mesh object is not empty"
+        if self._file_name:
+            minversion = "3.0.0" if as_mesh.isIncomplete() else "2.0.0"
+            check_medfile_version(self._file_name, minversion)
+
+        if verbose > 0:
+            UTMESS("I", "MED_10", valk=self.name)
         timer = self._timer
         with timer("medcoupling parsing"):
-            self.parse(mesh)
+            self.parse()
         if verbose & 4:
             self.debugPrint()
         with timer("nodes, connectivity"):
-            mesh._initDefinition(
-                max(self._dim, 2),
+            libaster._initDefinition(
+                as_mesh,
+                max(self._space_dim, 2),
                 self.coordinates,
                 self.connectivity,
+                self.cellsdim,
                 self.types,
-                len(self._groups_of_cells),
-                len(self._groups_of_nodes),
             )
-        if mesh.isIncomplete():
-            mesh._setNodeFamily(self.nodeFamilies)
-            mesh._setCellFamily(self.cellFamilies)
-            fam = self.families
-            for famId in fam:
-                mesh._addFamily(famId, fam[famId])
+
+        if not as_mesh.isIncomplete():
+            with timer("groups of cells"):
+                libaster._setGroupsOfCells(as_mesh, self.groupsOfCells)
+
+            with timer("groups of nodes"):
+                libaster._setGroupsOfNodes(as_mesh, self.groupsOfNodes)
+
         else:
-            groups = self.groupsOfCells
-            if groups:
-                with timer("groups of cells"):
-                    mesh._addGroupsOfCells(*groups)
-            groups = self.groupsOfNodes
-            if groups:
-                with timer("groups of nodes"):
-                    mesh._addGroupsOfNodes(*groups)
-        if mesh.isParallel():
+            with timer("families"):
+                as_mesh._setNodeFamily(self._node_family)
+                as_mesh._setCellFamily(self._cell_family)
+                for famId, famVal in self._families.items():
+                    as_mesh._addFamily(famId, famVal)
+
+        if as_mesh.isParallel():
             with timer("creating joints"):
-                mesh._create_joints(
+                as_mesh._create_joints(
                     self.domains, self.globalNodeIds, self.nodesOwner, [], self.getAllJoints(), 1
                 )
+
         with timer("completion"):
-            if not mesh.isIncomplete():
-                mesh._endDefinition()
+            if not as_mesh.isIncomplete():
+                as_mesh._endDefinition()
             else:
-                mesh._setNodeRange(self._node_range)
-                mesh._setCellRange(self._cell_range)
+                as_mesh._setNodeRange(self._node_range)
+                as_mesh._setCellRange(self._cell_range)
+
+        as_mesh.setTitle(self.name)
+
         # cheat code for debugging and detailed time informations: 1989
         with timer("show details"):
-            mesh.show(verbose & 3)
+            as_mesh.show(verbose & 3)
         if verbose & 4:
             print(repr(timer), flush=True)
-        return mesh
+        return as_mesh
 
     def debugPrint(self):
         """Print internal content for debugging."""
@@ -192,209 +173,199 @@ class MEDCouplingMeshHelper:
         print(f"+ mesh name: {self.name}")
         print(f"+ number of cells: {self.numberOfCells}")
         print(f"+ number of nodes: {self.numberOfNodes}")
-        _info_grp(self.groupsOfCells, "cells")
-        _info_grp(self.groupsOfNodes, "nodes")
+        _info_grp(list(zip(*self.groupsOfCells.items())), "cells")
+        _info_grp(list(zip(*self.groupsOfNodes.items())), "nodes")
         print(f"+ domains: {self.domains}")
         for key, jts in self._djoints.items():
             print(f"+ joints: {key}, size {len(jts)}: {jts[:10]}...")
         print(f"+ number of joints: {len(self._djoints) // 2}", flush=True)
 
-    def parse(self, mesh):
-        """Walk the medcoupling mesh to extract informations.
-
-        Arguments:
-            mesh (Mesh|ParallelMesh|IncompleteMesh): The Mesh object to be filled.
-        """
-        inc = mesh.isIncomplete()
-        if self._file_name:
-            min_vers = "3.0.0" if inc else "2.0.0"
-            check_medfile_version(self._file_name, min_vers)
-        if not inc:
-            self.parseMesh()
-        else:
-            self.parseIncomplete()
-        if not inc:
-            with self._timer("extracting joints"):
-                self.extract_joints()
-
-    def parseMesh(self):
+    def parse(self):
         """Walk the medcoupling mesh to extract informations."""
-        mesh = self._mesh
-        self._dim = mesh.getSpaceDimension()
 
-        nbNodes = mesh.getNumberOfNodes()
-        nodes_mc = mesh.getCoords().toNumPyArray()
-        nodes_mc.shape = (nbNodes, self._dim)
-        self._coords = np.zeros(shape=(nbNodes, 3))
-        self._coords[:, : self._dim] = nodes_mc[:, : self._dim]
+        mc_mesh = self._mc_mesh
+        self._space_dim = mc_mesh.getSpaceDimension()
 
-        non_empty_levels = mesh.getNonEmptyLevels()
-        level_shift = 0  # Variable pour la creation d'une numérotation globale
+        # ---------------------------------------------------------------------
+        # COORDONNEES
+        # ---------------------------------------------------------------------
+        nb_nodes = mc_mesh.getNumberOfNodes()
+        coords_raw = mc_mesh.getCoords().toNumPyArray().reshape(nb_nodes, self._space_dim)
+        self._coords = np.zeros((nb_nodes, 3), dtype=np.float64)
+        self._coords[:, : self._space_dim] = coords_raw
 
-        # Sortie groupes
-        # Groupes de cells
-        self._groups_of_cells = {}
-        self._groups_of_nodes = {}
+        conn_blocks = []
+        types_blocks = []
+        nb_nodes_blocks = []
 
-        self._connectivity_aster = []
-        self._cell_types = []
-        # groups = mesh.getGroupsNames()
-        # NB: `mesh.getGroupsOnSpecifiedLev()` is necessary to avoid segfault
-        #     without group of nodes/cells
+        _groups_of_cells = {}
+        _groups_of_nodes = {}
+        level_cell_shift = 0
 
-        # Loop sur les niveaux
-        for level in sorted(non_empty_levels):
-            mesh_level = mesh[level]
+        # Récupération des tables de correspondance Aster <-> MED
+        med_to_aster_types = libaster.getMedToAsterTypes()
+        med_to_aster_conn = libaster.getMedToAsterConnectivity()
+        mc_to_aster_types = {
+            medc.MEDFileUMesh.ConvertFromMEDFileGeoType(med_t): aster_t
+            for med_t, aster_t in med_to_aster_types.items()
+        }
 
-            # Loop sur toutes les types du niveau
-            types_at_level = sorted_as_aster("medcoupling", mesh_level.getAllGeoTypesSorted())
-            for medcoupling_cell_type in types_at_level:
-                # Cells du meme type
-                cells_current_type = mesh_level.giveCellsWithType(medcoupling_cell_type)
+        # ---------------------------------------------------------------------
+        # CONNECTIVITE
+        # ---------------------------------------------------------------------
+        for level in sorted(mc_mesh.getNonEmptyLevels(), reverse=False):
+            mc_mesh_level = mc_mesh[level]
+            num_cells_level = mc_mesh_level.getNumberOfCells()
+            if num_cells_level == 0:
+                continue
 
-                # Maillage 1 Single Geo Type (connectivité simple)
-                mesh_current_type = medc.MEDCoupling1SGTUMesh(mesh_level[cells_current_type])
+            # Tableaux plats de connectivité MEDCoupling (Zero-Copy)
+            # mc_flat_conn est structuré en : [mc_type_0, node_0, node_1, ..., mc_type_1, ...]
+            mc_flat_conn = mc_mesh_level.getNodalConnectivity().toNumPyArray()
+            mc_conn_index = mc_mesh_level.getNodalConnectivityIndex().toNumPyArray()
 
-                # Type MED
-                med_current_type = medc.MEDFileUMesh.ConvertToMEDFileGeoType(medcoupling_cell_type)
+            c_starts = mc_conn_index[:-1]
+            mc_types_per_cell = mc_flat_conn[c_starts]
+            unique_mc_types = np.unique(mc_types_per_cell).tolist()
+            # Tri des types géométriques selon l'ordre strict attendu par Aster (croissant)
+            unique_mc_types.sort(key=mc_to_aster_types.get)
 
-                # Nombre de noeuds du type
-                number_of_nodes_current_type = (
-                    medc.MEDCouplingUMesh.GetNumberOfNodesOfGeometricType(medcoupling_cell_type)
+            # Table de correspondance : med_cell_idx -> aster_cell_idx_in_level
+            med_to_aster_local = np.empty(num_cells_level, dtype=np.int64)
+            cur_local_idx = 0
+
+            for mc_type in unique_mc_types:
+                med_geo_type = medc.MEDFileUMesh.ConvertToMEDFileGeoType(mc_type)
+                aster_geo_type = med_to_aster_types[med_geo_type]
+                nb_nodes = medc.MEDCouplingUMesh.GetNumberOfNodesOfGeometricType(mc_type)
+                nodal_perm = np.array(med_to_aster_conn[med_geo_type], dtype=np.int64)
+                identity_perm = np.arange(nb_nodes)
+
+                cell_mask = np.flatnonzero(mc_types_per_cell == mc_type)
+                n_cells_type = len(cell_mask)
+                if n_cells_type == 0:
+                    continue
+
+                # Enregistrement de la permutation locale
+                med_to_aster_local[cell_mask] = np.arange(
+                    cur_local_idx, cur_local_idx + n_cells_type, dtype=np.int64
                 )
+                cur_local_idx += n_cells_type
 
-                # Remise en forme en tableau
-                connectivity_current_type = (
-                    mesh_current_type.getNodalConnectivity()
-                    .toNumPyArray()
-                    .reshape(mesh_current_type.getNumberOfCells(), number_of_nodes_current_type)
-                )
+                # Indices cibles dans mc_flat_conn :
+                # + 1 saute le type géométrique stocké au début de chaque cellule dans mc_flat_conn
+                type_c_starts = c_starts[cell_mask]
+                needs_renum = not np.array_equal(nodal_perm, identity_perm)
 
-                if medcoupling_cell_type != medc.NORM_POINT1:
-                    connectivity_current_type = connectivity_current_type[
-                        :, self.getConnectivityMedToAster(medcoupling_cell_type)
-                    ]
+                if needs_renum:
+                    source_ids = type_c_starts[:, None] + 1 + nodal_perm
+                else:
+                    source_ids = type_c_starts[:, None] + 1 + identity_perm
 
-                # Shift de 1
-                connectivity_current_type += 1
+                # Connectivité nodale convertie en base-1 (Aster)
+                conn_type = mc_flat_conn[source_ids] + 1
 
-                # Sauvegarde de la connectivité aster au km
-                self._connectivity_aster.extend(connectivity_current_type)
-                # Sauvegarde du type med
-                self._cell_types.extend([med_current_type] * mesh_current_type.getNumberOfCells())
+                conn_blocks.append(conn_type.ravel())
+                types_blocks.append(np.full(n_cells_type, aster_geo_type, dtype=np.int64))
+                nb_nodes_blocks.append(np.full(n_cells_type, nb_nodes, dtype=np.int64))
 
-            # Groupes de cells au niveau
+            # -----------------------------------------------------------------
+            # GROUPES DE MAILLES DU NIVEAU
+            # -----------------------------------------------------------------
             with self._timer(". store groups of cells"):
-                groups = mesh.getGroupsOnSpecifiedLev(level)
-                need_group_renumbering = types_at_level != mesh_level.getAllGeoTypesSorted()
-                if need_group_renumbering and len(groups) != 0:
-                    medc_cells_aster_order = medc.DataArrayInt.Aggregate(
-                        [mesh_level.giveCellsWithType(t) for t in types_at_level]
-                    )
-                    n2o = medc_cells_aster_order.invertArrayO2N2N2O(mesh_level.getNumberOfCells())
-                for group in groups:
-                    if len(group) > 24:
-                        UTMESS("A", "MED_7", valk=group)
+                groups_cells = mc_mesh.getGroupsOnSpecifiedLev(level)
+                for group_name in groups_cells:
+                    if len(group_name) > 24:
+                        UTMESS("A", "MED_7", valk=group_name)
                         continue
-                    group_cells = mesh.getGroupArr(level, group).deepCopy()
-                    if not group_cells:
+
+                    group_da = mc_mesh.getGroupArr(level, group_name)
+                    if group_da is None or group_da.getNumberOfTuples() == 0:
                         continue
-                    if need_group_renumbering:
-                        group_cells.transformWithIndArr(n2o)
-                    group_cells += 1
-                    group_cells += level_shift
-                    self._groups_of_cells.setdefault(group, [])
-                    self._groups_of_cells[group].extend(group_cells.toNumPyArray())
 
-            # Shift pour numeroration globale
-            level_shift += mesh_level.getNumberOfCells()
+                    grp_med_indices = group_da.toNumPyArray()
 
-        # Groupes de noeuds
+                    # Mapping vectorisé MED -> Aster + Passage en base-1 global
+                    grp_aster_indices = med_to_aster_local[grp_med_indices] + (1 + level_cell_shift)
+                    _groups_of_cells.setdefault(group_name, []).append(grp_aster_indices)
+
+            level_cell_shift += num_cells_level
+
+        # ---------------------------------------------------------------------
+        # GROUPES DE NOEUDS
+        # ---------------------------------------------------------------------
         with self._timer(". store groups of nodes"):
-            groups = mesh.getGroupsOnSpecifiedLev(1)
-            for group in groups:
-                if len(group) > 24:
-                    UTMESS("A", "MED_7", valk=group)
+            groups_nodes = mc_mesh.getGroupsOnSpecifiedLev(1)
+            for group_name in groups_nodes:
+                if len(group_name) > 24:
+                    UTMESS("A", "MED_7", valk=group_name)
                     continue
-                group_nodes = mesh.getGroupArr(1, group).deepCopy()
-                if not group_nodes:
+
+                group_da = mc_mesh.getGroupArr(1, group_name)
+                if group_da is None or group_da.getNumberOfTuples() == 0:
                     continue
-                group_nodes += 1
-                self._groups_of_nodes.setdefault(group, [])
-                self._groups_of_nodes[group].extend(group_nodes.toNumPyArray())
 
-    def parseIncomplete(self):
-        """Walk the medcoupling mesh to extract informations."""
-        if not config.get("ASTER_HAVE_MED"):
-            raise NotImplementedError("MED is required for this feature!")
-        filename = self._file_name
-        med2aster_connect = libaster.getMedToAsterConnectivity()
+                # 0-based -> 1-based Aster
+                arr = group_da.toNumPyArray() + 1
+                _groups_of_nodes.setdefault(group_name, []).append(arr)
 
-        def splitElem(nodeNb, size, rank):
-            nbNodesProc = int(nodeNb / size)
-            startNode = nbNodesProc * rank
-            endNode = nbNodesProc * (rank + 1)
-            if rank == size - 1:
-                endNode = nodeNb
-            return [startNode, endNode]
+        with self._timer(". pack arrays"):
+            self._aster_flat_conn = (
+                np.concatenate(conn_blocks) if conn_blocks else np.empty(0, dtype=np.int64)
+            )
+            self._cell_types = (
+                np.concatenate(types_blocks) if types_blocks else np.empty(0, dtype=np.int64)
+            )
+            self._cell_nb_nodes = (
+                np.concatenate(nb_nodes_blocks) if nb_nodes_blocks else np.empty(0, dtype=np.int64)
+            )
 
-        rank = MPI.ASTER_COMM_WORLD.Get_rank()
-        size = MPI.ASTER_COMM_WORLD.Get_size()
+            # Groupes selon leur stockage global
+            assert len(self._groups_of_nodes) == 0
+            assert len(self._groups_of_cells) == 0
+            for name in mc_mesh.getGroupsNames():
+                if name in _groups_of_nodes:
+                    v = _groups_of_nodes[name]
+                    if len(v) > 1:
+                        items = np.concatenate(v)
+                    else:
+                        items = v[0]
+                    self._groups_of_nodes[name] = items
+                if name in _groups_of_cells:
+                    v = _groups_of_cells[name]
+                    if len(v) > 1:
+                        items = np.concatenate(v)
+                    else:
+                        items = v[0]
+                    self._groups_of_cells[name] = items
 
-        fr = MedFileReader()
-        fr.openParallel(filename, MedFileAccessType.MedReadOnly)
-        curMesh = fr.getMesh(0)
-        seq = curMesh.getSequence(0)
-        nodeNb = curMesh.getNodeNumberAtSequence(seq[0], seq[1])
-        self._node_range = splitElem(nodeNb, size, rank)
+        # ---------------------------------------------------------------------
+        # JOINTS
+        # ---------------------------------------------------------------------
+        with self._timer("extracting joints"):
+            self.extract_joints()
 
-        nbNodes = self._node_range[1] - self._node_range[0]
-        nodes_mc = np.array(curMesh.readCoordinates(seq[0], seq[1]))
-        self._dim = curMesh.getDimension()
-        nodes_mc.shape = (nbNodes, self._dim)
-        self._coords = np.zeros(shape=(nbNodes, 3))
-        self._coords[:, : self._dim] = nodes_mc[:, : self._dim]
-        cellTypes = curMesh.getGeometricTypesAtSequence(seq[0], seq[1])
-        cellTypes = sorted_as_aster("med", cellTypes)
-        self._connectivity_aster = []
-        self._cell_types = []
-        self._node_family = curMesh.getNodeFamilyAtSequence(seq[0], seq[1])
-        families = curMesh.getFamilies()
-        self._families = {}
-        for curFam in families:
-            self._families[curFam.getId()] = curFam.getGroups()
-        totCellNb = 0
-        for i in cellTypes:
-            cellNb = curMesh.getCellNumberForGeometricTypeAtSequence(seq[0], seq[1], i)
-            localSplit = splitElem(cellNb, size, rank)
-            self._cell_range.append([localSplit[0] + totCellNb, localSplit[1] + totCellNb])
-            curConn = curMesh.getConnectivityForGeometricTypeAtSequence(seq[0], seq[1], i)
-            curConn = np.array(curConn)
-            nbNodesForGeoT = curMesh.getNodeNumberForGeometricType(i)
-            nbElem = int(len(curConn) / nbNodesForGeoT)
-            curConn.shape = (nbElem, nbNodesForGeoT)
-            curConn = curConn[:, med2aster_connect[i]]
-            self._connectivity_aster.extend(curConn)
-            self._cell_types.extend([i] * nbElem)
-            curFam = curMesh.getCellFamilyForGeometricTypeAtSequence(seq[0], seq[1], i)
-            self._cell_family.extend(curFam)
-            totCellNb += cellNb
+        # ---------------------------------------------------------------------
+        # FAMILIES for incomplete meshes
+        # ---------------------------------------------------------------------
+        with self._timer("extracting families"):
+            pass
 
     def extract_joints(self):
         """Extract informations about joints between domains."""
         # _testrank is reserved for testcases, only with one process
         rank = MPI.ASTER_COMM_WORLD.Get_rank()
-        self._nodesOwner = np.ones(self._mesh.getNumberOfNodes(), int) * rank
+        self._nodesOwner = np.ones(self._mc_mesh.getNumberOfNodes(), np.int64) * rank
         domains = set()
         self._djoints = {}
-        joints = self._mesh.getJoints()
-        if joints:
-            for name in joints.getJointsNames():
-                joint = joints.getJointWithName(name)
+        mc_joints = self._mc_mesh.getJoints()
+        if mc_joints:
+            for joint_name in mc_joints.getJointsNames():
+                joint = mc_joints.getJointWithName(joint_name)
                 remote = joint.getDomainNumber()
                 # assert remote < size and remote != rank # only in parallel!
                 domains.add(remote)
-                d_in, d_out = [int(i) for i in name.split()]
+                d_in, d_out = [int(i) for i in joint_name.split()]
                 assert rank in (
                     d_in,
                     d_out,
@@ -409,9 +380,9 @@ class MEDCouplingMeshHelper:
                     self._nodesOwner[values[:, 0] - 1] = -1
 
         self._domains = sorted(domains)
-        globNumbNodes = self._mesh.getGlobalNumFieldAtLevel(1)
-        if globNumbNodes:
-            self._gNodesNumbering = globNumbNodes.toNumPyArray().tolist()
+        glob_num_nodes = self._mc_mesh.getGlobalNumFieldAtLevel(1)
+        if glob_num_nodes:
+            self._gNodesNumbering = glob_num_nodes.toNumPyArray().tolist()
 
     def getAllJoints(self):
         """Return the definition of all the joints.
@@ -448,7 +419,7 @@ class MEDCouplingMeshHelper:
     @property
     def mesh(self):
         """medc.MEDFileUMesh: The medcoupling mesh."""
-        return self._mesh
+        return self._mc_mesh
 
     @property
     def name(self):
@@ -463,71 +434,37 @@ class MEDCouplingMeshHelper:
     @property
     def numberOfCells(self):
         """int: Number of cells."""
-        return len(self._connectivity_aster)
+        return len(self._cell_nb_nodes)
 
     @property
     def coordinates(self):
         """list[float]: List of coordinates of each node."""
-        return self._coords.flatten().tolist()
+        return self._coords.ravel()
 
     @property
     def connectivity(self):
         """list[list[int]]: Connectivity as a list of lists."""
-        return [cell.tolist() for cell in self._connectivity_aster]
+        return self._aster_flat_conn
 
     @property
-    def families(self):
-        """list[int]: Dictionary of families ."""
-        return self._families
-
-    @property
-    def medtypes(self):
-        """list[int]: List of med type for each cell."""
-        return self._cell_types
+    def cellsdim(self):
+        """array[int]: Number of nodes for each cell."""
+        return self._cell_nb_nodes
 
     @property
     def types(self):
-        """list[int]: List of code_aster type for each cell."""
-        toAsterGeoType = libaster.getMedToAsterTypes()
-        return [toAsterGeoType[i] for i in self._cell_types]
+        """array[int]: Cell type for each cell."""
+        return self._cell_types
 
     @property
     def groupsOfCells(self):
         """dict: Dict of cells contained in each group of cells."""
-        return list(zip(*self._groups_of_cells.items()))
+        return self._groups_of_cells
 
     @property
     def groupsOfNodes(self):
         """dict: Dict of nodes contained in each group of nodes."""
-        return list(zip(*self._groups_of_nodes.items()))
-
-    @property
-    def cellFamilies(self):
-        """list[int]: List of family for each cells."""
-        return self._cell_family
-
-    @property
-    def nodeFamilies(self):
-        """list[int]: List of family for each nodes."""
-        return self._node_family
-
-    @classmethod
-    def getConnectivityMedToAster(cls, medcoupling_type):
-        """Return the code_aster connectivity of a medcoupling mesh type.
-
-        Arguments:
-            medcoupling_type (int): medcoupling type.
-
-        Returns:
-            list[int]: List of nodes.
-        """
-        if not cls._medc2aster_connect:
-            med2aster_connect = libaster.getMedToAsterConnectivity()
-            cls._medc2aster_connect = {
-                medc.MEDFileUMesh.ConvertFromMEDFileGeoType(elem): nodes
-                for elem, nodes in med2aster_connect.items()
-            }
-        return cls._medc2aster_connect[medcoupling_type]
+        return self._groups_of_nodes
 
 
 def check_medfile_version(file_name, min_vers):

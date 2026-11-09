@@ -27,29 +27,7 @@
 
 void exportMedCouplingConversionToPython( py::module_ &mod ) {
 
-    mod.def( "getMedCouplingConversionData", &getMedCouplingConversionData, R"(
-Return three dictionnaries containing data to create an equivalent MedCoupling unstructured mesh.
-
-MedCoupling needs a mesh splitted by dimension for what concerns cells and groups of cells.
-The group of nodes all belongs to an unique level so there is no need to split them.
-
- - The first dictionnary (cells) contains for each dimension (the keys) :
-   1. The connectivity
-   2. The connectivity index
- - The second dictionnary (groups_c) contains for each dimension (the keys) a dictionnary
-   which keys are the groups names at the items their cells.
- - The third dictionnary (groups_n) contains for each group of nodes (the keys)
-   the nodes composing the group.
-
-Arguments:
-    mesh (BaseMeshPtr): The aster mesh to be processed.
-
-Returns:
-    tuple (cells, groups_c, groups_n) : The data to create the equivalent MedCoupling mesh.
-        )",
-             py::arg( "mesh" ) ),
-
-        mod.def( "getQuadratureDict", &getQuadratureDict, R"(
+    mod.def( "getQuadratureDict", &getQuadratureDict, R"(
 Extracts quadrature integration data from a field.
 
 Iterates through cells to retrieve detailed information about their
@@ -74,7 +52,16 @@ Arguments:
         - 'GAUSS_COOR' (list of float): Gauss point coordinates in global space.
         - 'GAUSS_WEIGHTS' (list of float): Gauss point weights.
         )",
-                 py::arg( "field" ) ),
+             py::arg( "field" ) ),
+        mod.def( "getCellTypeName", &getCellTypeName, R"(
+Retrieves the name of a Code_Aster element type.
+
+Arguments:
+    itype (int): Cell type ID.
+
+Returns:
+    str: Cell type name.
+        )" ),
         mod.def( "getMedToAsterTypes", &getMedToAsterTypesMap, R"(
 Retrieves the mapping between MED and Code_Aster element types.
 

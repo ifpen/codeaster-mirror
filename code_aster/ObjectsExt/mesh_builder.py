@@ -35,7 +35,7 @@ import traceback
 from functools import wraps
 
 from ..Messages import UTMESS
-from ..Utilities import medcoupling as medc
+from ..Utilities import medcoupling as medc, Timer
 from .medctoaster import MEDCouplingMeshHelper
 
 MEDCTOL = 1.0e-12
@@ -81,12 +81,22 @@ def buildFromMedFile(mesh, filename, meshname=None, verbose=0):
         meshname (str): Name of the mesh to be read from file.
         verbose (int): Verbosity between 0 (a few details) to 2 (more verbosy).
     """
+    fpath = os.fspath(filename)
+    assert os.path.exists(fpath), fpath
+    mesh_names = medc.GetMeshNames(fpath)
+    if not meshname:
+        if len(mesh_names) > 1:
+            raise ValueError(f"Multiple meshes available. You must specify one among {mesh_names}.")
+        meshname = mesh_names[0]
+    elif meshname not in mesh_names:
+        raise ValueError(f"Mesh '{meshname}' does not exist in file.")
+
     mreader = MEDCouplingMeshHelper()
-    mreader.readMedFile(os.fspath(filename), meshname)
+    mreader.readMedFile(fpath, meshname)
     mreader.buildMesh(mesh, verbose)
 
 
-def rectangle(xmin, xmax, ymin, ymax, nx=1, ny=1):
+def rectangle(xmin, xmax, ymin, ymax, nx=1, ny=1, verbose=1):
     """Build the quadrilateral mesh of a square.
 
     Arguments:
@@ -104,77 +114,87 @@ def rectangle(xmin, xmax, ymin, ymax, nx=1, ny=1):
     assert xmax > xmin, "Invalid geometry"
     assert ymax > ymin, "Invalid geometry"
 
-    vx = medc.DataArrayDouble(nx + 1)
-    vx.iota()
-    vx *= (xmax - xmin) / (nx)
-    vx += xmin
+    timer = Timer(title="medcoupling build")
 
-    vy = medc.DataArrayDouble(ny + 1)
-    vy.iota()
-    vy *= (ymax - ymin) / (ny)
-    vy += ymin
+    with timer("coord"):
+        vx = medc.DataArrayDouble(nx + 1)
+        vx.iota()
+        vx *= (xmax - xmin) / (nx)
+        vx += xmin
 
-    # Cartesian mesh
-    meshC = medc.MEDCouplingCMesh()
-    meshC.setCoords(vx, vy)
-    meshU = meshC.buildUnstructured()
-    meshU.sortCellsInMEDFileFrmt()
+        vy = medc.DataArrayDouble(ny + 1)
+        vy.iota()
+        vy *= (ymax - ymin) / (ny)
+        vy += ymin
 
-    coords_x = meshU.getCoords()[:, 0]
-    coords_y = meshU.getCoords()[:, 1]
+    with timer("cells 2D"):
+        # Cartesian mesh
+        meshC = medc.MEDCouplingCMesh()
+        meshC.setCoords(vx, vy)
+        meshU = meshC.buildUnstructured()
+        meshU.sortCellsInMEDFileFrmt()
 
-    # Mesh 2D
-    faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
-    # Contour faces belong only to 1 3D cell
-    contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
-    skinU = faces[contour_faces]
+        coords_x = meshU.getCoords()[:, 0]
+        coords_y = meshU.getCoords()[:, 1]
 
-    # Groups 2D
-    surface = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
-    surface.setName("SURFACE")
+    with timer("cells 1D"):
+        # Mesh 1D
+        faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
+        # Contour faces belong only to 1 3D cell
+        contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
+        skinU = faces[contour_faces]
 
-    bottom_nodes = coords_y.findIdsInRange(ymin - MEDCTOL, ymin + MEDCTOL)
-    bottom = skinU.getCellIdsLyingOnNodes(bottom_nodes, True)
-    bottom.setName("BOTTOM")
+    with timer("groups"):
+        # Groups 2D
+        surface = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
+        surface.setName("SURFACE")
 
-    top_nodes = coords_y.findIdsInRange(ymax - MEDCTOL, ymax + MEDCTOL)
-    top = skinU.getCellIdsLyingOnNodes(top_nodes, True)
-    top.setName("TOP")
+        bottom_nodes = coords_y.findIdsInRange(ymin - MEDCTOL, ymin + MEDCTOL)
+        bottom = skinU.getCellIdsLyingOnNodes(bottom_nodes, True)
+        bottom.setName("BOTTOM")
 
-    left_nodes = coords_x.findIdsInRange(xmin - MEDCTOL, xmin + MEDCTOL)
-    left = skinU.getCellIdsLyingOnNodes(left_nodes, True)
-    left.setName("LEFT")
+        top_nodes = coords_y.findIdsInRange(ymax - MEDCTOL, ymax + MEDCTOL)
+        top = skinU.getCellIdsLyingOnNodes(top_nodes, True)
+        top.setName("TOP")
 
-    right_nodes = coords_x.findIdsInRange(xmax - MEDCTOL, xmax + MEDCTOL)
-    right = skinU.getCellIdsLyingOnNodes(right_nodes, True)
-    right.setName("RIGHT")
+        left_nodes = coords_x.findIdsInRange(xmin - MEDCTOL, xmin + MEDCTOL)
+        left = skinU.getCellIdsLyingOnNodes(left_nodes, True)
+        left.setName("LEFT")
 
-    # Groups nodes
-    n1 = medc.DataArrayInt.BuildIntersection((left_nodes, top_nodes))
-    n1.setName("N1")
+        right_nodes = coords_x.findIdsInRange(xmax - MEDCTOL, xmax + MEDCTOL)
+        right = skinU.getCellIdsLyingOnNodes(right_nodes, True)
+        right.setName("RIGHT")
 
-    n2 = medc.DataArrayInt.BuildIntersection((right_nodes, top_nodes))
-    n2.setName("N2")
+        # Groups nodes
+        n1 = medc.DataArrayInt.BuildIntersection((left_nodes, top_nodes))
+        n1.setName("N1")
 
-    n3 = medc.DataArrayInt.BuildIntersection((left_nodes, bottom_nodes))
-    n3.setName("N3")
+        n2 = medc.DataArrayInt.BuildIntersection((right_nodes, top_nodes))
+        n2.setName("N2")
 
-    n4 = medc.DataArrayInt.BuildIntersection((right_nodes, bottom_nodes))
-    n4.setName("N4")
+        n3 = medc.DataArrayInt.BuildIntersection((left_nodes, bottom_nodes))
+        n3.setName("N3")
 
-    # Compose med mesh
-    mcmesh = medc.MEDFileUMesh()
-    mcmesh.setName("RECTANGLE")
-    mcmesh[0] = meshU
-    mcmesh[-1] = skinU
-    mcmesh.setGroupsAtLevel(0, [surface])
-    mcmesh.setGroupsAtLevel(-1, [left, right, top, bottom])
-    mcmesh.setGroupsAtLevel(1, [n1, n2, n3, n4])
+        n4 = medc.DataArrayInt.BuildIntersection((right_nodes, bottom_nodes))
+        n4.setName("N4")
+
+    with timer("assembly"):
+        # Compose med mesh
+        mcmesh = medc.MEDFileUMesh()
+        mcmesh.setName("RECTANGLE")
+        mcmesh[0] = meshU
+        mcmesh[-1] = skinU
+        mcmesh.setGroupsAtLevel(0, [surface])
+        mcmesh.setGroupsAtLevel(-1, [left, right, top, bottom])
+        mcmesh.setGroupsAtLevel(1, [n1, n2, n3, n4])
+
+    if verbose & 4:
+        print(repr(timer), flush=True)
 
     return mcmesh
 
 
-def arc(radius, angle, no):
+def arc(radius, angle, no, verbose=1):
     """Build the mesh of an arc.
 
     Arguments:
@@ -188,30 +208,40 @@ def arc(radius, angle, no):
     assert angle > 0.0, "Invalid geometry"
     assert angle <= 2 * math.pi, "Invalid geometry"
 
-    coords_rad = medc.DataArrayDouble(no)
-    coords_rad[:] = radius
+    timer = Timer(title="medcoupling build")
 
-    coords_theta = medc.DataArrayDouble(no)
-    coords_theta.iota()
-    coords_theta /= (no - 1) / angle
+    with timer("coord"):
+        coords_rad = medc.DataArrayDouble(no)
+        coords_rad[:] = radius
 
-    coords_p = medc.DataArrayDouble.Meld((coords_rad, coords_theta))
-    coords_c = coords_p.fromPolarToCart()
-    meshU = medc.MEDCouplingUMesh.Build1DMeshFromCoords(coords_c)
+        coords_theta = medc.DataArrayDouble(no)
+        coords_theta.iota()
+        coords_theta /= (no - 1) / angle
 
-    arc = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
-    arc.setName("ARC")
+        coords_p = medc.DataArrayDouble.Meld((coords_rad, coords_theta))
+        coords_c = coords_p.fromPolarToCart()
 
-    # Compose med mesh
-    mcmesh = medc.MEDFileUMesh()
-    mcmesh[0] = meshU
-    mcmesh.setName("ARC")
-    mcmesh.setGroupsAtLevel(0, [arc])
+    with timer("cells 1D"):
+        meshU = medc.MEDCouplingUMesh.Build1DMeshFromCoords(coords_c)
+
+    with timer("groups"):
+        arc = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
+        arc.setName("ARC")
+
+    with timer("assembly"):
+        # Compose med mesh
+        mcmesh = medc.MEDFileUMesh()
+        mcmesh[0] = meshU
+        mcmesh.setName("ARC")
+        mcmesh.setGroupsAtLevel(0, [arc])
+
+    if verbose & 4:
+        print(repr(timer), flush=True)
 
     return mcmesh
 
 
-def ring(rmin, rmax, no, nr):
+def ring(rmin, rmax, no, nr, verbose=1):
     """Build the mesh of a ring.
 
     Arguments:
@@ -227,63 +257,73 @@ def ring(rmin, rmax, no, nr):
     assert rmin >= 0.0, "Invalid geometry"
     assert rmax > rmin, "Invalid geometry"
 
-    r_arr = medc.DataArrayDouble(nr + 1)
-    r_arr.iota()
-    r_arr *= (rmax - rmin) / (nr)
-    r_arr += rmin
+    timer = Timer(title="medcoupling build")
 
-    theta = medc.DataArrayDouble(no + 1)
-    theta.iota()
-    theta *= 2 * math.pi / (no)
+    with timer("coord"):
+        r_arr = medc.DataArrayDouble(nr + 1)
+        r_arr.iota()
+        r_arr *= (rmax - rmin) / (nr)
+        r_arr += rmin
 
-    # Cartesian mesh
-    meshC = medc.MEDCouplingCMesh()
-    meshC.setCoords(r_arr, theta)
+        theta = medc.DataArrayDouble(no + 1)
+        theta.iota()
+        theta *= 2 * math.pi / (no)
 
-    # Build disk mesh by reducing one edge to one point
-    meshU = meshC.buildUnstructured()
-    coords = meshU.getCoords()
-    coords[:, :2] = coords[:, :2].fromPolarToCart()
-    meshU.setCoords(coords)
-    # Remove double nodes
-    meshU.mergeNodes(MEDCTOL)
-    # Convert degenerated QUAD into TRI
-    meshU.convertDegeneratedCells()
-    # Make mesh compatible for MED
-    meshU.sortCellsInMEDFileFrmt()
+    with timer("cells 2D"):
+        # Cartesian mesh
+        meshC = medc.MEDCouplingCMesh()
+        meshC.setCoords(r_arr, theta)
 
-    # Mesh 2D
-    faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
-    # Contour faces belong only to 1 3D cell
-    contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
-    skinU = faces[contour_faces]
+        # Build disk mesh by reducing one edge to one point
+        meshU = meshC.buildUnstructured()
+        coords = meshU.getCoords()
+        coords[:, :2] = coords[:, :2].fromPolarToCart()
+        meshU.setCoords(coords)
+        # Remove double nodes
+        meshU.mergeNodes(MEDCTOL)
+        # Convert degenerated QUAD into TRI
+        meshU.convertDegeneratedCells()
+        # Make mesh compatible for MED
+        meshU.sortCellsInMEDFileFrmt()
 
-    # Groups 2D
-    surface = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
-    surface.setName("SURFACE")
+    with timer("cells 1D"):
+        # Mesh 1D
+        faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
+        # Contour faces belong only to 1 3D cell
+        contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
+        skinU = faces[contour_faces]
 
-    # Groups 1D
-    coords_r = (skinU.getCoords()[:, 0] ** 2 + skinU.getCoords()[:, 1] ** 2) ** 0.5
-    rmax_nodes = coords_r.findIdsInRange(rmax - MEDCTOL, rmax + MEDCTOL)
-    rmax = skinU.getCellIdsLyingOnNodes(rmax_nodes, True)
-    rmax.setName("REXT")
+    with timer("groups"):
+        # Groups 2D
+        surface = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
+        surface.setName("SURFACE")
 
-    rmin_nodes = coords_r.findIdsInRange(rmin - MEDCTOL, rmin + MEDCTOL)
-    rmin = skinU.getCellIdsLyingOnNodes(rmin_nodes, True)
-    rmin.setName("RINT")
+        # Groups 1D
+        coords_r = (skinU.getCoords()[:, 0] ** 2 + skinU.getCoords()[:, 1] ** 2) ** 0.5
+        rmax_nodes = coords_r.findIdsInRange(rmax - MEDCTOL, rmax + MEDCTOL)
+        rmax = skinU.getCellIdsLyingOnNodes(rmax_nodes, True)
+        rmax.setName("REXT")
 
-    # Compose med mesh
-    mcmesh = medc.MEDFileUMesh()
-    mcmesh.setName("RING")
-    mcmesh[0] = meshU
-    mcmesh[-1] = skinU
-    mcmesh.setGroupsAtLevel(0, [surface])
-    mcmesh.setGroupsAtLevel(-1, [rmin, rmax])
+        rmin_nodes = coords_r.findIdsInRange(rmin - MEDCTOL, rmin + MEDCTOL)
+        rmin = skinU.getCellIdsLyingOnNodes(rmin_nodes, True)
+        rmin.setName("RINT")
+
+    with timer("assembly"):
+        # Compose med mesh
+        mcmesh = medc.MEDFileUMesh()
+        mcmesh.setName("RING")
+        mcmesh[0] = meshU
+        mcmesh[-1] = skinU
+        mcmesh.setGroupsAtLevel(0, [surface])
+        mcmesh.setGroupsAtLevel(-1, [rmin, rmax])
+
+    if verbose & 4:
+        print(repr(timer), flush=True)
 
     return mcmesh
 
 
-def parallelepiped(xmin, xmax, ymin, ymax, zmin, zmax, nx=1, ny=1, nz=1):
+def parallelepiped(xmin, xmax, ymin, ymax, zmin, zmax, nx=1, ny=1, nz=1, verbose=1):
     """Build the hexaedral mesh of a cube.
 
     Arguments:
@@ -306,161 +346,172 @@ def parallelepiped(xmin, xmax, ymin, ymax, zmin, zmax, nx=1, ny=1, nz=1):
     assert ymax > ymin, "Invalid geometry"
     assert zmax > zmin, "Invalid geometry"
 
-    vx = medc.DataArrayDouble(nx + 1)
-    vx.iota()
-    vx *= (xmax - xmin) / (nx)
-    vx += xmin
+    timer = Timer(title="medcoupling build")
 
-    vy = medc.DataArrayDouble(ny + 1)
-    vy.iota()
-    vy *= (ymax - ymin) / (ny)
-    vy += ymin
+    with timer("coord"):
+        vx = medc.DataArrayDouble(nx + 1)
+        vx.iota()
+        vx *= (xmax - xmin) / (nx)
+        vx += xmin
 
-    vz = medc.DataArrayDouble(nz + 1)
-    vz.iota()
-    vz *= (zmax - zmin) / (nz)
-    vz += zmin
+        vy = medc.DataArrayDouble(ny + 1)
+        vy.iota()
+        vy *= (ymax - ymin) / (ny)
+        vy += ymin
 
-    # Cartesian mesh
-    meshC = medc.MEDCouplingCMesh()
-    meshC.setCoords(vx, vy, vz)
-    meshU = meshC.buildUnstructured()
-    meshU.sortCellsInMEDFileFrmt()
+        vz = medc.DataArrayDouble(nz + 1)
+        vz.iota()
+        vz *= (zmax - zmin) / (nz)
+        vz += zmin
 
-    coords_x = meshU.getCoords()[:, 0]
-    coords_y = meshU.getCoords()[:, 1]
-    coords_z = meshU.getCoords()[:, 2]
+    with timer("cells 3D"):
+        # Cartesian mesh
+        meshC = medc.MEDCouplingCMesh()
+        meshC.setCoords(vx, vy, vz)
+        meshU = meshC.buildUnstructured()
+        meshU.sortCellsInMEDFileFrmt()
 
-    # Mesh 2D
-    faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
-    # Contour faces belong only to 1 3D cell
-    contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
-    skinU = faces[contour_faces]
+    with timer("cells 2D"):
+        # Mesh 2D
+        faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
+        # Contour faces belong only to 1 3D cell
+        contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
+        skinU = faces[contour_faces]
 
-    # Mesh 1D
-    edges, desc_1d, descIdx_1d, revDesc_1d, revDescIdx_1d = faces.buildDescendingConnectivity()
-    # Contour edges belong only to 2 faces
-    contour_edges = revDescIdx_1d.deltaShiftIndex().findIdsEqual(2)
-    edgeU = edges[contour_edges]
+    with timer("cells 1D"):
+        # Mesh 1D
+        edges, desc_1d, descIdx_1d, revDesc_1d, revDescIdx_1d = faces.buildDescendingConnectivity()
+        # Contour edges belong only to 2 faces
+        contour_edges = revDescIdx_1d.deltaShiftIndex().findIdsEqual(2)
+        edgeU = edges[contour_edges]
 
-    # Groups 3D
-    volume = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
-    volume.setName("VOLUME")
+    with timer("groups"):
+        coords_x = meshU.getCoords()[:, 0]
+        coords_y = meshU.getCoords()[:, 1]
+        coords_z = meshU.getCoords()[:, 2]
 
-    # Groups 2D
-    bottom_nodes = coords_z.findIdsInRange(zmin - MEDCTOL, zmin + MEDCTOL)
-    bottom = skinU.getCellIdsLyingOnNodes(bottom_nodes, True)
-    bottom.setName("BOTTOM")
+        # Groups 3D
+        volume = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
+        volume.setName("VOLUME")
 
-    top_nodes = coords_z.findIdsInRange(zmax - MEDCTOL, zmax + MEDCTOL)
-    top = skinU.getCellIdsLyingOnNodes(top_nodes, True)
-    top.setName("TOP")
+        # Groups 2D
+        bottom_nodes = coords_z.findIdsInRange(zmin - MEDCTOL, zmin + MEDCTOL)
+        bottom = skinU.getCellIdsLyingOnNodes(bottom_nodes, True)
+        bottom.setName("BOTTOM")
 
-    left_nodes = coords_y.findIdsInRange(ymin - MEDCTOL, ymin + MEDCTOL)
-    left = skinU.getCellIdsLyingOnNodes(left_nodes, True)
-    left.setName("LEFT")
+        top_nodes = coords_z.findIdsInRange(zmax - MEDCTOL, zmax + MEDCTOL)
+        top = skinU.getCellIdsLyingOnNodes(top_nodes, True)
+        top.setName("TOP")
 
-    right_nodes = coords_y.findIdsInRange(ymax - MEDCTOL, ymax + MEDCTOL)
-    right = skinU.getCellIdsLyingOnNodes(right_nodes, True)
-    right.setName("RIGHT")
+        left_nodes = coords_y.findIdsInRange(ymin - MEDCTOL, ymin + MEDCTOL)
+        left = skinU.getCellIdsLyingOnNodes(left_nodes, True)
+        left.setName("LEFT")
 
-    front_nodes = coords_x.findIdsInRange(xmax - MEDCTOL, xmax + MEDCTOL)
-    front = skinU.getCellIdsLyingOnNodes(front_nodes, True)
-    front.setName("FRONT")
+        right_nodes = coords_y.findIdsInRange(ymax - MEDCTOL, ymax + MEDCTOL)
+        right = skinU.getCellIdsLyingOnNodes(right_nodes, True)
+        right.setName("RIGHT")
 
-    back_nodes = coords_x.findIdsInRange(xmin - MEDCTOL, xmin + MEDCTOL)
-    back = skinU.getCellIdsLyingOnNodes(back_nodes, True)
-    back.setName("BACK")
+        front_nodes = coords_x.findIdsInRange(xmax - MEDCTOL, xmax + MEDCTOL)
+        front = skinU.getCellIdsLyingOnNodes(front_nodes, True)
+        front.setName("FRONT")
 
-    # Groups 1D
-    s13_nodes = medc.DataArrayInt.BuildIntersection((bottom_nodes, back_nodes))
-    s13 = edgeU.getCellIdsLyingOnNodes(s13_nodes, True)
-    s13.setName("S13")
+        back_nodes = coords_x.findIdsInRange(xmin - MEDCTOL, xmin + MEDCTOL)
+        back = skinU.getCellIdsLyingOnNodes(back_nodes, True)
+        back.setName("BACK")
 
-    s24_nodes = medc.DataArrayInt.BuildIntersection((bottom_nodes, front_nodes))
-    s24 = edgeU.getCellIdsLyingOnNodes(s24_nodes, True)
-    s24.setName("S24")
+        # Groups 1D
+        s13_nodes = medc.DataArrayInt.BuildIntersection((bottom_nodes, back_nodes))
+        s13 = edgeU.getCellIdsLyingOnNodes(s13_nodes, True)
+        s13.setName("S13")
 
-    s34_nodes = medc.DataArrayInt.BuildIntersection((bottom_nodes, left_nodes))
-    s34 = edgeU.getCellIdsLyingOnNodes(s34_nodes, True)
-    s34.setName("S34")
+        s24_nodes = medc.DataArrayInt.BuildIntersection((bottom_nodes, front_nodes))
+        s24 = edgeU.getCellIdsLyingOnNodes(s24_nodes, True)
+        s24.setName("S24")
 
-    s21_nodes = medc.DataArrayInt.BuildIntersection((bottom_nodes, right_nodes))
-    s21 = edgeU.getCellIdsLyingOnNodes(s21_nodes, True)
-    s21.setName("S21")
+        s34_nodes = medc.DataArrayInt.BuildIntersection((bottom_nodes, left_nodes))
+        s34 = edgeU.getCellIdsLyingOnNodes(s34_nodes, True)
+        s34.setName("S34")
 
-    s51_nodes = medc.DataArrayInt.BuildIntersection((back_nodes, right_nodes))
-    s51 = edgeU.getCellIdsLyingOnNodes(s51_nodes, True)
-    s51.setName("S51")
+        s21_nodes = medc.DataArrayInt.BuildIntersection((bottom_nodes, right_nodes))
+        s21 = edgeU.getCellIdsLyingOnNodes(s21_nodes, True)
+        s21.setName("S21")
 
-    s78_nodes = medc.DataArrayInt.BuildIntersection((top_nodes, left_nodes))
-    s78 = edgeU.getCellIdsLyingOnNodes(s78_nodes, True)
-    s78.setName("S78")
+        s51_nodes = medc.DataArrayInt.BuildIntersection((back_nodes, right_nodes))
+        s51 = edgeU.getCellIdsLyingOnNodes(s51_nodes, True)
+        s51.setName("S51")
 
-    s56_nodes = medc.DataArrayInt.BuildIntersection((top_nodes, right_nodes))
-    s56 = edgeU.getCellIdsLyingOnNodes(s56_nodes, True)
-    s56.setName("S56")
+        s78_nodes = medc.DataArrayInt.BuildIntersection((top_nodes, left_nodes))
+        s78 = edgeU.getCellIdsLyingOnNodes(s78_nodes, True)
+        s78.setName("S78")
 
-    s84_nodes = medc.DataArrayInt.BuildIntersection((front_nodes, left_nodes))
-    s84 = edgeU.getCellIdsLyingOnNodes(s84_nodes, True)
-    s84.setName("S84")
+        s56_nodes = medc.DataArrayInt.BuildIntersection((top_nodes, right_nodes))
+        s56 = edgeU.getCellIdsLyingOnNodes(s56_nodes, True)
+        s56.setName("S56")
 
-    s68_nodes = medc.DataArrayInt.BuildIntersection((front_nodes, top_nodes))
-    s68 = edgeU.getCellIdsLyingOnNodes(s68_nodes, True)
-    s68.setName("S68")
+        s84_nodes = medc.DataArrayInt.BuildIntersection((front_nodes, left_nodes))
+        s84 = edgeU.getCellIdsLyingOnNodes(s84_nodes, True)
+        s84.setName("S84")
 
-    s26_nodes = medc.DataArrayInt.BuildIntersection((front_nodes, right_nodes))
-    s26 = edgeU.getCellIdsLyingOnNodes(s26_nodes, True)
-    s26.setName("S26")
+        s68_nodes = medc.DataArrayInt.BuildIntersection((front_nodes, top_nodes))
+        s68 = edgeU.getCellIdsLyingOnNodes(s68_nodes, True)
+        s68.setName("S68")
 
-    s75_nodes = medc.DataArrayInt.BuildIntersection((back_nodes, top_nodes))
-    s75 = edgeU.getCellIdsLyingOnNodes(s75_nodes, True)
-    s75.setName("S75")
+        s26_nodes = medc.DataArrayInt.BuildIntersection((front_nodes, right_nodes))
+        s26 = edgeU.getCellIdsLyingOnNodes(s26_nodes, True)
+        s26.setName("S26")
 
-    s37_nodes = medc.DataArrayInt.BuildIntersection((back_nodes, left_nodes))
-    s37 = edgeU.getCellIdsLyingOnNodes(s37_nodes, True)
-    s37.setName("S37")
+        s75_nodes = medc.DataArrayInt.BuildIntersection((back_nodes, top_nodes))
+        s75 = edgeU.getCellIdsLyingOnNodes(s75_nodes, True)
+        s75.setName("S75")
 
-    # Groups nodes
-    n1 = medc.DataArrayInt.BuildIntersection((bottom_nodes, right_nodes, back_nodes))
-    n1.setName("N1")
+        s37_nodes = medc.DataArrayInt.BuildIntersection((back_nodes, left_nodes))
+        s37 = edgeU.getCellIdsLyingOnNodes(s37_nodes, True)
+        s37.setName("S37")
 
-    n2 = medc.DataArrayInt.BuildIntersection((bottom_nodes, right_nodes, front_nodes))
-    n2.setName("N2")
+        # Groups nodes
+        n1 = medc.DataArrayInt.BuildIntersection((bottom_nodes, right_nodes, back_nodes))
+        n1.setName("N1")
 
-    n3 = medc.DataArrayInt.BuildIntersection((bottom_nodes, left_nodes, back_nodes))
-    n3.setName("N3")
+        n2 = medc.DataArrayInt.BuildIntersection((bottom_nodes, right_nodes, front_nodes))
+        n2.setName("N2")
 
-    n4 = medc.DataArrayInt.BuildIntersection((bottom_nodes, left_nodes, front_nodes))
-    n4.setName("N4")
+        n3 = medc.DataArrayInt.BuildIntersection((bottom_nodes, left_nodes, back_nodes))
+        n3.setName("N3")
 
-    n5 = medc.DataArrayInt.BuildIntersection((top_nodes, right_nodes, back_nodes))
-    n5.setName("N5")
+        n4 = medc.DataArrayInt.BuildIntersection((bottom_nodes, left_nodes, front_nodes))
+        n4.setName("N4")
 
-    n6 = medc.DataArrayInt.BuildIntersection((top_nodes, right_nodes, front_nodes))
-    n6.setName("N6")
+        n5 = medc.DataArrayInt.BuildIntersection((top_nodes, right_nodes, back_nodes))
+        n5.setName("N5")
 
-    n7 = medc.DataArrayInt.BuildIntersection((top_nodes, left_nodes, back_nodes))
-    n7.setName("N7")
+        n6 = medc.DataArrayInt.BuildIntersection((top_nodes, right_nodes, front_nodes))
+        n6.setName("N6")
 
-    n8 = medc.DataArrayInt.BuildIntersection((top_nodes, left_nodes, front_nodes))
-    n8.setName("N8")
+        n7 = medc.DataArrayInt.BuildIntersection((top_nodes, left_nodes, back_nodes))
+        n7.setName("N7")
 
-    # Compose med mesh
-    mcmesh = medc.MEDFileUMesh()
-    mcmesh.setName("PARALLEPIPED")
-    mcmesh[0] = meshU
-    mcmesh[-1] = skinU
-    mcmesh[-2] = edgeU
-    mcmesh.setGroupsAtLevel(0, [volume])
-    mcmesh.setGroupsAtLevel(-1, [left, right, top, bottom, back, front])
-    mcmesh.setGroupsAtLevel(-2, [s13, s24, s34, s21, s51, s78, s56, s84, s68, s26, s75, s37])
-    mcmesh.setGroupsAtLevel(1, [n1, n2, n3, n4, n5, n6, n7, n8])
+        n8 = medc.DataArrayInt.BuildIntersection((top_nodes, left_nodes, front_nodes))
+        n8.setName("N8")
+
+    with timer("assembly"):
+        # Compose med mesh
+        mcmesh = medc.MEDFileUMesh()
+        mcmesh.setName("PARALLEPIPED")
+        mcmesh[0] = meshU
+        mcmesh[-1] = skinU
+        mcmesh[-2] = edgeU
+        mcmesh.setGroupsAtLevel(0, [volume])
+        mcmesh.setGroupsAtLevel(-1, [left, right, top, bottom, back, front])
+        mcmesh.setGroupsAtLevel(-2, [s13, s24, s34, s21, s51, s78, s56, s84, s68, s26, s75, s37])
+        mcmesh.setGroupsAtLevel(1, [n1, n2, n3, n4, n5, n6, n7, n8])
+
+    if verbose & 4:
+        print(repr(timer), flush=True)
 
     return mcmesh
 
 
-def tube(rmin, rmax, zmin, zmax, no, nr, nz):
+def tube(rmin, rmax, zmin, zmax, no, nr, nz, verbose=1):
     """Build the hexaedral mesh of a tube.
 
     Arguments:
@@ -481,78 +532,89 @@ def tube(rmin, rmax, zmin, zmax, no, nr, nz):
     assert rmax > rmin, "Invalid geometry"
     assert zmax > zmin, "Invalid geometry"
 
-    r_arr = medc.DataArrayDouble(nr + 1)
-    r_arr.iota()
-    r_arr *= (rmax - rmin) / (nr)
-    r_arr += rmin
+    timer = Timer(title="medcoupling build")
 
-    theta = medc.DataArrayDouble(no + 1)
-    theta.iota()
-    theta *= 2 * math.pi / (no)
+    with timer("coord"):
+        r_arr = medc.DataArrayDouble(nr + 1)
+        r_arr.iota()
+        r_arr *= (rmax - rmin) / (nr)
+        r_arr += rmin
 
-    vz = medc.DataArrayDouble(nz + 1)
-    vz.iota()
-    vz *= (zmax - zmin) / (nz)
-    vz += zmin
+        theta = medc.DataArrayDouble(no + 1)
+        theta.iota()
+        theta *= 2 * math.pi / (no)
 
-    # Cartesian mesh
-    meshC = medc.MEDCouplingCMesh()
-    meshC.setCoords(r_arr, theta, vz)
+        vz = medc.DataArrayDouble(nz + 1)
+        vz.iota()
+        vz *= (zmax - zmin) / (nz)
+        vz += zmin
 
-    # Build disk mesh by reducing one face to one edge
-    meshU = meshC.buildUnstructured()
-    coords = meshU.getCoords()
-    coords[:, :2] = coords[:, :2].fromPolarToCart()
-    meshU.setCoords(coords)
-    # Remove double nodes
-    meshU.mergeNodes(MEDCTOL)
-    # Convert degenerated HEXA into PRISM
-    meshU.convertDegeneratedCells()
-    # Make mesh compatible for MED
-    meshU.sortCellsInMEDFileFrmt()
+    with timer("cells 3D"):
+        # Cartesian mesh
+        meshC = medc.MEDCouplingCMesh()
+        meshC.setCoords(r_arr, theta, vz)
 
-    # Mesh 2D
-    faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
-    # Contour faces belong only to 1 3D cell
-    contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
-    skinU = faces[contour_faces]
+        # Build disk mesh by reducing one face to one edge
+        meshU = meshC.buildUnstructured()
+        coords = meshU.getCoords()
+        coords[:, :2] = coords[:, :2].fromPolarToCart()
+        meshU.setCoords(coords)
+        # Remove double nodes
+        meshU.mergeNodes(MEDCTOL)
+        # Convert degenerated HEXA into PRISM
+        meshU.convertDegeneratedCells()
+        # Make mesh compatible for MED
+        meshU.sortCellsInMEDFileFrmt()
 
-    coords_z = meshU.getCoords()[:, 2]
-    coords_r = (skinU.getCoords()[:, 0] ** 2 + skinU.getCoords()[:, 1] ** 2) ** 0.5
+    with timer("cells 2D"):
 
-    # Groups 3D
-    volume = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
-    volume.setName("VOLUME")
+        # Mesh 2D
+        faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
+        # Contour faces belong only to 1 3D cell
+        contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
+        skinU = faces[contour_faces]
 
-    # Groups 2D
-    bottom_nodes = coords_z.findIdsInRange(zmin - MEDCTOL, zmin + MEDCTOL)
-    bottom = skinU.getCellIdsLyingOnNodes(bottom_nodes, True)
-    bottom.setName("BOTTOM")
+        coords_z = meshU.getCoords()[:, 2]
+        coords_r = (skinU.getCoords()[:, 0] ** 2 + skinU.getCoords()[:, 1] ** 2) ** 0.5
 
-    top_nodes = coords_z.findIdsInRange(zmax - MEDCTOL, zmax + MEDCTOL)
-    top = skinU.getCellIdsLyingOnNodes(top_nodes, True)
-    top.setName("TOP")
+    with timer("groups"):
+        # Groups 3D
+        volume = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
+        volume.setName("VOLUME")
 
-    surfext_nodes = coords_r.findIdsInRange(rmax - MEDCTOL, rmax + MEDCTOL)
-    surfext = skinU.getCellIdsLyingOnNodes(surfext_nodes, True)
-    surfext.setName("SURFEXT")
+        # Groups 2D
+        bottom_nodes = coords_z.findIdsInRange(zmin - MEDCTOL, zmin + MEDCTOL)
+        bottom = skinU.getCellIdsLyingOnNodes(bottom_nodes, True)
+        bottom.setName("BOTTOM")
 
-    surfint_nodes = coords_r.findIdsInRange(rmin - MEDCTOL, rmin + MEDCTOL)
-    surfint = skinU.getCellIdsLyingOnNodes(surfint_nodes, True)
-    surfint.setName("SURFINT")
+        top_nodes = coords_z.findIdsInRange(zmax - MEDCTOL, zmax + MEDCTOL)
+        top = skinU.getCellIdsLyingOnNodes(top_nodes, True)
+        top.setName("TOP")
 
-    # Compose med mesh
-    mcmesh = medc.MEDFileUMesh()
-    mcmesh.setName("TUBE")
-    mcmesh[0] = meshU
-    mcmesh[-1] = skinU
-    mcmesh.setGroupsAtLevel(0, [volume])
-    mcmesh.setGroupsAtLevel(-1, [surfint, surfext, top, bottom])
+        surfext_nodes = coords_r.findIdsInRange(rmax - MEDCTOL, rmax + MEDCTOL)
+        surfext = skinU.getCellIdsLyingOnNodes(surfext_nodes, True)
+        surfext.setName("SURFEXT")
+
+        surfint_nodes = coords_r.findIdsInRange(rmin - MEDCTOL, rmin + MEDCTOL)
+        surfint = skinU.getCellIdsLyingOnNodes(surfint_nodes, True)
+        surfint.setName("SURFINT")
+
+    with timer("assembly"):
+        # Compose med mesh
+        mcmesh = medc.MEDFileUMesh()
+        mcmesh.setName("TUBE")
+        mcmesh[0] = meshU
+        mcmesh[-1] = skinU
+        mcmesh.setGroupsAtLevel(0, [volume])
+        mcmesh.setGroupsAtLevel(-1, [surfint, surfext, top, bottom])
+
+    if verbose & 4:
+        print(repr(timer), flush=True)
 
     return mcmesh
 
 
-def pointcloud(coordlist, groups=False):
+def pointcloud(coordlist, groups=False, verbose=1):
     """Build the mesh of a point cloud from a set of coordinates.
 
     Arguments:
@@ -563,30 +625,40 @@ def pointcloud(coordlist, groups=False):
     assert len(coordlist) > 0, "Invalid parameter"
     assert len(set(len(c) for c in (coordlist))) == 1, "Invalid parameter"
 
-    coords = medc.DataArrayDouble(coordlist)
-    meshU = medc.MEDCouplingUMesh.Build0DMeshFromCoords(coords)
-    meshU.setName("CLOUD")
+    timer = Timer(title="medcoupling build")
 
-    grp_points = []
-    grp_p_all = medc.DataArrayInt.Range(0, meshU.getNumberOfNodes(), 1)
-    grp_p_all.setName("NODES")
-    grp_points.append(grp_p_all)
+    with timer("coord"):
+        coords = medc.DataArrayDouble(coordlist)
 
-    if groups:
-        for i in range(meshU.getNumberOfNodes()):
-            grp_i = medc.DataArrayInt([i])
-            grp_i.setName("N%d" % (i + 1))
-            grp_points.append(grp_i)
+    with timer("cells 0D"):
+        meshU = medc.MEDCouplingUMesh.Build0DMeshFromCoords(coords)
+        meshU.setName("CLOUD")
 
-    mcmesh = medc.MEDFileUMesh()
-    mcmesh[0] = meshU
-    mcmesh.setGroupsAtLevel(0, grp_points)
-    mcmesh.setGroupsAtLevel(1, grp_points)
+    with timer("groups"):
+        grp_points = []
+        grp_p_all = medc.DataArrayInt.Range(0, meshU.getNumberOfNodes(), 1)
+        grp_p_all.setName("NODES")
+        grp_points.append(grp_p_all)
+
+        if groups:
+            for i in range(meshU.getNumberOfNodes()):
+                grp_i = medc.DataArrayInt([i])
+                grp_i.setName("N%d" % (i + 1))
+                grp_points.append(grp_i)
+
+    with timer("assembly"):
+        mcmesh = medc.MEDFileUMesh()
+        mcmesh[0] = meshU
+        mcmesh.setGroupsAtLevel(0, grp_points)
+        mcmesh.setGroupsAtLevel(1, grp_points)
+
+    if verbose & 4:
+        print(repr(timer), flush=True)
 
     return mcmesh
 
 
-def spline1d(coordlist, groups=False):
+def spline1d(coordlist, groups=False, verbose=1):
     """Build the mesh of a 1D spline from a set of coordinates.
 
     Arguments:
@@ -597,34 +669,44 @@ def spline1d(coordlist, groups=False):
     assert len(coordlist) > 1, "Invalid parameter"
     assert len(set(len(c) for c in (coordlist))) == 1, "Invalid parameter"
 
-    coords = medc.DataArrayDouble(coordlist)
-    meshU = medc.MEDCouplingUMesh.Build1DMeshFromCoords(coords)
-    meshU.setName("LINE")
+    timer = Timer(title="medcoupling build")
 
-    grp_points = []
-    grp_p_all = medc.DataArrayInt.Range(0, meshU.getNumberOfNodes(), 1)
-    grp_p_all.setName("NODES")
-    grp_points.append(grp_p_all)
+    with timer("coord"):
+        coords = medc.DataArrayDouble(coordlist)
 
-    grp_cells = []
-    grp_s_all = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
-    grp_s_all.setName("LINE")
-    grp_cells.append(grp_s_all)
+    with timer("cells 1D"):
+        meshU = medc.MEDCouplingUMesh.Build1DMeshFromCoords(coords)
+        meshU.setName("LINE")
 
-    if groups:
-        for i in range(meshU.getNumberOfNodes()):
-            grp_i = medc.DataArrayInt([i])
-            grp_i.setName("N%d" % (i + 1))
-            grp_points.append(grp_i)
+    with timer("groups"):
+        grp_points = []
+        grp_p_all = medc.DataArrayInt.Range(0, meshU.getNumberOfNodes(), 1)
+        grp_p_all.setName("NODES")
+        grp_points.append(grp_p_all)
 
-        for i in range(meshU.getNumberOfCells()):
-            grp_i = medc.DataArrayInt([i])
-            grp_i.setName("S%d" % (i + 1))
-            grp_cells.append(grp_i)
+        grp_cells = []
+        grp_s_all = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
+        grp_s_all.setName("LINE")
+        grp_cells.append(grp_s_all)
 
-    mcmesh = medc.MEDFileUMesh()
-    mcmesh[0] = meshU
-    mcmesh.setGroupsAtLevel(0, grp_cells)
-    mcmesh.setGroupsAtLevel(1, grp_points)
+        if groups:
+            for i in range(meshU.getNumberOfNodes()):
+                grp_i = medc.DataArrayInt([i])
+                grp_i.setName("N%d" % (i + 1))
+                grp_points.append(grp_i)
+
+            for i in range(meshU.getNumberOfCells()):
+                grp_i = medc.DataArrayInt([i])
+                grp_i.setName("S%d" % (i + 1))
+                grp_cells.append(grp_i)
+
+    with timer("assembly"):
+        mcmesh = medc.MEDFileUMesh()
+        mcmesh[0] = meshU
+        mcmesh.setGroupsAtLevel(0, grp_cells)
+        mcmesh.setGroupsAtLevel(1, grp_points)
+
+    if verbose & 4:
+        print(repr(timer), flush=True)
 
     return mcmesh

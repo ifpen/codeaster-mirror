@@ -82,7 +82,7 @@ class ExtendedMesh:
         nb_seg_y = ny * (2**refine)
 
         mcmesh = mesh_builder.rectangle(
-            xmin=0.0, xmax=lx, ymin=0.0, ymax=ly, nx=nb_seg_x, ny=nb_seg_y
+            xmin=0.0, xmax=lx, ymin=0.0, ymax=ly, nx=nb_seg_x, ny=nb_seg_y, verbose=info
         )
 
         # Convert to aster mesh
@@ -118,7 +118,7 @@ class ExtendedMesh:
         # Take into account refine level before creating mesh
         nb_seg_orth = 2 * (2**refine)
 
-        mcmesh = mesh_builder.arc(radius=radius, angle=angle, no=nb_seg_orth)
+        mcmesh = mesh_builder.arc(radius=radius, angle=angle, no=nb_seg_orth, verbose=info)
 
         # Convert to aster mesh
         mesh = cls()
@@ -143,7 +143,9 @@ class ExtendedMesh:
         nb_seg_orth = 8 * (2**refine)
         nb_seg_radial = 2 * (2**refine)
 
-        mcmesh = mesh_builder.ring(rmin=rint, rmax=rext, no=nb_seg_orth, nr=nb_seg_radial)
+        mcmesh = mesh_builder.ring(
+            rmin=rint, rmax=rext, no=nb_seg_orth, nr=nb_seg_radial, verbose=info
+        )
 
         # Convert to aster mesh
         mesh = cls()
@@ -192,6 +194,7 @@ class ExtendedMesh:
             nx=nb_seg_x,
             ny=nb_seg_y,
             nz=nb_seg_z,
+            verbose=info,
         )
 
         # Convert to aster mesh
@@ -238,6 +241,7 @@ class ExtendedMesh:
             no=nb_seg_orth,
             nr=nb_seg_radial,
             nz=nb_seg_axial,
+            verbose=info,
         )
 
         # Convert to aster mesh
@@ -269,7 +273,7 @@ class ExtendedMesh:
         """
         assert info in (0, 1, 2, 4), "Invalid parameter"
 
-        mcmesh = mesh_builder.pointcloud(coordlist=coordlist, groups=groups)
+        mcmesh = mesh_builder.pointcloud(coordlist=coordlist, groups=groups, verbose=info)
 
         # Convert to aster mesh
         mesh = cls()
@@ -288,7 +292,7 @@ class ExtendedMesh:
         """
         assert info in (0, 1, 2, 4), "Invalid parameter"
 
-        mcmesh = mesh_builder.spline1d(coordlist=coordlist, groups=groups)
+        mcmesh = mesh_builder.spline1d(coordlist=coordlist, groups=groups, verbose=info)
 
         # Convert to aster mesh
         mesh = cls()
@@ -352,7 +356,7 @@ class ExtendedMesh:
                 2 - informations about all steps
 
         Returns:
-            ParallelMesh: the object itself
+            Mesh: the object itself
         """
         mr = MedToAsterReader()
         mr.readMeshFromMedFile(self, os.fspath(filename), meshname, verbose & 3)

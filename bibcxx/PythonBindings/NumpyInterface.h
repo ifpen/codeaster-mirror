@@ -24,10 +24,33 @@
 #include "aster_pybind.h"
 
 #include "DataFields/MeshCoordinatesField.h"
+#include "DataFields/SimpleFieldOnCells.h"
+#include "DataFields/SimpleFieldOnNodes.h"
+#include "MemoryManager/JeveuxCollection.h"
+#include "Meshes/BaseMesh.h"
+
+using NpyArrayReal = py::array_t< ASTERDOUBLE, py::array::c_style >;
+using NpyArrayLong = py::array_t< ASTERINTEGER, py::array::c_style >;
 
 namespace py = pybind11;
 
-py::array_t< ASTERDOUBLE > coordinatesToNumpy( MeshCoordinatesFieldPtr );
+NpyArrayReal coordinatesToNumpy( MeshCoordinatesFieldPtr );
+
+NpyArrayLong connectivityToNumpy( BaseMeshPtr );
+
+NpyArrayLong typesToNumpy( BaseMeshPtr );
+
+NpyArrayLong groupOfCellsToNumpy( BaseMeshPtr, const std::string & );
+
+NpyArrayLong groupOfNodesToNumpy( BaseMeshPtr, const std::string & );
+
+void initDefinition( BaseMeshPtr &mesh, const int &dim, const NpyArrayReal &coord,
+                     const NpyArrayLong &connect, const NpyArrayLong &nbnodes,
+                     const NpyArrayLong &types );
+
+void setGroupsOfNodes( BaseMeshPtr &mesh, const py::dict &groups );
+
+void setGroupsOfCells( BaseMeshPtr &mesh, const py::dict &groups );
 
 void exportNumpyToPython( py::module_ &mod );
 

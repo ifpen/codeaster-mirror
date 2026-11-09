@@ -537,12 +537,6 @@ class FieldOnNodes : public DataField, private AllowedFieldType< ValueType > {
     const JeveuxVector< ValueType > &getValues() const { return _values; }
 
     /**
-     * @brief Get the title of the field
-     *
-     */
-    const JeveuxVectorChar80 &getTitle() const { return _title; }
-
-    /**
      * @brief Get the reference of the field
      *
      */

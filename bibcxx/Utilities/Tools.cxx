@@ -29,14 +29,25 @@
 #include "MemoryManager/JeveuxVector.h"
 
 std::string strip( const std::string &str, const std::string &whitespace ) {
+    if ( str.empty() )
+        return "";
+
+    // Si le premier et le dernier caractère ne sont pas des blancs, rien à faire.
+    const char first = str.front();
+    const char last = str.back();
+
+    if ( whitespace.find( first ) == std::string::npos &&
+         whitespace.find( last ) == std::string::npos ) {
+        return str;
+    }
+
+    // Cas général
     const std::size_t strBegin = str.find_first_not_of( whitespace );
     if ( strBegin == std::string::npos )
-        return ""; // no content
+        return "";
 
     const std::size_t strEnd = str.find_last_not_of( whitespace );
-    const std::size_t strRange = strEnd - strBegin + 1;
-
-    return str.substr( strBegin, strRange );
+    return str.substr( strBegin, strEnd - strBegin + 1 );
 }
 
 std::string ljust( const std::string &str, const ASTERINTEGER &length, char fillchar ) {

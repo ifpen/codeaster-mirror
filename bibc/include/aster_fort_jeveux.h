@@ -100,6 +100,10 @@ extern void DEFVSP( JEXNUM, jexnum, const char *, STRING_SIZE, const char *, STR
 extern void DEFVSS( JEXNOM, jexnom, const char *, STRING_SIZE, const char *, STRING_SIZE,
                     const char *, STRING_SIZE );
 
+#define CALLO_JEXATR( a, b, c ) CALLVOO( JEXATR, jexatr, a, b, c )
+extern void DEFVSS( JEXATR, jexatr, const char *, STRING_SIZE, const char *, STRING_SIZE,
+                    const char *, STRING_SIZE );
+
 #define CALLO_JUVECA( a, b ) CALLOP( JUVECA, juveca, a, b )
 void DEFSP( JUVECA, juveca, const char *, STRING_SIZE, ASTERINTEGER * );
 

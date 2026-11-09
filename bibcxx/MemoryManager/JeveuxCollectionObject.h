@@ -65,14 +65,13 @@ class JeveuxCollectionObjectClass : private AllowedJeveuxType< ValueType > {
     /**
      * @brief Allocation
      */
-    void allocate( const ASTERINTEGER &size, const std::string name = "" ) {
+    void allocate( const ASTERINTEGER &size, const std::string &name = "" ) {
         ASTERINTEGER taille = size, ibid = 0;
 
-        std::string nameOfObject( "" );
-        if ( name != "" )
-            nameOfObject = name;
-        else
+        std::string nameOfObject = name;
+        if ( name == "" ) {
             ibid = _numberInCollection;
+        }
 
         CALLO_JUCROC_WRAP( _collection->getName(), nameOfObject, &ibid, &taille,
                            (void *)( &_valuePtr ) );
@@ -100,12 +99,13 @@ class JeveuxCollectionObjectClass : private AllowedJeveuxType< ValueType > {
           _size( 0 ),
           _jeveuxAdress( 0 ) {
 
+#ifdef ASTER_DEBUG_CXX_OBJECTS
         if ( !exists() ) {
             AS_ABORT( "Error in collection object " + _collection->getName() );
         }
-
+#endif
         std::string charJeveuxName = getJeveuxName();
-        ASTERINTEGER valTmp;
+        ASTERINTEGER valTmp = 0;
         JeveuxChar8 param( "LONMAX" );
         std::string charval = std::string( 32, ' ' );
         CALLO_JELIRA( charJeveuxName, param, &valTmp, charval );
@@ -143,68 +143,63 @@ class JeveuxCollectionObjectClass : private AllowedJeveuxType< ValueType > {
         allocate( size, objectName );
     };
 
+    /**
+     * @brief Constructeur rapide (Lazy)
+     */
+    JeveuxCollectionObjectClass( const JeveuxObjectClass &coll, const ASTERINTEGER &number,
+                                 const ASTERINTEGER &size, ValueType *valuePtr )
+        : _collection( &coll ),
+          _numberInCollection( number ),
+          _valuePtr( valuePtr ),
+          _size( size ),
+          _jeveuxAdress( 0 ) {}
+
     struct const_iterator {
         ASTERINTEGER position;
-        const ValueType &valuePtr;
+        const ValueType *valuePtr;
 
-        inline const_iterator( ASTERINTEGER memoryPosition, const ValueType &val )
-            : position( memoryPosition ), valuePtr( val ) {};
+        inline const_iterator( ASTERINTEGER memoryPosition, const ValueType *val )
+            : position( memoryPosition ), valuePtr( val ) {}
 
         inline const_iterator( const const_iterator &iter )
-            : position( iter.position ), valuePtr( iter.valuePtr ) {};
+            : position( iter.position ), valuePtr( iter.valuePtr ) {}
 
         inline const_iterator &operator=( const const_iterator &testIter ) {
             position = testIter.position;
             valuePtr = testIter.valuePtr;
             return *this;
-        };
+        }
 
         inline const_iterator &operator++() {
             ++position;
             return *this;
-        };
+        }
 
         inline bool operator==( const const_iterator &testIter ) const {
-            if ( testIter.position != position )
-                return false;
-            return true;
-        };
+            return position == testIter.position;
+        }
 
         inline bool operator!=( const const_iterator &testIter ) const {
-            if ( testIter.position != position )
-                return true;
-            return false;
-        };
+            return position != testIter.position;
+        }
 
-        inline const ValueType &operator->() const { return ( &valuePtr )[position]; };
-
-        inline const ValueType &operator*() const { return ( &valuePtr )[position]; };
+        inline const ValueType &operator->() const { return valuePtr[position]; }
+        inline const ValueType &operator*() const { return valuePtr[position]; }
     };
 
-    /**
-     * @brief
-     */
-    const_iterator begin() const { return const_iterator( 0, *_valuePtr ); };
-
-    /**
-     * @brief
-     * @todo revoir le fonctionnement du end car il peut provoquer de segfault
-     */
-    const_iterator end() const { return const_iterator( _size, *_valuePtr ); };
+    const_iterator begin() const { return const_iterator( 0, _valuePtr ); }
+    const_iterator end() const { return const_iterator( _size, _valuePtr ); }
 
     /**
      * @brief test de l'existance
      * @return true si l'objet existe
      */
-    bool exists() {
+    bool exists() const {
         std::string charval = getJeveuxName();
         ASTERINTEGER iret = 0;
         CALLO_JEEXIN( charval, &iret );
 
-        if ( iret == 0 )
-            return false;
-
-        return true;
+        return iret != 0;
     };
 
     /**
@@ -304,11 +299,7 @@ class JeveuxCollectionObjectClass : private AllowedJeveuxType< ValueType > {
                       std::to_string( toCopy.size() ) );
         }
         this->updateValuePointer();
-        ASTERINTEGER pos = 0;
-        for ( const auto &val : toCopy ) {
-            _valuePtr[pos] = val;
-            ++pos;
-        }
+        std::copy( toCopy.begin(), toCopy.end(), _valuePtr );
     };
 
     /** @brief Set values of collection object */
@@ -326,9 +317,7 @@ class JeveuxCollectionObjectClass : private AllowedJeveuxType< ValueType > {
             AS_ABORT( "Sizes do not match: " + std::to_string( size() ) + " vs " +
                       std::to_string( toCopy.size() ) );
         }
-        for ( int i = 0; i < size(); ++i ) {
-            _valuePtr[i] = toCopy[i];
-        }
+        std::copy( toCopy.getDataPtr(), toCopy.getDataPtr() + toCopy.size(), _valuePtr );
     };
 
     /** @brief Get size of collection object */
@@ -340,11 +329,9 @@ class JeveuxCollectionObjectClass : private AllowedJeveuxType< ValueType > {
     /** @brief Convert to std::vector */
     std::vector< ValueType > toVector() const {
         this->updateValuePointer();
-        std::vector< ValueType > toReturn;
-        toReturn.reserve( size() );
-        for ( ASTERINTEGER i = 0; i < size(); ++i )
-            toReturn.push_back( _valuePtr[i] );
-        return toReturn;
+        if ( !_valuePtr || size() == 0 )
+            return {};
+        return std::vector< ValueType >( _valuePtr, _valuePtr + size() );
     };
 
     bool operator==( const JeveuxCollectionObjectClass< ValueType > &toCompar ) const {
@@ -361,12 +348,7 @@ class JeveuxCollectionObjectClass : private AllowedJeveuxType< ValueType > {
     };
 
     /** @brief checks whether the container is empty */
-    bool empty() const {
-        if ( this->size() == 0 )
-            return true;
-
-        return false;
-    }
+    bool empty() const { return this->size() == 0; }
 
     /**
      * @brief Return a pointer to the vector
@@ -443,6 +425,12 @@ class JeveuxCollectionObject {
 
     JeveuxCollectionObject( const JeveuxCollectionObject< ValueType > &tmp )
         : _jeveuxCOPtr( tmp._jeveuxCOPtr ) {};
+
+    JeveuxCollectionObject( const JeveuxObjectClass &coll, const ASTERINTEGER &number,
+                            const ASTERINTEGER &size, ValueType *valuePtr,
+                            ASTERINTEGER jeveuxAdress = 0 )
+        : _jeveuxCOPtr( std::make_shared< JeveuxCollectionObjectClass< ValueType > >(
+              coll, number, size, valuePtr ) ) {};
 
     ~JeveuxCollectionObject() {};
 

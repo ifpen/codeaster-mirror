@@ -248,11 +248,15 @@ subroutine peair1(mesh, nbma, lisma, aire, long)
     noeud2(1) = noeud1(3*ma_ext-no_1)
     noeud2(1+1) = noeud1(3*ma_ext-no_2)
     noeud2(1+2) = noeud1(3*ma_ext)
+
+! Skip si le sous-domaine n'a qu'une seule maille
+    if (nbe .ge. nbma_int) goto 11
+
 41  continue
     ni1 = noeud2(3*nbe-2)
     ni2 = noeud2(3*nbe-1)
     do jma = 1, nbel
-        if ((mailles(jma) .ne. 0)) then
+        if (mailles(jma) .ne. 0) then
             nj1 = noeud1(3*jma-2)
             nj2 = noeud1(3*jma-1)
             nj3 = noeud1(3*jma)
@@ -261,23 +265,25 @@ subroutine peair1(mesh, nbma, lisma, aire, long)
                 noeud2(3*nbe-2) = nj1
                 noeud2(3*nbe-1) = nj2
                 if (nj3 .ne. 0) noeud2(3*nbe) = nj3
+                mailles(jma) = 0
                 goto 43
             else if (ni2 .eq. nj2) then
                 nbe = nbe+1
                 noeud2(3*nbe-2) = nj2
                 noeud2(3*nbe-1) = nj1
                 if (nj3 .ne. 0) noeud2(3*nbe) = nj3
+                mailles(jma) = 0
                 goto 43
             end if
         end if
     end do
     if (l_par) then
         nbma_ext = nbma_ext+1
+        goto 11
     else
         call utmess('F', 'UTILITY_2')
     end if
 43  continue
-    mailles(jma) = 0
     if (nbe .ge. nbma_int) then
         goto 11
     else

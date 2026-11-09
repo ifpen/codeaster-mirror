@@ -89,8 +89,7 @@ class JeveuxVectorClass : public JeveuxObjectClass, private AllowedJeveuxType< V
             this->allocate( capa );
             this->setSize( size );
             toCopy.updateValuePointer();
-            for ( ASTERINTEGER i = 0; i < size; ++i )
-                this->operator[]( i ) = toCopy[i];
+            std::copy( toCopy.getDataPtr(), toCopy.getDataPtr() + size, _valuePtr );
             // Copy Jeveux attribute
             std::string docu = toCopy.getInformationParameter();
             if ( docu != "" )
@@ -112,8 +111,7 @@ class JeveuxVectorClass : public JeveuxObjectClass, private AllowedJeveuxType< V
         const ASTERINTEGER size = toCopy.size();
         if ( size > 0 ) {
             this->allocate( size );
-            for ( ASTERINTEGER i = 0; i < size; ++i )
-                this->operator[]( i ) = toCopy[i];
+            std::copy( toCopy.begin(), toCopy.end(), _valuePtr );
         }
         CALL_JEDEMA();
 
@@ -139,17 +137,10 @@ class JeveuxVectorClass : public JeveuxObjectClass, private AllowedJeveuxType< V
         if ( this->size() != toCompare.size() )
             return false;
         CALL_JEMARQ();
-        bool ret = true;
 
         toCompare.updateValuePointer();
         this->updateValuePointer();
-        const auto size = toCompare.size();
-        for ( ASTERINTEGER i = 0; i < size; ++i ) {
-            if ( this->operator[]( i ) != toCompare[i] ) {
-                ret = false;
-                break;
-            }
-        }
+        bool ret = std::equal( _valuePtr, _valuePtr + this->size(), toCompare.getDataPtr() );
 
         CALL_JEDEMA();
 
@@ -164,16 +155,9 @@ class JeveuxVectorClass : public JeveuxObjectClass, private AllowedJeveuxType< V
             return false;
 
         CALL_JEMARQ();
-        bool ret = true;
-        this->updateValuePointer();
 
-        const ASTERINTEGER size = toCompare.size();
-        for ( ASTERINTEGER i = 0; i < size; ++i ) {
-            if ( this->operator[]( i ) != toCompare[i] ) {
-                ret = false;
-                break;
-            }
-        }
+        this->updateValuePointer();
+        bool ret = std::equal( _valuePtr, _valuePtr + this->size(), toCompare.begin() );
 
         CALL_JEDEMA();
 
@@ -418,12 +402,7 @@ class JeveuxVectorClass : public JeveuxObjectClass, private AllowedJeveuxType< V
 
         std::vector< ValueType > toReturn;
         toReturn.reserve( n );
-
-        const ASTERINTEGER total = first + n;
-
-        for ( ASTERINTEGER i = first; i < total; ++i ) {
-            toReturn.push_back( this->operator[]( i ) );
-        }
+        toReturn.assign( _valuePtr + first, _valuePtr + first + n );
 
         CALL_JEDEMA();
 
@@ -521,10 +500,7 @@ class JeveuxVectorClass : public JeveuxObjectClass, private AllowedJeveuxType< V
 #ifdef ASTER_DEBUG_CXX_OBJECTS
         AS_ASSERT( _valuePtr != nullptr );
 #endif
-        const auto size = this->size();
-        for ( auto i = 0; i < size; i++ ) {
-            this->operator[]( i ) = val;
-        }
+        std::fill_n( _valuePtr, this->size(), val );
     }
 
     /** @brief overload << operator */
