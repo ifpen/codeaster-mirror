@@ -363,11 +363,11 @@ class ExtendedResult:
             FieldXXX: field to get with type in (FieldOnNodesXXX/FieldOnCellsXXX/
             ConstantFieldOnCellXXX)
         """
-        assert crit in ("ABSOLU", "RELATIF")
 
         if para in ("NUME_ORDRE",):
             storageIndex = value
         else:
+            assert crit in ("ABSOLU", "RELATIF")
             storageIndex = self.getIndexFromParameter(para, value, crit, prec, throw_except=True)
 
         if storageIndex == -1:

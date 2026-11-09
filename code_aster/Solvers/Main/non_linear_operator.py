@@ -258,21 +258,21 @@ class NonLinearOperator(ContextMixin, EventSource):
             if "EVOL_NOLI" in init_state:
                 resu = init_state.get("EVOL_NOLI")
                 assert isinstance(resu, NonLinearResult), resu
-                para, value = _extract_param(init_state, resu)
+                para, value, crit, prec = _extract_param(init_state, resu)
 
-                self.state.U = resu.getField("DEPL", para=para, value=value).copyUsingDescription(
-                    nume_equa, True
-                )
+                self.state.U = resu.getField(
+                    "DEPL", para=para, value=value, crit=crit, prec=prec
+                ).copyUsingDescription(nume_equa, True)
                 _msginit("DEPL", resu.userName)
 
                 if self.state.pb_type == PBT.MecaDyna:
                     self.state.current.dU = resu.getField(
-                        "VITE", para=para, value=value
+                        "VITE", para=para, value=value, crit=crit, prec=prec
                     ).copyUsingDescription(nume_equa)
                     _msginit("VITE", resu.userName)
 
                     self.state.current.d2U = resu.getField(
-                        "ACCE", para=para, value=value
+                        "ACCE", para=para, value=value, crit=crit, prec=prec
                     ).copyUsingDescription(nume_equa)
                     _msginit("ACCE", resu.userName)
 
@@ -281,6 +281,8 @@ class NonLinearOperator(ContextMixin, EventSource):
                     resu=resu,
                     para=para,
                     val=value,
+                    crit=crit,
+                    prec=prec,
                     name_field="SIEF_ELGA",
                     model=model,
                     fieldModel=self.state.stress,
@@ -292,6 +294,8 @@ class NonLinearOperator(ContextMixin, EventSource):
                     resu=resu,
                     para=para,
                     val=value,
+                    crit=crit,
+                    prec=prec,
                     name_field="VARI_ELGA",
                     model=model,
                     fieldModel=self.state.internVar,
@@ -310,11 +314,11 @@ class NonLinearOperator(ContextMixin, EventSource):
             if "EVOL_THER" in init_state:
                 resu = init_state.get("EVOL_THER")
                 assert isinstance(resu, ThermalResult), resu
-                para, value = _extract_param(init_state, resu)
+                para, value, crit, prec = _extract_param(init_state, resu)
 
-                self.state.U = resu.getField("TEMP", para=para, value=value).copyUsingDescription(
-                    nume_equa
-                )
+                self.state.U = resu.getField(
+                    "TEMP", para=para, value=value, crit=crit, prec=prec
+                ).copyUsingDescription(nume_equa)
 
             if "CHAM_NO" in init_state:
                 self.state.U = init_state.get("CHAM_NO").copyUsingDescription(nume_equa)
@@ -527,14 +531,11 @@ def _msginit(field, result=None):
 
 def _extract_param(init_state, resu):
     """Extract parameters for getField()."""
-    extract_time = init_state.get("INST")
-    if extract_time is None:
-        extract_time = resu.getLastTime()
-    if init_state.get("NUME_ORDRE"):
-        para, value = "NUME_ORDRE", init_state["NUME_ORDRE"]
+    if init_state.get("INST"):
+        para, value = "INST", init_state["INST"]
     else:
-        para, value = "INST", extract_time
-    return para, value
+        para, value = "NUME_ORDRE", init_state.get("NUME_ORDRE", resu.getLastIndex())
+    return para, value, init_state.get("CRITERE"), init_state.get("PRECISION")
 
 
 def _raise_elga_error(name_field):
@@ -543,18 +544,20 @@ def _raise_elga_error(name_field):
     UTMESS("F", "MECANONLINE_9", valk=name_field)
 
 
-def _extract_resu_field_and_check_model(self, resu, para, val, name_field, model, fieldModel):
+def _extract_resu_field_and_check_model(
+    self, resu, para, val, crit, prec, name_field, model, fieldModel
+):
     """Extract the field from the result, then check that the model
     of the field is the same as the model given in parameter.
 
     Returns:
         FieldOnCells: the extracted field if the model is the same
     """
-    field = resu.getField(name_field, para=para, value=val)
+    field = resu.getField(name_field, para=para, value=val, crit=crit, prec=prec)
 
     error = 0
     if name_field == "VARI_ELGA":
-        comporPrev = resu.getField("COMPORTEMENT", para=para, value=val)
+        comporPrev = resu.getField("COMPORTEMENT", para=para, value=val, crit=crit, prec=prec)
         comporCurr = self.problem.getBehaviourProperty().getBehaviourField()
         newFEDesc = self.problem.getModel().getFiniteElementDescriptor()
         field.checkInternalStateVariables(comporPrev, comporCurr, newFEDesc)
