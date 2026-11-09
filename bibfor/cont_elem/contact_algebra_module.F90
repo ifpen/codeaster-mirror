@@ -606,12 +606,12 @@ contains
 !
 !===================================================================================================
 !
-    function dprojCoulomb_dlf(param, x, s, mu_g, ds_dl, norm_slav, gamma_speed)
+    function dprojCoulomb_dlf(param, x, s, mu_g, ds_dl, norm_slav)
 !
         implicit none
 !
         type(ContactParameters), intent(in) :: param
-        real(kind=8), intent(in) :: x(3), mu_g(MAX_LAGA_DOFS, 3), gamma_speed(3)
+        real(kind=8), intent(in) :: x(3), mu_g(MAX_LAGA_DOFS, 3)
         real(kind=8), intent(in) :: s, norm_slav(3), ds_dl(MAX_LAGA_DOFS)
         real(kind=8) :: dprojCoulomb_dlf(MAX_LAGA_DOFS, 3)
 !
@@ -644,16 +644,14 @@ contains
                         dprojCoulomb_dlf(i_dof, 1:3) = matmul(Tn, mu_g(i_dof, 1:3))
                     end do
                 else
-                    !  ds_dlag*xT/|xT| + s/|xT| * (Id - xT/|xT| \otimes xT/|xT|)*Tn*
-                    !                                                      (dmu_g-gamma_f*speed)
+                    !  ds_dlag*xT/|xT| + s/|xT| * (Id - xT/|xT| \otimes xT/|xT|)*Tn*dmu_g
                     xT_uni = xT/norm_xT
                     coeff = s/norm_xT
                     TnoT = Iden3()-otimes(xT_uni, xT_uni)
                     do i_dof = 1, MAX_LAGA_DOFS
                         dprojCoulomb_dlf(i_dof, 1:3) = ds_dl(i_dof)*xT_uni+ &
                                                        coeff*matmul(TnoT, &
-                                                                    matmul(Tn, mu_g(i_dof, :)- &
-                                                                           gamma_speed))
+                                                                    matmul(Tn, mu_g(i_dof, :)))
                     end do
                 end if
             end if

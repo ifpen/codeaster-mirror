@@ -176,7 +176,7 @@ TEST_RESU(
             GROUP_NO="PA",
             CRITERE="ABSOLU",
             VALE_CALC=0.0,
-            ORDRE_GRANDEUR=1e-4,
+            ORDRE_GRANDEUR=1e-3,
         ),
         _F(
             RESULTAT=RESU,
@@ -186,7 +186,7 @@ TEST_RESU(
             GROUP_NO="PA",
             CRITERE="ABSOLU",
             VALE_CALC=0.0,
-            ORDRE_GRANDEUR=1e-4,
+            ORDRE_GRANDEUR=1e-3,
         ),
     )
 )
@@ -198,7 +198,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
             GROUP_NO="PA",
-            VALE_CALC=-2.231547963693849,
+            VALE_CALC=-2.231567550448629,
         ),
         _F(
             RESULTAT=RESU,
@@ -206,7 +206,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
             GROUP_NO="PA",
-            VALE_CALC=-0.680279055384506,
+            VALE_CALC=-0.6802841218656425,
         ),
         _F(
             RESULTAT=RESU,
@@ -214,7 +214,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
             GROUP_NO="PA",
-            VALE_CALC=0.6690047595135156,
+            VALE_CALC=0.6690101834376234,
         ),
         _F(
             RESULTAT=RESU,
@@ -222,7 +222,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
             GROUP_NO="PA",
-            VALE_CALC=1.011374479509507,
+            VALE_CALC=1.0113862743233797,
         ),
         _F(
             RESULTAT=RESU,
@@ -230,7 +230,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
             GROUP_NO="PA",
-            VALE_CALC=1.3408095391108985,
+            VALE_CALC=1.3408042964446727,
         ),
     )
 )
@@ -243,7 +243,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             NOM_CMP="LAGS_F1",
             GROUP_NO="PA",
-            VALE_CALC=-17.968371527941155,
+            VALE_CALC=-17.97659308956769,
         ),
         _F(
             RESULTAT=RESU,
@@ -251,7 +251,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             NOM_CMP="LAGS_F1",
             GROUP_NO="PA",
-            VALE_CALC=-15.293430112419717,
+            VALE_CALC=-15.29361470865797,
         ),
         _F(
             RESULTAT=RESU,
@@ -259,7 +259,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             NOM_CMP="LAGS_F1",
             GROUP_NO="PA",
-            VALE_CALC=-9.106871923147885,
+            VALE_CALC=-9.106911296554287,
         ),
         _F(
             RESULTAT=RESU,
@@ -267,7 +267,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             NOM_CMP="LAGS_F1",
             GROUP_NO="PA",
-            VALE_CALC=-3.1116284789143096,
+            VALE_CALC=-3.1116831647871495,
         ),
         _F(
             RESULTAT=RESU,

@@ -58,6 +58,7 @@ subroutine laVect_cf_pr(parameters, geom, vect_cont, vect_fric)
 ! --------------------------------------------------------------------------------------------------
 !
     aster_logical :: l_cont_qp, l_fric_qp
+    real(kind=8) :: lagr_w(3)
     integer(kind=8) :: i_qp, nb_qp, nbPoinInte
     real(kind=8) :: weight_sl_qp, coeff, hF
     real(kind=8) :: coor_qp_sl(2), norm_slav(3)
@@ -123,18 +124,24 @@ subroutine laVect_cf_pr(parameters, geom, vect_cont, vect_fric)
 !
 ! ------ CONTACT PART (always computed)
 !
-        if (l_cont_qp) then
-!
 ! ------ Compute displacement (slave and master side)
-!        term: -(lagr_g, -v^m + v^s)
+!        term: -(lagr_w, -v^m + v^s)
+!        lagr_w = lagr_g at an active quadrature point, lagr_w = (lagr_g.n^s) n^s otherwise:
+!        - the normal part is not weighted by H, so that the residual stays continuous across
+!          the change of contact status (lagr_g may be non-zero at an inactive point)
+!        - an open point must not transmit any tangential traction
 !
-            coeff = -weight_sl_qp
-            b_nb_dofs = to_blas_int(geom%nb_dofs)
-            b_dime = to_blas_int(geom%elem_dime)
-            call dgemv('N', b_nb_dofs, b_dime, coeff, jump_v, &
-                       b_MAX_LAGA_DOFS, lagr_g, b_1, 1.d0, vect_cont, &
-                       b_1)
+        if (l_cont_qp) then
+            lagr_w = lagr_g
+        else
+            lagr_w = dot_product(lagr_g, norm_slav)*norm_slav
         end if
+        coeff = -weight_sl_qp
+        b_nb_dofs = to_blas_int(geom%nb_dofs)
+        b_dime = to_blas_int(geom%elem_dime)
+        call dgemv('N', b_nb_dofs, b_dime, coeff, jump_v, &
+                   b_MAX_LAGA_DOFS, lagr_w, b_1, 1.d0, vect_cont, &
+                   b_1)
 !
 ! ------ Compute Lagrange (slave side)
 !        term: (([lagr_g.n^s + gamma_c * gap(u)]_R- n^s - lagr_g) / gamma_c, mu_g)

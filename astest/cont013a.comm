@@ -225,7 +225,7 @@ TEST_RESU(
             RESULTAT=evol,
             NOM_CHAM="DEPL",
             NOM_CMP="DX",
-            VALE_CALC=0.059192069389680226,
+            VALE_CALC=0.05906889696522623,
         ),
         _F(
             GROUP_NO="N1",
@@ -233,7 +233,7 @@ TEST_RESU(
             RESULTAT=evol,
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
-            VALE_CALC=-0.0003886039621761883,
+            VALE_CALC=-0.00039831882361543057,
         ),
     )
 )
@@ -246,7 +246,7 @@ TEST_RESU(
             RESULTAT=evol,
             NOM_CHAM="DEPL",
             NOM_CMP="DX",
-            VALE_CALC=0.06377127982170158,
+            VALE_CALC=0.06366057121025212,
         ),
         _F(
             GROUP_NO="N2",
@@ -254,7 +254,7 @@ TEST_RESU(
             RESULTAT=evol,
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
-            VALE_CALC=-0.005679232944995748,
+            VALE_CALC=-0.005676573284727196,
         ),
     )
 )
@@ -267,7 +267,7 @@ TEST_RESU(
             RESULTAT=evol,
             NOM_CHAM="DEPL",
             NOM_CMP="DX",
-            VALE_CALC=0.059958682867197285,
+            VALE_CALC=0.05982260122273343,
         ),
         _F(
             GROUP_NO="N8",
@@ -275,7 +275,7 @@ TEST_RESU(
             RESULTAT=evol,
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
-            VALE_CALC=-0.0021044790881227984,
+            VALE_CALC=-0.002122686411855876,
         ),
     )
 )
@@ -288,7 +288,7 @@ TEST_RESU(
             RESULTAT=evol,
             NOM_CHAM="DEPL",
             NOM_CMP="DX",
-            VALE_CALC=0.06119699961465167,
+            VALE_CALC=0.06107623716981532,
         ),
         _F(
             GROUP_NO="N9",
@@ -296,7 +296,7 @@ TEST_RESU(
             RESULTAT=evol,
             NOM_CHAM="DEPL",
             NOM_CMP="DY",
-            VALE_CALC=-0.003907087772875008,
+            VALE_CALC=-0.0038945719776793198,
         ),
     )
 )
