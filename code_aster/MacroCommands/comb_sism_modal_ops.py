@@ -203,6 +203,7 @@ def filter_ordre_freq(list_para, increment):
         l_nume_ordre_filtered = l_nume_ordre
         l_freq_filtered = l_freq
         l_nume_mode_filtered = l_nume_mode
+        l_gene_masses_filtered = l_gene_masses
     else:
         # selecting mode by nume_mode
         nume_mode = nume_mode if nume_mode is not None else []
@@ -225,13 +226,15 @@ def filter_ordre_freq(list_para, increment):
             borne_inf, borne_sup = -1, -1
         # filtered order modes
         l_nume_ordre_filtered, l_freq_filtered, l_nume_mode_filtered = [], [], []
+        l_gene_masses_filtered = []
         # Filtration des ordres
-        for i_ordre, f, i_mode in zip(l_nume_ordre, l_freq, l_nume_mode):
+        for i_ordre, f, i_mode, mass in zip(l_nume_ordre, l_freq, l_nume_mode, l_gene_masses):
             is_in_interval = np.any((borne_inf <= f) & (f <= borne_sup))
             if i_ordre in nume_ordre or i_mode in nume_mode or is_in_interval:
                 l_nume_ordre_filtered.append(i_ordre)
                 l_freq_filtered.append(f)
                 l_nume_mode_filtered.append(i_mode)
+                l_gene_masses_filtered.append(mass)
 
     # Sort outputs in frequency increasing order
     _, _, argsort_freq = zip(*sorted(zip(l_freq_filtered, l_nume_ordre_filtered, count())))
@@ -239,7 +242,7 @@ def filter_ordre_freq(list_para, increment):
     freqs = np.array(l_freq_filtered)[argsort_freq]
     nume_ordres = np.array(l_nume_ordre_filtered)[argsort_freq]
     nume_modes = np.array(l_nume_mode_filtered)[argsort_freq]
-    gene_masses = np.array(l_gene_masses)[argsort_freq]
+    gene_masses = np.array(l_gene_masses_filtered)[argsort_freq]
 
     return freqs, nume_ordres, nume_modes, gene_masses
 
