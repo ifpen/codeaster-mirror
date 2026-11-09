@@ -46,13 +46,8 @@ def coupled_mechanics(cpl, UNITE_MA):
     Cs = 0.005
 
     Rho_s = Ms / Vs
-    E_s = 2.04e12
+    E_s = 204000.0
     Nu_s = 0.3
-
-    # Pas de temps , Temps final et temps initial
-    dt = 0.01
-    Tmin = 0.0
-    Tmax = 1.0
 
     # DEPLACEMENTS INITAUX
     Depli_dx = 0.0
@@ -64,7 +59,7 @@ def coupled_mechanics(cpl, UNITE_MA):
     Vite_dy = 0.05
     Vite_dz = 0.0
 
-    mesh0 = LIRE_MAILLAGE(UNITE=19, FORMAT="MED", PARTITIONNEUR="PTSCOTCH")
+    mesh0 = LIRE_MAILLAGE(UNITE=UNITE_MA, FORMAT="MED", PARTITIONNEUR="PTSCOTCH")
     mesh = CREA_MAILLAGE(MAILLAGE=mesh0, CREA_POI1=_F(GROUP_NO="ORI", NOM_GROUP_MA="ORI"))
 
     mesh = MODI_MAILLAGE(reuse=mesh, MAILLAGE=mesh, ORIE_PEAU=_F(GROUP_MA_PEAU=("SFLUIDE",)))
@@ -164,9 +159,8 @@ def coupled_mechanics(cpl, UNITE_MA):
                     LIST_INST=DEFI_LIST_REEL(VALE=(previous_time, current_time)),
                     INST_INIT=previous_time,
                 ),
-                SCHEMA_TEMPS=_F(FORMULATION="DEPLACEMENT", SCHEMA="NEWMARK"),
-                CONVERGENCE=_F(RESI_GLOB_RELA=1e-5, ITER_GLOB_MAXI=6),
-                SOLVEUR=_F(NPREC=-1),
+                SCHEMA_TEMPS=_F(FORMULATION="ACCELERATION", SCHEMA="NEWMARK"),
+                CONVERGENCE=_F(RESI_GLOB_RELA=1e-8, ITER_GLOB_MAXI=6),
                 **opts,
             )
 
@@ -200,7 +194,7 @@ def coupled_mechanics(cpl, UNITE_MA):
                 NOM_CMP="DX",
                 GROUP_NO="ORI",
                 CRITERE="ABSOLU",
-                VALE_CALC=1.8836689074454283e-09,
+                VALE_CALC=0.0,
             ),
             _F(
                 RESULTAT=RESU,
@@ -208,7 +202,7 @@ def coupled_mechanics(cpl, UNITE_MA):
                 NOM_CHAM="DEPL",
                 NOM_CMP="DY",
                 GROUP_NO="ORI",
-                VALE_CALC=0.0016469657468178548,
+                VALE_CALC=0.0018376842264359386,
             ),
         )
     )
