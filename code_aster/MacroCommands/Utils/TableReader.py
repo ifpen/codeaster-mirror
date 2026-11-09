@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -17,7 +17,6 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-# person_in_charge: mathieu.courtois at edf.fr
 
 import os
 import re
@@ -27,6 +26,7 @@ from pprint import pformat
 from ...Objects.table_py import Table
 from ...Utilities import cut_long_lines, maximize_lines
 from ...Utilities.misc import _printDBG, set_debug
+from ...Messages import UTMESS
 
 # Aster type : regular expression
 FMT = {"I": r"([0-9\-\+]+)", "R": r"([0-9\.,\-\+eEdD]+)", "K": "(.{%(len)s})"}
@@ -56,7 +56,6 @@ def convert(valk):
 
 
 class TableReader:
-
     """Standard reader of a Table."""
 
     id_vide = ""
@@ -99,7 +98,6 @@ class TableReader:
 
 
 class TableReaderFree(TableReader):
-
     """Table reader in a free format."""
 
     def split_tab(self, nblock):
@@ -131,7 +129,7 @@ class TableReaderFree(TableReader):
         nbtab = len(stat)
         _printDBG("Nombre de blocs lus :", nbtab, pformat(stat))
         if nblock > nbtab:
-            raise error("TABLE0_10", None, (nblock, nbtab))
+            UTMESS("F", "TABLE0_10", vali=(nblock, nbtab))
         return stat[nblock - 1]
 
     def extract_lines(self, stat):
@@ -162,7 +160,7 @@ class TableReaderFree(TableReader):
         line_para = self.lines.pop(0)
         para = msplit(line_para, self.sep)
         if len(para) != nbcol:
-            raise error("TABLE0_43", line_para, nbcol)
+            UTMESS("F", "TABLE0_43", valk=(line_para), vali=(nbcol))
         # if sep != ' ', parameter may contain a space (not valid in Table)
         para = [p.replace(" ", "_") for p in para]
         if callable(check_para):
@@ -174,7 +172,6 @@ class TableReaderFree(TableReader):
 
 
 class TableReaderTableau(TableReaderFree):
-
     """Table reader in TABLEAU format."""
 
     id_vide = "-"
@@ -186,7 +183,6 @@ class TableReaderTableau(TableReaderFree):
 
 
 class TableReaderAster(TableReader):
-
     """Table reader in ASTER format."""
 
     idt_deb = "#DEBUT_TABLE\n"
@@ -213,7 +209,7 @@ class TableReaderAster(TableReader):
         l_txttab = re_split_tab.findall(self.text)
         nbtab = len(l_txttab)
         if nblock > nbtab:
-            raise error("TABLE0_10", None, (nblock, nbtab))
+            UTMESS("F", "TABLE0_10", vali=(nblock, nbtab))
         self.text = l_txttab[nblock - 1]
         _printDBG("TEXT:", self.text)
 
@@ -238,12 +234,10 @@ class TableReaderAster(TableReader):
         mat = re.search(self.re_line, line)
         _printDBG(line, len(para), mat)
         if mat is None or len(para) != len(mat.groups()):
-            lerr = [error("TABLE0_11", vali=i + 1), error("TABLE0_13", vali=len(para))]
             if mat is not None:
-                lerr.append(error("TABLE0_12", vali=len(mat.groups())))
+                UTMESS("F", "TABLE0_12", vali=(para))
             else:
-                lerr.append(error("TABLE0_15", valk=(line, self.re_line)))
-            raise error(lerr)
+                UTMESS("F", "TABLE0_15", valk=(line, self.re_line))
         return mat.groups()
 
     def read(self, nblock, check_para=None):
