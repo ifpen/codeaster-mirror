@@ -1010,6 +1010,7 @@ class BaseRunner:
             if self._option == "ACCE_ABSOLU":
                 # field of unit value for acce_absolu
                 acce_unitaire = self._mode_meca.getField("DEPL", 1).copy()
+                acce_unitaire.setValues(0.0)
                 acce_unitaire.setValues({f"D{direction}": 1.0}, [])
                 s_r_freq_cut = self._s_r_freq_cut(spectre)
 
@@ -1482,6 +1483,7 @@ class MultiAppuiRunner(BaseRunner):
 
                     # unit field
                     acce_unitaire = self._mode_meca.getField("DEPL", 1).copy()
+                    acce_unitaire.setValues(0.0)
                     acce_unitaire.setValues({f"D{direction}": 1.0}, [])
                     # recalculate pr_wr2_phi for acce_absolu
                     pr_wr2_phi_all = fact_partici[:, None] * self._phis
