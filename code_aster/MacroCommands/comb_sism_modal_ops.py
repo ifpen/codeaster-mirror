@@ -885,7 +885,7 @@ class BaseRunner:
             UTMESS("F", "SEISME_10", valk=self._option)
             # pseudo-mode
             R_c = (phi_ps * w_r - pr_wr2_phi) * s_r_freq_cut
-        if self._option == "ACCE_ABSOLU":
+        elif self._option == "ACCE_ABSOLU":
             phi_ps = pseudo_mode.getField("DEPL", index_pseudo_mode).getValues()
             # this component is zero because this correction is automatic for mono-appui
             R_c = np.zeros(np.shape(phi_ps))
