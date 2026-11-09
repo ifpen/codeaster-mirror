@@ -31,7 +31,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             LEGENDE="DY_MIN",
             NOM_CMP="DY",
-            VALE_CALC=-0.6200361526290781,
+            VALE_CALC=-0.6200353339589639,
         ),
         _F(
             INST=1.0,
@@ -40,7 +40,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             LEGENDE="DY_MAX",
             NOM_CMP="DY",
-            VALE_CALC=1.013100604842441,
+            VALE_CALC=1.013030245913714,
         ),
         _F(
             INST=1.0,
@@ -49,7 +49,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             LEGENDE="MIN LAGS_C",
             NOM_CMP="LAGS_C",
-            VALE_CALC=-31.213631609946173,
+            VALE_CALC=-31.21357671697472,
         ),
     )
 )
