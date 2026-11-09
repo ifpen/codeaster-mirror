@@ -43,6 +43,7 @@ def add_undefined(store):
         "IncompleteMesh",
         "MedFileAccessType",
         "MedFileReader",
+        "MedVector",
         "MeshBalancer",
         "MeshConnectionGraph",
         "MGISBehaviour",

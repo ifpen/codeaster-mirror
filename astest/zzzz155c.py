@@ -49,7 +49,7 @@ filename = "fort.20"
 myTuple = splitMeshAndFieldsFromMedFile(filename, True)
 
 vectDepl = myTuple[1]["00000009DEPL"][1]
-valuesDepl = vectDepl.getValues()
+valuesDepl = vectDepl.toNumpy()
 
 mesh = myTuple[0]
 
@@ -81,7 +81,7 @@ cBalancer = myTuple[2]
 bCellGlobId = cBalancer.balanceVectorOverProcesses(cellGlobalId)
 
 vectSief = myTuple[1]["00000009SIEF_ELGA"][1]
-valuesSief = vectSief.getValues()
+valuesSief = vectSief.toNumpy()
 
 # 6 components * 27 Gauss points
 nbCmpXnbGP = 6 * 27

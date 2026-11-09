@@ -30,6 +30,7 @@ from .config_dependent import (
     IncompleteMesh,
     MedFileAccessType,
     MedFileReader,
+    MedVector,
     MeshBalancer,
     MeshConnectionGraph,
     MGISBehaviour,

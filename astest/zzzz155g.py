@@ -63,7 +63,7 @@ for idx, medFieldName in enumerate(fieldToRead):
         curField = curMedFieldDict[index]
         tmp = curField
         # print("LA", type(tmp))
-        fieldValues = curField.getValues()
+        fieldValues = curField.toNumpy()
         compName = curField.getComponentName()
         fieldToAdd = None
         # FieldOnNodes case
@@ -86,11 +86,11 @@ for idx, medFieldName in enumerate(fieldToRead):
         results.setField(fieldToAdd, asterFieldName, index)
         results.setTime(curTime, index)
 
-values = curField.getValues()
+values = curField.toNumpy()
 print(values)
 test.assertEqual(len(values), 81)
 test.assertAlmostEqual(values[-3], 0.0)
 test.assertAlmostEqual(values[-2], -0.1153846)
 test.assertAlmostEqual(values[-1], 0.5)
 
-FIN(PROC0="NON")
+FIN()

@@ -41,7 +41,6 @@ jeveuxVectorToNumpy( const JeveuxVector< ValueType > &jvect, py::handle parent =
     }
 
     ArrayType array( { static_cast< ssize_t >( size ) }, { sizeof( ValueType ) }, dataPtr, parent );
-
     array.attr( "flags" ).attr( "writeable" ) = false;
     return array;
 }
@@ -69,7 +68,6 @@ py::array_t< ValueType, py::array::c_style > jeveuxContiguousCollectionToNumpy(
 
     ArrayType array( { static_cast< ssize_t >( totalSize ) }, { sizeof( ValueType ) }, dataPtr,
                      parent );
-
     array.attr( "flags" ).attr( "writeable" ) = false;
     return array;
 }
@@ -91,17 +89,32 @@ jeveuxVectorToNumpy( const JeveuxCollectionObject< ValueType > &jcollobj,
     }
 
     jcollobj->updateValuePointer();
-
     ValueType *dataPtr = jcollobj->getDataPtr();
     if ( !dataPtr ) {
         throw std::runtime_error( "Failed to get memory pointer" );
     }
 
     ArrayType array( { static_cast< ssize_t >( size ) }, { sizeof( ValueType ) }, dataPtr, parent );
-
     array.attr( "flags" ).attr( "writeable" ) = false;
     return array;
 }
+
+#ifdef ASTER_HAVE_MED
+/** @brief Exposes the content of a MedVector as a read-only 1D NumPy array (zero-copy) */
+NpyArrayReal medVectorToNumpy( MedVectorPtr medvect ) {
+    py::object parent = py::cast( medvect );
+
+    const auto size = medvect->totalSize();
+    if ( size <= 0 ) {
+        return NpyArrayReal( 0 );
+    }
+
+    NpyArrayReal array( { static_cast< ssize_t >( size ) }, { sizeof( ASTERDOUBLE ) },
+                        medvect->getDataPtr(), parent );
+    array.attr( "flags" ).attr( "writeable" ) = false;
+    return array;
+}
+#endif
 
 /**
  * @brief Exposes a mesh node group as a 1-based read-only NumPy array (zero-copy).
@@ -266,6 +279,9 @@ void setGroupsOfCells( BaseMeshPtr &mesh, const py::dict &groups ) {
 
 void exportNumpyToPython( py::module_ &mod ) {
     mod.def( "_coordinatesToNumpy", &coordinatesToNumpy );
+#ifdef ASTER_HAVE_MED
+    mod.def( "_medVectorToNumpy", &medVectorToNumpy );
+#endif
     mod.def( "_connectivityToNumpy", &connectivityToNumpy );
     mod.def( "_typesToNumpy", &typesToNumpy );
     mod.def( "_groupOfNodesToNumpy", &groupOfNodesToNumpy );

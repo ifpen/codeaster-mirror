@@ -13644,13 +13644,6 @@ class MedVector:
         Returns:
             list: Cumulated sizes for each element
         """
-    def getValues(self) -> typing.Any:
-        """
-        Get vector values (WARNING values are owned by MedVector: no copy)
-        
-        Returns:
-            numpy array: all field values
-        """
     def setComponentName(self, arg0: collections.abc.Sequence[str]) -> None:
         """
         Set component name
@@ -13816,6 +13809,8 @@ def _initDefinition(mesh: BaseMesh, dimension: typing.SupportsInt | typing.Suppo
         nbnodes (array[int]): Number of nodes of each cell (size: number of cells).
         types (array[int]): Types of each cell (size: number of cells).
     """
+def _medVectorToNumpy(arg0: ...) -> numpy.typing.NDArray[numpy.float64]:
+    ...
 def _setGroupsOfCells(mesh: BaseMesh, groups: dict) -> None:
     """
     Set groups of cells (*for internal use only*).

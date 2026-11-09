@@ -26,8 +26,6 @@
 
 #include "aster_pybind.h"
 
-#include "MemoryManager/NumpyAccess.h"
-
 #include <iostream>
 #include <memory>
 #include <string>
@@ -127,24 +125,8 @@ class MedVector {
     /** @brief get element component number */
     int getElement( int index ) const { return _cmps[index]; };
 
-    /**
-     * @brief get values (WARNING values are owned by MedVector: no copy)
-     * @return numpy array
-     */
-    py::object getValues() const {
-        npy_intp dims[1] = { (long int)_vector.size() };
-
-        PyObject *values =
-            PyArray_SimpleNewFromData( 1, dims, npy_type< double >::value, (void *)&_vector[0] );
-        AS_ASSERT( values != NULL );
-
-        PyArray_CLEARFLAGS( (PyArrayObject *)values, NPY_ARRAY_WRITEABLE );
-        PyArray_CLEARFLAGS( (PyArrayObject *)values, NPY_ARRAY_OWNDATA );
-
-        py::object tuple = py::reinterpret_steal< py::object >( values );
-        tuple.inc_ref();
-        return tuple;
-    };
+    /** @brief get a pointer on values (WARNING values are owned by MedVector) */
+    TypeName *getDataPtr() { return _vector.data(); };
 
     /** @brief set component name */
     void setComponentName( const std::vector< std::string > &cmpName ) {

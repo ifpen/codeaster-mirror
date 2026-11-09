@@ -142,7 +142,7 @@ profileDepl = {
 splitMesh = myTuple[0]
 loc2Glob = splitMesh.getLocalToGlobalNodeIds()
 depl = myTuple[1]["00000008DEPL"][1]
-valuesDepl = depl.getValues()
+valuesDepl = depl.toNumpy()
 for count, i in enumerate(loc2Glob):
     if i in profileDepl:
         posInRef = profileDepl[i]
@@ -370,7 +370,7 @@ for i in range(len(bCellGlobId)):
 
 sief = myTuple[1]["00000008SIEF_ELGA"][1]
 cumSizes = sief.getCumulatedSizesVector()
-valuesSief = sief.getValues()
+valuesSief = sief.toNumpy()
 
 nbCmp = 6 * 8
 for i in range(len(bCellGlobId)):

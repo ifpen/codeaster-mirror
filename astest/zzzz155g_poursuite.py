@@ -19,7 +19,7 @@
 
 POURSUITE(CODE="OUI")
 
-values = curField.getValues()
+values = curField.toNumpy()
 print(values)
 test.assertEqual(len(values), 81)
 test.assertAlmostEqual(values[-3], 0.0)
