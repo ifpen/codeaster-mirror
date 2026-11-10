@@ -22,9 +22,12 @@ subroutine pemica(champ, long, vr, nbmail, nummai, &
 #include "asterf_types.h"
 #include "jeveux.h"
 #include "asterc/r8rddg.h"
+#include "asterfort/as_allocate.h"
+#include "asterfort/as_deallocate.h"
 #include "asterfort/assert.h"
 #include "asterfort/celver.h"
 #include "asterfort/digdel.h"
+#include "asterfort/dismoi.h"
 #include "asterfort/jacobi.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jelira.h"
@@ -45,7 +48,7 @@ subroutine pemica(champ, long, vr, nbmail, nummai, &
 !     ------------------------------------------------------------------
 ! IN  : CHAMP  : NOM DU CHAM_ELEM
 ! IN  : LONG   : LONGUEUR DU VECTEUR VR
-! OUT : VR     : VECTEUR CONTENANT LES RESULATTS GLOBAUX
+! OUT : VR     : VECTEUR CONTENANT LES RESULTATS GLOBAUX
 ! IN  : NBMAIL : = 0  , CALCUL SUR TOUT LE CHAM_ELEM
 !                SINON, CALCUL SUR UN NOMBRE DE MAILLES
 ! IN  : NUMMAI : NUMEROS DES MAILLES
@@ -54,7 +57,7 @@ subroutine pemica(champ, long, vr, nbmail, nummai, &
     integer(kind=8) :: longt, long2, mode, nperm
     integer(kind=8) :: itype, iordre
     real(kind=8) :: masse, ixx, iyy, izz, ixy, ixz, iyz, angl(3)
-    character(len=8) :: scal
+    character(len=8) :: scal, mesh
     character(len=4) :: docu
     character(len=19) :: champ2, ligrel
     aster_logical :: first
@@ -62,14 +65,16 @@ subroutine pemica(champ, long, vr, nbmail, nummai, &
     real(kind=8) :: v1(3), v2(3), v3(3), jacaux(6), ixpr2, iypr2
 !     ------------------------------------------------------------------
 !-----------------------------------------------------------------------
-    integer(kind=8) :: i, ibid, icage, icoef, idecgr, iel, im
-    integer(kind=8) :: j, jgr, jligr, k
+    integer(kind=8) :: i, ibid, icage, icoef, idecgr, iel, im, ioffset
+    integer(kind=8) :: j, jgr, k, nb_total_mailles
     integer(kind=8) :: nbgr, nbvec, nel, nitjac
     real(kind=8) :: dx, dy, dz, epsi, pgx, pgy, pgz
     real(kind=8) :: rddg
     character(len=24), pointer :: celk(:) => null()
     integer(kind=8), pointer :: celd(:) => null()
     real(kind=8), pointer :: celv(:) => null()
+    integer(kind=8), pointer :: mask_mai(:) => null()
+    aster_logical :: select_all
 !-----------------------------------------------------------------------
     call jemarq()
 !
@@ -103,7 +108,7 @@ subroutine pemica(champ, long, vr, nbmail, nummai, &
         if (mode .ne. 0) then
 !           --- NOMBRE D'ELEMENTS DANS LE MODE LOCAL ---
             long2 = digdel(mode)
-            icoef = max(1, celd(4))
+            icoef = max(1_8, celd(4))
             long2 = long2*icoef
             if (first) then
                 longt = long2
@@ -123,58 +128,47 @@ subroutine pemica(champ, long, vr, nbmail, nummai, &
     end if
 !
     call jeveuo(champ2//'.CELV', 'L', vr=celv)
-    if (nbmail .le. 0) then
-        do j = 1, nbgr
-            mode = celd(celd(4+j)+2)
-            if (mode .eq. 0) goto 102
-            nel = nbelem(ligrel, j)
-            idecgr = celd(celd(4+j)+8)
-            do k = 1, nel
 !
-!              -- MASSE DE LA STRUCTURE ----
-                i = 1
-                masse = celv(idecgr+(k-1)*longt+i-1)
-                vr(1) = vr(1)+masse
-!
-!              -- CENTRE DE GRAVITE DE LA STRUCTURE ----
-                do i = 2, 4
-                    vr(i) = vr(i)+celv(idecgr+(k-1)*longt+i-1)* &
-                            masse
-                end do
-            end do
-102         continue
-        end do
-    else
-        call jeveuo(ligrel//'.LIEL', 'L', jligr)
+!     -- CREATION DU MASQUE D'INDEXATION RAPIDE EN O(1) --
+    select_all = (nbmail .le. 0)
+    if (.not. select_all) then
+        call dismoi('NOM_MAILLA', ligrel, 'LIGREL', repk=mesh)
+        call dismoi('NB_MA_MAILLA', mesh, 'MAILLAGE', repi=nb_total_mailles)
+        AS_ALLOCATE(vi=mask_mai, size=nb_total_mailles)
+        mask_mai(:) = 0
         do im = 1, nbmail
-            do j = 1, nbgr
-                mode = celd(celd(4+j)+2)
-                if (mode .eq. 0) goto 112
-                call jeveuo(jexnum(ligrel//'.LIEL', j), 'L', jgr)
-                nel = nbelem(ligrel, j)
-                idecgr = celd(celd(4+j)+8)
-                do k = 1, nel
-                    iel = zi(jgr+k-1)
-                    if (iel .ne. nummai(im)) goto 114
-!
-!                 -- MASSE DE LA STRUCTURE ----
-                    i = 1
-                    masse = celv(idecgr+(k-1)*longt+i-1)
-                    vr(1) = vr(1)+masse
-!
-!                 -- CENTRE DE GRAVITE DE LA STRUCTURE ----
-                    do i = 2, 4
-                        vr(i) = vr(i)+celv(idecgr+(k-1)*longt+i-1) &
-                                *masse
-                    end do
-                    goto 110
-114                 continue
-                end do
-112             continue
-            end do
-110         continue
+            if (nummai(im) .ge. 1 .and. nummai(im) .le. nb_total_mailles) then
+                mask_mai(nummai(im)) = 1
+            end if
         end do
     end if
+!
+!
+! CALCUL DE LA MASSE ET DU CENTRE DE GRAVITE
+!
+    do j = 1, nbgr
+        mode = celd(celd(4+j)+2)
+        if (mode .eq. 0) cycle
+        nel = nbelem(ligrel, j)
+        idecgr = celd(celd(4+j)+8)
+        call jeveuo(jexnum(ligrel//'.LIEL', j), 'L', jgr)
+        do k = 1, nel
+            iel = zi(jgr+k-1)
+            if (.not. select_all) then
+                if (iel .le. 0 .or. iel .gt. nb_total_mailles) cycle
+                if (mask_mai(iel) .eq. 0) cycle
+            end if
+!
+            ioffset = idecgr+(k-1)*longt
+!          -- MASSE DE LA STRUCTURE ----
+            masse = celv(ioffset)
+            vr(1) = vr(1)+masse
+!          -- CENTRE DE GRAVITE DE LA STRUCTURE ----
+            vr(2) = vr(2)+celv(ioffset+1)*masse
+            vr(3) = vr(3)+celv(ioffset+2)*masse
+            vr(4) = vr(4)+celv(ioffset+3)*masse
+        end do
+    end do
 !
 !     --- CENTRE DE GRAVITE ---
     if (abs(vr(1)) .gt. 1.d-6) then
@@ -205,93 +199,54 @@ subroutine pemica(champ, long, vr, nbmail, nummai, &
 !           Ixz = celv(idecgr+(k-1)*longt+8)
 !           Iyz = celv(idecgr+(k-1)*longt+9)
 !
-    if (nbmail .le. 0) then
-        do j = 1, nbgr
-            mode = celd(celd(4+j)+2)
-            if (mode .eq. 0) goto 202
-            nel = nbelem(ligrel, j)
-            idecgr = celd(celd(4+j)+8)
-            do k = 1, nel
+
+    do j = 1, nbgr
+        mode = celd(celd(4+j)+2)
+        if (mode .eq. 0) cycle
+        nel = nbelem(ligrel, j)
+        idecgr = celd(celd(4+j)+8)
+        call jeveuo(jexnum(ligrel//'.LIEL', j), 'L', jgr)
+        do k = 1, nel
+            iel = zi(jgr+k-1)
+            if (.not. select_all) then
+                if (iel .le. 0 .or. iel .gt. nb_total_mailles) cycle
+                if (mask_mai(iel) .eq. 0) cycle
+            end if
 !
-                masse = celv(idecgr+(k-1)*longt)
+            ioffset = idecgr+(k-1)*longt
+            masse = celv(ioffset)
 !
-                dx = celv(idecgr+(k-1)*longt+1)-vr(2)
-                dy = celv(idecgr+(k-1)*longt+2)-vr(3)
-                dz = celv(idecgr+(k-1)*longt+3)-vr(4)
+            dx = celv(ioffset+1)-vr(2)
+            dy = celv(ioffset+2)-vr(3)
+            dz = celv(ioffset+3)-vr(4)
 !
-                vr(5) = vr(5)+celv(idecgr+(k-1)*longt+4)+masse*(dy*dy+dz*dz)
-                vr(6) = vr(6)+celv(idecgr+(k-1)*longt+5)+masse*(dx*dx+dz*dz)
-                vr(7) = vr(7)+celv(idecgr+(k-1)*longt+6)+masse*(dx*dx+dy*dy)
-                vr(8) = vr(8)+celv(idecgr+(k-1)*longt+7)+masse*dx*dy
-                vr(9) = vr(9)+celv(idecgr+(k-1)*longt+8)+masse*dx*dz
-                vr(10) = vr(10)+celv(idecgr+(k-1)*longt+9)+masse*dy*dz
+            vr(5) = vr(5)+celv(ioffset+4)+masse*(dy*dy+dz*dz)
+            vr(6) = vr(6)+celv(ioffset+5)+masse*(dx*dx+dz*dz)
+            vr(7) = vr(7)+celv(ioffset+6)+masse*(dx*dx+dy*dy)
+            vr(8) = vr(8)+celv(ioffset+7)+masse*dx*dy
+            vr(9) = vr(9)+celv(ioffset+8)+masse*dx*dz
+            vr(10) = vr(10)+celv(ioffset+9)+masse*dy*dz
 !
-                if (icage .ne. 0) then
-                    ixpr2 = celv(idecgr+(k-1)*longt+10)
-                    iypr2 = celv(idecgr+(k-1)*longt+11)
-                    ixx = celv(idecgr+(k-1)*longt+4)
-                    iyy = celv(idecgr+(k-1)*longt+5)
-                    izz = celv(idecgr+(k-1)*longt+6)
-                    ixy = celv(idecgr+(k-1)*longt+7)
-                    ixz = celv(idecgr+(k-1)*longt+8)
-                    iyz = celv(idecgr+(k-1)*longt+9)
-                    ASSERT(long .ge. 27)
-                    vr(26) = vr(26)+ixpr2+dy*(3.0d0*ixx+iyy)+masse*dy*(dx*dx+dy*dy)+2.0d0&
-                            &*dx*ixy
-                    vr(27) = vr(27)+iypr2+dx*(3.0d0*iyy+ixx)+masse*dx*(dx*dx+dy*dy)+2.0d0&
-                            &*dy*ixy
-                end if
-!
-            end do
-202         continue
+            if (icage .ne. 0) then
+                ixpr2 = celv(ioffset+10)
+                iypr2 = celv(ioffset+11)
+                ixx = celv(ioffset+4)
+                iyy = celv(ioffset+5)
+                izz = celv(ioffset+6)
+                ixy = celv(ioffset+7)
+                ixz = celv(ioffset+8)
+                iyz = celv(ioffset+9)
+                ASSERT(long .ge. 27)
+                vr(26) = vr(26)+ixpr2+dy*(3.0d0*ixx+iyy)+ &
+                         masse*dy*(dx*dx+dy*dy)+2.0d0*dx*ixy
+                vr(27) = vr(27)+iypr2+dx*(3.0d0*iyy+ixx)+ &
+                         masse*dx*(dx*dx+dy*dy)+2.0d0*dy*ixy
+            end if
         end do
-    else
-        call jeveuo(ligrel//'.LIEL', 'L', jligr)
-        do im = 1, nbmail
-            do j = 1, nbgr
-                mode = celd(celd(4+j)+2)
-                if (mode .eq. 0) goto 212
-                call jeveuo(jexnum(ligrel//'.LIEL', j), 'L', jgr)
-                nel = nbelem(ligrel, j)
-                idecgr = celd(celd(4+j)+8)
-                do k = 1, nel
-                    iel = zi(jgr+k-1)
-                    if (iel .ne. nummai(im)) goto 214
+    end do
 !
-                    masse = celv(idecgr+(k-1)*longt)
-!
-                    dx = celv(idecgr+(k-1)*longt+1)-vr(2)
-                    dy = celv(idecgr+(k-1)*longt+2)-vr(3)
-                    dz = celv(idecgr+(k-1)*longt+3)-vr(4)
-!
-                    vr(5) = vr(5)+celv(idecgr+(k-1)*longt+4)+masse*(dy*dy+dz*dz)
-                    vr(6) = vr(6)+celv(idecgr+(k-1)*longt+5)+masse*(dx*dx+dz*dz)
-                    vr(7) = vr(7)+celv(idecgr+(k-1)*longt+6)+masse*(dx*dx+dy*dy)
-                    vr(8) = vr(8)+celv(idecgr+(k-1)*longt+7)+masse*dx*dy
-                    vr(9) = vr(9)+celv(idecgr+(k-1)*longt+8)+masse*dx*dz
-                    vr(10) = vr(10)+celv(idecgr+(k-1)*longt+9)+masse*dy*dz
-                    if (icage .ne. 0) then
-                        ixpr2 = celv(idecgr+(k-1)*longt+10)
-                        iypr2 = celv(idecgr+(k-1)*longt+11)
-                        ixx = celv(idecgr+(k-1)*longt+4)
-                        iyy = celv(idecgr+(k-1)*longt+5)
-                        izz = celv(idecgr+(k-1)*longt+6)
-                        ixy = celv(idecgr+(k-1)*longt+7)
-                        ixz = celv(idecgr+(k-1)*longt+8)
-                        iyz = celv(idecgr+(k-1)*longt+9)
-                        ASSERT(long .ge. 27)
-                        vr(26) = vr(26)+ixpr2+dy*(3.0d0*ixx+iyy)+masse*dy*(dx*dx+dy*dy)+2&
-                                 &.0d0*dx*ixy
-                        vr(27) = vr(27)+iypr2+dx*(3.0d0*iyy+ixx)+masse*dx*(dx*dx+dy*dy)+2&
-                                 &.0d0*dy*ixy
-                    end if
-                    goto 210
-214                 continue
-                end do
-212             continue
-            end do
-210         continue
-        end do
+    if (.not. select_all) then
+        AS_DEALLOCATE(vi=mask_mai)
     end if
 !
     if (iorig .eq. 1) then

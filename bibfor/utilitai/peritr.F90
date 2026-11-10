@@ -92,9 +92,9 @@ subroutine peritr(tablOutZ, &
     character(len=19), parameter :: varnul = '&&PERITR.VARNUL'
     character(len=19), parameter :: varipr = '&&PERITR.SDRMR'
     character(len=19), parameter :: chRiceOpt = '&&PERITR.CH.SOUSOP'
-    character(len=19), parameter :: listStoreJv = '&&PEECIN.NUME_ORDRE'
+    character(len=19), parameter :: listStoreJv = '&&PERITR.NUME_ORDRE'
     integer(kind=8), pointer :: listStore(:) => null()
-    character(len=19), parameter :: listTimeJv = '&&PEECIN.INSTANT'
+    character(len=19), parameter :: listTimeJv = '&&PERITR.INSTANT'
     real(kind=8), pointer :: listTime(:) => null()
     character(len=24) :: chgeom, chharm, ligrel
     character(len=24) :: compor, nomma2
@@ -171,7 +171,7 @@ subroutine peritr(tablOutZ, &
     if (lFieldUser) then
         nbStore = 1
         call wkvect(listStoreJv, 'V V I', nbStore, vi=listStore)
-        liststore(1) = 1
+        listStore(1) = 1
         call wkvect(listTimeJv, 'V V R', nbStore, vr=listTime)
         listTime(1) = inst
         call tbcrsd(tablOutZ, 'G')
@@ -279,7 +279,7 @@ subroutine peritr(tablOutZ, &
                     do kk = 1, mxvale
                         zr(lvale+kk-1) = vr(kk)
                     end do
-                else if (optcal(2) .eq. 'NON') then
+                else
                     call memoy(chelem, 1, chelem, 3, vr, &
                                0, [0])
                     zr(lvale) = vr(1)
@@ -326,12 +326,12 @@ subroutine peritr(tablOutZ, &
                     call jeexin(jexnom(mesh//'.GROUPEMA', nomma2), iret)
                     if (iret .eq. 0) then
                         call utmess('A', 'UTILITAI3_46', sk=nomma2)
-                        goto 50
+                        cycle
                     end if
                     call jelira(jexnom(mesh//'.GROUPEMA', nomma2), 'LONUTI', nbma)
                     if (nbma .eq. 0) then
                         call utmess('A', 'UTILITAI3_47', sk=nomma2)
-                        goto 50
+                        cycle
                     end if
                     call jeveuo(jexnom(mesh//'.GROUPEMA', nomma2), 'L', jad)
                     if (optcal(2) .eq. 'OUI') then
@@ -340,7 +340,7 @@ subroutine peritr(tablOutZ, &
                         do kk = 1, mxvale
                             zr(lvale+kk-1) = vr(kk)
                         end do
-                    else if (optcal(2) .eq. 'NON') then
+                    else
                         call memoy(chelem, 1, chelem, 3, vr, &
                                    nbma, zi(jad))
                         zr(lvale) = vr(1)
@@ -377,7 +377,6 @@ subroutine peritr(tablOutZ, &
                         call tbajli(tablOutZ, nbParaField, tablFParaName, [numeStore], rtval, &
                                     [c16b], valek, 0)
                     end if
-50                  continue
                 end do
                 call jedetr('&&PERITR_GROUPM')
             end if
@@ -392,7 +391,7 @@ subroutine peritr(tablOutZ, &
                     nume = char8_to_int(nommai)
                     if ((nume .gt. nbMaiT) .or. (nume .le. 0)) then
                         call utmess('A', 'UTILITAI3_49', sk=zk8(jma+im-1))
-                        goto 70
+                        cycle
                     end if
                     if (optcal(2) .eq. 'OUI') then
                         call memaxm('MAX', chelem, 'RSR0', mxvale, tabcmp, &
@@ -400,7 +399,7 @@ subroutine peritr(tablOutZ, &
                         do kk = 1, mxvale
                             zr(lvale+kk-1) = vr(kk)
                         end do
-                    else if (optcal(2) .eq. 'NON') then
+                    else
                         call memoy(chelem, 1, chelem, 3, vr, &
                                    1, [nume])
                         zr(lvale) = vr(1)
@@ -437,7 +436,6 @@ subroutine peritr(tablOutZ, &
                         call tbajli(tablOutZ, nbParaField, tablFParaName, [numeStore], rtval, &
                                     [c16b], valek, 0)
                     end if
-70                  continue
                 end do
                 call jedetr('&&PERITR_MAILLE')
             end if

@@ -76,7 +76,7 @@ subroutine jefini(cond, close)
 !
 
     kcond = cond(1:min(len(cond), len(kcond)))
-    ASSERT(kcond .eq. 'NORMAL  ' .or. kcond .eq. 'ERREUR  ' .or. kcond .ne. 'TEST    ')
+    ASSERT(kcond .eq. 'NORMAL  ' .or. kcond .eq. 'ERREUR  ' .or. kcond .eq. 'TEST    ')
     if (kcond .eq. 'NORMAL  ' .or. kcond .eq. 'TEST    ') then
         staou = '        '
     else

@@ -37,6 +37,7 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
 #include "asterfort/celces.h"
 #include "asterfort/cesexi.h"
 #include "asterfort/codent.h"
+#include "asterfort/detrsd.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
@@ -49,6 +50,7 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
 #include "asterfort/tbexip.h"
 #include "asterfort/wkvect.h"
 #include "asterfort/int_to_char8.h"
+#include "asterfort/utmess.h"
 !
     integer(kind=8) :: nbcmp, nuord, nbmail, numemail(*)
     character(len=8) :: nomcmp(nbcmp), modele, lieu
@@ -79,47 +81,54 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
 !     IN  NUMEMAIL : NUMERO DES MAILLES A TRAITER
 !     ------------------------------------------------------------------
 !
-    integer(kind=8) :: nbma, i, jcesl, jcesd
-    integer(kind=8) :: nucmp, jcmpgd, ncmpm, iad
-    integer(kind=8) :: ipt, nbsp, nbpt, icmp, ima, nbpara, iproc
-    integer(kind=8) :: nmin, nmax, npara, pmax, pmin, rank, nbproc
-    real(kind=8) :: vmin, vmax, inst
+    integer(kind=8) :: i, jcesl, jcesd, jcmpgd, ncmpm
+    integer(kind=8) :: ipt, nbsp, nbpt, icmp, ima, nbpara, nbma, nume_ma, iad
+    integer(kind=8) :: npara, nbcmpm, iproc, rank, nbproc, i_offset
+    real(kind=8) :: inst, val
     complex(kind=8) :: cbid
     character(len=7) :: chnuma
-    character(len=8) :: noma, k8b, nomgd, nomva, knmin, knmax
+    character(len=8) :: noma, k8b, nomgd, nomva
     character(len=19) :: cesout
     aster_logical :: exist, l_pmesh
-! Tableaux automatiques F90
+!
     real(kind=8) :: mima(2*nbcmp+2)
+    integer(kind=8) :: t_vi(2*nbcmp+1)
     character(len=24) :: nompar(6*nbcmp+5), mamax(2*nbcmp+3)
-    integer(kind=8) :: ptmax(1+2*nbcmp)
-    character(len=8), pointer :: cesk(:) => null()
-    real(kind=8), pointer :: cesv(:) => null()
     integer(kind=8), pointer :: list_ma(:) => null()
-    real(kind=8), pointer :: v_value(:) => null()
-    character(len=8), pointer :: v_name(:) => null()
-    integer(kind=8), pointer :: v_ipt(:) => null()
-    mpi_int :: mrank, msize, count_send, count_recv, mpicom
+    integer(kind=8), pointer :: cesd(:) => null()
+    integer(kind=8), pointer :: nulg(:) => null()
+    character(len=8), pointer :: cesk(:) => null()
+    character(len=8), pointer :: cesc(:) => null()
+    real(kind=8), pointer :: cesv(:) => null()
+    integer(kind=8), pointer :: map_nucmp(:) => null()
+    real(kind=8), pointer :: loc_vmax(:) => null(), loc_vmin(:) => null()
+    integer(kind=8), pointer :: loc_nmax(:) => null(), loc_nmin(:) => null()
+    integer(kind=8), pointer :: loc_pmax(:) => null(), loc_pmin(:) => null()
+    character(len=8), pointer :: loc_kmax(:) => null(), loc_kmin(:) => null()
+    real(kind=8), pointer :: buf_vr(:) => null()
+    integer(kind=8), pointer :: buf_vi(:) => null()
+    character(len=8), pointer :: buf_vk(:) => null()
+    mpi_int :: mrank, msize, c_send, c_recv, mpicom
 !
     call jemarq()
-!
     cbid = (0.d0, 0.d0)
-    call dismoi('NOM_MAILLA', modele, 'MODELE', repk=noma)
-    call dismoi('NB_MA_MAILLA', noma, 'MAILLAGE', repi=nbma)
-    l_pmesh = isParallelMesh(noma)
 !
     call asmpi_comm('GET', mpicom)
     call asmpi_info(rank=mrank, size=msize)
     rank = to_aster_int(mrank)
     nbproc = to_aster_int(msize)
 !
-! --- CREATION D'UN TABLEAU D'INDICES POUR REPERER
-!     LES MAILLES DU POST TRAITEMENT
-    call wkvect('&&PEMAXC_IND.MAILLE', 'V V I', nbma, vi=list_ma)
+    call dismoi('NOM_MAILLA', modele, 'MODELE', repk=noma)
+    call dismoi('NB_MA_MAILLA', noma, 'MAILLAGE', repi=nbma)
+    l_pmesh = isParallelMesh(noma)
+!
+    AS_ALLOCATE(vi=list_ma, size=nbma)
     if (lieu == 'GROUP_MA') then
         list_ma(:) = 0
         do i = 1, nbmail
-            list_ma(numemail(i)) = 1
+            if (numemail(i) .ge. 1 .and. numemail(i) .le. nbma) then
+                list_ma(numemail(i)) = 1
+            end if
         end do
     elseif (lieu == 'TOUT') then
         list_ma(:) = 1
@@ -147,7 +156,9 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
     call jeveuo(cesout//'.CESV', 'L', vr=cesv)
     call jeveuo(cesout//'.CESL', 'L', jcesl)
     call jeveuo(cesout//'.CESD', 'L', jcesd)
+    call jeveuo(cesout//'.CESD', 'L', vi=cesd)
     call jeveuo(cesout//'.CESK', 'L', vk8=cesk)
+    call jeveuo(cesout//'.CESC', 'L', vk8=cesc)
 !
 !
 ! --- RECUPERATION DE LA LISTE DES CMPS DU CATALOGUE :
@@ -165,135 +176,176 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
         end do
     end if
 !
+    npara = 6*nbcmp
+    nbcmpm = cesd(2)
     if (l_pmesh) then
-        AS_ALLOCATE(vr=v_value, size=nbproc)
-        AS_ALLOCATE(vi=v_ipt, size=nbproc)
-        AS_ALLOCATE(vk8=v_name, size=nbproc)
+        call jeveuo(noma//".NUMALG", "L", vi=nulg)
     end if
 !
-    do icmp = 1, nbcmp
-        nucmp = indik8(zk8(jcmpgd), nomcmp(icmp), 1, ncmpm)
-        vmin = r8maem()
-        vmax = -r8maem()
+    AS_ALLOCATE(vi=map_nucmp, size=nbcmp)
+    AS_ALLOCATE(vr=loc_vmax, size=nbcmp)
+    AS_ALLOCATE(vr=loc_vmin, size=nbcmp)
+    AS_ALLOCATE(vi=loc_nmax, size=nbcmp)
+    AS_ALLOCATE(vi=loc_nmin, size=nbcmp)
+    AS_ALLOCATE(vi=loc_pmax, size=nbcmp)
+    AS_ALLOCATE(vi=loc_pmin, size=nbcmp)
+    AS_ALLOCATE(vk8=loc_kmax, size=nbcmp)
+    AS_ALLOCATE(vk8=loc_kmin, size=nbcmp)
 !
-        nmax = -1
-        pmax = -1
-        nmin = -1
-        pmin = -1
-        do ima = 1, nbma
-            if (list_ma(ima) == 1) then
-                nbpt = zi(jcesd-1+5+4*(ima-1)+1)
-                nbsp = zi(jcesd-1+5+4*(ima-1)+2)
-                ASSERT(nbsp .eq. 1)
-                do ipt = 1, nbpt
-                    call cesexi('C', jcesd, jcesl, ima, ipt, &
-                                1, nucmp, iad)
+    do i = 1, nbcmp
+        map_nucmp(i) = indik8(cesc, nomcmp(i), 1, ncmpm)
+        ASSERT(map_nucmp(i) .gt. 0)
+        loc_vmax(i) = -r8maem()
+        loc_vmin(i) = r8maem()
+        loc_nmax(i) = -1
+        loc_nmin(i) = -1
+        loc_pmax(i) = 0
+        loc_pmin(i) = 0
+        loc_kmax(i) = ' '
+        loc_kmin(i) = ' '
+    end do
+!
+! --- RECHERCHE DES EXTREMA EN UNE SEULE PASSE SUR LES MAILLES
+    do ima = 1, nbma
+        nume_ma = ima
+        if (list_ma(nume_ma) == 1) then
+            nbpt = zi(jcesd-1+5+4*(nume_ma-1)+1)
+            nbsp = zi(jcesd-1+5+4*(nume_ma-1)+2)
+            if (nbsp .gt. 1) then
+                call utmess('F', 'UTILITAI8_60')
+            end if
+            do ipt = 1, nbpt
+                do i = 1, nbcmp
+                    icmp = map_nucmp(i)
+                    call cesexi('C', jcesd, jcesl, nume_ma, ipt, 1, icmp, iad)
+                    ASSERT(iad .ge. 0)
                     if (iad .gt. 0) then
-                        if (vmax .lt. cesv(iad)) then
-                            vmax = cesv(iad)
-                            nmax = ima
-                            pmax = ipt
+                        val = cesv(iad)
+                        if (val .gt. loc_vmax(i)) then
+                            loc_vmax(i) = val
+                            loc_nmax(i) = nume_ma
+                            loc_pmax(i) = ipt
                         end if
-                        if (vmin .gt. cesv(iad)) then
-                            vmin = cesv(iad)
-                            nmin = ima
-                            pmin = ipt
+                        if (val .lt. loc_vmin(i)) then
+                            loc_vmin(i) = val
+                            loc_nmin(i) = nume_ma
+                            loc_pmin(i) = ipt
                         end if
                     end if
                 end do
-            end if
-        end do
-!
-        nompar(4+6*(icmp-1)+1) = 'MAX_'//nomcmp(icmp)
-        nompar(4+6*(icmp-1)+2) = 'MA_MAX_'//nomcmp(icmp)
-        nompar(4+6*(icmp-1)+3) = 'PT_MAX_'//nomcmp(icmp)
-        nompar(4+6*(icmp-1)+4) = 'MIN_'//nomcmp(icmp)
-        nompar(4+6*(icmp-1)+5) = 'MA_MIN_'//nomcmp(icmp)
-        nompar(4+6*(icmp-1)+6) = 'PT_MIN_'//nomcmp(icmp)
-!
-        if (nmax .ne. -1) then
-            if (l_pmesh) then
-                ! Pas de numerotation globale
-                call codent(nmax, "G", chnuma)
-                knmax = chnuma
-            else
-                knmax = int_to_char8(nmax)
-            end if
-        else
-            knmax = ' '
-        end if
-        if (nmin .ne. -1) then
-            if (l_pmesh) then
-                ! Pas de numerotation globale
-                call codent(nmin, "G", chnuma)
-                knmin = chnuma
-            else
-                knmin = int_to_char8(nmin)
-            end if
-        else
-            knmin = ' '
-        end if
-!
-        if (l_pmesh) then
-            count_send = to_mpi_int(1)
-            count_recv = count_send
-            call asmpi_allgather_r([vmax], count_send, v_value, count_recv, mpicom)
-            call asmpi_allgather_i([pmax], count_send, v_ipt, count_recv, mpicom)
-            call asmpi_allgather_char8([knmax], count_send, v_name, count_recv, mpicom)
-            vmax = -r8maem()
-            do iproc = 1, nbproc
-                if (v_value(iproc) .gt. vmax) then
-                    vmax = v_value(iproc)
-                    pmax = v_ipt(iproc)
-                    knmax = v_name(iproc)
-                end if
             end do
-            call asmpi_allgather_r([vmin], count_send, v_value, count_recv, mpicom)
-            call asmpi_allgather_i([pmin], count_send, v_ipt, count_recv, mpicom)
-            call asmpi_allgather_char8([knmin], count_send, v_name, count_recv, mpicom)
-            vmin = r8maem()
-            do iproc = 1, nbproc
-                if (v_value(iproc) .lt. vmin) then
-                    vmin = v_value(iproc)
-                    pmin = v_ipt(iproc)
-                    knmin = v_name(iproc)
-                end if
-            end do
-        end if
-        mamax(2+2*(icmp-1)+1) = knmax
-        mamax(2+2*(icmp-1)+2) = knmin
-        ptmax(1+2*(icmp-1)+1) = pmax
-        ptmax(1+2*(icmp-1)+2) = pmin
-!
-        mima(1+2*(icmp-1)+1) = vmax
-        mima(1+2*(icmp-1)+2) = vmin
-!
-        call tbexip(resu, nompar(4+6*(icmp-1)+1), exist, k8b)
-        if (.not. exist) then
-            call tbajpa(resu, 1, nompar(4+6*(icmp-1)+1), 'R')
-            call tbajpa(resu, 1, nompar(4+6*(icmp-1)+2), 'K16')
-            call tbajpa(resu, 1, nompar(4+6*(icmp-1)+3), 'I')
-            call tbajpa(resu, 1, nompar(4+6*(icmp-1)+4), 'R')
-            call tbajpa(resu, 1, nompar(4+6*(icmp-1)+5), 'K16')
-            call tbajpa(resu, 1, nompar(4+6*(icmp-1)+6), 'I')
         end if
     end do
+!
+! --- NOMMAGE DES MAILLES LOCALES
+    do i = 1, nbcmp
+        if (loc_nmax(i) .ne. -1) then
+            if (l_pmesh) then
+                call codent(nulg(loc_nmax(i)), "G", chnuma)
+                loc_kmax(i) = 'M'//chnuma
+            else
+                loc_kmax(i) = int_to_char8(loc_nmax(i))
+            end if
+        end if
+        if (loc_nmin(i) .ne. -1) then
+            if (l_pmesh) then
+                call codent(nulg(loc_nmin(i)), "G", chnuma)
+                loc_kmin(i) = 'M'//chnuma
+            else
+                loc_kmin(i) = int_to_char8(loc_nmin(i))
+            end if
+        end if
+    end do
+!
+! --- REDUCTION MPI VECTORISEE PACKEE
     if (l_pmesh) then
-        AS_DEALLOCATE(vr=v_value)
-        AS_DEALLOCATE(vi=v_ipt)
-        AS_DEALLOCATE(vk8=v_name)
+        c_send = to_mpi_int(nbcmp)
+        c_recv = c_send
+        AS_ALLOCATE(vr=buf_vr, size=nbcmp*nbproc)
+        AS_ALLOCATE(vi=buf_vi, size=nbcmp*nbproc)
+        AS_ALLOCATE(vk8=buf_vk, size=nbcmp*nbproc)
+
+        ! 1. MAXIMA GLOBAUX
+        call asmpi_allgather_r(loc_vmax, c_send, buf_vr, c_recv, mpicom)
+        call asmpi_allgather_i(loc_pmax, c_send, buf_vi, c_recv, mpicom)
+        call asmpi_allgather_char8(loc_kmax, c_send, buf_vk, c_recv, mpicom)
+        do i = 1, nbcmp
+            loc_vmax(i) = -r8maem()
+            do iproc = 1, nbproc
+                i_offset = (iproc-1)*nbcmp+i
+                if (buf_vr(i_offset) .gt. loc_vmax(i)) then
+                    loc_vmax(i) = buf_vr(i_offset)
+                    loc_pmax(i) = buf_vi(i_offset)
+                    loc_kmax(i) = buf_vk(i_offset)
+                end if
+            end do
+        end do
+
+        ! 2. MINIMA GLOBAUX
+        call asmpi_allgather_r(loc_vmin, c_send, buf_vr, c_recv, mpicom)
+        call asmpi_allgather_i(loc_pmin, c_send, buf_vi, c_recv, mpicom)
+        call asmpi_allgather_char8(loc_kmin, c_send, buf_vk, c_recv, mpicom)
+        do i = 1, nbcmp
+            loc_vmin(i) = r8maem()
+            do iproc = 1, nbproc
+                i_offset = (iproc-1)*nbcmp+i
+                if (buf_vr(i_offset) .lt. loc_vmin(i)) then
+                    loc_vmin(i) = buf_vr(i_offset)
+                    loc_pmin(i) = buf_vi(i_offset)
+                    loc_kmin(i) = buf_vk(i_offset)
+                end if
+            end do
+        end do
+
+        AS_DEALLOCATE(vr=buf_vr)
+        AS_DEALLOCATE(vi=buf_vi)
+        AS_DEALLOCATE(vk8=buf_vk)
     end if
 !
-    npara = 6*nbcmp
-    ptmax(1) = nuord
+    t_vi(1) = nuord
+    do i = 1, nbcmp
+        mamax(2+2*(i-1)+1) = loc_kmax(i)
+        mamax(2+2*(i-1)+2) = loc_kmin(i)
+        t_vi(1+2*(i-1)+1) = loc_pmax(i)
+        t_vi(1+2*(i-1)+2) = loc_pmin(i)
+        mima(1+2*(i-1)+1) = loc_vmax(i)
+        mima(1+2*(i-1)+2) = loc_vmin(i)
+
+        nompar(4+6*(i-1)+1) = 'MAX_'//nomcmp(i)
+        nompar(4+6*(i-1)+2) = 'MA_MAX_'//nomcmp(i)
+        nompar(4+6*(i-1)+3) = 'PT_MAX_'//nomcmp(i)
+        nompar(4+6*(i-1)+4) = 'MIN_'//nomcmp(i)
+        nompar(4+6*(i-1)+5) = 'MA_MIN_'//nomcmp(i)
+        nompar(4+6*(i-1)+6) = 'PT_MIN_'//nomcmp(i)
+
+        call tbexip(resu, nompar(4+6*(i-1)+1), exist, k8b)
+        if (.not. exist) then
+            call tbajpa(resu, 1, nompar(4+6*(i-1)+1), 'R')
+            call tbajpa(resu, 1, nompar(4+6*(i-1)+2), 'K16')
+            call tbajpa(resu, 1, nompar(4+6*(i-1)+3), 'I')
+            call tbajpa(resu, 1, nompar(4+6*(i-1)+4), 'R')
+            call tbajpa(resu, 1, nompar(4+6*(i-1)+5), 'K16')
+            call tbajpa(resu, 1, nompar(4+6*(i-1)+6), 'I')
+        end if
+    end do
 !
-! --- ON REMPLIT LA TABLE
+! --- REMPLISSAGE DE LA TABLE
     nbpara = 4+npara
-    call tbajli(resu, nbpara, nompar, ptmax, mima, &
-                [cbid], mamax, 0)
+    call tbajli(resu, nbpara, nompar, t_vi, mima, [cbid], mamax, 0)
 !
-    call jedetr('&&PEMAXC_IND.MAILLE')
-    call jedetr('&&PEMAXC_CESOUT')
+! --- NETTOYAGE
+    AS_DEALLOCATE(vi=list_ma)
+    AS_DEALLOCATE(vi=map_nucmp)
+    AS_DEALLOCATE(vr=loc_vmax)
+    AS_DEALLOCATE(vr=loc_vmin)
+    AS_DEALLOCATE(vi=loc_nmax)
+    AS_DEALLOCATE(vi=loc_nmin)
+    AS_DEALLOCATE(vi=loc_pmax)
+    AS_DEALLOCATE(vi=loc_pmin)
+    AS_DEALLOCATE(vk8=loc_kmax)
+    AS_DEALLOCATE(vk8=loc_kmin)
+
+    call detrsd('CHAM_ELEM_S', cesout)
     call jedetr('&&PEMAXC.LIST_CMP')
 !
     call jedema()

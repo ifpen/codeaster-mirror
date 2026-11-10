@@ -175,6 +175,7 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
 !             --- CHAMP DU POST-TRAITEMENT
                 call getvtx('MINMAX', 'NOM_CHAM', iocc=iocc, scal=nomcha, nbret=iret)
                 call rsexch(' ', resuco, nomcha, numo, cham, iret)
+                if (iret .ne. 0) cycle
             else
                 cham = chamgd(1:19)
                 nomcha = chamgd
@@ -185,7 +186,7 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
             call dismoi('TYPE_CHAMP', cham, 'CHAMP', repk=tych, arret='C', ier=iret)
 !
             call dismoi('NOM_GD', cham, 'CHAMP', repk=nomgd, arret='C', ier=iret)
-            if (nomgd(6:6) .eq. 'C') goto 10
+            if (nomgd(6:6) .eq. 'C') cycle
 !
 !         --- COMPOSANTES DU POST-TRAITEMENT
             call getvtx('MINMAX', 'NOM_CMP', iocc=iocc, nbval=nzero, vect=k8b, nbret=nbcmp)
@@ -219,7 +220,7 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
                     if (iret .eq. 0) then
                         if (.not. l_pmesh) then
                             call utmess('A', 'UTILITAI3_46', sk=v_gma(igm))
-                            goto 30
+                            cycle
                         end if
                     end if
                     nbma = 0
@@ -229,7 +230,7 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
                     if (nbma .eq. 0) then
                         if (.not. l_pmesh) then
                             call utmess('A', 'UTILITAI3_47', sk=v_gma(igm))
-                            goto 30
+                            cycle
                         end if
                     end if
                     if (nbma .ne. 0) then
@@ -247,7 +248,6 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
                     if (nbma .eq. 0) then
                         AS_DEALLOCATE(vi=v_lma)
                     end if
-30                  continue
                 end do
 !
 ! --- UNION
@@ -270,10 +270,12 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
             AS_DEALLOCATE(vk8=cmp)
 !
         end do
-!
-10      continue
     end do
 !
+    if (indch .eq. 0) then
+        call jedetr(knum)
+        if (ni .ne. 0) call jedetr(kins)
+    end if
     call jedema()
 !
 end subroutine
