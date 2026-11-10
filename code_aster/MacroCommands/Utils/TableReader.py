@@ -105,7 +105,7 @@ class TableReaderFree(TableReader):
         stat = [[]]
         nbcol = 0
         curblock = 0
-        _printDBG("NB: Les lignes sont numérotées après la suppression " "des lignes vides.")
+        _printDBG("NB: Les lignes sont numérotées après la suppression des lignes vides.")
         _printDBG("Début de la table {} à la ligne {}".format(curblock + 1, 1))
         curblock_hasvalue = False
         for i, line in enumerate(all_lines):
@@ -234,7 +234,7 @@ class TableReaderAster(TableReader):
         _printDBG(line, len(para), mat)
         if mat is None or len(para) != len(mat.groups()):
             if mat is not None:
-                UTMESS("F", "TABLE0_12", vali=(para))
+                UTMESS("F", "TABLE0_12", vali=len(para))
             else:
                 UTMESS("F", "TABLE0_15", valk=(line, self.re_line))
         return mat.groups()
