@@ -230,6 +230,9 @@ subroutine asgeel(nomres, option, nugene)
     ASSERT(iret .eq. 0)
 !
 !-- ALLOCATION DE LA MATRICE PROJETEE
+    if (.not. lsym) then
+        ntria = 2
+    end if
     call jecrec(nomres//'           .VALM', 'G V R', 'NU', 'DISPERSE', 'CONSTANT', &
                 ntria)
     call jeecra(nomres//'           .VALM', 'LONMAX', int((neq*(neq+1))/2))
