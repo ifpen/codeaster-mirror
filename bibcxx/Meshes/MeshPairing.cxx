@@ -328,8 +328,7 @@ VectorOfVectorsReal MeshPairing::getIntersectionPoints( const ASTERINTEGER &inde
         coorGlobPoint.push_back( 0.0 );
 
         // Objects for output
-        VectorReal poinInteReal;
-        poinInteReal.reserve( 3 * 8 );
+        VectorReal poinInteReal( 3 * 8, 0.0 );
         CALLO_INTEPOINCOORWRAP( _mesh->getName(), _currentCoordinates->getName(), getBasename(),
                                 &indexPair, poinInteReal.data() );
 

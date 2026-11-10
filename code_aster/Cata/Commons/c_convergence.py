@@ -57,6 +57,7 @@ def compat_syntax(keywords):
                 "STAT_NON_LINE/RESI_REFE_RELA",
                 case=3,
                 help="Use CONVERGENCE_REFE to define reference values",
+                level=7,
             )
 
 

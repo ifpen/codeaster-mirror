@@ -394,7 +394,8 @@ T ObjectBalancer::balanceVectorOverProcesses( const T &obj ) const {
         throw std::runtime_error( "ObjectBalancer not prepared" );
     const auto vecSize = obj.size();
     T toReturn( vecSize + _sizeDelta, 0 );
-    balanceSimpleVectorOverProcesses< typename T::value_type >( &obj[0], vecSize, &toReturn[0] );
+    balanceSimpleVectorOverProcesses< typename T::value_type >( obj.data(), vecSize,
+                                                                toReturn.data() );
     return toReturn;
 };
 

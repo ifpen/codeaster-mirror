@@ -142,6 +142,7 @@ def _build_text():
 
     dictdesc = OrderedDict()
     dicttabl = OrderedDict()
+    allds = []
     for subtyp, couples in list(dictobj.items()):
         typename = subtyp.__name__
         # put subclass first
@@ -155,16 +156,16 @@ def _build_text():
         couples.sort()
         if subtyp not in (pyb_enum, Exception):
             couples.insert(0, (typename, subtyp))
-        objs = [i[0] for i in couples]
 
         lines = []
         ltab = []
-        if len(objs) > 1 and typename in SECTIONS:
+        if len(couples) > 1 and typename in SECTIONS:
             lines.append(title_ds(typename))
         else:
             lines.append(title_ds_alone(typename))
         nberr = 0
         for name, astyp in couples:
+            allds.append(name)
             if typename in SECTIONS:
                 lines.append(subtitle(name))
                 try:
@@ -186,12 +187,15 @@ def _build_text():
                 ltab.append(table_footer_type)
             dicttabl[typename] = os.linesep.join(ltab)
     # raise ValueError("DEBUG: dictdesc keys:", list(dictdesc.keys()))
-    return dictdesc, dicttabl
+    return allds, dictdesc, dicttabl
 
 
 def all_objects(destdir):
     """Generate sphinx blocks for all libaster objects."""
-    descr, tables = _build_text()
+    dsnames, descr, tables = _build_text()
+
+    with open(osp.join(destdir, "allds_names.py"), "w") as fobj:
+        fobj.write("DSNAMES = " + repr(sorted(dsnames)))
 
     # generate a page for each of the section
     for sect in SECTIONS:

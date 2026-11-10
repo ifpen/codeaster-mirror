@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-#
 # code_aster documentation build configuration file, created by
 # sphinx-quickstart on Wed Oct  4 08:11:50 2017.
 #
@@ -14,8 +12,10 @@
 
 import os
 import os.path as osp
+import re
 import sys
 import time
+from pathlib import Path
 
 # If extensions (or modules to document with autodoc) are in another directory,
 # add these directories to sys.path here. If the directory is relative to the
@@ -80,7 +80,59 @@ exclude_patterns = ["_build"]
 
 autodoc_mock_imports = ["aster", "aster_core"]
 autodoc_member_order = "bysource"
+
 autoapi_dirs = ["./_automatic_"]
+autoapi_keep_files = True
+
+
+def purge_libaster(app, env):
+    """Remove objects from libaster.
+
+    It avoids "multiple targets found" warnings for objects that also exist
+    in ``code_aster.Objects``.
+    """
+    from allds_names import DSNAMES
+
+    py = env.domains["py"]
+    pyobjs = py.objects
+
+    for name in list(pyobjs):
+        name_path = name.split(".")
+        if len(name_path) < 2:
+            continue
+        if name_path[0] == "libaster" and name_path[1] in DSNAMES:
+            del pyobjs[name]
+            continue
+    del pyobjs["code_aster.Cata.Language.DataStructure.DataStructure"]
+
+
+def patch_autoapi_rst(app, env, docnames):
+    """Patch ``libaster/index.rst``.
+
+    Some overloads are not correctly documented by pybind11(-stubgen).
+    For example:
+
+    .. code-block:: rst
+        assemble(elemMatrix: collections.abc.Sequence[ElementaryMatrix < double, ...],
+    """
+    rst = Path(app.srcdir) / "autoapi" / "libaster" / "index.rst"
+
+    if not rst.exists():
+        return
+
+    txt = rst.read_text(encoding="utf-8")
+    bck = rst.with_suffix(".orig")
+    bck.write_text(txt)
+    regexp = re.compile(r"\[ElementaryMatrix\s*<.*?\]", re.DOTALL)
+    while regexp.search(txt):
+        txt = regexp.sub("[ElementaryMatrix]", txt)
+    rst.write_text(txt, encoding="utf-8")
+
+
+def setup(app):
+    app.connect("env-before-read-docs", patch_autoapi_rst)
+    app.connect("env-updated", purge_libaster)
+
 
 # -- Options for HTML output ----------------------------------------------
 html_theme = "pydata_sphinx_theme"

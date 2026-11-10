@@ -13892,17 +13892,19 @@ def applyBalancingStrategy(result: ThermalResult, vector: collections.abc.Sequen
     """
 def applyFactorOnSubBlocks(pyFctMat: typing.Any, pyRHS: typing.Any, pyISet: typing.Any, pyJSet: typing.Any = None) -> typing.Any:
     """
-    Given a MUMPS factor matrix and a sparse PETSc Mat as the right-hand side,
-                this routine solves for all columns. If an index set I is provided, it first
-                determines the set J of row indices where the RHS has nonzero entries, and
-                returns a sparse MATAIJ solution containing only the IxJ block. Supplying I
-                can speed up the solve, but is most effective when the RHS column count is
-                comparable to or larger than |J|.
+        Given a MUMPS factor matrix and a sparse PETSc Mat as the right-hand side,
+        this routine solves for all columns. If an index set I is provided, it first
+        determines the set J of row indices where the RHS has nonzero entries, and
+        returns a sparse MATAIJ solution containing only the IxJ block. Supplying I
+        can speed up the solve, but is most effective when the RHS column count is
+        comparable to or larger than ``|J|``.
+    
         Arguments:
             pyFctMat (PETSc.Mat): the MUMPS factor matrix.
             pyRHS (PETSc.Mat): the sparse MATSEQAIJ holding the multiple right hand sides
             pyISet (PETSc.IS): the index set for entries to compute
             pyJSet (PETSc.IS): optional off diagonal layout index set
+    
         Outputs:
             outMat: the petsc4py aij matrix matrix holding the solutions
     """
@@ -14081,17 +14083,17 @@ def getQuadratureDict(field: ...) -> dict:
      Returns:
         dict[dict]: A dictionary where each key represents a unique cell's ID and maps to
         its quadrature data. Each quadrature data dictionary includes:
-            - 'QUADRATURE_FAMILY' (str): Integration family (e.g., 'FPG27').
-            - 'REF_ELEMENT' (str): Reference element identifier.
-            - 'REF_DIM' (int): Reference element dimension.
-            - 'CELL' (str): Cell identifier.
-            - 'NB_CORNER_NODES' (int): Number of corner nodes.
-            - 'NB_TOTAL_NODES' (int): Total number of nodes.
-            - 'NB_GAUSS_POINTS' (int): Number of Gauss integration points.
-            - 'DIM' (int): Element dimension.
-            - 'REF_COOR' (list of float): Gauss point coordinates in reference space.
-            - 'GAUSS_COOR' (list of float): Gauss point coordinates in global space.
-            - 'GAUSS_WEIGHTS' (list of float): Gauss point weights.
+        - 'QUADRATURE_FAMILY' (str): Integration family (e.g., 'FPG27').
+        - 'REF_ELEMENT' (str): Reference element identifier.
+        - 'REF_DIM' (int): Reference element dimension.
+        - 'CELL' (str): Cell identifier.
+        - 'NB_CORNER_NODES' (int): Number of corner nodes.
+        - 'NB_TOTAL_NODES' (int): Total number of nodes.
+        - 'NB_GAUSS_POINTS' (int): Number of Gauss integration points.
+        - 'DIM' (int): Element dimension.
+        - 'REF_COOR' (list of float): Gauss point coordinates in reference space.
+        - 'GAUSS_COOR' (list of float): Gauss point coordinates in global space.
+        - 'GAUSS_WEIGHTS' (list of float): Gauss point weights.
     """
 def jeveux_delete(prefix: str) -> None:
     """

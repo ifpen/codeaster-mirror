@@ -277,7 +277,7 @@ TEST_RESU(
             NOM_CHAM="VITE",
             GROUP_NO="M8",
             NOM_CMP="DY",
-            VALE_CALC=0.0441198407461,
+            VALE_CALC=0.0441197961789,
         ),
         _F(
             INST=1.0,
@@ -285,7 +285,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             GROUP_NO="O8",
             NOM_CMP="DY",
-            VALE_CALC=0.00588734022575,
+            VALE_CALC=0.00588734689581,
         ),
         _F(
             INST=1.0,

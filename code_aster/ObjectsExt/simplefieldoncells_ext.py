@@ -110,15 +110,16 @@ class ExtendedSimpleFieldOnCellsReal:
         self._cache["msk"][:, icmp] = np.logical_not(expanded.mask)
 
     def toNumpy(self):
-        """Returns direct access to the internal data structures of the field as NumPy arrays.
+        """
+        Returns direct access to the internal data structures of the field as NumPy arrays.
 
         Returns:
-        tuple: A tuple containing four NumPy arrays:
-            values (ndarray[float]): Field values with shape `(ncells, ncmp)`.
-              Contains zero values where the mask is False (CESV).
-            mask (np.ndarray[bool]): Mask for the field values with shape `(ncells, ncmp)` (CESL).
-            description (ndarray[int]): Field description (CESD).
-            fe_type_mode (ndarray[int]): FE type and local mode with shape `(ncells, 2)` (CESM).
+            tuple: A tuple containing four NumPy arrays:
+                - values (ndarray[float]): Field values with shape `(ncells, ncmp)`.
+                  Contains zero values where the mask is False (CESV).
+                - mask (np.ndarray[bool]): Mask for the field values with shape `(ncells, ncmp)` (CESL).
+                - description (ndarray[int]): Field description (CESD).
+                - fe_type_mode (ndarray[int]): FE type and local mode with shape `(ncells, 2)` (CESM).
         """
         return libaster._simpleFieldOnCellsToNumpyReal(self)
 

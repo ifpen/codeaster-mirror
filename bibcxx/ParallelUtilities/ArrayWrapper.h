@@ -26,9 +26,7 @@
 
 #include "aster_pybind.h"
 
-// #include "IOManager/ArrayWrapper< ClassWrap >.h"
 #include "MemoryManager/JeveuxVector.h"
-#include "MemoryManager/NumpyAccess.h"
 
 #include <iostream>
 #include <memory>
@@ -54,11 +52,7 @@ class VectorInterface< std::vector< T > > {
 
     void deallocate() { _object = std::vector< T >(); };
 
-    value_type *getPointer() const {
-        const T &ref = _object[0];
-        T *pointer = const_cast< T * >( &ref );
-        return pointer;
-    };
+    value_type *getPointer() const { return _object.data(); };
 
     ASTERINTEGER totalSize() const { return _object.size(); };
 };

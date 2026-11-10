@@ -92,9 +92,9 @@ class CommGraph {
         pointer m_ptr;
     };
 
-    iterator begin() { return iterator( &( _matchings[0] ) ); }
+    iterator begin() { return iterator( _matchings.data() ); }
 
-    iterator end() { return iterator( &( _matchings[_matchings.size()] ) ); }
+    iterator end() { return iterator( _matchings.data() + _matchings.size() ); }
 
     struct const_iterator {
         using iterator_category = std::forward_iterator_tag;
@@ -103,7 +103,7 @@ class CommGraph {
         using pointer = PairInt *;
         using reference = PairInt &;
 
-        const_iterator( pointer ptr ) : m_ptr( ptr ) {}
+        const_iterator( pointer ptr, pointer end ) : m_ptr( ptr ), m_end( end ) {}
 
         reference operator*() const { return *m_ptr; }
 
@@ -111,7 +111,7 @@ class CommGraph {
 
         const_iterator &operator++() {
             m_ptr++;
-            while ( m_ptr->first == -1 )
+            while ( m_ptr != m_end && m_ptr->first == -1 )
                 m_ptr++;
             return *this;
         }
@@ -126,11 +126,17 @@ class CommGraph {
 
       private:
         pointer m_ptr;
+        pointer m_end;
     };
 
-    const_iterator cbegin() { return const_iterator( &( _matchings[0] ) ); }
+    const_iterator cbegin() {
+        return const_iterator( _matchings.data(), _matchings.data() + _matchings.size() );
+    }
 
-    const_iterator cend() { return const_iterator( &( _matchings[_matchings.size()] ) ); }
+    const_iterator cend() {
+        return const_iterator( _matchings.data() + _matchings.size(),
+                               _matchings.data() + _matchings.size() );
+    }
 };
 
 using CommGraphPtr = std::shared_ptr< CommGraph >;
