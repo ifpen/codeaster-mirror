@@ -69,19 +69,9 @@ Paramètres absents de la table (ou de NOM_PARA) : %(k1)s.
 NUME_TABLE=%(i1)d incorrect : il n'y a que %(i2)d blocs de tables dans le fichier.
 """
     ),
-    11: _(
-        """
-Nombre de champs incorrect ligne %(i1)d.
-"""
-    ),
     12: _(
         """
 On attend %(i1)d paramètres.
-"""
-    ),
-    13: _(
-        """
-On attend %(i1)d champs dans le fichier.
 """
     ),
     14: (

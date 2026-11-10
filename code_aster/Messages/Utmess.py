@@ -773,13 +773,6 @@ def __fake__():
     UTMESS("I", "CATAMESS_90")
     UTMESS("I", "CATAMESS_92")
     # appelé par levé d'exception
-    # dans TableReader.py
-    UTMESS("I", "TABLE0_10")
-    UTMESS("I", "TABLE0_11")
-    UTMESS("I", "TABLE0_12")
-    UTMESS("I", "TABLE0_13")
-    UTMESS("I", "TABLE0_15")
-    UTMESS("I", "TABLE0_43")
     # dans function_py.py
     UTMESS("I", "FONCT0_27")
     UTMESS("I", "FONCT0_28")
