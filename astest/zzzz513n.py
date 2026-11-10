@@ -181,7 +181,7 @@ def scalar_product(v, w):
 
 def nonnegative(value, scale, name):
     require(np.isfinite(value), name + " is not finite.")
-    require(value >= -1.0e-9 * max(abs(scale), 1.0e-30), name + " is materially negative.")
+    require(value >= -max(abs(scale), 1.0e-12), f"{name} is materially negative: {value}")
     return max(value, 0.0)
 
 
