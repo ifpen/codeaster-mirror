@@ -176,6 +176,11 @@ class DataStructure {
     void setCache( py::object &cache ) { _cache = cache; }
 
     /**
+     * @brief Reset the cache property.
+     */
+    void clearCache() { _cache = py::none(); }
+
+    /**
      * @brief Virtual function to update DataStructure
      */
     virtual bool build() { return true; };

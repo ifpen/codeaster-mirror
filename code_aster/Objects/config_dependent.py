@@ -36,7 +36,7 @@ def add_undefined(store):
     Arguments:
         store (dict): Container object.
     """
-    # NB: keep consistency with the list imported!
+    # NB: keep consistency with the imported list!
     _names = (
         "CommGraph",
         "ConnectionMesh",

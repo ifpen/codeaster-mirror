@@ -300,6 +300,7 @@ class SimpleFieldOnCells : public DataField {
 
         FreeStr( tabNames );
 
+        this->clearCache();
         build();
     }
 
@@ -706,6 +707,8 @@ class SimpleFieldOnCells : public DataField {
 
         _allocated->assign( true );
         *_values = values;
+        // '.CESV' has been reallocated
+        this->clearCache();
     }
 
     SimpleFieldOnCellsPtr restrict( const VectorString &cmps = {},

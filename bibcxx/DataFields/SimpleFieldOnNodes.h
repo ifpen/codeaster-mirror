@@ -177,6 +177,7 @@ class SimpleFieldOnNodes : public DataField {
 
         FreeStr( tabNames );
 
+        this->clearCache();
         build();
     }
 
@@ -369,6 +370,8 @@ class SimpleFieldOnNodes : public DataField {
         AS_ASSERT( values.size() == this->getNumberOfNodes() * this->getNumberOfComponents() );
         _allocated->assign( true );
         *_values = values;
+        // '.CNSV' has been reallocated
+        this->clearCache();
     }
 
     void setValues( const ValueType value ) {

@@ -37,11 +37,11 @@ import gc
 import weakref
 
 import libaster
+import numpy as np
 
 from code_aster.Commands import *
 from code_aster import CA
 from code_aster.Helpers.debugging import DebugChrono
-
 
 DEBUT(CODE="OUI", IGNORE_ALARM=("MECANONLINE5_37", "MECANONLINE2_37"), DEBUG=_F(SDVERI="OUI"))
 
@@ -348,6 +348,18 @@ ref_values = values.copy()
 del sfield
 gc.collect()
 test.assertTrue((values == ref_values).all(), msg="values still readable")
+
+# the cache must be reset by setValues (values are reallocated)
+for label, create in (("SFoC", new_sfoc), ("SFoN", new_sfon)):
+    sfield = create()
+    values, mask = sfield.getValues()
+    new_values = np.arange(values.size, dtype=float) + 1.0
+    sfield.setValues(new_values.tolist())
+    values, mask = sfield.getValues()
+    test.assertTrue(
+        (values.ravel() == new_values).all(), msg=f"{label}: new values after setValues"
+    )
+    test.assertTrue(mask.all(), msg=f"{label}: mask after setValues")
 
 # same checks on mesh arrays (base objects are capsules on the Jeveux objects)
 mesh = CA.Mesh.buildSquare(refine=1, info=0)
