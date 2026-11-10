@@ -18,10 +18,23 @@
 
 #include "PythonBindings/NumpyInterface.h"
 
+/**
+ * @brief Returns a capsule that keeps an object alive, to be used as base object
+ * of a numpy array that points on its memory.
+ *
+ * The object is copied, so it must be a shared handle (JeveuxVector, JeveuxCollection,
+ * std::shared_ptr...): the copy only shares the ownership, not the data.
+ */
+template < typename HandleType >
+py::capsule ownerCapsule( const HandleType &handle ) {
+    return py::capsule( new HandleType( handle ),
+                        []( void *ptr ) { delete static_cast< HandleType * >( ptr ); } );
+}
+
 /** @brief Exposes a JeveuxVector as a read-only 1D NumPy array (zero-copy) */
 template < typename ValueType >
 py::array_t< ValueType, py::array::c_style >
-jeveuxVectorToNumpy( const JeveuxVector< ValueType > &jvect, py::handle parent = py::none() ) {
+jeveuxVectorToNumpy( const JeveuxVector< ValueType > &jvect ) {
     using ArrayType = py::array_t< ValueType, py::array::c_style >;
 
     if ( !jvect.exists() ) {
@@ -40,7 +53,8 @@ jeveuxVectorToNumpy( const JeveuxVector< ValueType > &jvect, py::handle parent =
         throw std::runtime_error( "Failed to get memory pointer" );
     }
 
-    ArrayType array( { static_cast< ssize_t >( size ) }, { sizeof( ValueType ) }, dataPtr, parent );
+    ArrayType array( { static_cast< ssize_t >( size ) }, { sizeof( ValueType ) }, dataPtr,
+                     ownerCapsule( jvect ) );
     array.attr( "flags" ).attr( "writeable" ) = false;
     return array;
 }
@@ -48,8 +62,7 @@ jeveuxVectorToNumpy( const JeveuxVector< ValueType > &jvect, py::handle parent =
 /** @brief Exposes a contiguous JeveuxCollection as a read-only 1D NumPy array (zero-copy) */
 template < typename ValueType, typename AccessType = ASTERINTEGER >
 py::array_t< ValueType, py::array::c_style > jeveuxContiguousCollectionToNumpy(
-    const JeveuxCollection< ValueType, AccessType, Contiguous > &jcoll,
-    py::handle parent = py::none() ) {
+    const JeveuxCollection< ValueType, AccessType, Contiguous > &jcoll ) {
     using ArrayType = py::array_t< ValueType, py::array::c_style >;
 
     if ( !jcoll->exists() ) {
@@ -67,16 +80,19 @@ py::array_t< ValueType, py::array::c_style > jeveuxContiguousCollectionToNumpy(
     }
 
     ArrayType array( { static_cast< ssize_t >( totalSize ) }, { sizeof( ValueType ) }, dataPtr,
-                     parent );
+                     ownerCapsule( jcoll ) );
     array.attr( "flags" ).attr( "writeable" ) = false;
     return array;
 }
 
-/** @brief Exposes a JeveuxCollectionObject as a read-only 1D NumPy array (zero-copy) */
+/**
+ * @brief Exposes a JeveuxCollectionObject as a read-only 1D NumPy array (zero-copy)
+ *
+ * A collection object does not keep its collection alive: 'owner' must hold the collection.
+ */
 template < typename ValueType >
 py::array_t< ValueType, py::array::c_style >
-jeveuxVectorToNumpy( const JeveuxCollectionObject< ValueType > &jcollobj,
-                     py::handle parent = py::none() ) {
+jeveuxVectorToNumpy( const JeveuxCollectionObject< ValueType > &jcollobj, py::handle owner ) {
     using ArrayType = py::array_t< ValueType, py::array::c_style >;
 
     if ( !jcollobj->exists() ) {
@@ -94,7 +110,7 @@ jeveuxVectorToNumpy( const JeveuxCollectionObject< ValueType > &jcollobj,
         throw std::runtime_error( "Failed to get memory pointer" );
     }
 
-    ArrayType array( { static_cast< ssize_t >( size ) }, { sizeof( ValueType ) }, dataPtr, parent );
+    ArrayType array( { static_cast< ssize_t >( size ) }, { sizeof( ValueType ) }, dataPtr, owner );
     array.attr( "flags" ).attr( "writeable" ) = false;
     return array;
 }
@@ -102,15 +118,13 @@ jeveuxVectorToNumpy( const JeveuxCollectionObject< ValueType > &jcollobj,
 #ifdef ASTER_HAVE_MED
 /** @brief Exposes the content of a MedVector as a read-only 1D NumPy array (zero-copy) */
 NpyArrayReal medVectorToNumpy( MedVectorPtr medvect ) {
-    py::object parent = py::cast( medvect );
-
     const auto size = medvect->totalSize();
     if ( size <= 0 ) {
         return NpyArrayReal( 0 );
     }
 
     NpyArrayReal array( { static_cast< ssize_t >( size ) }, { sizeof( ASTERDOUBLE ) },
-                        medvect->getDataPtr(), parent );
+                        medvect->getDataPtr(), ownerCapsule( medvect ) );
     array.attr( "flags" ).attr( "writeable" ) = false;
     return array;
 }
@@ -124,7 +138,7 @@ NpyArrayLong groupOfNodesToNumpy( BaseMeshPtr mesh, const std::string &name ) {
     if ( !gmap->exists() || !gmap->contains( name ) ) {
         return NpyArrayLong( 0 );
     }
-    return jeveuxVectorToNumpy( ( *gmap )[name], py::cast( mesh ) );
+    return jeveuxVectorToNumpy( ( *gmap )[name], ownerCapsule( gmap ) );
 }
 
 /**
@@ -135,43 +149,39 @@ NpyArrayLong groupOfCellsToNumpy( BaseMeshPtr mesh, const std::string &name ) {
     if ( !gmap->exists() || !gmap->contains( name ) ) {
         return NpyArrayLong( 0 );
     }
-    return jeveuxVectorToNumpy( ( *gmap )[name], py::cast( mesh ) );
+    return jeveuxVectorToNumpy( ( *gmap )[name], ownerCapsule( gmap ) );
 }
 
 /**
  * @brief Mesh types as a read-only NumPy array.
  */
 NpyArrayLong typesToNumpy( BaseMeshPtr mesh ) {
-    return jeveuxVectorToNumpy< ASTERINTEGER >( mesh->getCellsType(), py::cast( mesh ) );
+    return jeveuxVectorToNumpy< ASTERINTEGER >( mesh->getCellsType() );
 }
 
 /**
  * @brief Mesh connectivity as a read-only NumPy array.
  */
 NpyArrayLong connectivityToNumpy( BaseMeshPtr mesh ) {
-    return jeveuxContiguousCollectionToNumpy( mesh->getConnectivity(), py::cast( mesh ) );
+    return jeveuxContiguousCollectionToNumpy( mesh->getConnectivity() );
 }
 
 /**
  * @brief Get _valuesList as NumPy array
  */
 NpyArrayReal coordinatesToNumpy( MeshCoordinatesFieldPtr coords ) {
-    py::object parent = py::cast( coords );
-
     coords->updateValuePointers();
     auto values = coords->getValues();
     int ncol = 3;
     auto nrow = values->size() / ncol;
     std::vector< ssize_t > shape = { nrow, ncol };
     std::vector< ssize_t > strides = { 3 * sizeof( ASTERDOUBLE ), sizeof( ASTERDOUBLE ) };
-    NpyArrayReal array( shape, strides, values->getDataPtr(), parent );
+    NpyArrayReal array( shape, strides, values->getDataPtr(), ownerCapsule( values ) );
     return array;
 }
 
 template < typename ValueType >
 py::tuple simpleFieldOnNodesToNumpy( std::shared_ptr< SimpleFieldOnNodes< ValueType > > field ) {
-    py::object parent = py::cast( field );
-
     field->updateValuePointers();
 
     auto values = field->getValues();
@@ -183,16 +193,16 @@ py::tuple simpleFieldOnNodesToNumpy( std::shared_ptr< SimpleFieldOnNodes< ValueT
     std::vector< ssize_t > strides = { ncol * (ssize_t)sizeof( ValueType ), sizeof( ValueType ) };
     std::vector< ssize_t > strides_mask = { ncol * (ssize_t)sizeof( bool ), sizeof( bool ) };
 
-    py::array_t< ValueType > array_values( shape, strides, values->getDataPtr(), parent );
-    py::array_t< bool > array_mask( shape, strides_mask, bools->getDataPtr(), parent );
+    py::array_t< ValueType > array_values( shape, strides, values->getDataPtr(),
+                                           ownerCapsule( values ) );
+    py::array_t< bool > array_mask( shape, strides_mask, bools->getDataPtr(),
+                                    ownerCapsule( bools ) );
     py::tuple ret = py::make_tuple( array_values, array_mask );
     return ret;
 };
 
 template < typename ValueType >
 py::tuple simpleFieldOnCellsToNumpy( std::shared_ptr< SimpleFieldOnCells< ValueType > > field ) {
-    py::object parent = py::cast( field );
-
     field->updateValuePointers();
 
     auto values = field->getValues();
@@ -213,12 +223,14 @@ py::tuple simpleFieldOnCellsToNumpy( std::shared_ptr< SimpleFieldOnCells< ValueT
     std::vector< ssize_t > strides_modes = { 2 * (ssize_t)sizeof( ASTERINTEGER ),
                                              sizeof( ASTERINTEGER ) };
 
-    py::array_t< ValueType > array_values( shape, strides, values->getDataPtr(), parent );
-    py::array_t< bool > array_mask( shape, strides_mask, bools->getDataPtr(), parent );
+    py::array_t< ValueType > array_values( shape, strides, values->getDataPtr(),
+                                           ownerCapsule( values ) );
+    py::array_t< bool > array_mask( shape, strides_mask, bools->getDataPtr(),
+                                    ownerCapsule( bools ) );
     py::array_t< ASTERINTEGER > array_sizes( shape_sizes, strides_sizes, sizes->getDataPtr(),
-                                             parent );
+                                             ownerCapsule( sizes ) );
     py::array_t< ASTERINTEGER > array_modes( shape_modes, strides_modes, modes->getDataPtr(),
-                                             parent );
+                                             ownerCapsule( modes ) );
 
     py::tuple ret = py::make_tuple( array_values, array_mask, array_sizes, array_modes );
     return ret;
