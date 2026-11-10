@@ -306,7 +306,7 @@ subroutine peeint(tableOut, model, nbocc)
             call dismoi('NOM_GD', fieldInput, 'CHAMP', repk=physName, arret='C', ier=iret)
 !
             if (physName(6:6) .eq. 'C') then
-                exit
+                cycle
             end if
 !
 ! --------- Prepare field
@@ -397,6 +397,8 @@ subroutine peeint(tableOut, model, nbocc)
                 AS_DEALLOCATE(vk24=groupCell)
 
             end if
+!
+            if (convToNeut) call detrsd('CHAMP', field)
         end do
 !
         call jedetr(listCellUser)

@@ -75,13 +75,6 @@ subroutine peingl(tablOutZ, &
     character(len=*), intent(in) :: modelZ, materFieldZ, materCodeZ, caraElemZ
     integer(kind=8), intent(in) :: numeHarm, nbFactorKeyword
     character(len=*), intent(in) :: factorKeywordZ
-
-    ! character(len=*) :: modele
-    ! character(len=*) :: mate, mateco
-    ! character(len=*) :: cara
-    ! integer(kind=8) :: nh
-    ! integer(kind=8) :: nbocc
-    ! character(len=*) :: factorKeywordZ
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -211,10 +204,10 @@ subroutine peingl(tablOutZ, &
     integer(kind=8) :: nbStore, iStore, numeStore, numeStorePrev
     integer(kind=8) :: iret, jvPara, nt, nbRet
     integer(kind=8) :: ng, nbgrma, jgr, ig, nbCell, jad, nbCellil, jma, im, iFactorKeyword, nume
-    integer(kind=8) :: ngdmax, ncmpmx, igd, idebgd, dg, iCell, iconex, nbno, nec, ivari, nm
-    integer(kind=8) :: nbgrma_tot, deca, nbtot, nbMaiT
+    integer(kind=8) :: ivari, nm, ngdmax, nec, dg, ncmpmx, igd, idebgd
+    integer(kind=8) :: nbgrma_tot, nbmail_tot, deca, deca_ma, nbtot, nbMaiT, iCell
     real(kind=8) :: work(5), indic1, volume, inst, valr(6), prec
-    real(kind=8) :: energy_tout, energy_ma
+    real(kind=8) :: energy_tout
     complex(kind=8) :: c16b
     character(len=19), parameter :: chvarc = '&&PEECIN.VARC', chvref = '&&PEINGL.CHVARC.REF'
     character(len=19), parameter :: listStoreJv = '&&PEINGL.NUME_ORDRE'
@@ -234,6 +227,7 @@ subroutine peingl(tablOutZ, &
     integer(kind=8), pointer :: desc(:) => null()
     character(len=16), pointer :: vale(:) => null()
     real(kind=8), pointer :: energy_grpma(:) => null()
+    real(kind=8), pointer :: energy_ma(:) => null()
     integer(kind=8), pointer :: v_allma(:) => null()
     aster_logical :: lxfem
     integer(kind=8) :: nbParaResu
@@ -293,23 +287,28 @@ subroutine peingl(tablOutZ, &
         end if
     end if
 
-!
-    nbgrma_tot = 1
-    if (factorKeyword(1:5) == 'ENER_') then
-        call dismoi('NOM_MAILLA', modelZ, 'MODELE', repk=mesh)
-        do iFactorKeyword = 1, nbFactorKeyword
-            call getvem(mesh, 'GROUP_MA', factorKeyword, 'GROUP_MA', iFactorKeyword, 0, k8b, ng)
-            if (ng < 0) then
-                nbgrma_tot = nbgrma_tot-ng
-            end if
-        end do
-    else
-        nbgrma_tot = nbgrma_tot+1
-    end if
+! - Comptage des groupes et mailles demandes
+    call dismoi('NOM_MAILLA', modelZ, 'MODELE', repk=mesh)
+    nbgrma_tot = 0
+    nbmail_tot = 0
+    do iFactorKeyword = 1, nbFactorKeyword
+        call getvem(mesh, 'GROUP_MA', factorKeyword, 'GROUP_MA', iFactorKeyword, 0, k8b, ng)
+        if (ng < 0) then
+            nbgrma_tot = nbgrma_tot-ng+1
+        end if
+        call getvem(mesh, 'MAILLE', factorKeyword, 'MAILLE', iFactorKeyword, 0, k8b, nm)
+        if (nm < 0) then
+            nbmail_tot = nbmail_tot-nm
+        end if
+    end do
+    nbgrma_tot = max(1_8, nbgrma_tot)
+    nbmail_tot = max(1_8, nbmail_tot)
+
     AS_ALLOCATE(vr=energy_grpma, size=nbgrma_tot)
+    AS_ALLOCATE(vr=energy_ma, size=nbmail_tot)
     energy_tout = 0.d0
-    energy_ma = 0.0
-    energy_grpma = 0.d0
+    energy_grpma(:) = 0.d0
+    energy_ma(:) = 0.d0
 
 ! - RECUPERATION DU RESULTAT A TRAITER
     call getvid(' ', 'RESULTAT', scal=result, nbret=nbret)
@@ -415,10 +414,6 @@ subroutine peingl(tablOutZ, &
                     end if
 ! ---        RECUPERATION DU COMPORTEMENT AFFECTE A LA MAILLE
                     compt = vale(1+idebgd+1-1)
-!
-! ---        RECUPERATION DES NUMEROS DES NOEUDS DE LA MAILLE
-                    call jeveuo(jexnum(mesh//'.CONNEX', iCell), 'L', iconex)
-                    call jelira(jexnum(mesh//'.CONNEX', iCell), 'LONMAX', nbno)
 !
                 end if
             end do
@@ -560,10 +555,11 @@ subroutine peingl(tablOutZ, &
                     nbFieldOut, lchout, lpaout, &
                     'V', 'OUI')
 
+        deca = 0
+        deca_ma = 0
         do iFactorKeyword = 1, nbFactorKeyword
             work = 0.d0
             valr(2:6) = 0.d0
-            deca = 0
 !
 ! ---   RECUPERATION DES MAILLES POUR LESQUELLES ON VA CALCULER
 ! ---   L'INDICATEUR :
@@ -680,6 +676,7 @@ subroutine peingl(tablOutZ, &
                     end if
                     call jeveuo(jexnom(mesh//'.GROUPEMA', nomgrm), 'L', jad)
 !
+                    deca = deca+1
                     if (factorKeyword .eq. 'INDIC_ENER' .or. &
                         factorKeyword .eq. 'INDIC_SEUIL') then
 !
@@ -714,8 +711,6 @@ subroutine peingl(tablOutZ, &
 ! ---          SOMMATION DE L'ENERGIE ( ELASTIQUE OU TOTALE)
 ! ---          SUR LE MODELE :
 !              -------------
-                        deca = deca+1
-                        ASSERT(deca < nbgrma_tot)
                         if (factorKeyword .eq. 'ENER_TOTALE' .or. &
                             factorKeyword .eq. 'ENER_DISS') then
                             call mesomm(lchout(1), 1, vr=work(1), nbma=nbCell, linuma=zi(jad))
@@ -770,6 +765,7 @@ subroutine peingl(tablOutZ, &
                     nomgrm = "UNION_GROUP_MA"
                     call umalma(mesh, zk24(jgr), nbgrma, v_allma, nbtot)
                     ASSERT(nbtot > 0)
+                    deca = deca+1
                     if (factorKeyword .eq. 'INDIC_ENER' .or. &
                         factorKeyword .eq. 'INDIC_SEUIL') then
 !
@@ -804,8 +800,6 @@ subroutine peingl(tablOutZ, &
 ! ---          SOMMATION DE L'ENERGIE ( ELASTIQUE OU TOTALE)
 ! ---          SUR LE MODELE :
 !              -------------
-                        deca = deca+1
-                        ASSERT(deca <= nbgrma_tot)
                         if (factorKeyword .eq. 'ENER_TOTALE' .or. &
                             factorKeyword .eq. 'ENER_DISS') then
                             call mesomm(lchout(1), 1, vr=work(1), nbma=nbtot, linuma=v_allma)
@@ -873,10 +867,12 @@ subroutine peingl(tablOutZ, &
                 vk8(2) = 'MAILLE'
                 call jelira(mesh//'.TYPMAIL', 'LONMAX', nbMaiT)
                 do im = 1, nbCellil
+                    deca_ma = deca_ma+1
                     nommai = zk8(jma+im-1)
                     nume = char8_to_int(nommai)
                     if ((nume .gt. nbMaiT) .or. (nume .le. 0)) then
                         call utmess('A', 'UTILITAI3_49', sk=zk8(jma+im-1))
+                        cycle
                     end if
 !
                     if (factorKeyword .eq. 'INDIC_ENER' .or. &
@@ -923,13 +919,12 @@ subroutine peingl(tablOutZ, &
                             (factorKeyword .ne. 'ENER_ELAS' .and. &
                              factorKeyword .ne. 'ENER_ELTR')) then
 !
-                            ASSERT(nbCellil == 1)
-                            energy_ma = energy_ma+work(1)
+                            energy_ma(deca_ma) = energy_ma(deca_ma)+work(1)
                         else
-                            energy_ma = work(1)
+                            energy_ma(deca_ma) = work(1)
                         end if
 !
-                        valr(2) = energy_ma
+                        valr(2) = energy_ma(deca_ma)
                         vk8(1) = nommai
                         if (factorKeyword .eq. 'ENER_ELAS' .or. &
                             factorKeyword .eq. 'ENER_ELTR' .or. &
@@ -961,7 +956,9 @@ subroutine peingl(tablOutZ, &
         call jedetr('&&MECHTI.CH_INST_R')
         call detrsd('CHAM_ELEM', chvarc)
         call detrsd('CHAM_ELEM', chvref)
-        call jedetr(compor//'.PTMA')
+        if (resultType(1:9) .eq. 'EVOL_NOLI') then
+            call jedetr(compor//'.PTMA')
+        end if
         call jedema()
     end do
 70  continue
@@ -976,5 +973,6 @@ subroutine peingl(tablOutZ, &
 !
 80  continue
     AS_DEALLOCATE(vr=energy_grpma)
+    AS_DEALLOCATE(vr=energy_ma)
     call jedema()
 end subroutine

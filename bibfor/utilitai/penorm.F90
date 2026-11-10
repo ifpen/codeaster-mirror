@@ -71,15 +71,14 @@ subroutine penorm(resu, modele)
 !     TRAITEMENT DU MOT CLE-FACTEUR : "NORME"
 !     ------------------------------------------------------------------
 !
-    integer(kind=8) :: nb_cmp_max, nbpmax
-    parameter(nbpmax=13, nb_cmp_max=30)
+    integer(kind=8), parameter :: nbpmax = 13, nb_cmp_max = 30
     character(len=8) :: typpar(nbpmax)
     character(len=16) :: nompar(nbpmax)
 !
     integer(kind=8) :: ibid, iret, nbmato, nr, nd, np, nc, ni, no, nli, nlo, nb_coef_user
     integer(kind=8) :: jno, jin, j_coef_user, tord(1)
     integer(kind=8) :: nbpar, inum, numo, iresma, nbordr, jlicmp, jlicm1, jma
-    integer(kind=8) :: nn, nbmaf
+    integer(kind=8) :: nbmaf
     integer(kind=8) :: jlicm2, i, nncp, nbma, jvalk, jvalr, jvali, ncmpm, ifm, niv
     integer(kind=8) :: nb_cmp_act, nfiss, ndim
     real(kind=8) :: prec, inst, vnorm(1)
@@ -87,12 +86,12 @@ subroutine penorm(resu, modele)
     aster_logical :: exiord, filtr, l_pmesh
     character(len=4) :: tych, ki, exirdm
     character(len=8) :: mailla, k8b, resuco, typmcl(1), tout
-    character(len=8) :: tmpres, nomgd, crit
+    character(len=8) :: nomgd, crit
     character(len=8) :: nopar, infoma
     character(len=16) :: tynorm
     character(len=19) :: knum, kins, lisins, cham2, chamtm, celmod, ligrel
-    character(len=19) :: liscoe, field_resu, chamg
-    character(len=19) :: tmpcha, cham1, chgaus, chgeom, chcalc
+    character(len=19) :: liscoe, field_resu, chamg, cham_in_resu
+    character(len=19) :: cham1, chgaus, chgeom, chcalc
     character(len=16) :: optio2, nomcha, valk, mocles(1)
     character(len=24) :: mesmai, mesmaf, valr, vali
     character(len=24) :: coefca, valk2(5), grouma
@@ -101,6 +100,8 @@ subroutine penorm(resu, modele)
 !
     call jemarq()
     call infniv(ifm, niv)
+    c16b = (0.d0, 0.d0)
+    cham_in_resu = ' '
 !
     valr = '&&PENORM.VALR'
     vali = '&&PENORM.VALI'
@@ -162,7 +163,12 @@ subroutine penorm(resu, modele)
         call wkvect(knum, 'V V I', nbordr, jno)
         zi(jno) = 1
         exiord = .true.
-!
+        if (nb_coef_user .ne. 0) then
+            call dismoi('NOM_GD', chamg, 'CHAMP', repk=nomgd, arret='C', ier=iret)
+            if (nomgd(1:6) .ne. 'NEUT_R') then
+                call utmess('F', 'POSTELEM_2')
+            end if
+        end if
     else
 !
 !       -- NUME_ORDRE --
@@ -170,39 +176,27 @@ subroutine penorm(resu, modele)
             exiord = .true.
             nbordr = -no
             call wkvect(knum, 'V V I', nbordr, jno)
-            call getvis('NORME', 'NUME_ORDRE', iocc=1, nbval=nbordr, vect=zi(jno), &
-                        nbret=iret)
-        end if
-!
+            call getvis('NORME', 'NUME_ORDRE', iocc=1, nbval=nbordr, vect=zi(jno), nbret=iret)
 !       -- LIST_ORDRE --
-        if (nlo .ne. 0) then
+        else if (nlo .ne. 0) then
             exiord = .true.
             call getvid('NORME', 'LIST_ORDRE', iocc=1, scal=lisins, nbret=iret)
             call jeveuo(lisins//'.VALE', 'L', jno)
             call jelira(lisins//'.VALE', 'LONMAX', nbordr)
-        end if
-!
 !       -- INST --
-        if (ni .ne. 0) then
+        else if (ni .ne. 0) then
             nbordr = -ni
             call wkvect(kins, 'V V R', nbordr, jin)
-            call getvr8('NORME', 'INST', iocc=1, nbval=nbordr, vect=zr(jin), &
-                        nbret=iret)
-        end if
-!
+            call getvr8('NORME', 'INST', iocc=1, nbval=nbordr, vect=zr(jin), nbret=iret)
 !       -- LIST_INST --
-        if (nli .ne. 0) then
+        else if (nli .ne. 0) then
             call getvid('NORME', 'LIST_INST', iocc=1, scal=lisins, nbret=iret)
             call jeveuo(lisins//'.VALE', 'L', jin)
             call jelira(lisins//'.VALE', 'LONMAX', nbordr)
-        end if
-!
 !       -- TOUT_ORDRE --
-        nn = nli+ni+no+nlo
-        if (nn .eq. 0) then
+        else
             exiord = .true.
-            call rsutnu(resuco, ' ', 0, knum, nbordr, &
-                        prec, crit, iret)
+            call rsutnu(resuco, ' ', 0, knum, nbordr, prec, crit, iret)
             call jeveuo(knum, 'L', jno)
         end if
 !
@@ -251,143 +245,85 @@ subroutine penorm(resu, modele)
     end if
     call tbajpa(resu, nbpar, nompar, typpar)
 !
-! --- 4- REMPLISSAGE DE LA TABLE
-!     ==========================
-!
-!  -- ON COPIE LE CHAMP POUR NE PAS MODIFIER LA DISCRETISATION
-!     DU CHAMP INITIAL
-    if (nr .ne. 0) then
-        tmpres = 'TMP_RESU'
-        call copisd('RESULTAT', 'V', resuco, tmpres)
+! --- 4- RECUPERATION DES MAILLES ET DU DOMAINE DE CALCUL (INVARIANT)
+    call getvtx('NORME', 'TOUT', iocc=1, scal=tout, nbret=iret)
+    if (iret .ne. 0) then
+        mocles(1) = 'TOUT'
+        typmcl(1) = 'TOUT'
+        grouma = '-'
     else
-        tmpcha = 'TMP_CHAMP_GD'
-        call copisd('CHAMP', 'V', chamg, tmpcha)
+        mocles(1) = 'GROUP_MA'
+        typmcl(1) = 'GROUP_MA'
+        call getvtx('NORME', 'GROUP_MA', iocc=1, scal=grouma, nbret=iret)
     end if
+    call reliem(modele, mailla, 'NU_MAILLE', 'NORME', 1, 1, mocles, typmcl, mesmai, nbma, &
+                ASTER_TRUE)
 !
-!     -- VERIFICATION DE L'UTILISATION DE COEF_MULT
-    if (nr .eq. 0 .and. nb_coef_user .ne. 0) then
-        call dismoi('NOM_GD', tmpcha, 'CHAMP', repk=nomgd, arret='C', &
-                    ier=iret)
-        if (nomgd(1:6) .ne. 'NEUT_R') then
-            call utmess('F', 'POSTELEM_2')
+    call getvtx('NORME', 'TYPE_MAILLE', iocc=1, scal=infoma, nbret=iret)
+    if (iret .ne. 0) then
+        filtr = .true.
+        if (infoma(1:2) .eq. '2D') iresma = 2
+        if (infoma(1:2) .eq. '3D') iresma = 3
+    else
+        infoma = '-'
+    end if
+    call dismoi('NB_FISS_XFEM', modele, 'MODELE', repi=nfiss)
+    if (nfiss .gt. 0) then
+        filtr = .true.
+        call dismoi('DIM_GEOM', mailla, 'MAILLAGE', repi=ndim)
+        iresma = ndim
+    end if
+    if (filtr) then
+        call utflmd(mailla, mesmai, nbma, iresma, ' ', nbmaf, mesmaf)
+        if (nbmaf .gt. 0) then
+            call jedetr(mesmai)
+            nbma = nbmaf
+            mesmai = mesmaf
+        else
+            call utmess('F', 'PREPOST2_6')
         end if
     end if
 !
-!  --- BOUCLE SUR LES NUMEROS D'ORDRE:
-!     ----------------------------------
+    call jeveuo(mesmai, 'L', jma)
+    call exlim1(zi(jma), nbma, modele, 'V', ligrel)
+    call dismlg('EXI_RDM', ligrel, ibid, exirdm, iret)
+    if (exirdm .eq. 'OUI') call utmess('F', 'UTILITAI8_60')
+!
+! --- 5- PRE-CALCUL DES COORDONNEES AUX POINTS DE GAUSS (INVARIANT)
+    call calc_coor_elga(modele, ligrel, chgeom, chgaus)
+!
+! --- 6- BOUCLE SUR LES NUMEROS D'ORDRE
     do inum = 1, nbordr
-!
-!      -- 4.1 RECUPERATION DU CHAMP --
-!
         if (nr .ne. 0) then
-!         --  RESULTAT --
             if (exiord) then
-!           - ORDRE -
                 numo = zi(jno+inum-1)
-                call rsadpa(resuco, 'L', 1, 'INST', numo, &
-                            0, sjv=jin, styp=k8b)
+                call rsadpa(resuco, 'L', 1, 'INST', numo, 0, sjv=jin, styp=k8b)
                 inst = zr(jin)
             else
-!           - INST -
                 inst = zr(jin+inum-1)
-                call rsorac(resuco, 'INST', 0, zr(jin+inum-1), k8b, &
-                            c16b, prec, crit, tord, nbordr, &
-                            iret)
+                call rsorac(resuco, 'INST', 0, zr(jin+inum-1), k8b, c16b, prec, crit, &
+                            tord, 1_8, iret)
                 numo = tord(1)
             end if
             call getvtx('NORME', 'NOM_CHAM', iocc=1, scal=nomcha, nbret=iret)
-            if (iret .eq. 0) then
-                call utmess('F', 'POSTELEM_4')
-            end if
-            call rsexch(' ', tmpres, nomcha, numo, cham2, &
-                        iret)
-!
+            if (iret .eq. 0) call utmess('F', 'POSTELEM_4')
+            call rsexch(' ', resuco, nomcha, numo, cham_in_resu, iret)
+            if (iret .ne. 0) cycle
+            cham2 = '&&PENORM.CHAM2'
+            call copisd('CHAMP', 'V', cham_in_resu, cham2)
         else
-!         -- CHAM_GD --
             numo = nbordr
-            cham2 = tmpcha
-            nomcha = chamg
+            cham2 = '&&PENORM.CHAM2'
+            call copisd('CHAMP', 'V', chamg, cham2)
+            nomcha = chamg(1:16)
         end if
 !
-        call dismoi('TYPE_CHAMP', cham2, 'CHAMP', repk=tych, arret='C', &
-                    ier=iret)
-        call dismoi('NOM_GD', cham2, 'CHAMP', repk=nomgd, arret='C', &
-                    ier=iret)
-!
-!         ON RESTREINT LE CALCUL DE LA NORME AUX CHAMPS DE DEPLACEMENTS,
-!         CONTRAINTES, DEFORMATION, TEMPERATURE, FLUX ...
-        if (nomgd(6:6) .eq. 'C') goto 999
-        if (nomgd(1:4) .ne. 'DEPL' .and. nomgd(1:4) .ne. 'EPSI' .and. nomgd(1:4) .ne. 'TEMP' &
-            .and. nomgd(1:4) .ne. 'FLUX' .and. nomgd(1:4) .ne. 'SIEF' .and. nomgd(1:6) .ne. &
-            'NEUT_R') goto 999
-!
-!      -- 4.2 RECUPERATION DES MAILLES --
-!
-        call getvtx('NORME', 'TOUT', iocc=1, scal=tout, nbret=iret)
-!
-        if (iret .ne. 0) then
-            mocles(1) = 'TOUT'
-            typmcl(1) = 'TOUT'
-            grouma = '-'
-        else
-            mocles(1) = 'GROUP_MA'
-            typmcl(1) = 'GROUP_MA'
-            call getvtx('NORME', 'GROUP_MA', iocc=1, scal=grouma, nbret=iret)
-        end if
-!
-!       - MAILLES FOURNIES PAR L'UTILISATEUR -
-        call reliem(modele, mailla, 'NU_MAILLE', 'NORME', 1, &
-                    1, mocles, typmcl, mesmai, nbma, ASTER_TRUE)
-!
-!       - MAILLES EVENTUELLEMENT FILTREES EN FONCTION DE LA DIMENSION
-!         GEOMETRIQUE (2D OU 3D)
-        call getvtx('NORME', 'TYPE_MAILLE', iocc=1, scal=infoma, nbret=iret)
-        if (iret .ne. 0) then
-            filtr = .true.
-            if (infoma(1:2) .eq. '2D') then
-                iresma = 2
-            else if (infoma(1:2) .eq. '3D') then
-                iresma = 3
-            else
-                ASSERT(.false.)
-            end if
-        else
-            infoma = '-'
-        end if
-!
-!       - si le modele comporte des elements X-FEM, on retire les elements de
-!         bord
-        call dismoi('NB_FISS_XFEM', modele, 'MODELE', repi=nfiss)
-        if (nfiss .gt. 0) then
-            filtr = .true.
-            call dismoi('DIM_GEOM', mailla, 'MAILLAGE', repi=ndim)
-            iresma = ndim
-        end if
-!
-        if (filtr) then
-            call utflmd(mailla, mesmai, nbma, iresma, ' ', &
-                        nbmaf, mesmaf)
-            if (nbmaf .gt. 0) then
-                call jedetr(mesmai)
-                nbma = nbmaf
-                mesmai = mesmaf
-            else
-                call utmess('F', 'PREPOST2_6')
-            end if
-        end if
-
-!       -- calcul de ligrel :
-!       ---------------------
-        call jeveuo(mesmai, 'L', jma)
-        call exlim1(zi(jma), nbma, modele, 'V', ligrel)
-
-!       -- verification si on va traiter des elements de structure
-        call dismlg('EXI_RDM', ligrel, ibid, exirdm, iret)
-        if (exirdm .eq. 'OUI') then
-            call utmess('F', 'UTILITAI8_60')
-        end if
-!
-! ----- Convert CHAMNO/CHAMELEM input field to CHAMNO_S/CHAMELEM_S field
+        call dismoi('TYPE_CHAMP', cham2, 'CHAMP', repk=tych, arret='C', ier=iret)
+        call dismoi('NOM_GD', cham2, 'CHAMP', repk=nomgd, arret='C', ier=iret)
+        if (nomgd(6:6) .eq. 'C') goto 900
+        if (nomgd(1:4) .ne. 'DEPL' .and. nomgd(1:4) .ne. 'EPSI' .and. &
+            nomgd(1:4) .ne. 'TEMP' .and. nomgd(1:4) .ne. 'FLUX' .and. &
+            nomgd(1:4) .ne. 'SIEF' .and. nomgd(1:6) .ne. 'NEUT_R') goto 900
 !
         if (tych(1:4) .eq. 'NOEU') then
             call cnocns(cham2, 'V', chamtm)
@@ -398,21 +334,9 @@ subroutine penorm(resu, modele)
             call jeveuo(chamtm//'.CESC', 'L', jlicmp)
             call jelira(chamtm//'.CESC', 'LONMAX', ncmpm)
         else
-            goto 999
+            goto 900
         end if
-!
-! ----- List of input field components
-!
-        call jedetr(list_cmp)
-        call wkvect(list_cmp, 'V V K8', ncmpm, jlicm1)
-        do i = 1, ncmpm
-            zk8(jlicm1+i-1) = zk8(jlicmp+i-1)
-        end do
-!
-! ----- List of <NEUT_R> components
-!
-        call jedetr(list_cmp)
-        call jedetr(list_cmp_neut)
+
         call wkvect(list_cmp, 'V V K8', ncmpm, jlicm1)
         call wkvect(list_cmp_neut, 'V V K8', ncmpm, jlicm2)
         do i = 1, ncmpm
@@ -420,87 +344,56 @@ subroutine penorm(resu, modele)
             zk8(jlicm2+i-1) = 'X'//ki(1:len(ki))
             zk8(jlicm1+i-1) = zk8(jlicmp+i-1)
         end do
-!
-! ----- Transform input field in NEUT_R
-!
-        call chsut1(chamtm, 'NEUT_R', ncmpm, zk8(jlicm1), zk8(jlicm2), &
-                    'V', chamtm)
-!
-! ----- Construction of <CARTE> of <NEUT_R> by selection of components
-!
         call calc_norm_coef(modele, nomgd, nb_cmp_max, ncmpm, tynorm, &
                             'SQUA', list_cmp, nb_coef_user, zr(j_coef_user), coefca, &
                             chcalc, nb_cmp_act)
 !
-! ----- Convert CHAMNO_S/CHAMELEM_S field to CHAMNO/CHAMELEM field
+        call chsut1(chamtm, 'NEUT_R', ncmpm, zk8(jlicm1), zk8(jlicm2), 'V', chamtm)
 !
         if (tych(1:4) .eq. 'NOEU') then
-            call cnscno(chamtm, ' ', 'OUI', 'V', cham2, &
-                        'F', iret)
+            call cnscno(chamtm, ' ', 'OUI', 'V', cham2, 'F', iret)
             call detrsd('CHAM_NO_S', chamtm)
         else if (tych(1:4) .eq. 'ELNO') then
             optio2 = 'TOU_INI_ELNO'
             call nopar2(optio2, 'NEUT_R', 'OUT', nopar)
-            call cescel(chamtm, ligrel, optio2, nopar, 'OUI', &
-                        nncp, 'V', cham2, 'F', ibid)
+            call cescel(chamtm, ligrel, optio2, nopar, 'OUI', nncp, 'V', cham2, 'F', ibid)
             call detrsd('CHAM_ELEM_S', chamtm)
         else if (tych(1:4) .eq. 'ELGA') then
             optio2 = 'TOU_INI_ELGA'
             call nopar2(optio2, 'NEUT_R', 'OUT', nopar)
-            call cescel(chamtm, ligrel, optio2, nopar, 'OUI', &
-                        nncp, 'V', cham1, 'F', ibid)
+            call cescel(chamtm, ligrel, optio2, nopar, 'OUI', nncp, 'V', cham1, 'F', ibid)
             call detrsd('CHAM_ELEM_S', chamtm)
-        else
-            goto 999
         end if
 !
-!      -- 4.4 CHANGEMENT DE DISCRETISATION DU CHAMP --
+!      CHANGEMENT DE DISCRETISATION DU CHAMP --
 !
         if (tych(1:4) .ne. 'ELGA') then
             optio2 = 'NORME_L2'
             nopar = 'PCHAMPG'
             celmod = '&&PENORM.CELMOD'
-            call alchml(ligrel, optio2, nopar, 'V', celmod, &
-                        ibid, ' ')
+            call alchml(ligrel, optio2, nopar, 'V', celmod, ibid, ' ')
             if (ibid .ne. 0) then
                 valk2(1) = ligrel
                 valk2(2) = nopar
                 valk2(3) = optio2
                 call utmess('F', 'UTILITAI3_23', nk=3, valk=valk2)
             end if
-            call chpchd(cham2, 'ELGA', celmod, 'OUI', 'V', &
-                        cham1, modele)
+            call chpchd(cham2, 'ELGA', celmod, 'OUI', 'V', cham1, modele)
             call detrsd('CHAMP', celmod)
         end if
 !
-!      -- 4.5 REDUCTION DU CHAMP EN FONCTION DES MAILLES --
+!      REDUCTION DU CHAMP EN FONCTION DES MAILLES --
 !
         call celces(cham1, 'V', chamtm)
-        call cesred(chamtm, nbma, zi(jma), 0, [k8b], &
-                    'V', chamtm)
+        call cesred(chamtm, nbma, zi(jma), 0, [k8b], 'V', chamtm)
         optio2 = 'NORME_L2'
         nopar = 'PCHAMPG'
-        call cescel(chamtm, ligrel, optio2, nopar, 'OUI', &
-                    nncp, 'V', cham1, 'F', ibid)
+        call cescel(chamtm, ligrel, optio2, nopar, 'OUI', nncp, 'V', cham1, 'F', ibid)
         call detrsd('CHAM_ELEM_S', chamtm)
 !
-! ----- Compute <CARTE> with informations on Gauss points
-!
-        call calc_coor_elga(modele, ligrel, chgeom, chgaus)
-!
-! ----- Compute Norm_L2 * Norm_L2 by element (integration on finite element)
-!
-        call calc_norm_elem('L2', ligrel, coefca, chgaus, chcalc, &
-                            cham1, field_resu)
-!
-!      -- 4.8 SOMMATION DE LA NORME SUR LES ELEMENTS DESIRES --
-!
+        call calc_norm_elem('L2', ligrel, coefca, chgaus, chcalc, cham1, field_resu)
         call mesomm(field_resu, 1, vr=vnorm)
-        if (l_pmesh) then
-            call asmpi_comm_vect("MPI_SUM", 'R', scr=vnorm(1))
-        end if
-!
-!      -- 4.9 ON REMPLIT LA TABLE --
+        if (l_pmesh) call asmpi_comm_vect("MPI_SUM", 'R', scr=vnorm(1))
 !
         if (nompar(1) .eq. 'RESULTAT') then
             call wkvect(valk, 'V V K24', 5, jvalk)
@@ -514,8 +407,7 @@ subroutine penorm(resu, modele)
             zr(jvalr+1) = sqrt(vnorm(1))
             call wkvect(vali, 'V V I', 1, jvali)
             zi(jvali) = numo
-            call tbajli(resu, nbpar, nompar, zi(jvali), zr(jvalr), &
-                        [c16b], zk24(jvalk), 0)
+            call tbajli(resu, nbpar, nompar, zi(jvali), zr(jvalr), [c16b], zk24(jvalk), 0)
         else
             call wkvect(valk, 'V V K24', 4, jvalk)
             zk24(jvalk) = nomcha
@@ -524,34 +416,28 @@ subroutine penorm(resu, modele)
             zk24(jvalk+3) = tynorm
             call wkvect(valr, 'V V R', 1, jvalr)
             zr(jvalr) = sqrt(vnorm(1))
-            call tbajli(resu, nbpar, nompar, [ibid], zr(jvalr), &
-                        [c16b], zk24(jvalk), 0)
+            call tbajli(resu, nbpar, nompar, [ibid], zr(jvalr), [c16b], zk24(jvalk), 0)
         end if
 !
-!      -- 4.10 NETTOYAGE POUR L'OCCURRENCE SUIVANTE --
+!      NETTOYAGE POUR L'OCCURRENCE SUIVANTE --
 !
         call detrsd('CHAMP', cham1)
-        call detrsd('CHAMP', cham2)
-        call detrsd('LIGREL', ligrel)
-!
         call jedetr(valr)
         call jedetr(vali)
         call jedetr(valk)
-        call jedetr(mesmai)
-!
-!     --- FIN DE LA BOUCLE SUR LES NUMEROS D'ORDRE:
-!     ---------------------------------------------
+        call jedetr(list_cmp)
+        call jedetr(list_cmp_neut)
+        call detrsd('CARTE', coefca)
+        call detrsd('CARTE', chcalc)
+
+900     continue
+        call detrsd('CHAMP', cham2)
     end do
-!
-!     --- FIN DE LA BOUCLE SUR LES OCCURRENCES DU MOT-CLE NORME
-!     ---------------------------------------------------------
-999 continue
-!
-    if (nr .ne. 0) then
-        call detrsd('RESULTAT', tmpres)
-    else
-        call detrsd('CHAMP', tmpcha)
-    end if
-!
+
+    call detrsd('LIGREL', ligrel)
+    call detrsd('CARTE', chgaus)
+    call jedetr(mesmai)
+    call jedetr(knum)
+    if (ni .ne. 0) call jedetr(kins)
     call jedema()
 end subroutine
