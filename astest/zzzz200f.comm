@@ -29,6 +29,16 @@ MAILLAGE = CREA_GRILLE(
     PREFIXE=("GX", "GY", "GZ", "GRX", "GRY"),
 )
 
+# Test de la fonctionnalite DEFI_GROUP/CREA_GROUP_MA/TYPE_MAILLE='POI1'.
+# Cet appel est conserve uniquement pour assurer la couverture de cette
+# fonctionnalite. Le groupe POI1_ALL n'est pas utilise dans la suite du calcul.
+
+DEFI_GROUP(
+    reuse=MAILLAGE,
+    MAILLAGE=MAILLAGE,
+    CREA_GROUP_MA=_F(NOM="POI1_ALL", TOUT="OUI", TYPE_MAILLE="POI1"),
+)
+
 DEFI_GROUP(
     reuse=MAILLAGE,
     MAILLAGE=MAILLAGE,
