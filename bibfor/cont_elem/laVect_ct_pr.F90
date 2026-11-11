@@ -122,17 +122,16 @@ subroutine laVect_ct_pr(parameters, geom, vect_cont, vect_fric, k_diff)
 !
 ! ------ CONTACT PART (always computed)
 !
-        if (l_cont_qp) then
-!
 ! ------ Compute displacement (slave and master side)
 !        term: -(lagr_c n^s, -v^m + v^s)
+!        Not weighted by H: lagr_c may be non-zero at an inactive quadrature point, and the
+!        residual must stay continuous across the change of contact status
 !
-            coeff = -weight_sl_qp*lagr_c
-            b_nb_dofs = to_blas_int(geom%nb_dofs)
-            b_dime = to_blas_int(geom%elem_dime)
-            call dgemv('N', b_nb_dofs, b_dime, coeff, jump_v, &
-                       b_MAX_LAGA_DOFS, norm_slav, b_1, 1.d0, vect_cont, b_1)
-        end if
+        coeff = -weight_sl_qp*lagr_c
+        b_nb_dofs = to_blas_int(geom%nb_dofs)
+        b_dime = to_blas_int(geom%elem_dime)
+        call dgemv('N', b_nb_dofs, b_dime, coeff, jump_v, &
+                   b_MAX_LAGA_DOFS, norm_slav, b_1, 1.d0, vect_cont, b_1)
 !
 ! ------ Compute Lagrange (slave side)
 !        term: (([lagr_c + gamma_c * gap(u)]_R- - lagr_c) / gamma_c, mu_c)

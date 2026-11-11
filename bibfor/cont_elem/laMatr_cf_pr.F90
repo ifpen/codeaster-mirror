@@ -59,6 +59,7 @@ subroutine laMatr_cf_pr(parameters, geom, matr_cont, matr_fric)
 ! --------------------------------------------------------------------------------------------------
 !
     aster_logical :: l_cont_qp, l_fric_qp, l_print
+    real(kind=8) :: lagr_w(3), lagr_n
     integer(kind=8) :: i_qp, nb_qp, i_dof, i_zeta, i_cmp, j_dof, nbPoinInte
     real(kind=8) :: weight_sl_qp, coeff, hF
     real(kind=8) :: coor_qp_sl(2), tau_slav(3, 2)
@@ -144,58 +145,73 @@ subroutine laMatr_cf_pr(parameters, geom, matr_cont, matr_fric)
 ! ------ CONTACT PART (always computed)
 !
 ! ------ Compute displacement / Lagrange and Lagrange / displacement
-!        term: -(dlagr_g, -v^m + v^s)
+!        term: -(D(lagr_w)[du, dlagr], -v^m + v^s)
 !
         ! write (6, *) 'l_cont_qp', l_cont_qp
-        if (l_cont_qp) then
-            coeff = -weight_sl_qp
-            b_nb_dofs = to_blas_int(geom%nb_dofs)
-            b_dime = to_blas_int(geom%elem_dime)
-            call dgemm('N', 'T', b_nb_dofs, b_nb_dofs, b_dime, coeff, &
-                       mu_g, b_MAX_LAGA_DOFS, jump_v, b_MAX_LAGA_DOFS, 1.d0, &
-                       matr_cont, b_MAX_LAGA_DOFS)
-            if (l_print) then
-                write (6, *) '------------------------------------------------------------'
-                do i_dof = 1, b_nb_dofs
-                    write (6, 10) 'matr_cont0=', matr_cont(1:b_nb_dofs, i_dof)
-                end do
-            end if
+!        Active point: lagr_w = lagr_g, D(lagr_w)[du, dlagr] = dlagr_g
+!        Open point:   lagr_w = (lagr_g.n^s) n^s, so that
+!        D(lagr_w)[du, dlagr] = (dlagr_g.n^s) n^s + (lagr_g.Dn^s[du]) n^s + (lagr_g.n^s) Dn^s[du]
 !
-!        term: +(lagr_g, Dv^m[du])  (master side)
+        if (l_cont_qp) then
+            lagr_w = lagr_g
+            term_g = mu_g
+        else
+            lagr_n = dot_product(lagr_g, norm_slav)
+            lagr_w = lagr_n*norm_slav
+            lagr_dNs = matmul(dNs, lagr_g)
+            do i_dof = 1, geom%nb_dofs
+                term_g(i_dof, :) = (dot_product(mu_g(i_dof, :), norm_slav)+lagr_dNs(i_dof))* &
+                                   norm_slav+lagr_n*dNs(i_dof, :)
+            end do
+        end if
+        coeff = -weight_sl_qp
+        b_nb_dofs = to_blas_int(geom%nb_dofs)
+        b_dime = to_blas_int(geom%elem_dime)
+        call dgemm('N', 'T', b_nb_dofs, b_nb_dofs, b_dime, coeff, &
+                   term_g, b_MAX_LAGA_DOFS, jump_v, b_MAX_LAGA_DOFS, 1.d0, &
+                   matr_cont, b_MAX_LAGA_DOFS)
+        if (l_print) then
+            write (6, *) '------------------------------------------------------------'
+            do i_dof = 1, b_nb_dofs
+                write (6, 10) 'matr_cont0=', matr_cont(1:b_nb_dofs, i_dof)
+            end do
+        end if
+!
+!        term: +(lagr_w, Dv^m[du])  (master side)
 !
 !           Dv^m[du] = (d v^m/d zeta) * D zeta^m[du]
-            dfunc_dzeta = 0.d0
-            do i_cmp = 1, geom%elem_dime
-                do i_dof = 1, geom%nb_dofs
-                    do j_dof = 1, geom%nb_dofs
-                        do i_zeta = 1, geom%elem_dime-1
-                            dfunc_dzeta(i_cmp, i_dof, j_dof) = dfunc_dzeta(i_cmp, i_dof, j_dof)+ &
-                                                               dfunc_ma(i_cmp, j_dof, i_zeta)* &
-                                                               dZetaM(i_dof, i_zeta)
-                        end do
+        dfunc_dzeta = 0.d0
+        do i_cmp = 1, geom%elem_dime
+            do i_dof = 1, geom%nb_dofs
+                do j_dof = 1, geom%nb_dofs
+                    do i_zeta = 1, geom%elem_dime-1
+                        dfunc_dzeta(i_cmp, i_dof, j_dof) = dfunc_dzeta(i_cmp, i_dof, j_dof)+ &
+                                                           dfunc_ma(i_cmp, j_dof, i_zeta)* &
+                                                           dZetaM(i_dof, i_zeta)
                     end do
                 end do
             end do
-            ! coeff = 1.d0
-            ! do i_cmp = 1, geom%elem_dime
-            !     do i_zeta = 1, geom%elem_dime-1
-            !         call dger(b_nb_dofs, b_nb_dofs, coeff, dfunc_ma(i_cmp, :, i_zeta), b_1, &
-            !                   dZetaM(:, i_zeta), b_1, dfunc_dzeta(i_cmp, :, :), b_MAX_LAGA_DOFS)
-            !     end do
-            ! end do
-!           (lagr_g, Dv^m[du])
-            coeff = +weight_sl_qp
-            do i_cmp = 1, geom%elem_dime
-                matr_cont = matr_cont+coeff*lagr_g(i_cmp)*dfunc_dzeta(i_cmp, :, :)
+        end do
+        ! coeff = 1.d0
+        ! do i_cmp = 1, geom%elem_dime
+        !     do i_zeta = 1, geom%elem_dime-1
+        !         call dger(b_nb_dofs, b_nb_dofs, coeff, dfunc_ma(i_cmp, :, i_zeta), b_1, &
+        !                   dZetaM(:, i_zeta), b_1, dfunc_dzeta(i_cmp, :, :), b_MAX_LAGA_DOFS)
+        !     end do
+        ! end do
+!           (lagr_w, Dv^m[du])
+        coeff = +weight_sl_qp
+        do i_cmp = 1, geom%elem_dime
+            matr_cont = matr_cont+coeff*lagr_w(i_cmp)*dfunc_dzeta(i_cmp, :, :)
+        end do
+        if (l_print) then
+            write (6, *) '------------------------------------------------------------'
+            do i_dof = 1, b_nb_dofs
+                write (6, 10) 'matr_cont1=', matr_cont(1:b_nb_dofs, i_dof)
             end do
-            if (l_print) then
-                write (6, *) '------------------------------------------------------------'
-                do i_dof = 1, b_nb_dofs
-                    write (6, 10) 'matr_cont1=', matr_cont(1:b_nb_dofs, i_dof)
-                end do
-            end if
+        end if
 
-        else
+        if (.not. l_cont_qp) then
 ! ------ No contact case Lagrange / Lagrange
 !        term: -1/gamma_f * (dlagr_g n^s, dmu_g n^s)
             coeff = -weight_sl_qp/gamma_f
@@ -272,7 +288,7 @@ subroutine laMatr_cf_pr(parameters, geom, matr_cont, matr_fric)
                     dlag_ns_ns(i_dof, :) = dot_product(mu_g(i_dof, :), norm_slav)*norm_slav
                 end do
                 DFt_dl = dprojCoulomb_dlf(parameters, lagr_v, thres, mu_g, dThres_dl, &
-                                          norm_slav, gamma_f*speed)
+                                          norm_slav)
                 call dgemm('N', 'T', b_nb_dofs, b_nb_dofs, b_dime, coeff, &
                            dlag_ns_ns+DFt_dl-mu_g, b_MAX_LAGA_DOFS, mu_g, b_MAX_LAGA_DOFS, 1.d0, &
                            matr_fric, b_MAX_LAGA_DOFS)
@@ -324,7 +340,7 @@ subroutine laMatr_cf_pr(parameters, geom, matr_cont, matr_fric)
                     dlag_ns_ns(i_dof, :) = dot_product(mu_g(i_dof, :), norm_slav)*norm_slav
                 end do
                 DFt_dl = dprojCoulomb_dlf(parameters, lagr_v, thres, mu_g, dThres_dl, &
-                                          norm_slav, speed)
+                                          norm_slav)
                 call dgemm('N', 'T', b_nb_dofs, b_nb_dofs, b_dime, coeff, &
                            dlag_ns_ns+DFt_dl-mu_g, b_MAX_LAGA_DOFS, mu_g, b_MAX_LAGA_DOFS, 1.d0, &
                            matr_fric, b_MAX_LAGA_DOFS)

@@ -149,66 +149,66 @@ subroutine laMatr_ct_pr(parameters, geom, matr_cont, matr_fric)
 !        term: -(dlagr_c n^s, -v^m + v^s)
 !
         ! write (6, *) 'l_cont_qp', l_cont_qp
-        if (l_cont_qp) then
-            coeff = -weight_sl_qp
-            b_nb_dofs = to_blas_int(geom%nb_dofs)
-            b_dime = to_blas_int(geom%elem_dime)
-            mu_c_ns = 0.d0
-            do i_dof = 1, geom%nb_dofs
-                mu_c_ns(i_dof, :) = mu_c(i_dof)*norm_slav
+        coeff = -weight_sl_qp
+        b_nb_dofs = to_blas_int(geom%nb_dofs)
+        b_dime = to_blas_int(geom%elem_dime)
+        mu_c_ns = 0.d0
+        do i_dof = 1, geom%nb_dofs
+            mu_c_ns(i_dof, :) = mu_c(i_dof)*norm_slav
+        end do
+        call dgemm('N', 'T', b_nb_dofs, b_nb_dofs, b_dime, coeff, &
+                   mu_c_ns, b_MAX_LAGA_DOFS, jump_v, b_MAX_LAGA_DOFS, 1.d0, &
+                   matr_cont, b_MAX_LAGA_DOFS)
+        if (l_print) then
+            write (6, *) '------------------------------------------------------------'
+            do i_dof = 1, b_nb_dofs
+                write (6, 10) 'matr_cont0=', matr_cont(1:b_nb_dofs, i_dof)
             end do
-            call dgemm('N', 'T', b_nb_dofs, b_nb_dofs, b_dime, coeff, &
-                       mu_c_ns, b_MAX_LAGA_DOFS, jump_v, b_MAX_LAGA_DOFS, 1.d0, &
-                       matr_cont, b_MAX_LAGA_DOFS)
-            if (l_print) then
-                write (6, *) '------------------------------------------------------------'
-                do i_dof = 1, b_nb_dofs
-                    write (6, 10) 'matr_cont0=', matr_cont(1:b_nb_dofs, i_dof)
-                end do
-            end if
+        end if
 !
 !        term: -(lagr_c Dn^s[du], -v^m + v^s)
 !
-            coeff = -weight_fp*weight_sl_qp*lagr_c
-            b_nb_dofs = to_blas_int(geom%nb_dofs)
-            b_dime = to_blas_int(geom%elem_dime)
-            call dgemm('N', 'T', b_nb_dofs, b_nb_dofs, b_dime, coeff, &
-                       dNs, b_MAX_LAGA_DOFS, jump_v, b_MAX_LAGA_DOFS, 1.d0, &
-                       matr_cont, b_MAX_LAGA_DOFS)
-            if (l_print) then
-                write (6, *) '------------------------------------------------------------'
-                do i_dof = 1, b_nb_dofs
-                    write (6, 10) 'matr_cont0=', matr_cont(1:b_nb_dofs, i_dof)
-                end do
-            end if
+        coeff = -weight_fp*weight_sl_qp*lagr_c
+        b_nb_dofs = to_blas_int(geom%nb_dofs)
+        b_dime = to_blas_int(geom%elem_dime)
+        call dgemm('N', 'T', b_nb_dofs, b_nb_dofs, b_dime, coeff, &
+                   dNs, b_MAX_LAGA_DOFS, jump_v, b_MAX_LAGA_DOFS, 1.d0, &
+                   matr_cont, b_MAX_LAGA_DOFS)
+        if (l_print) then
+            write (6, *) '------------------------------------------------------------'
+            do i_dof = 1, b_nb_dofs
+                write (6, 10) 'matr_cont0=', matr_cont(1:b_nb_dofs, i_dof)
+            end do
+        end if
 !
 !        term: (lagr_c n^s, Dv^m[du])  (master side)
 !
 !           Dv^m[du] = (d v^m/d zeta) * D zeta^m[du]
-            dfunc_dzeta = 0.d0
-            do i_cmp = 1, geom%elem_dime
-                do i_dof = 1, geom%nb_dofs
-                    do j_dof = 1, geom%nb_dofs
-                        do i_zeta = 1, geom%elem_dime-1
-                            dfunc_dzeta(i_cmp, i_dof, j_dof) = dfunc_dzeta(i_cmp, i_dof, j_dof)+ &
-                                                               dfunc_ma(i_cmp, j_dof, i_zeta)* &
-                                                               dZetaM(i_dof, i_zeta)
-                        end do
+        dfunc_dzeta = 0.d0
+        do i_cmp = 1, geom%elem_dime
+            do i_dof = 1, geom%nb_dofs
+                do j_dof = 1, geom%nb_dofs
+                    do i_zeta = 1, geom%elem_dime-1
+                        dfunc_dzeta(i_cmp, i_dof, j_dof) = dfunc_dzeta(i_cmp, i_dof, j_dof)+ &
+                                                           dfunc_ma(i_cmp, j_dof, i_zeta)* &
+                                                           dZetaM(i_dof, i_zeta)
                     end do
                 end do
             end do
+        end do
 !           (lagr_c*norm_slav, Dv^m[du])
-            coeff = weight_sl_qp
-            do i_cmp = 1, geom%elem_dime
-                matr_cont = matr_cont+coeff*lagr_c*norm_slav(i_cmp)*dfunc_dzeta(i_cmp, :, :)
+        coeff = weight_sl_qp
+        do i_cmp = 1, geom%elem_dime
+            matr_cont = matr_cont+coeff*lagr_c*norm_slav(i_cmp)*dfunc_dzeta(i_cmp, :, :)
+        end do
+        if (l_print) then
+            write (6, *) '------------------------------------------------------------'
+            do i_dof = 1, b_nb_dofs
+                write (6, 10) 'matr_cont1=', matr_cont(1:b_nb_dofs, i_dof)
             end do
-            if (l_print) then
-                write (6, *) '------------------------------------------------------------'
-                do i_dof = 1, b_nb_dofs
-                    write (6, 10) 'matr_cont1=', matr_cont(1:b_nb_dofs, i_dof)
-                end do
-            end if
+        end if
 
+        if (l_cont_qp) then
 ! ------ Compute displacement / Lagrange  (slave and master side)
 !        (1) : ( D(gn)[du] , mu_c)
 !
