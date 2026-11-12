@@ -1,0 +1,266 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+import numpy as np
+import os
+import os.path as osp
+
+from code_aster import CA
+from code_aster.CodeCommands import *
+from code_aster.Utilities import medcoupling as medc
+
+rank = CA.MPI.ASTER_COMM_WORLD.Get_rank()
+sz = CA.MPI.ASTER_COMM_WORLD.Get_size()
+
+# This test compare parallel and sequential results for
+# - AFFE_CHAR_MECA LIAISON_MASSIF
+# - and AFFE_CHAR_MECA LIAISON_GROUP
+
+CA.init("--test", ERREUR=_F(ALARME="EXCEPTION"))
+
+test = CA.TestCase()
+
+INSTS = np.array((0.0, 3600.0))
+PRES_PRI = np.array((0.0, 1.0))
+
+L_R = DEFI_LIST_REEL(VALE=INSTS)
+
+F_PRES_PRI = DEFI_FONCTION(NOM_PARA="INST", ABSCISSE=INSTS, ORDONNEE=PRES_PRI)
+
+filename = "zzzz155q.med"
+
+MASeq = CA.Mesh()
+MASeq.readMedFile(filename)
+
+MASeq = MODI_MAILLAGE(
+    reuse=MASeq, MAILLAGE=MASeq, ORIE_PEAU=_F(GROUP_MA_PEAU=("TUBE_VAV", "PLAQUE_VAV", "TUBE_TOP"))
+)
+
+E = 200000.0
+
+ACIER = DEFI_MATERIAU(ELAS=_F(E=E, NU=0.30, ALPHA=1.0e-5, RHO=1.0))
+
+MO = AFFE_MODELE(
+    MAILLAGE=MASeq,
+    AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION=("3D",)),
+    DISTRIBUTION=_F(METHODE="CENTRALISE"),
+)
+
+MAT = AFFE_MATERIAU(MODELE=MO, AFFE=_F(TOUT="OUI", MATER=(ACIER,)))
+
+SUPPORT = AFFE_CHAR_CINE(
+    MODELE=MO,
+    MECA_IMPO=(
+        _F(GROUP_MA=("TUBE_SYM_X"), DX=0.0),
+        _F(GROUP_MA=("TUBE_SYM_Y"), DY=0.0),
+        _F(GROUP_MA=("PLAQUE_SYM_X"), DX=0.0),
+        _F(GROUP_MA=("PLAQUE_SYM_Y"), DY=0.0),
+        _F(GROUP_MA=("PLAQUE_BOTTOM"), DZ=0.0),
+    ),
+)
+
+LOAD = AFFE_CHAR_MECA(
+    MODELE=MO,
+    PRES_REP=(_F(GROUP_MA=("TUBE_TOP",), PRES=-1000.0),),
+    PESANTEUR=_F(GRAVITE=9.81, DIRECTION=(0.0, 0.0, -1.0)),
+)
+
+RACCORD_MASSIF = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_MASSIF=_F(
+        GROUP_MA_ESCL="TUBE_VAV",
+        GROUP_MA_MAIT="PLAQUE_VAV",
+        TYPE_APPA="RAPIDE",
+        METHODE="PENALISATION",
+        COEF_PENA=E,
+    ),
+)
+
+RACCORD_GROUP = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_GROUP=(
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DX",
+            COEF_MULT_1=1,
+            DDL_2="DX",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DY",
+            COEF_MULT_1=1,
+            DDL_2="DY",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DZ",
+            COEF_MULT_1=1,
+            DDL_2="DZ",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+    ),
+)
+
+RESU_MASSIF = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_MASSIF)),
+    INST=INSTS[1],
+)
+
+RESU_GROUP = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_GROUP)),
+    INST=INSTS[1],
+)
+
+MAPar = CA.ParallelMesh()
+MAPar.readMedFile(filename)
+
+MAPar = MODI_MAILLAGE(
+    reuse=MAPar, MAILLAGE=MAPar, ORIE_PEAU=_F(GROUP_MA_PEAU=("TUBE_VAV", "PLAQUE_VAV", "TUBE_TOP"))
+)
+
+MO = AFFE_MODELE(MAILLAGE=MAPar, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION=("3D",)))
+
+MAT = AFFE_MATERIAU(MODELE=MO, AFFE=_F(TOUT="OUI", MATER=(ACIER,)))
+
+SUPPORT = AFFE_CHAR_CINE(
+    MODELE=MO,
+    MECA_IMPO=(
+        _F(GROUP_MA=("TUBE_SYM_X"), DX=0.0),
+        _F(GROUP_MA=("TUBE_SYM_Y"), DY=0.0),
+        _F(GROUP_MA=("PLAQUE_SYM_X"), DX=0.0),
+        _F(GROUP_MA=("PLAQUE_SYM_Y"), DY=0.0),
+        _F(GROUP_MA=("PLAQUE_BOTTOM"), DZ=0.0),
+    ),
+)
+
+LOAD = AFFE_CHAR_MECA(
+    MODELE=MO,
+    PRES_REP=(_F(GROUP_MA=("TUBE_TOP",), PRES=-1000.0),),
+    PESANTEUR=_F(GRAVITE=9.81, DIRECTION=(0.0, 0.0, -1.0)),
+)
+
+RACCORD_MASSIF = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_MASSIF=_F(
+        GROUP_MA_ESCL="TUBE_VAV",
+        GROUP_MA_MAIT="PLAQUE_VAV",
+        TYPE_APPA="RAPIDE",
+        METHODE="PENALISATION",
+        COEF_PENA=E,
+    ),
+)
+
+RACCORD_GROUP = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_GROUP=(
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DX",
+            COEF_MULT_1=1,
+            DDL_2="DX",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DY",
+            COEF_MULT_1=1,
+            DDL_2="DY",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DZ",
+            COEF_MULT_1=1,
+            DDL_2="DZ",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+    ),
+)
+
+RESU_MASSIF_PAR = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_MASSIF)),
+    INST=INSTS[1],
+)
+
+RESU_GROUP_PAR = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_GROUP)),
+    INST=INSTS[1],
+)
+
+
+def testResu(resuSeq, resuPar):
+    deplPar = resuPar.getField("DEPL", 1).toSimpleFieldOnNodes()
+    deplSeq = resuSeq.getField("DEPL", 1).toSimpleFieldOnNodes()
+
+    valDeplPar = deplPar.getValues()[0]
+    valDeplSeq = deplSeq.getValues()[0]
+
+    nbCmpSeq = deplSeq.getNumberOfComponents()
+    nbCmpPar = deplPar.getNumberOfComponents()
+    assert nbCmpSeq == nbCmpPar
+
+    nodeNb = deplPar.getNumberOfNodes()
+
+    locGlob = MAPar.getLocalToGlobalNodeIds()
+
+    valDeplSeqExtr = [[]] * nodeNb
+    lId = 0
+    for gId in locGlob:
+        for iCmp in range(nbCmpSeq):
+            valDeplSeqExtr[lId] = list(valDeplSeq[gId])
+        lId += 1
+    valDeplSeqExtr = np.array(valDeplSeqExtr)
+
+    np.testing.assert_allclose(valDeplSeqExtr, valDeplPar, atol=1e-13)
+
+    test.assertTrue(True)
+
+
+testResu(RESU_MASSIF, RESU_MASSIF_PAR)
+testResu(RESU_GROUP, RESU_GROUP_PAR)
+
+FIN()

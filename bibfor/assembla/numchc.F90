@@ -18,7 +18,12 @@
 
 subroutine numchc(nu, ccid, nbchc, lchci, base)
     implicit none
+#include "asterf_types.h"
 #include "jeveux.h"
+#include "asterfort/as_allocate.h"
+#include "asterfort/as_deallocate.h"
+#include "asterfort/asmpi_comm_vect.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jemarq.h"
@@ -26,6 +31,7 @@ subroutine numchc(nu, ccid, nbchc, lchci, base)
 #include "asterfort/jeveuo.h"
 #include "asterfort/jexnom.h"
 #include "asterfort/jexnum.h"
+#include "asterfort/lcp_update_alias_values.h"
 #include "asterfort/wkvect.h"
 !
     character(len=*) :: lchci(*), nu, ccid
@@ -52,6 +58,9 @@ subroutine numchc(nu, ccid, nbchc, lchci, base)
     integer(kind=8) :: neq, numgd, iddes, nec, jccid, idprno
     integer(kind=8) :: nelim, jafci, nimp, imp, ino, iddl, ieq, ich
     integer(kind=8), pointer :: nequ(:) => null()
+    real(kind=8), pointer :: v_elim(:) => null()
+    character(len=8) :: mesh
+    aster_logical :: l_parallel_mesh
 !----------------------------------------------------------------------
 !
     call jemarq()
@@ -76,7 +85,12 @@ subroutine numchc(nu, ccid, nbchc, lchci, base)
         call jeveuo(nomch//'.AFCI', 'L', jafci)
         nimp = nimp+zi(jafci)
     end do
-!
+!   -- HPC: all the procs must go on (communications below)
+    call dismoi('NOM_MAILLA', num_ddl, 'NUME_DDL', repk=mesh)
+    l_parallel_mesh = isParallelMesh(mesh)
+    if (l_parallel_mesh) then
+        call asmpi_comm_vect('MPI_SUM', 'I', sci=nimp)
+    end if
     if (nimp .eq. 0) goto 40
 !
 !
@@ -94,6 +108,19 @@ subroutine numchc(nu, ccid, nbchc, lchci, base)
         end do
     end do
 !
+!   -- HPC: the dofs of the virtual nodes of the LIGREL_CP (LIAISON_MASSIF, contact) are
+!      aliases of physical dofs owned by another proc: they are eliminated too
+    if (l_parallel_mesh) then
+        AS_ALLOCATE(vr=v_elim, size=neq)
+        do ieq = 1, neq
+            v_elim(ieq) = dble(zi(jccid-1+ieq))
+        end do
+        call lcp_update_alias_values(num_ddl//'.NUME', v_elim)
+        do ieq = 1, neq
+            if (v_elim(ieq) .gt. 0.5d0) zi(jccid-1+ieq) = 1
+        end do
+        AS_DEALLOCATE(vr=v_elim)
+    end if
 !
 40  continue
     call jedema()
