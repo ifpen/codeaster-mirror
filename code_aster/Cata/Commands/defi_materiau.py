@@ -2213,6 +2213,9 @@ DEFI_MATERIAU = MACRO(
                 statut="o", typ="R", fr=tr("Seuil de comblement de la porosité connectée.")
             ),
             RAG_EPSI0=SIMP(statut="o", typ="R", fr=tr("Déformation visqueuse pour la RAG.")),
+            GEL_TAU_VISC=SIMP(
+                statut="o", typ="R", fr=tr("Temps caractéristique de la viscosité RAG.")
+            ),
             PW_A=SIMP(statut="o", typ="R", fr=tr("Coefficient 'Van Genuchten' [Pa].")),
             PW_B=SIMP(statut="o", typ="R", fr=tr("Coefficient 'Van Genuchten'.")),
         ),

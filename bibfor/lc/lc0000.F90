@@ -666,11 +666,10 @@ subroutine lc0000(BEHInteg, &
 
     case (145)
 !       BETON_RAG : nouvelle
-        call lc0145(fami, kpg, ksp, ndim, jvMaterCode, &
+        call lc0145(fami, kpg, ksp, jvMaterCode, &
                     carcri, instam, instap, epsm, &
                     deps, sigm, nvi, vim, option, &
-                    sigp, vip, typmod, &
-                    dsidep, codret)
+                    sigp, vip, dsidep, codret)
 
     case (165)
 !     FLUA_PORO_BETON

@@ -15,13 +15,11 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-! aslint: disable=W0104
 !
-subroutine lc0145(fami, kpg, ksp, ndim, imate, &
+subroutine lc0145(fami, kpg, ksp, imate, &
                   carcri, instam, instap, epsm, &
                   deps, sigm, nvi, vim, option, &
-                  sigp, vip, typmod, &
-                  dsidep, codret)
+                  sigp, vip, dsidep, codret)
 
 !
 ! ----------------------------------------------------------------------
@@ -46,12 +44,11 @@ subroutine lc0145(fami, kpg, ksp, ndim, imate, &
 #include "asterfort/utmess.h"
 #include "jeveux.h"
 !
-    integer(kind=8), intent(in) :: imate, ndim, kpg, ksp, nvi
+    integer(kind=8), intent(in) :: imate, kpg, ksp, nvi
     real(kind=8), intent(in) :: carcri(CARCRI_SIZE)
     real(kind=8), intent(in) :: instam, instap
     real(kind=8), intent(in) :: epsm(6), deps(6), sigm(6), vim(nvi)
     character(len=16), intent(in) ::  option
-    character(len=8), intent(in) :: typmod(*)
     character(len=*), intent(in) :: fami
     integer(kind=8), intent(out) :: codret
     real(kind=8), intent(out) :: sigp(6)
@@ -98,9 +95,9 @@ subroutine lc0145(fami, kpg, ksp, ndim, imate, &
     param_bet_rag%instam = instam
     param_bet_rag%dtemps = instap-instam
     ! Nombre d'itérations maxi (ITER_INTE_MAXI)
-    param_bet_rag%nbdecp = int(carcri(1))
+    param_bet_rag%nbdecp = int(carcri(ITER_INTE_MAXI))
     ! Tolérance de convergence (RESI_INTE)
-    param_bet_rag%errmax = carcri(3)
+    param_bet_rag%errmax = carcri(RESI_INTE)
     !
     param_bet_rag%rigi = rigi
     param_bet_rag%resi = resi
@@ -251,8 +248,9 @@ subroutine lc0145(fami, kpg, ksp, ndim, imate, &
         nomres(9) = 'RAG_EPSI0'
         nomres(10) = 'PW_A'
         nomres(11) = 'PW_B'
+        nomres(12) = 'GEL_TAU_VISC'
         call rcvalb(fami, kpg, ksp, '+', imate, ' ', 'BETON_RAG', 0, ' ', [0.0D0], &
-                    11, nomres, valres, icodre, 1)
+                    nbval, nomres, valres, icodre, 1)
         !  Avancement du gel
         mater_bet_rag%gel%alpha0 = valres(1)
         mater_bet_rag%gel%tref = valres(2)
@@ -310,6 +308,14 @@ subroutine lc0145(fami, kpg, ksp, ndim, imate, &
             valk(1) = 'PW_A PW_B'
             call utmess('F', 'COMPOR3_54', nk=1, valk=valk)
         end if
+        ! Temps caractéristique de la viscosité RAG
+        mater_bet_rag%gel%tau_visc = valres(12)
+        ! vérification des données
+        isnogood = (mater_bet_rag%gel%tau_visc <= 0.0d0)
+        if (isnogood) then
+            valk(1) = 'GEL_TAU_VISC'
+            call utmess('F', 'COMPOR3_54', nk=1, valk=valk)
+        end if
 
     end if
 
@@ -350,10 +356,11 @@ subroutine lc0145(fami, kpg, ksp, ndim, imate, &
     !
     epsmldc = VecteurAsterVecteur(epsm)
     sigmldc = VecteurAsterVecteur(sigm)
-    call ldc_beton_rag(epsmldc, depsldc, sigmldc, vim, mater_bet_rag, param_bet_rag, &
+    call ldc_beton_rag(epsmldc, depsldc, vim, mater_bet_rag, param_bet_rag, &
                        sigp, vip, dsidep, iret)
     !
     if (iret .ne. 0) then
+        codret = iret
         goto 900
     end if
     if (elas) then
@@ -377,7 +384,7 @@ subroutine lc0145(fami, kpg, ksp, ndim, imate, &
             vperturb(:) = 0.0d0
             ! La perturbation est dans la direction de l'incrément de déformation
             vperturb(ii) = sign(perturb, depsldc(ii))
-            call ldc_beton_rag(epsmeca, vperturb, sigmldc, vip, &
+            call ldc_beton_rag(epsmeca, vperturb, vip, &
                                mater_bet_rag, param_bet_rag, &
                                sigptb, viptb, dsideptb, iret)
             do jj = 1, 6
