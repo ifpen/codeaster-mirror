@@ -18,6 +18,7 @@
 # --------------------------------------------------------------------
 
 from code_aster.Messages import MessageLog
+from code_aster.Utilities import MPI
 
 
 def extr(resu, inst):
@@ -27,7 +28,12 @@ def extr(resu, inst):
     return ch
 
 
-DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"), IGNORE_ALARM=("MESH4_6", "CALCTHERMULT_1"))
+DEBUT(
+    CODE="OUI",
+    DEBUG=_F(SDVERI="OUI"),
+    ERREUR=_F(ERREUR_F="EXCEPTION"),
+    IGNORE_ALARM=("MESH4_6", "CALCTHERMULT_1"),
+)
 
 coef1 = 1e-3
 coef2 = 1e-2
@@ -428,7 +434,6 @@ except CA.AsterError as err:
     # check if the error is the expected one
     if err.id_message == "CALCTHERMULT_2":
         is_ok_intersect = 1
-
 
 TAB_TEST_ERR1 = CREA_TABLE(
     LISTE=(
