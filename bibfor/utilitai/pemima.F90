@@ -186,7 +186,7 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
             call dismoi('TYPE_CHAMP', cham, 'CHAMP', repk=tych, arret='C', ier=iret)
 !
             call dismoi('NOM_GD', cham, 'CHAMP', repk=nomgd, arret='C', ier=iret)
-            if (nomgd(6:6) .eq. 'C') cycle
+            if (nomgd(6:6) .eq. 'C') exit
 !
 !         --- COMPOSANTES DU POST-TRAITEMENT
             call getvtx('MINMAX', 'NOM_CMP', iocc=iocc, nbval=nzero, vect=k8b, nbret=nbcmp)

@@ -81,13 +81,13 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
 !     IN  NUMEMAIL : NUMERO DES MAILLES A TRAITER
 !     ------------------------------------------------------------------
 !
-    integer(kind=8) :: i, jcesl, jcesd, jcmpgd, ncmpm
+    integer(kind=8) :: i, jcesl, jcesd, ncmpm
     integer(kind=8) :: ipt, nbsp, nbpt, icmp, ima, nbpara, nbma, nume_ma, iad
-    integer(kind=8) :: npara, nbcmpm, iproc, rank, nbproc, i_offset
+    integer(kind=8) :: npara, iproc, rank, nbproc, i_offset
     real(kind=8) :: inst, val
     complex(kind=8) :: cbid
     character(len=7) :: chnuma
-    character(len=8) :: noma, k8b, nomgd, nomva
+    character(len=8) :: noma, k8b, nomgd
     character(len=19) :: cesout
     aster_logical :: exist, l_pmesh
 !
@@ -95,8 +95,6 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
     integer(kind=8) :: t_vi(2*nbcmp+1)
     character(len=24) :: nompar(6*nbcmp+5), mamax(2*nbcmp+3)
     integer(kind=8), pointer :: list_ma(:) => null()
-    integer(kind=8), pointer :: cesd(:) => null()
-    integer(kind=8), pointer :: nulg(:) => null()
     character(len=8), pointer :: cesk(:) => null()
     character(len=8), pointer :: cesc(:) => null()
     real(kind=8), pointer :: cesv(:) => null()
@@ -156,7 +154,6 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
     call jeveuo(cesout//'.CESV', 'L', vr=cesv)
     call jeveuo(cesout//'.CESL', 'L', jcesl)
     call jeveuo(cesout//'.CESD', 'L', jcesd)
-    call jeveuo(cesout//'.CESD', 'L', vi=cesd)
     call jeveuo(cesout//'.CESK', 'L', vk8=cesk)
     call jeveuo(cesout//'.CESC', 'L', vk8=cesc)
 !
@@ -165,23 +162,8 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
 !     (POUR LA GRANDEUR VARI_* , IL FAUT CONSTITUER :(V1,V2,...,VN))
     nomgd = cesk(2)
     call jelira(cesout//'.CESC', 'LONMAX', ncmpm)
-    if (nomgd(1:5) .ne. 'VARI_') then
-        call jeveuo(cesout//'.CESC', 'L', jcmpgd)
-    else
-        call wkvect('&&PEMAXC.LIST_CMP', 'V V K8', ncmpm, jcmpgd)
-        do i = 1, ncmpm
-            nomva = 'V'
-            call codent(i, 'G', nomva(2:8))
-            zk8(jcmpgd-1+i) = nomva
-        end do
-    end if
 !
     npara = 6*nbcmp
-    nbcmpm = cesd(2)
-    if (l_pmesh) then
-        call jeveuo(noma//".NUMALG", "L", vi=nulg)
-    end if
-!
     AS_ALLOCATE(vi=map_nucmp, size=nbcmp)
     AS_ALLOCATE(vr=loc_vmax, size=nbcmp)
     AS_ALLOCATE(vr=loc_vmin, size=nbcmp)
@@ -194,7 +176,6 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
 !
     do i = 1, nbcmp
         map_nucmp(i) = indik8(cesc, nomcmp(i), 1, ncmpm)
-        ASSERT(map_nucmp(i) .gt. 0)
         loc_vmax(i) = -r8maem()
         loc_vmin(i) = r8maem()
         loc_nmax(i) = -1
@@ -217,19 +198,20 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
             do ipt = 1, nbpt
                 do i = 1, nbcmp
                     icmp = map_nucmp(i)
-                    call cesexi('C', jcesd, jcesl, nume_ma, ipt, 1, icmp, iad)
-                    ASSERT(iad .ge. 0)
-                    if (iad .gt. 0) then
-                        val = cesv(iad)
-                        if (val .gt. loc_vmax(i)) then
-                            loc_vmax(i) = val
-                            loc_nmax(i) = nume_ma
-                            loc_pmax(i) = ipt
-                        end if
-                        if (val .lt. loc_vmin(i)) then
-                            loc_vmin(i) = val
-                            loc_nmin(i) = nume_ma
-                            loc_pmin(i) = ipt
+                    if (icmp .gt. 0) then
+                        call cesexi('C', jcesd, jcesl, nume_ma, ipt, 1, icmp, iad)
+                        if (iad .gt. 0) then
+                            val = cesv(iad)
+                            if (val .gt. loc_vmax(i)) then
+                                loc_vmax(i) = val
+                                loc_nmax(i) = nume_ma
+                                loc_pmax(i) = ipt
+                            end if
+                            if (val .lt. loc_vmin(i)) then
+                                loc_vmin(i) = val
+                                loc_nmin(i) = nume_ma
+                                loc_pmin(i) = ipt
+                            end if
                         end if
                     end if
                 end do
@@ -241,19 +223,26 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
     do i = 1, nbcmp
         if (loc_nmax(i) .ne. -1) then
             if (l_pmesh) then
-                call codent(nulg(loc_nmax(i)), "G", chnuma)
-                loc_kmax(i) = 'M'//chnuma
+                ! Pas de numerotation globale
+                call codent(loc_nmax(i), "G", chnuma)
+                loc_kmax(i) = chnuma
             else
                 loc_kmax(i) = int_to_char8(loc_nmax(i))
             end if
+        else
+            loc_kmax(i) = ' '
         end if
+
         if (loc_nmin(i) .ne. -1) then
             if (l_pmesh) then
-                call codent(nulg(loc_nmin(i)), "G", chnuma)
-                loc_kmin(i) = 'M'//chnuma
+                ! Pas de numerotation globale
+                call codent(loc_nmin(i), "G", chnuma)
+                loc_kmin(i) = chnuma
             else
                 loc_kmin(i) = int_to_char8(loc_nmin(i))
             end if
+        else
+            loc_kmin(i) = ' '
         end if
     end do
 !
@@ -346,7 +335,6 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
     AS_DEALLOCATE(vk8=loc_kmin)
 
     call detrsd('CHAM_ELEM_S', cesout)
-    call jedetr('&&PEMAXC.LIST_CMP')
 !
     call jedema()
 !
