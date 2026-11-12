@@ -115,7 +115,7 @@ subroutine ssgngm(noma, iocc, nbgnaj)
         call getvtx('CREA_GROUP_NO', 'NOM', iocc=iocc, nbval=0, nbret=no)
         nbgno = -no
         if (no .ne. 0) then
-            if ((nbgno .ne. nbgma) .and. (nbgno .ne. 1)) then
+            if ((nbgno .ne. nbgma)) then
                 call utmess('F', 'MODELISA7_8')
             end if
             call wkvect('&&SSGNGM.NOM_GNO', 'V V K24', nbgno, iangno)
