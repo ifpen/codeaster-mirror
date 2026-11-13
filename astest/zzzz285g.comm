@@ -123,4 +123,28 @@ diff = (vec_proj - vec_ref).norm()
 
 test.assertAlmostEqual(diff, 0)
 
+# -------------------------------
+# Same projection using the distributed algorithm
+# (the initial mesh is not a ParallelMesh)
+vec_dist = PROJ_CHAMP(
+    METHODE="AUTO",
+    CHAM_GD=vec_ini,
+    MAILLAGE_1=ma0,
+    MAILLAGE_2=ma1,
+    DISTRIBUTION="OUI",
+    VIS_A_VIS=(
+        _F(GROUP_MA_1="TOP", GROUP_MA_2="TOP"),
+        _F(GROUP_MA_1="BOTTOM", GROUP_MA_2="BOTTOM"),
+        _F(GROUP_MA_1="LEFT", GROUP_MA_2="LEFT"),
+        _F(GROUP_MA_1="RIGHT", GROUP_MA_2="RIGHT"),
+        _F(GROUP_MA_1="FRONT", GROUP_MA_2="FRONT"),
+        _F(GROUP_MA_1="BACK", GROUP_MA_2="BACK"),
+        _F(GROUP_MA_1="VOLUME", GROUP_MA_2="VOLUME"),
+    ),
+)
+
+diff = (vec_dist - vec_ref).norm()
+
+test.assertAlmostEqual(diff, 0)
+
 FIN()
