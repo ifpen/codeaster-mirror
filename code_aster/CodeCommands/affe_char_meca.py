@@ -33,7 +33,7 @@ from ..Objects import (
     SyntaxSaver,
 )
 from ..Supervis import ExecuteCommand
-from ..Utilities import deprecate, force_list
+from ..Utilities import force_list
 
 
 class MechanicalLoadDefinition(ExecuteCommand):
@@ -297,7 +297,7 @@ def _getGroups(cata, keywords):
             pass
         elif key in load_types:
             raise NotImplementedError(
-                "Type of load {0!r} not yet " "implemented in parallel".format(key)
+                "Type of load {0!r} not yet implemented in parallel".format(key)
             )
     # must be sorted to be identical on all procs
     return sorted(list(nodeGroups)), sorted(list(cellGroups))
