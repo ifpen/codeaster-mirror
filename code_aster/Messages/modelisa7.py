@@ -59,8 +59,7 @@ Contactez le support technique.
     ),
     8: _(
         """
- la liste de noms doit être de même longueur que la liste de GROUP_MA sauf lorsque un seul
- nom de GROUP_NO est fourni avec plusieurs GROUP_MA, dans ce cas la fusion est adoptée
+ La liste de noms doit être de même longueur que la liste de GROUP_MA.
 """
     ),
     10: _(

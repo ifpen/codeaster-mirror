@@ -18,9 +18,13 @@
 
 subroutine asschc(matas, nbchc, lchci, nomnu, cumul)
     implicit none
+#include "asterf_types.h"
 #include "jeveux.h"
+#include "asterfort/as_allocate.h"
+#include "asterfort/as_deallocate.h"
 #include "asterfort/assert.h"
 #include "asterfort/dismoi.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jedetr.h"
 #include "asterfort/jeexin.h"
@@ -30,6 +34,8 @@ subroutine asschc(matas, nbchc, lchci, nomnu, cumul)
 #include "asterfort/jeveuo.h"
 #include "asterfort/jexnom.h"
 #include "asterfort/jexnum.h"
+#include "asterfort/lcp_has_ligrel_cp.h"
+#include "asterfort/lcp_update_alias_values.h"
 #include "asterfort/wkvect.h"
 !
     character(len=*) :: matas, lchci(*), nomnu
@@ -59,6 +65,9 @@ subroutine asschc(matas, nbchc, lchci, nomnu, cumul)
     integer(kind=8) ::   neq, numgd, iddes, nec, jccid, idprno
     integer(kind=8) :: nelim, jafci, nimp, imp, ino, iddl, ieq, ich, imatd
     integer(kind=8), pointer :: nugl(:) => null()
+    real(kind=8), pointer :: v_elim(:) => null()
+    character(len=8) :: mesh
+    aster_logical :: l_lcp
     integer(kind=8), pointer :: nequ(:) => null()
     character(len=24), pointer :: refa(:) => null()
 !----------------------------------------------------------------------
@@ -77,7 +86,13 @@ subroutine asschc(matas, nbchc, lchci, nomnu, cumul)
         call jeveuo(nomch//'.AFCI', 'L', jafci)
         nimp = nimp+zi(jafci)
     end do
-    if (nimp .eq. 0) goto 40
+!   -- HPC: with a LIGREL_CP, the procs must go on (point to point communications below)
+    call dismoi('NOM_MAILLA', nu, 'NUME_DDL', repk=mesh)
+    l_lcp = ASTER_FALSE
+    if (isParallelMesh(mesh)) then
+        l_lcp = lcp_has_ligrel_cp(nu//'.NUME')
+    end if
+    if (nimp .eq. 0 .and. .not. l_lcp) goto 40
 !
 !
     call jeexin(nu//'.NUML.DELG', imatd)
@@ -115,6 +130,20 @@ subroutine asschc(matas, nbchc, lchci, nomnu, cumul)
             zi(jccid-1+ieq) = 1
         end do
     end do
+!
+!   -- HPC: the dofs of the virtual nodes of the LIGREL_CP (LIAISON_MASSIF, contact) are
+!      aliases of physical dofs owned by another proc: they must be eliminated too
+    if (l_lcp) then
+        AS_ALLOCATE(vr=v_elim, size=neq)
+        do ieq = 1, neq
+            v_elim(ieq) = dble(zi(jccid-1+ieq))
+        end do
+        call lcp_update_alias_values(nu//'.NUME', v_elim)
+        do ieq = 1, neq
+            if (v_elim(ieq) .gt. 0.5d0) zi(jccid-1+ieq) = 1
+        end do
+        AS_DEALLOCATE(vr=v_elim)
+    end if
 !
     nelim = 0
     do ieq = 1, neq

@@ -47,6 +47,9 @@ subroutine calvci(nomci, nume_ddlz, nbchci, lchci, vpara, &
 #include "asterfort/vtcreb.h"
 #include "asterfort/wkvect.h"
 #include "asterfort/isParallelMesh.h"
+#include "asterfort/lcp_update_alias_values.h"
+#include "asterfort/as_allocate.h"
+#include "asterfort/as_deallocate.h"
 !
     character(len=*) :: nomci, lchci(*), nume_ddlz
     character(len=1) :: base
@@ -99,6 +102,8 @@ subroutine calvci(nomci, nume_ddlz, nbchci, lchci, vpara, &
     character(len=14) :: nume_ddl
     character(len=16) :: nomp(4)
     character(len=19) :: vcine, charci, cnoimp, cnsimp, nume_equa
+    real(kind=8), pointer :: v_dlci(:) => null()
+    integer(kind=8) :: i_eq_lcp
     character(len=24) :: vvale, valk(4)
     character(len=24), parameter :: cesVale = '&&HHOMECA_VALS'
     integer(kind=8), pointer :: afci(:) => null()
@@ -324,6 +329,22 @@ subroutine calvci(nomci, nume_ddlz, nbchci, lchci, vpara, &
     end do
 !
 999 continue
+!
+! - HPC: the dofs of the virtual nodes of the LIGREL_CP (LIAISON_MASSIF, contact) are
+!   aliases of physical dofs owned by another proc: they get the same imposed values
+!
+    if (l_parallel_mesh .and. typval .eq. 'R') then
+        call lcp_update_alias_values(nume_equa, zr(ivvale))
+        AS_ALLOCATE(vr=v_dlci, size=neq)
+        do i_eq_lcp = 1, neq
+            v_dlci(i_eq_lcp) = dble(zi(jdlci-1+i_eq_lcp))
+        end do
+        call lcp_update_alias_values(nume_equa, v_dlci)
+        do i_eq_lcp = 1, neq
+            if (v_dlci(i_eq_lcp) .gt. 0.5d0) zi(jdlci-1+i_eq_lcp) = 1
+        end do
+        AS_DEALLOCATE(vr=v_dlci)
+    end if
 !
     call detrsd("CHAMP_GD", cesVale)
     call detrsd('CHAMP', cnsimp)

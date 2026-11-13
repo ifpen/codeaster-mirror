@@ -235,6 +235,11 @@ subroutine apmamh(kptsc)
         nuno2 = 0
         if (zi(jdeeq+(jcoll-1)*2) .gt. 0) then
             nuno2 = 1
+        else if (zi(jdeeq+(jcoll-1)*2) .lt. 0 .and. zi(jdeeq+(jcoll-1)*2+1) .gt. 0) then
+!           dof of a virtual node of a LIGREL_CP (LIAISON_MASSIF, contact): alias of a
+!           physical dof owned by another proc, it is treated as a physical dof
+!           (as in amumpm_hpc)
+            nuno2 = 1
         end if
         do k = nzdeb, nzfin
             iligl = zi4(jsmhc+k-1)
@@ -245,6 +250,8 @@ subroutine apmamh(kptsc)
             if (lmnsy) valm2 = zr(jvalm2+k-1)
             nuno1 = 0
             if (zi(jdeeq+(iligl-1)*2) .gt. 0) then
+                nuno1 = 1
+            else if (zi(jdeeq+(iligl-1)*2) .lt. 0 .and. zi(jdeeq+(iligl-1)*2+1) .gt. 0) then
                 nuno1 = 1
             end if
             if (nuno1 .ne. 0 .and. nuno2 .ne. 0) then
