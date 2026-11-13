@@ -126,7 +126,7 @@ subroutine avgrdo(nbvec, nbordr, vectn, vwork, tdisp, &
 !
     call wkvect('&&AVGRDO_GDREQ', 'V V R', nbvec*nbordr, jgdreq)
     call wkvect('&&AVGRDO_NRUPT', 'V V R', nbvec*nbordr, jnrupt)
-    call wkvect('&&AVGRDO_DOMEL', 'V V R', nbvec*nbordr, jdomel)
+    call wkvect('&&AVGRDO_DOMEL', 'V V R', nbvec*nbordr+1, jdomel)
 !
     call avcrit(nbvec, nbordr, vectn, vwork, tdisp, &
                 kwork, sommw, tspaq, i, vala, &
