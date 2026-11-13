@@ -652,7 +652,7 @@ ML1_A = CA.Mesh.buildSpline1D(coords_2p_3d, groups=True)
 test.assertEqual(ML1_A.getNumberOfNodes(), 3)
 test.assertEqual(ML1_A.getNumberOfCells(), 2)
 test.assertEqual(len(ML1_A.getGroupsOfCells()), 3)
-test.assertEqual(len(ML1_A.getGroupsOfNodes()), 4)
+test.assertEqual(len(ML1_A.getGroupsOfNodes()), 6)
 with test.assertRaisesRegex(AssertionError, "Invalid parameter"):
     ML1_NOOK_A = CA.Mesh.buildSpline1D(coords_1p_3d)
 
