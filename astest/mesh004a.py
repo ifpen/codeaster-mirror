@@ -72,16 +72,13 @@ study = CA.PhysicalProblem(model, affectMat)
 study.addDirichletBC(charCine)
 nume = NUME_DDL(MODELE=model)
 study.setDOFNumbering(nume)
-# getDirichletBCDOFs may communicate with ParallelMesh: it must be called by all procs
 # Without calling computeListOfLoads, the Dirichlet BC DOFs should still be available
-diriDOFs = study.getDirichletBCDOFs()
 if rank == 0 or rank == 1:
-    test.assertTrue(1 in diriDOFs, "No Dirichlet BC DOFs found")
+    test.assertTrue(1 in study.getDirichletBCDOFs(), "No Dirichlet BC DOFs found")
 # Calling computeListOfLoads should not affect the availability of Dirichlet BC DOFs
-study.computeListOfLoads()
-diriDOFs = study.getDirichletBCDOFs()
 if rank == 0 or rank == 1:
-    test.assertTrue(1 in diriDOFs, "No Dirichlet BC DOFs found")
+    study.computeListOfLoads()
+    test.assertTrue(1 in study.getDirichletBCDOFs(), "No Dirichlet BC DOFs found")
 #
 dComputation = CA.DiscreteComputation(study)
 matr_elem = dComputation.getElasticStiffnessMatrix()

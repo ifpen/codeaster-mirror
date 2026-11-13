@@ -22,7 +22,6 @@ subroutine numchc(nu, ccid, nbchc, lchci, base)
 #include "jeveux.h"
 #include "asterfort/as_allocate.h"
 #include "asterfort/as_deallocate.h"
-#include "asterfort/asmpi_comm_vect.h"
 #include "asterfort/isParallelMesh.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/jedema.h"
@@ -31,6 +30,7 @@ subroutine numchc(nu, ccid, nbchc, lchci, base)
 #include "asterfort/jeveuo.h"
 #include "asterfort/jexnom.h"
 #include "asterfort/jexnum.h"
+#include "asterfort/lcp_has_ligrel_cp.h"
 #include "asterfort/lcp_update_alias_values.h"
 #include "asterfort/wkvect.h"
 !
@@ -60,7 +60,7 @@ subroutine numchc(nu, ccid, nbchc, lchci, base)
     integer(kind=8), pointer :: nequ(:) => null()
     real(kind=8), pointer :: v_elim(:) => null()
     character(len=8) :: mesh
-    aster_logical :: l_parallel_mesh
+    aster_logical :: l_lcp
 !----------------------------------------------------------------------
 !
     call jemarq()
@@ -85,13 +85,13 @@ subroutine numchc(nu, ccid, nbchc, lchci, base)
         call jeveuo(nomch//'.AFCI', 'L', jafci)
         nimp = nimp+zi(jafci)
     end do
-!   -- HPC: all the procs must go on (communications below)
+!   -- HPC: with a LIGREL_CP, the procs must go on (point to point communications below)
     call dismoi('NOM_MAILLA', num_ddl, 'NUME_DDL', repk=mesh)
-    l_parallel_mesh = isParallelMesh(mesh)
-    if (l_parallel_mesh) then
-        call asmpi_comm_vect('MPI_SUM', 'I', sci=nimp)
+    l_lcp = ASTER_FALSE
+    if (isParallelMesh(mesh)) then
+        l_lcp = lcp_has_ligrel_cp(num_ddl//'.NUME')
     end if
-    if (nimp .eq. 0) goto 40
+    if (nimp .eq. 0 .and. .not. l_lcp) goto 40
 !
 !
     call jeveuo(jexnum(num_ddl//'.NUME.PRNO', 1), 'L', idprno)
@@ -110,7 +110,7 @@ subroutine numchc(nu, ccid, nbchc, lchci, base)
 !
 !   -- HPC: the dofs of the virtual nodes of the LIGREL_CP (LIAISON_MASSIF, contact) are
 !      aliases of physical dofs owned by another proc: they are eliminated too
-    if (l_parallel_mesh) then
+    if (l_lcp) then
         AS_ALLOCATE(vr=v_elim, size=neq)
         do ieq = 1, neq
             v_elim(ieq) = dble(zi(jccid-1+ieq))
