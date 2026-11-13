@@ -23,13 +23,13 @@ cata_msg = {
     1: _(
         """
 Le modèle thermique renseigné dans la commande CALC_THER_MULT est défini sur le maillage %(k1)s qui est un maillage quadratique (d'ordre 2). 
-Ce choix entraîne des erreurs de résolution en thermique. Il est vivement conseillé d'utiliser un maillage linéarisé (d'ordre 1) pour les analyses thermiques.
+Ce choix peut entraîner des erreurs de résolution en thermique. Il est vivement conseillé d'utiliser un maillage linéarisé (d'ordre 1) pour les analyses thermiques.
 """
     ),
     2: _(
         """
-L'intersection des groupes de mailles renseignés dans le mot-clé GROUP_MA des cas de chargement de type choc unitaire (TYPE_CHARGE="CHOC_UNIT") de la commande CALC_THER_MULT n'est pas nulle.
-Il ne doit pas y avoir d'éléments communs entre deux cas de charge de type choc unitaire.
+L'intersection des groupes de mailles renseignés dans les cas de charge de la commande CALC_THER_MULT sous le mot-clé ECHANGE_UNIT n'est pas nulle.
+Il ne doit pas y avoir d'éléments communs entre deux cas de charge différents de type échange unitaire (voir documentation). 
 """
     ),
 }

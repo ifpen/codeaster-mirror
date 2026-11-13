@@ -26,7 +26,8 @@ CALC_THER_MULT = MACRO(
     nom="CALC_THER_MULT",
     op=OPS("code_aster.MacroCommands.calc_ther_mult_ops.calc_ther_mult_ops"),
     sd_prod=evol_ther,
-    fr=tr("Calculer les réponses thermiques linéaires pour de multiple cas de chargements"),
+    regles=(UN_PARMI("CAS_CHARGE", "ECHANGE_UNIT"),),
+    fr=tr("Calculer les réponses mécanique ou thermomécanique pour de multiple cas de chargements"),
     reentrant="n",
     #  Model:
     #  ----------------------------------------------
@@ -38,25 +39,38 @@ CALC_THER_MULT = MACRO(
     CHAR_THER_GLOBAL=SIMP(
         statut="f", typ=(char_ther, char_cine_ther), validators=NoRepeat(), max="**"
     ),
-    #  General Timestepping:
-    #  ----------------------------------------------
-    # LIST_INST=SIMP(statut="o", typ=(listr8_sdaster, list_inst)),
-    #  Resolution parameters:
+    #  Temporal scheme parameter:
     #  --------------------------------------------------
-    PARM_THETA=SIMP(statut="f", typ="R", defaut=1, val_min=0.0, val_max=1.0),
-    #  Cases thermal loading:
+    PARM_THETA=SIMP(statut="f", typ="R", defaut=0.57, val_min=0.0, val_max=1.0),
+    #  Classic thermal loadings:
     #  --------------------------------------------------
     CAS_CHARGE=FACT(
-        statut="o",
+        statut="f",
         max="**",
-        COEF_H=SIMP(statut="f", typ="R"),
-        GROUP_MA=SIMP(statut="f", typ=grma, validators=NoRepeat(), max="**"),
-        DUREE_CHOC=SIMP(statut="f", typ="R"),
         NOM_CAS=SIMP(statut="o", typ="TXM"),
         LIST_INST=SIMP(statut="o", typ=(listr8_sdaster, list_inst)),
-        EXCIT=SIMP(statut="f", typ=(char_ther, char_cine_ther)),
-        regles=(UN_PARMI("EXCIT", "COEF_H"), ENSEMBLE("COEF_H", "DUREE_CHOC", "GROUP_MA")),
+        CHARGE=SIMP(statut="o", typ=(char_ther, char_cine_ther)),
     ),
+    #  Echange unit loadings:
+    #  --------------------------------------------------
+    ECHANGE_UNIT=FACT(
+        statut="f",
+        max="**",
+        NOM_CAS=SIMP(statut="o", typ="TXM"),
+        DUREE_CHOC=SIMP(statut="o", typ="R"),
+        LIST_INST=SIMP(statut="o", typ=(listr8_sdaster, list_inst)),
+        GROUP_MA_SURF=SIMP(statut="f", typ=grma, validators=NoRepeat(), max="**"),
+        COEF_H_SURF=SIMP(statut="f", typ="R"),
+        GROUP_MA_VOLU=SIMP(statut="f", typ=grma, validators=NoRepeat(), max="**"),
+        COEF_H_VOLU=SIMP(statut="f", typ="R"),
+        regles=(
+            AU_MOINS_UN("GROUP_MA_SURF", "GROUP_MA_VOLU"),
+            ENSEMBLE("COEF_H_SURF", "GROUP_MA_SURF"),
+            ENSEMBLE("COEF_H_VOLU", "GROUP_MA_VOLU"),
+        ),
+    ),
+    #  Resolution parameters:
+    #  --------------------------------------------------
     CONVERGENCE=C_CONVERGENCE("THER_NON_LINE"),
     SOLVEUR=C_SOLVEUR("THER_NON_LINE"),
     NEWTON=FACT(

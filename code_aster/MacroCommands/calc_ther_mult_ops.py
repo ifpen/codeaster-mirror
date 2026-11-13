@@ -17,10 +17,38 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-from ..CodeCommands import THER_NON_LINE, DEFI_FONCTION, DEFI_CONSTANTE, AFFE_CHAR_THER_F
+from ..CodeCommands import (
+    THER_NON_LINE,
+    DEFI_FONCTION,
+    DEFI_CONSTANTE,
+    AFFE_CHAR_THER_F,
+    CALC_FONCTION,
+)
 from ..Messages import UTMESS
 from ..Cata.Syntax import _F
 from ..Objects import ThermalResultDict
+from ..Utilities.mpi_utils import MPI
+
+
+def check_intersection(mesh, kw, kw_name):
+    """
+    Check if there is intersection between different groups of mesh elements
+    argument : dict with GROUP_MA as key access
+    sortie : bool
+    """
+    err_intersec = 0
+
+    grma_id = [
+        list(set(mesh.getCells(grma)))
+        for cas in kw
+        if cas.get(kw_name) is not None
+        for grma in cas[kw_name]
+    ]
+
+    grma_id_flat = sum(grma_id, [])
+    if len(set(grma_id_flat)) - len(grma_id_flat) < 0:
+        err_intersec = 1
+    return err_intersec
 
 
 def calc_ther_mult_ops(self, **args):
@@ -29,22 +57,16 @@ def calc_ther_mult_ops(self, **args):
     """
     args = _F(args)
 
-    # Model definition
     MODELE = args.get("MODELE")
     CARA_ELEM = args.get("CARA_ELEM")
     CHAM_MATER = args.get("CHAM_MATER")
     CHAR_THER_GLOBAL = args.get("CHAR_THER_GLOBAL")
-    # Timestepping
-    # LIST_INST = args.get("LIST_INST")
-    # Thermal resolution parameter
     PARM_THETA = args.get("PARM_THETA")
-    # Thermal loading case
     CAS_CHARGE = args.get("CAS_CHARGE")
+    ECHANGE_UNIT = args.get("ECHANGE_UNIT")
 
     CONVERGENCE = args.get("CONVERGENCE")
-
     SOLVEUR = args.get("SOLVEUR")
-
     NEWTON = args.get("NEWTON")
 
     # ------------------------------------------------
@@ -56,97 +78,145 @@ def calc_ther_mult_ops(self, **args):
     if mesh.isQuadratic():
         UTMESS("A", "CALCTHERMULT_1", valk=mesh.getName())
 
-    # ------------------------------------ CHOC_UNIT group_ma verification ---------------------------------
-    # check if there is no intersection between group_ma of all CAS_CHARGE with "TYPE_CHARGE" == "CHOC_UNIT"
-    group_ma_elem_id = [
-        list(set(mesh.getCells(grma)))
-        for grma in [
-            cas_choc["GROUP_MA"]
-            for cas_choc in CAS_CHARGE
-            if cas_choc["TYPE_CHARGE"] == "CHOC_UNIT"
-        ]
-    ]
-    group_ma_elem_id_flat = sum(group_ma_elem_id, [])
-    if len(set(group_ma_elem_id_flat)) - len(group_ma_elem_id_flat) < 0:
-        UTMESS("E", "CALCTHERMULT_2")
+    # ------------------------------------ ECHANGE_UNIT group_ma verification ---------------------------------
+    # if elements are common between two case of ECHANGE_UNIT, raise an error
+    if ECHANGE_UNIT is not None:
+        err_surf_intersec = check_intersection(mesh, ECHANGE_UNIT, "GROUP_MA_SURF")
+        err_volu_intersec = check_intersection(mesh, ECHANGE_UNIT, "GROUP_MA_VOLU")
+
+        err_surf_intersec = MPI.ASTER_COMM_WORLD.allreduce(err_surf_intersec, MPI.MAX)
+        err_volu_intersec = MPI.ASTER_COMM_WORLD.allreduce(err_volu_intersec, MPI.MAX)
+
+        if err_surf_intersec > 0 or err_volu_intersec > 0:
+            UTMESS("F", "CALCTHERMULT_2")
 
     # ------------------------------------ Thermal resolution ---------------------------------
-    ther_dict = ThermalResultDict("ther_dict")
+    ther_dict = ThermalResultDict()
 
     fonction_zero = DEFI_FONCTION(
         NOM_PARA="INST", VALE=(0.0, 0.0, 1.0, 0.0), PROL_DROITE="CONSTANT"
     )
 
-    chgt_cas = {}
-    for cas in CAS_CHARGE:
-        chgt_cas[cas["NOM_CAS"]] = []
+    # common thermal load
+    common_charge = []
+    if CHAR_THER_GLOBAL is not None:
+        for charge in CHAR_THER_GLOBAL:
+            common_charge.append({"CHARGE": charge})
 
-        # common thermal load
-        if CHAR_THER_GLOBAL is not None:
-            for charge in CHAR_THER_GLOBAL:
-                chgt_cas[cas["NOM_CAS"]].append({"CHARGE": charge})
+    # Classical loading
+    if CAS_CHARGE is not None:
 
-        # TYPE_CHARGE = "CLASSIQUE"
-        # if cas["TYPE_CHARGE"] == "CLASSIQUE":
-        # Classical loading
-        if cas["EXCIT"] is not None:
-            chgt_cas[cas["NOM_CAS"]].append({"CHARGE": cas["EXCIT"]})
+        for cas in CAS_CHARGE:
+            case_charge = common_charge.copy()
 
-            # # thermal resolution
-            # ther_dict[cas["NOM_CAS"]] = THER_NON_LINE(
-            #     CHAM_MATER=CHAM_MATER,
-            #     CARA_ELEM=CARA_ELEM,
-            #     EXCIT=(chgt_cas[cas["NOM_CAS"]]),
-            #     INCREMENT=_F(LIST_INST=LIST_INST),
-            #     CONVERGENCE=_F(RESI_GLOB_MAXI=1e-9),
-            #     PARM_THETA=PARM_THETA,
-            #     MODELE=MODELE,
-            # )
+            if cas["CHARGE"] is not None:
+                case_charge.append({"CHARGE": cas["CHARGE"]})
 
-        # TYPE_CHARGE = "CHOC_UNIT"
-        # Unit shock loading
-        # if cas["TYPE_CHARGE"] == "CHOC_UNIT":
-        if cas["COEF_H"] is not None:
-            # if LIST_INST for the case is empty, use the common LIST_INST
-            # if cas["LIST_INST"] is not None:
-            #    cas["LIST_INST"] = LIST_INST
-            # function and loading creation
+                ther_dict[cas["NOM_CAS"]] = THER_NON_LINE(
+                    CHAM_MATER=CHAM_MATER,
+                    CARA_ELEM=CARA_ELEM,
+                    EXCIT=case_charge,
+                    INCREMENT=_F(LIST_INST=cas["LIST_INST"]),
+                    ETAT_INIT=_F(VALE=0),
+                    SCHEMA_TEMPS=_F(SCHEMA="THETA", THETA=PARM_THETA),
+                    MODELE=MODELE,
+                    CONVERGENCE=CONVERGENCE,
+                    SOLVEUR=SOLVEUR,
+                    NEWTON=NEWTON,
+                    METHODE="NEWTON",
+                )
+
+    # Echange unit loading
+    elif ECHANGE_UNIT is not None:
+
+        for cas in ECHANGE_UNIT:
+
+            case_charge = common_charge.copy()
+
             fonction_choc = DEFI_FONCTION(
                 NOM_PARA="INST", VALE=(0.0, 0.0, cas["DUREE_CHOC"], 1.0), PROL_DROITE="CONSTANT"
             )
-            coefh = DEFI_CONSTANTE(VALE=cas["COEF_H"])
-            fkw = AFFE_CHAR_THER_F(
-                MODELE=MODELE,
-                ECHANGE=_F(COEF_H=coefh, GROUP_MA=cas["GROUP_MA"], TEMP_EXT=fonction_choc),
-            )
 
-            chgt_cas[cas["NOM_CAS"]].append({"CHARGE": fkw})
+            if cas["GROUP_MA_SURF"]:
+                coefh = DEFI_CONSTANTE(VALE=cas["COEF_H_SURF"])
+                charge = AFFE_CHAR_THER_F(
+                    MODELE=MODELE,
+                    ECHANGE=_F(COEF_H=coefh, GROUP_MA=cas["GROUP_MA_SURF"], TEMP_EXT=fonction_choc),
+                )
+
+                case_charge.append({"CHARGE": charge})
+
+            if cas["GROUP_MA_VOLU"]:
+
+                coef_vol = cas["COEF_H_VOLU"]
+
+                Tf_vol = CALC_FONCTION(
+                    COMB=_F(COEF=coef_vol, FONCTION=fonction_choc),
+                    NOM_PARA_FONC="INST",
+                    PROL_DROITE="CONSTANT",
+                    PROL_GAUCHE="CONSTANT",
+                )
+
+                Tm_vol = DEFI_FONCTION(
+                    NOM_PARA="TEMP",
+                    PROL_DROITE="LINEAIRE",
+                    PROL_GAUCHE="LINEAIRE",
+                    VALE=(0.0, 0.0, 1.0, -coef_vol),
+                )
+
+                charge = AFFE_CHAR_THER_F(
+                    MODELE=MODELE,
+                    SOURCE=(_F(GROUP_MA=cas["GROUP_MA_VOLU"], SOUR=Tf_vol)),
+                    SOUR_NL=(_F(GROUP_MA=cas["GROUP_MA_VOLU"], SOUR=Tm_vol)),
+                )
+
+                case_charge.append({"CHARGE": charge})
 
             # on other group_ma temperature has to be zero
-            for other_cas in CAS_CHARGE:
-                if other_cas["COEF_H"] is not None and other_cas["NOM_CAS"] != cas["NOM_CAS"]:
-                    coefh = DEFI_CONSTANTE(VALE=other_cas["COEF_H"])
-                    fkw = AFFE_CHAR_THER_F(
-                        MODELE=MODELE,
-                        ECHANGE=_F(
-                            COEF_H=coefh, GROUP_MA=other_cas["GROUP_MA"], TEMP_EXT=fonction_zero
-                        ),
-                    )
+            for other_cas in ECHANGE_UNIT:
+                if other_cas["NOM_CAS"] != cas["NOM_CAS"]:
+                    if other_cas.get("GROUP_MA_SURF") is not None:
+                        coefh = DEFI_CONSTANTE(VALE=other_cas["COEF_H_SURF"])
+                        charge = AFFE_CHAR_THER_F(
+                            MODELE=MODELE,
+                            ECHANGE=_F(
+                                COEF_H=coefh,
+                                GROUP_MA=other_cas["GROUP_MA_SURF"],
+                                TEMP_EXT=fonction_zero,
+                            ),
+                        )
 
-                    chgt_cas[cas["NOM_CAS"]].append({"CHARGE": fkw})
+                        case_charge.append({"CHARGE": charge})
+
+                    if other_cas.get("GROUP_MA_VOLU") is not None:
+                        coef_vol = other_cas["COEF_H_VOLU"]
+
+                        Tm_vol = DEFI_FONCTION(
+                            NOM_PARA="TEMP",
+                            PROL_DROITE="LINEAIRE",
+                            PROL_GAUCHE="LINEAIRE",
+                            VALE=(0.0, 0.0, 1.0, -coef_vol),
+                        )
+
+                        charge = AFFE_CHAR_THER_F(
+                            MODELE=MODELE,
+                            SOUR_NL=(_F(GROUP_MA=other_cas["GROUP_MA_VOLU"], SOUR=Tm_vol),),
+                        )
+
+                        case_charge.append({"CHARGE": charge})
 
             # thermal resolution
-        ther_dict[cas["NOM_CAS"]] = THER_NON_LINE(
-            CHAM_MATER=CHAM_MATER,
-            CARA_ELEM=CARA_ELEM,
-            EXCIT=(chgt_cas[cas["NOM_CAS"]]),
-            INCREMENT=_F(LIST_INST=cas["LIST_INST"]),
-            ETAT_INIT=_F(VALE=0),
-            PARM_THETA=PARM_THETA,
-            MODELE=MODELE,
-            CONVERGENCE=CONVERGENCE,
-            SOLVEUR=SOLVEUR,
-            NEWTON=NEWTON,
-            METHODE="NEWTON",
-        )
+            ther_dict[cas["NOM_CAS"]] = THER_NON_LINE(
+                CHAM_MATER=CHAM_MATER,
+                CARA_ELEM=CARA_ELEM,
+                EXCIT=case_charge,
+                INCREMENT=_F(LIST_INST=cas["LIST_INST"]),
+                ETAT_INIT=_F(VALE=0),
+                SCHEMA_TEMPS=_F(SCHEMA="THETA", THETA=PARM_THETA),
+                MODELE=MODELE,
+                CONVERGENCE=CONVERGENCE,
+                SOLVEUR=SOLVEUR,
+                NEWTON=NEWTON,
+                METHODE="NEWTON",
+            )
     return ther_dict

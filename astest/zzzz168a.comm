@@ -446,15 +446,78 @@ TEST_TABLE(
 
 
 # ---------------------------------------------------------------------------------------------------
-## FIFTH TEST :
-## CHAR_MECA_GLOBAL -> No
-## EVOL_THER_GLOBAL -> No
-## CHARGE -> Yes
-## EVOL_THER = evol_ther
-## SOLVEUR -> PETSC
+# FIFTH TEST: compatibility with evol_ther_dict (CALC_THER_MULT)
+# CALC_MECA_MULT chained with CALC_THER_MULT
 
+# -----CALC_THER_MULT
+# Thermal model
+mod_th = AFFE_MODELE(
+    AFFE=(_F(TOUT="OUI", MODELISATION="3D", PHENOMENE="THERMIQUE"),), MAILLAGE=cube
+)
+# Materials
+LAMBDA = DEFI_CONSTANTE(VALE=0.003)
+RHOCP = DEFI_CONSTANTE(VALE=1e-05)
+mat = DEFI_MATERIAU(THER_NL=_F(LAMBDA=LAMBDA, RHO_CP=RHOCP))
+# Material field
+fiel1 = AFFE_MATERIAU(AFFE=_F(MATER=(mat,), TOUT="OUI"), MODELE=mod_th)
+# Common thermal loading
+CL = AFFE_CHAR_THER(MODELE=mod_th, TEMP_IMPO=_F(GROUP_MA=("SBOT",), TEMP=0))
+# CALC_THER_MULT
+calc_ther_mult = CALC_THER_MULT(
+    MODELE=mod_th,
+    CHAM_MATER=fiel1,
+    CHAR_THER_GLOBAL=CL,
+    PARM_THETA=1,
+    ECHANGE_UNIT=(
+        _F(
+            COEF_H_SURF=1e-3,
+            DUREE_CHOC=0.001,
+            LIST_INST=times,
+            GROUP_MA_SURF=("SY0"),
+            NOM_CAS="CAS_1",
+        ),
+        _F(
+            COEF_H_SURF=1e-2,
+            DUREE_CHOC=0.009,
+            LIST_INST=times,
+            GROUP_MA_SURF=("SY1"),
+            NOM_CAS="CAS_2",
+        ),
+    ),
+)
 
-# CALC_MECA_MULT
+extr_51 = EXTR_CONCEPT(NOM="CAS_1", DICT=calc_ther_mult)
+extr_52 = EXTR_CONCEPT(NOM="CAS_2", DICT=calc_ther_mult)
+
+# -----
+fiel_f51 = AFFE_MATERIAU(
+    AFFE=_F(MATER=(mat_m1,), TOUT="OUI"),
+    AFFE_VARC=_F(EVOL=extr_51, NOM_VARC="TEMP", VALE_REF=0.0),
+    MODELE=m_cube,
+)
+
+fiel_f52 = AFFE_MATERIAU(
+    AFFE=_F(MATER=(mat_m1,), TOUT="OUI"),
+    AFFE_VARC=_F(EVOL=extr_52, NOM_VARC="TEMP", VALE_REF=0.0),
+    MODELE=m_cube,
+)
+
+REF5_C1 = STAT_NON_LINE(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f51,
+    EXCIT=(_F(CHARGE=BLOC),),
+    INCREMENT=_F(LIST_INST=times),
+    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-5, ITER_GLOB_MAXI=80),
+)
+
+REF5_C2 = STAT_NON_LINE(
+    MODELE=m_cube,
+    CHAM_MATER=fiel_f52,
+    EXCIT=(_F(CHARGE=BLOC),),
+    INCREMENT=_F(LIST_INST=times),
+    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-5, ITER_GLOB_MAXI=80),
+)
+
 TEST5 = CALC_MECA_MULT(
     MODELE=m_cube,
     CHAM_MATER=fiel_f1,
