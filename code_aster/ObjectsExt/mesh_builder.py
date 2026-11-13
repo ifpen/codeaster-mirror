@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -16,7 +16,6 @@
 # You should have received a copy of the GNU General Public License
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
-# person_in_charge: nicolas.tardieu@edf.fr
 
 """
 :py:mod:`mesh_builder` --- Simple mesh builder
@@ -603,6 +602,15 @@ def spline1d(coordlist, groups=False):
     meshU.setName("LINE")
 
     grp_points = []
+
+    grp_p_start = medc.DataArrayInt([0])
+    grp_p_start.setName("START")
+    grp_points.append(grp_p_start)
+
+    grp_p_end = medc.DataArrayInt([meshU.getNumberOfNodes() - 1])
+    grp_p_end.setName("END")
+    grp_points.append(grp_p_end)
+
     grp_p_all = medc.DataArrayInt.Range(0, meshU.getNumberOfNodes(), 1)
     grp_p_all.setName("NODES")
     grp_points.append(grp_p_all)

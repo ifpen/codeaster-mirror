@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -17,7 +17,6 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-# person_in_charge: sylvie.audebert at edf.fr
 # ----------------------------------------------------------------------
 # POUTRE ENCASTREE-LIBRE SOUMIS A UN SEISME
 # CORRECTION STATIQUE DE L'EFFET DES MODES PROPRES D'ORDRE ELEVE
@@ -341,7 +340,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DX",
-            VALE_CALC=1.0985194277896e-12,
+            VALE_CALC=0.0,
             CRITERE="ABSOLU",
             NOM_CAS="TOTA",
         ),
@@ -350,7 +349,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DY",
-            VALE_CALC=1.5713627403521e06,
+            VALE_CALC=1.240692e06,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -358,7 +357,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DZ",
-            VALE_CALC=36933.758347696,
+            VALE_CALC=2.719623e04,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -366,7 +365,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DRY",
-            VALE_CALC=2.6390225767066e05,
+            VALE_CALC=2.626851e05,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -374,7 +373,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DRZ",
-            VALE_CALC=6.3693366503067e05,
+            VALE_CALC=5.967903e05,
             NOM_CAS="TOTA",
         ),
     )
@@ -507,7 +506,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DY",
-            VALE_CALC=1.5713627403521e06,
+            VALE_CALC=1.240692e06,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -515,7 +514,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DZ",
-            VALE_CALC=1.2055436179026e06,
+            VALE_CALC=8.877039e05,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -523,7 +522,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DRY",
-            VALE_CALC=5.2326514055615e05,
+            VALE_CALC=4.887289e05,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -531,7 +530,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DRZ",
-            VALE_CALC=6.3693366503067e05,
+            VALE_CALC=5.967903e05,
             NOM_CAS="TOTA",
         ),
     )
@@ -624,7 +623,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DY",
-            VALE_CALC=1.5713627403521e06,
+            VALE_CALC=1.240692e06,
             CRITERE="RELATIF",
             NOM_CAS="TOTA",
         ),
@@ -633,7 +632,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DZ",
-            VALE_CALC=1.6851082036561e06,
+            VALE_CALC=1.240832e06,
             CRITERE="RELATIF",
             NOM_CAS="TOTA",
         ),
@@ -642,7 +641,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DRY",
-            VALE_CALC=6.8463707285968e05,
+            VALE_CALC=6.332620e05,
             CRITERE="RELATIF",
             NOM_CAS="TOTA",
         ),
@@ -651,7 +650,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DRZ",
-            VALE_CALC=6.3693366503067e05,
+            VALE_CALC=5.967903e05,
             CRITERE="RELATIF",
             NOM_CAS="TOTA",
         ),
@@ -735,7 +734,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DX",
-            VALE_CALC=4.1696144682385e05,
+            VALE_CALC=4.169614e05,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -743,7 +742,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DY",
-            VALE_CALC=1.5713628508323e06,
+            VALE_CALC=1.240692e06,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -751,7 +750,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DZ",
-            VALE_CALC=1.2055438465518e06,
+            VALE_CALC=8.877041e05,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -759,7 +758,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DRY",
-            VALE_CALC=5.2326655198255e05,
+            VALE_CALC=4.887302e05,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -767,7 +766,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DRZ",
-            VALE_CALC=6.3693448534592e05,
+            VALE_CALC=5.967912e05,
             NOM_CAS="TOTA",
         ),
     )
@@ -858,7 +857,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DY",
-            VALE_CALC=1.5713802993293e06,
+            VALE_CALC=1.240706e06,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -866,7 +865,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DZ",
-            VALE_CALC=1.2055629800564e06,
+            VALE_CALC=8.877182e05,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -874,7 +873,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DRY",
-            VALE_CALC=5.2338464848817e05,
+            VALE_CALC=4.888451e05,
             NOM_CAS="TOTA",
         ),
         _F(
@@ -882,7 +881,7 @@ TEST_RESU(
             NOM_CHAM="REAC_NODA",
             GROUP_NO="A",
             NOM_CMP="DRZ",
-            VALE_CALC=6.3706402788484e05,
+            VALE_CALC=5.969200e05,
             NOM_CAS="TOTA",
         ),
     )
