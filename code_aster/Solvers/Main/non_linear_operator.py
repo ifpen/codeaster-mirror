@@ -520,7 +520,7 @@ def _extract_param(init_state, resu):
 def _raise_elga_error(name_field):
     """Raise an error to make sure that initial_state model and
     field model are the same."""
-    UTMESS("F", "MECANONLINE_9", sk=name_field)
+    UTMESS("F", "MECANONLINE_9", valk=name_field)
 
 
 def _extract_resu_field_and_check_model(self, resu, para, val, name_field, model, fieldModel):
