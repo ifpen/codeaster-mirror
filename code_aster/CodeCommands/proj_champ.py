@@ -71,6 +71,9 @@ class FieldProjector(ExecuteCommand):
         Arguments:
             keywords (dict): Keywords arguments of user's keywords.
         """
+        if keywords.get("DISTRIBUTION") == "OUI":
+            # the result is created by exec_
+            return
         method = keywords.get("METHODE")
         resultat = keywords.get("RESULTAT")
         chamGd = keywords.get("CHAM_GD")
@@ -157,12 +160,13 @@ class FieldProjector(ExecuteCommand):
             maillage_1 = keywords.pop("MAILLAGE_1")
             maillage_2 = keywords.pop("MAILLAGE_2")
             nodeGroups, cellGroups = _getGroups(keywords)
+            pField_1 = keywords.pop("CHAM_GD")
             if type(maillage_1) is ParallelMesh:
                 connectionMesh_1 = ConnectionMesh(maillage_1, nodeGroups, cellGroups)
-                pField_1 = keywords.pop("CHAM_GD")
                 connectField_1 = pField_1.transfertToConnectionMesh(connectionMesh_1)
             else:
                 connectionMesh_1 = maillage_1
+                connectField_1 = pField_1
             if type(maillage_2) is ParallelMesh:
                 connectionMesh_2 = ConnectionMesh(maillage_2, nodeGroups, cellGroups)
             else:
