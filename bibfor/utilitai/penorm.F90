@@ -83,7 +83,7 @@ subroutine penorm(resu, modele)
     integer(kind=8) :: nb_cmp_act, nfiss, ndim
     real(kind=8) :: prec, inst, vnorm(1)
     complex(kind=8) :: c16b
-    aster_logical :: exiord, filtr, l_pmesh
+    aster_logical :: exiord, filtr, l_pmesh, l_copied
     character(len=4) :: tych, ki, exirdm
     character(len=8) :: mailla, k8b, resuco, typmcl(1), tout
     character(len=8) :: nomgd, crit
@@ -294,6 +294,7 @@ subroutine penorm(resu, modele)
 !
 ! --- 6- BOUCLE SUR LES NUMEROS D'ORDRE
     do inum = 1, nbordr
+        l_copied = .false.
         if (nr .ne. 0) then
             if (exiord) then
                 numo = zi(jno+inum-1)
@@ -309,12 +310,10 @@ subroutine penorm(resu, modele)
             if (iret .eq. 0) call utmess('F', 'POSTELEM_4')
             call rsexch(' ', resuco, nomcha, numo, cham_in_resu, iret)
             if (iret .ne. 0) cycle
-            cham2 = '&&PENORM.CHAM2'
-            call copisd('CHAMP', 'V', cham_in_resu, cham2)
+            cham2 = cham_in_resu
         else
             numo = nbordr
-            cham2 = '&&PENORM.CHAM2'
-            call copisd('CHAMP', 'V', chamg, cham2)
+            cham2 = chamg
             nomcha = chamg(1:16)
         end if
 !
@@ -324,7 +323,15 @@ subroutine penorm(resu, modele)
         if (nomgd(1:4) .ne. 'DEPL' .and. nomgd(1:4) .ne. 'EPSI' .and. &
             nomgd(1:4) .ne. 'TEMP' .and. nomgd(1:4) .ne. 'FLUX' .and. &
             nomgd(1:4) .ne. 'SIEF' .and. nomgd(1:6) .ne. 'NEUT_R') goto 900
-!
+
+        ! Copie locale uniquement si le champ subit une modification topologique in situ (NOEU/ELNO)
+        if (tych(1:4) .eq. 'NOEU' .or. tych(1:4) .eq. 'ELNO') then
+            cham_in_resu = cham2
+            cham2 = '&&PENORM.CHAM2'
+            call copisd('CHAMP', 'V', cham_in_resu, cham2)
+            l_copied = .true.
+        end if
+
         if (tych(1:4) .eq. 'NOEU') then
             call cnocns(cham2, 'V', chamtm)
             call jeveuo(chamtm//'.CNSC', 'L', jlicmp)
@@ -431,11 +438,11 @@ subroutine penorm(resu, modele)
         call detrsd('CARTE', chcalc)
 
 900     continue
-        call detrsd('CHAMP', cham2)
+        if (l_copied) call detrsd('CHAMP', cham2)
     end do
 
     call detrsd('LIGREL', ligrel)
-    call detrsd('CARTE', chgaus)
+    call detrsd('CHAM_ELEM', chgaus)
     call jedetr(mesmai)
     call jedetr(knum)
     if (ni .ne. 0) call jedetr(kins)
