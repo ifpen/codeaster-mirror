@@ -20,28 +20,23 @@ subroutine lcp_update_alias_values(nume_equa, vale)
 !
     implicit none
 !
+#include "asterc/asmpi_allgather_i.h"
+#include "asterc/asmpi_allgatherv_i.h"
 #include "asterc/asmpi_comm.h"
-#include "asterc/asmpi_recv_r.h"
-#include "asterc/asmpi_send_r.h"
 #include "asterf_config.h"
 #include "asterf_types.h"
+#include "asterfort/as_allocate.h"
+#include "asterfort/as_deallocate.h"
+#include "asterfort/asmpi_comm_vect.h"
 #include "asterfort/asmpi_info.h"
 #include "asterfort/assert.h"
-#include "asterfort/create_graph_comm.h"
-#include "asterfort/dismoi.h"
+#include "asterfort/bsearch.h"
 #include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
-#include "asterfort/jedetr.h"
 #include "asterfort/jeexin.h"
-#include "asterfort/jelira.h"
 #include "asterfort/jemarq.h"
-#include "asterfort/jenuno.h"
 #include "asterfort/jeveuo.h"
-#include "asterfort/jexatr.h"
-#include "asterfort/jexnom.h"
-#include "asterfort/jexnum.h"
-#include "asterfort/nbec.h"
-#include "asterfort/wkvect.h"
+#include "asterfort/uttrii.h"
 #include "jeveux.h"
 !
     character(len=*), intent(in) :: nume_equa
@@ -54,8 +49,13 @@ subroutine lcp_update_alias_values(nume_equa, vale)
 ! The virtual nodes of a LIGREL_CP are aliases of physical nodes owned by another
 ! subdomain: their dofs are distinct local equations which share the global equation
 ! of the physical dof of the owner.
-! This routine copies, for each alias equation, the value of the owner's physical
-! equation (same node, same component). It must be called by all procs.
+! This routine copies, for each alias equation, the value of the physical equation which
+! has the same global equation number (.NULG), as given by its owner (.PDDL).
+!
+! The joints of the LIGREL_CP are not used on purpose: they may be not consistent with the
+! global numbering (for instance in contact, after a new pairing).
+!
+! It must be called by all procs.
 !
 ! In  nume_equa : name of the NUME_EQUA
 ! IO  vale      : vector of values on the local equations
@@ -63,33 +63,22 @@ subroutine lcp_update_alias_values(nume_equa, vale)
 ! --------------------------------------------------------------------------------------------------
 !
 #ifdef ASTER_HAVE_MPI
-    integer(kind=8) :: rang, nbproc, nbLigrTot, iLigrT, ili, ili2, iret, nec, gd
-    integer(kind=8) :: nb_comm, i_join, domj_i, numpro, numpr2, ncmpmx
-    integer(kind=8) :: nbnoee, nbnoer, jaux, numnoe, iddl, nbddl, iad, ieq, icmp
-    integer(kind=8) :: idprn1, idprn2, iret1, iret2
-    mpi_int :: mrank, msize, mpicou, tag4, numpr4, n4e, n4r
-    character(len=8) :: mesh, k8bid
-    character(len=19) :: nomlig, comm_name, tag_name, joints, numeq
-    character(len=24) :: domj, send, recv, gcom, pgid
-    character(len=32) :: nojoie, nojoir
-    aster_logical :: lligrel_cp
-    integer(kind=8), pointer :: v_lilt(:) => null()
-    integer(kind=8), pointer :: v_refp(:) => null()
-    integer(kind=8), pointer :: v_nueq(:) => null()
+    integer(kind=8) :: rang, nbproc, iret, neq, ieq, nalias, iproc, ntot, nuniq, pos
+    mpi_int :: mrank, msize, mpicou
+    mpi_int, parameter :: mpi_one = to_mpi_int(1)
+    character(len=8) :: mesh
+    character(len=19) :: numeq
+    integer(kind=8), pointer :: v_nequ(:) => null()
+    integer(kind=8), pointer :: v_nulg(:) => null()
+    integer(kind=8), pointer :: v_pddl(:) => null()
     integer(kind=8), pointer :: v_deeq(:) => null()
-    integer(kind=8), pointer :: v_comm(:) => null()
-    integer(kind=8), pointer :: v_tag(:) => null()
-    integer(kind=8), pointer :: v_dom(:) => null()
-    integer(kind=8), pointer :: v_gco(:) => null()
-    integer(kind=8), pointer :: v_joie(:) => null()
-    integer(kind=8), pointer :: v_joir(:) => null()
-    integer(kind=4), pointer :: v_pgid(:) => null()
-    real(kind=8), pointer :: v_bufe(:) => null()
-    real(kind=8), pointer :: v_bufr(:) => null()
     character(len=24), pointer :: v_refn(:) => null()
-    character(len=24), pointer :: tco(:) => null()
-!
-#define zzprno(ili, nunoel, l) zi(idprn1-1+zi(idprn2+ili-1)+(nunoel-1)*(nec+2)+l-1)
+    integer(kind=8), pointer :: v_alias(:) => null()
+    integer(kind=8), pointer :: v_nbalias(:) => null()
+    integer(kind=8), pointer :: v_req(:) => null()
+    real(kind=8), pointer :: v_ans(:) => null()
+    mpi_int, pointer :: v_count(:) => null()
+    mpi_int, pointer :: v_displ(:) => null()
 !
     call jemarq()
 !
@@ -97,136 +86,89 @@ subroutine lcp_update_alias_values(nume_equa, vale)
     call jeveuo(numeq//'.REFN', 'L', vk24=v_refn)
     mesh = v_refn(1) (1:8)
     if (.not. isParallelMesh(mesh)) goto 999
-    call jeexin(numeq//'.LILT', iret)
-    if (iret .eq. 0) goto 999
-    call jeexin(numeq//'.REFP', iret)
-    if (iret .eq. 0) goto 999
 !
+    call asmpi_comm('GET', mpicou)
     call asmpi_info(rank=mrank, size=msize)
     rang = to_aster_int(mrank)
     nbproc = to_aster_int(msize)
     if (nbproc .eq. 1) goto 999
 !
-    call jeveuo(numeq//'.LILT', 'L', vi=v_lilt)
-    call jelira(numeq//'.LILT', 'LONMAX', ival=nbLigrTot)
-    call jeveuo(numeq//'.REFP', 'L', vi=v_refp)
-    call jeveuo(numeq//'.NUEQ', 'L', vi=v_nueq)
+    call jeveuo(numeq//'.NEQU', 'L', vi=v_nequ)
+    neq = v_nequ(1)
     call jeveuo(numeq//'.DEEQ', 'L', vi=v_deeq)
-    call jeveuo(numeq//'.PRNO', 'L', idprn1)
-    call jeveuo(jexatr(numeq//'.PRNO', 'LONCUM'), 'L', idprn2)
-    call dismoi('NUM_GD_SI', numeq, 'NUME_EQUA', repi=gd)
-    nec = nbec(gd)
-    call jelira(jexnum('&CATA.GD.NOMCMP', gd), 'LONMAX', ncmpmx, k8bid)
+    call jeexin(numeq//'.NULG', iret)
+    ASSERT(iret .ne. 0)
+    call jeveuo(numeq//'.NULG', 'L', vi=v_nulg)
+    call jeveuo(numeq//'.PDDL', 'L', vi=v_pddl)
 !
-    comm_name = '&&LCPUAV.COMM'
-    tag_name = '&&LCPUAV.TAG'
+! - Local alias equations: physical dof (cmp > 0) on a virtual node (node < 0)
 !
-! - Same loop as in global_numbering_communicate (LIGREL_CP part)
-!
-    do iLigrT = 2, nbLigrTot
-        if (v_lilt(iLigrT) .eq. -1) cycle
-        ili = v_lilt(iLigrT)
-        call jenuno(jexnum(numeq//'.LILI', ili), nomlig)
-        lligrel_cp = ASTER_FALSE
-        call jeexin(nomlig//'._TCO', iret)
-        if (iret .ne. 0) then
-            call jeveuo(nomlig//'._TCO', 'L', vk24=tco)
-            lligrel_cp = (tco(1) .eq. 'LIGREL_CP')
+    nalias = 0
+    do ieq = 1, neq
+        if (v_deeq(2*(ieq-1)+1) .lt. 0 .and. v_deeq(2*(ieq-1)+2) .gt. 0) then
+            nalias = nalias+1
         end if
-        if (.not. lligrel_cp) cycle
-        ili2 = v_refp(ili)
-!
-        call create_graph_comm(nomlig, 'LIGREL', nb_comm, comm_name, tag_name)
-        if (nb_comm > 0) then
-            call jeveuo(comm_name, 'L', vi=v_comm)
-            call jeveuo(tag_name, 'L', vi=v_tag)
-            call dismoi('JOINTS', nomlig, 'LIGREL', repk=joints, arret='F')
-            domj = joints//'.DOMJ'
-            send = joints//'.SEND'
-            recv = joints//'.RECV'
-            pgid = joints//'.PGID'
-            gcom = joints//'.GCOM'
-            call jeveuo(pgid, 'L', vi4=v_pgid)
-            call jeveuo(domj, 'L', vi=v_dom)
-            call jeveuo(gcom, 'L', vi=v_gco)
-            mpicou = to_mpi_int(v_gco(1))
-            do i_join = 1, nb_comm
-                domj_i = v_comm(i_join)
-                numpro = v_dom(domj_i)
-                numpr2 = v_pgid(numpro+1)
-                numpr4 = to_mpi_int(numpr2)
-                tag4 = to_mpi_int(v_tag(i_join))
-!
-! ------------- Values of the physical dofs owned by this proc (all components)
-                nojoie = jexnum(send, domj_i)
-                call jeexin(nojoie, iret1)
-                if (iret1 .ne. 0) then
-                    call jeveuo(nojoie, 'L', vi=v_joie)
-                    call jelira(nojoie, 'LONMAX', nbnoee)
-                    call wkvect('&&LCPUAV.BUFE', 'V V R', max(1, nbnoee*ncmpmx), vr=v_bufe)
-                    do jaux = 1, nbnoee
-                        numnoe = v_joie(jaux)
-                        iad = zzprno(1, numnoe, 1)
-                        nbddl = zzprno(1, numnoe, 2)
-                        do iddl = 1, nbddl
-                            ieq = v_nueq(iad+iddl-1)
-                            icmp = v_deeq(2*(ieq-1)+2)
-                            ASSERT(icmp .ge. 1 .and. icmp .le. ncmpmx)
-                            v_bufe((jaux-1)*ncmpmx+icmp) = vale(ieq)
-                        end do
-                    end do
-                    n4e = to_mpi_int(nbnoee*ncmpmx)
-                end if
-!
-! ------------- Values for the aliases (virtual nodes) of this proc
-                nojoir = jexnum(recv, domj_i)
-                call jeexin(nojoir, iret2)
-                if (iret2 .ne. 0) then
-                    call jeveuo(nojoir, 'L', vi=v_joir)
-                    call jelira(nojoir, 'LONMAX', nbnoer)
-                    call wkvect('&&LCPUAV.BUFR', 'V V R', max(1, nbnoer*ncmpmx), vr=v_bufr)
-                    n4r = to_mpi_int(nbnoer*ncmpmx)
-                end if
-!
-                if (rang .lt. numpro) then
-                    if (iret1 .ne. 0) then
-                        call asmpi_send_r(v_bufe, n4e, numpr4, tag4, mpicou)
-                    end if
-                    if (iret2 .ne. 0) then
-                        call asmpi_recv_r(v_bufr, n4r, numpr4, tag4, mpicou)
-                    end if
-                else if (rang .gt. numpro) then
-                    if (iret2 .ne. 0) then
-                        call asmpi_recv_r(v_bufr, n4r, numpr4, tag4, mpicou)
-                    end if
-                    if (iret1 .ne. 0) then
-                        call asmpi_send_r(v_bufe, n4e, numpr4, tag4, mpicou)
-                    end if
-                end if
-!
-                if (iret2 .ne. 0) then
-                    do jaux = 1, nbnoer
-                        numnoe = -v_joir(jaux)
-                        iad = zzprno(ili2, numnoe, 1)
-                        nbddl = zzprno(ili2, numnoe, 2)
-                        do iddl = 1, nbddl
-                            ieq = v_nueq(iad+iddl-1)
-                            icmp = v_deeq(2*(ieq-1)+2)
-                            ASSERT(icmp .ge. 1 .and. icmp .le. ncmpmx)
-                            vale(ieq) = v_bufr((jaux-1)*ncmpmx+icmp)
-                        end do
-                    end do
-                end if
-                call jedetr('&&LCPUAV.BUFE')
-                call jedetr('&&LCPUAV.BUFR')
-            end do
-        end if
-        call jedetr(comm_name)
-        call jedetr(tag_name)
     end do
+    AS_ALLOCATE(vi=v_alias, size=max(1_8, nalias))
+    nalias = 0
+    do ieq = 1, neq
+        if (v_deeq(2*(ieq-1)+1) .lt. 0 .and. v_deeq(2*(ieq-1)+2) .gt. 0) then
+            nalias = nalias+1
+            v_alias(nalias) = v_nulg(ieq)
+        end if
+    end do
+!
+! - Gather the global equations of the aliases of all procs
+!
+    AS_ALLOCATE(vi=v_nbalias, size=nbproc)
+    call asmpi_allgather_i([nalias], mpi_one, v_nbalias, mpi_one, mpicou)
+    AS_ALLOCATE(vi4=v_count, size=nbproc)
+    AS_ALLOCATE(vi4=v_displ, size=nbproc)
+    ntot = 0
+    do iproc = 1, nbproc
+        v_count(iproc) = to_mpi_int(v_nbalias(iproc))
+        v_displ(iproc) = to_mpi_int(ntot)
+        ntot = ntot+v_nbalias(iproc)
+    end do
+    if (ntot .eq. 0) goto 998
+!
+    AS_ALLOCATE(vi=v_req, size=ntot)
+    call asmpi_allgatherv_i(v_alias, to_mpi_int(nalias), v_req, v_count, v_displ, mpicou)
+    nuniq = ntot
+    call uttrii(v_req, nuniq)
+!
+! - The owner of each requested global equation gives its value
+!
+    AS_ALLOCATE(vr=v_ans, size=nuniq)
+    v_ans(:) = 0.d0
+    do ieq = 1, neq
+        if (v_pddl(ieq) .ne. rang) cycle
+        if (v_deeq(2*(ieq-1)+1) .le. 0) cycle
+        pos = bsearch(v_nulg(ieq), nuniq, v_req)
+        if (pos .gt. 0) v_ans(pos) = vale(ieq)
+    end do
+    call asmpi_comm_vect('MPI_SUM', 'R', nbval=nuniq, vr=v_ans)
+!
+! - Values of the aliases
+!
+    do ieq = 1, neq
+        if (v_deeq(2*(ieq-1)+1) .lt. 0 .and. v_deeq(2*(ieq-1)+2) .gt. 0) then
+            pos = bsearch(v_nulg(ieq), nuniq, v_req)
+            if (pos .gt. 0) vale(ieq) = v_ans(pos)
+        end if
+    end do
+!
+    AS_DEALLOCATE(vi=v_req)
+    AS_DEALLOCATE(vr=v_ans)
+998 continue
+    AS_DEALLOCATE(vi=v_alias)
+    AS_DEALLOCATE(vi=v_nbalias)
+    AS_DEALLOCATE(vi4=v_count)
+    AS_DEALLOCATE(vi4=v_displ)
 !
 999 continue
     call jedema()
+!
 #else
     character(len=1) :: kdummy
     kdummy = nume_equa(1:1)
