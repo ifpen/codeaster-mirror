@@ -92,57 +92,57 @@ class FieldProjector(ExecuteCommand):
             keywords (dict): User's keywords.
         """
         method = keywords.get("METHODE")
-        if keywords.get("RESULTAT") and method == "ECLA_PG":
-            kwargs = mixedcopy(keywords)
-            # check arguments
-            try:
-                result_in = kwargs.pop("RESULTAT")
-                names = force_list(kwargs.pop("NOM_CHAM"))
-                assert kwargs["PROJECTION"] == "OUI"
-                kwargs["MODELE_2"]  # must exist for ECLA_PG
-            except (AssertionError, KeyError):
-                UTMESS("F", "CALCULEL5_9")
-            result_out = self.result
-            params = result_in.getAccessParameters()
-            indexes = result_in.getIndexesFromKeywords(params, keywords)
-            result_out.allocate(len(indexes))
-            result_out.setModel(kwargs["MODELE_2"])
-            # reduce verbosity: kwargs["INFO"] = 0 !
+        if not (keywords.get("RESULTAT") and method == "ECLA_PG"):
+            return super().exec_(keywords)
 
-            # Determine if RESULTAT contains FREQ or INST
-            para = "INST" if "INST" in params else "FREQ"
+        kwargs = mixedcopy(keywords)
+        # check arguments
+        try:
+            result_in = kwargs.pop("RESULTAT")
+            names = force_list(kwargs.pop("NOM_CHAM"))
+            assert kwargs["PROJECTION"] == "OUI"
+            kwargs["MODELE_2"]  # must exist for ECLA_PG
+        except (AssertionError, KeyError):
+            UTMESS("F", "CALCULEL5_9")
+        result_out = self.result
+        params = result_in.getAccessParameters()
+        indexes = result_in.getIndexesFromKeywords(params, keywords)
+        result_out.allocate(len(indexes))
+        result_out.setModel(kwargs["MODELE_2"])
+        # reduce verbosity: kwargs["INFO"] = 0 !
 
-            # Filter the keywords that are specific to RESULTAT
-            supported_kw_result = (
-                "TOUT_ORDRE",
-                "NUME_ORDRE",
-                "LIST_ORDRE",
-                "INST",
-                "FREQ",
-                "LIST_INST",
-                "LIST_FREQ",
-            )
-            for kw in supported_kw_result:
-                kwargs.pop(kw, None)
+        # Determine if RESULTAT contains FREQ or INST
+        para = "INST" if "INST" in params else "FREQ"
 
-            # Create a dictionnary with ALARME="NON" to call PROJ_CHAMP with
-            #   after the first iteration
-            kwargs_no_alarm = dict(kwargs)
-            kwargs_no_alarm["ALARME"] = "NON"
+        # Filter the keywords that are specific to RESULTAT
+        supported_kw_result = (
+            "TOUT_ORDRE",
+            "NUME_ORDRE",
+            "LIST_ORDRE",
+            "INST",
+            "FREQ",
+            "LIST_INST",
+            "LIST_FREQ",
+        )
+        for kw in supported_kw_result:
+            kwargs.pop(kw, None)
 
-            for n_idx, (idx, value) in enumerate(zip(indexes, params[para])):
-                for field_name in names:
-                    try:
-                        field = result_in.getField(field_name, idx)
-                    except KeyError:
-                        continue
-                    kwargs_to_use = kwargs if n_idx == 0 else kwargs_no_alarm
-                    field_out = PROJ_CHAMP(CHAM_GD=field, **kwargs_to_use)
-                    result_out.setField(field_out, field_name, idx)
+        # Create a dictionnary with ALARME="NON" to call PROJ_CHAMP with
+        #   after the first iteration
+        kwargs_no_alarm = dict(kwargs)
+        kwargs_no_alarm["ALARME"] = "NON"
 
-                result_out.setParameterValue(para, value, idx)
-        else:
-            super().exec_(keywords)
+        for n_idx, (idx, value) in enumerate(zip(indexes, params[para])):
+            for field_name in names:
+                try:
+                    field = result_in.getField(field_name, idx)
+                except KeyError:
+                    continue
+                kwargs_to_use = kwargs if n_idx == 0 else kwargs_no_alarm
+                field_out = PROJ_CHAMP(CHAM_GD=field, **kwargs_to_use)
+                result_out.setField(field_out, field_name, idx)
+
+            result_out.setParameterValue(para, value, idx)
 
     def exec_(self, keywords):
         """Execute the command.
@@ -152,67 +152,66 @@ class FieldProjector(ExecuteCommand):
         """
         hpc = keywords.get("DISTRIBUTION") == "OUI"
         if not hpc:
-            self.exec_legacy(keywords)
-        else:
-            if "CHAM_GD" in keywords:
-                maillage_1 = keywords.pop("MAILLAGE_1")
-                maillage_2 = keywords.pop("MAILLAGE_2")
-                nodeGroups, cellGroups = _getGroups(keywords)
-                if type(maillage_1) is ParallelMesh:
-                    connectionMesh_1 = ConnectionMesh(maillage_1, nodeGroups, cellGroups)
-                    pField_1 = keywords.pop("CHAM_GD")
-                    connectField_1 = pField_1.transfertToConnectionMesh(connectionMesh_1)
-                else:
-                    connectionMesh_1 = maillage_1
-                if type(maillage_2) is ParallelMesh:
-                    connectionMesh_2 = ConnectionMesh(maillage_2, nodeGroups, cellGroups)
-                else:
-                    connectionMesh_2 = maillage_2
-
-                keywords["MAILLAGE_1"] = connectionMesh_1
-                keywords["MAILLAGE_2"] = connectionMesh_2
-                keywords["CHAM_GD"] = connectField_1
-                keywords.pop("DISTRIBUTION")
-
-                resu = PROJ_CHAMP(**keywords)
-
-                keywords.pop("MAILLAGE_1")
-                keywords.pop("MAILLAGE_2")
-                keywords.pop("CHAM_GD")
-                keywords["MAILLAGE_1"] = maillage_1
-                keywords["MAILLAGE_2"] = maillage_2
-                keywords["CHAM_GD"] = pField_1
-                keywords["DISTRIBUTION"] = "OUI"
-
-                self._result = resu.transferFromConnectionToParallelMesh(maillage_2)
-
-            elif keywords["PROJECTION"] == "NON":
-                maillage_1 = keywords.pop("MAILLAGE_1")
-                maillage_2 = keywords.pop("MAILLAGE_2")
-                nodeGroups, cellGroups = _getGroups(keywords)
-                if type(maillage_1) is ParallelMesh:
-                    connectionMesh_1 = ConnectionMesh(maillage_1, nodeGroups, cellGroups)
-                else:
-                    connectionMesh_1 = maillage_1
-                if type(maillage_2) is ParallelMesh:
-                    if maillage_1 == maillage_2:
-                        connectionMesh_2 = connectionMesh_1
-                    else:
-                        connectionMesh_2 = ConnectionMesh(maillage_2, nodeGroups, cellGroups)
-                else:
-                    connectionMesh_2 = maillage_2
-
-                keywords["MAILLAGE_1"] = connectionMesh_1
-                keywords["MAILLAGE_2"] = connectionMesh_2
-                keywords.pop("DISTRIBUTION")
-
-                resu = PROJ_CHAMP(**keywords)
-
-                keywords["DISTRIBUTION"] = "OUI"
-                self._result = resu
-
+            return self.exec_legacy(keywords)
+        if "CHAM_GD" in keywords:
+            maillage_1 = keywords.pop("MAILLAGE_1")
+            maillage_2 = keywords.pop("MAILLAGE_2")
+            nodeGroups, cellGroups = _getGroups(keywords)
+            if type(maillage_1) is ParallelMesh:
+                connectionMesh_1 = ConnectionMesh(maillage_1, nodeGroups, cellGroups)
+                pField_1 = keywords.pop("CHAM_GD")
+                connectField_1 = pField_1.transfertToConnectionMesh(connectionMesh_1)
             else:
-                UTMESS("F", "ALGORITH7_76")
+                connectionMesh_1 = maillage_1
+            if type(maillage_2) is ParallelMesh:
+                connectionMesh_2 = ConnectionMesh(maillage_2, nodeGroups, cellGroups)
+            else:
+                connectionMesh_2 = maillage_2
+
+            keywords["MAILLAGE_1"] = connectionMesh_1
+            keywords["MAILLAGE_2"] = connectionMesh_2
+            keywords["CHAM_GD"] = connectField_1
+            keywords.pop("DISTRIBUTION")
+
+            resu = PROJ_CHAMP(**keywords)
+
+            keywords.pop("MAILLAGE_1")
+            keywords.pop("MAILLAGE_2")
+            keywords.pop("CHAM_GD")
+            keywords["MAILLAGE_1"] = maillage_1
+            keywords["MAILLAGE_2"] = maillage_2
+            keywords["CHAM_GD"] = pField_1
+            keywords["DISTRIBUTION"] = "OUI"
+
+            self._result = resu.transferFromConnectionToParallelMesh(maillage_2)
+
+        elif keywords["PROJECTION"] == "NON":
+            maillage_1 = keywords.pop("MAILLAGE_1")
+            maillage_2 = keywords.pop("MAILLAGE_2")
+            nodeGroups, cellGroups = _getGroups(keywords)
+            if type(maillage_1) is ParallelMesh:
+                connectionMesh_1 = ConnectionMesh(maillage_1, nodeGroups, cellGroups)
+            else:
+                connectionMesh_1 = maillage_1
+            if type(maillage_2) is ParallelMesh:
+                if maillage_1 == maillage_2:
+                    connectionMesh_2 = connectionMesh_1
+                else:
+                    connectionMesh_2 = ConnectionMesh(maillage_2, nodeGroups, cellGroups)
+            else:
+                connectionMesh_2 = maillage_2
+
+            keywords["MAILLAGE_1"] = connectionMesh_1
+            keywords["MAILLAGE_2"] = connectionMesh_2
+            keywords.pop("DISTRIBUTION")
+
+            resu = PROJ_CHAMP(**keywords)
+
+            keywords["DISTRIBUTION"] = "OUI"
+            self._result = resu
+
+        else:
+            UTMESS("F", "ALGORITH7_76")
 
     def post_exec(self, keywords):
         """Execute the command.
