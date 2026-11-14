@@ -62,8 +62,8 @@ subroutine nzcalc(carcri, nbPhase, phase, zSumCold, &
 !
 ! --------------------------------------------------------------------------------------------------
 !
-    real(kind=8) :: fprim, fplas, fdevi, dpu(5), fp(5), fd(5), eps, dpnew, fpnew
-    real(kind=8) :: spetra, r0, coefa(5), dpplas, dpmin, dpmax, x(4), y(4)
+    real(kind=8) :: fprim, fplas, fdevi, dpu(nbPhase), fp(nbPhase), fd(nbPhase), eps, dpnew, fpnew
+    real(kind=8) :: spetra, r0, coefa(nbPhase), dpplas, dpmin, dpmax, x(4), y(4)
     integer(kind=8) :: iter, i_phase
 !
 ! --------------------------------------------------------------------------------------------------
