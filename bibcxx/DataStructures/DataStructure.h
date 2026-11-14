@@ -97,9 +97,9 @@ class DataStructure {
     DataStructure &operator=( DataStructure && );
 
     /**
-     * @brief Destructeur
+     * @brief Destructeur virtuel (les objets peuvent être détruits via la classe de base)
      */
-    ~DataStructure();
+    virtual ~DataStructure();
 
     inline ASTERINTEGER id() { return (ASTERINTEGER)this; };
 

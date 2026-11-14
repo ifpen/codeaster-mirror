@@ -418,8 +418,9 @@ void MedField::addSequence( int numdt, int numit, float dt, int meshnumdt, int m
 
 void MedField::printRealValuesAtSequenceOnNodes( int numdt, int numit, int nodeNb,
                                                  const VectorReal &values, MedFilterPtr filter ) {
-    const auto &seq = _numdtNumitToSeq[numdt][numit];
-    const double &dt = _sequences[seq].getDt();
+    // _numdtNumitToSeq stores the 1-based med sequence index
+    const auto &seq = _numdtNumitToSeq.at( numdt ).at( numit );
+    const double &dt = _sequences.at( seq - 1 ).getDt();
     std::string locName( "" );
     if ( filter == nullptr ) {
         std::string profName( "" );
