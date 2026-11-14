@@ -607,15 +607,17 @@ contains
 ! --------------------------------------------------------------------------------------------------
 !
         integer(kind=8) :: i, j
+!       round-off errors of the orthonormalization may exceed 1.d-10 on small faces
+        real(kind=8), parameter :: tole = 1.d-8
 !
         id = ASTER_TRUE
         do j = 1, size
-            if (abs(mat(j, j)-1.d0) .ge. 1.d-10) then
+            if (abs(mat(j, j)-1.d0) .ge. tole) then
                 id = ASTER_FALSE
                 exit
             end if
             do i = 1, j-1
-                if (abs(mat(i, j)) .ge. 1.d-10) then
+                if (abs(mat(i, j)) .ge. tole) then
                     id = ASTER_FALSE
                     exit
                 end if
