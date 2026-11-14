@@ -43,7 +43,7 @@ subroutine comp_meta_pvar(model, comporMeta, comporMetaInfo)
 #include "asterfort/wkvect.h"
 !
     character(len=8), intent(in) :: model
-    character(len=24), intent(in) :: comporMeta
+    character(len=19), intent(in) :: comporMeta
     character(len=19), intent(in) :: comporMetaInfo
 !
 ! --------------------------------------------------------------------------------------------------

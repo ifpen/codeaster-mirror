@@ -95,9 +95,9 @@ subroutine utchdl(cham19, nomma, nomail, nonoeu, nupo, &
     end if
 !
     chm19z = cham19
-    nomaiz = nomail(1:8)
-    nonoez = nonoeu(1:8)
-    nommaz = nomma(1:8)
+    nomaiz = nomail
+    nonoez = nonoeu
+    nommaz = nomma
     ncmp = '&&UTCHDL.N_CMP'
     call jeveuo(chm19z//'.CELK', 'L', vk24=celk)
     noligr = celk(1) (1:19)
