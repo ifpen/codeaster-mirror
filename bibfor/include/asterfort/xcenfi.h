@@ -21,7 +21,7 @@
 interface 
     subroutine xcenfi(elrefp, ndim, ndime, nno, geom, lsn,&
                       pinref, pmiref, cenref, cenfi,&
-                      nn, exit, jonc, num)
+                      nn, exit, jonc, num, pintt, pmitt)
         character(len=8) :: elrefp
         integer(kind=8) :: ndim
         integer(kind=8) :: ndime
@@ -36,5 +36,6 @@ interface
         integer(kind=8) :: exit(2)
         aster_logical :: jonc
         integer(kind=8), intent(in), optional :: num(8)
+        real(kind=8), intent(in), optional :: pintt(*), pmitt(*)
     end subroutine xcenfi
 end interface 
