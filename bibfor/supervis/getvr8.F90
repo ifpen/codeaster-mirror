@@ -59,7 +59,12 @@ subroutine getvr8(motfac, motcle, iocc, nbval, vect, &
             scal = uvect(1)
         end if
     else
-        call getvr8_wrap(motfac, motcle, uioc, umax, vdummy, unbret)
+        ! only the number of values is requested: do not read any value
+        call getvr8_wrap(motfac, motcle, uioc, 0_8, vdummy, unbret)
+        unbret = abs(unbret)
+        if (unbret .gt. umax) then
+            unbret = -unbret
+        end if
     end if
 !   if the ".capy" can not ensure that at least 'umax' are provided, you must check
 !   the number of values really read using the 'nbret' argument
