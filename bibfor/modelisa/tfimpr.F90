@@ -124,6 +124,7 @@ subroutine tfimpr(nom)
 104 format(3x, 'VALEUR DU CONFINEMENT : ', d12.5)
 105 format(3x, 'TYPE DE RESEAU DE LA ZONE ASSOCIEE AU PROFIL '&
      &        , a8, ':')
+106 format(5x, 'RESEAU DEFINI PAR L UTILISATEUR, TYPE_RESEAU = ', i6)
 !
 201 format(3x, 'EXCITATION : ', a60)
 202 format(3x, 'NOEUD D APPLICATION : ', a8)
@@ -178,12 +179,15 @@ subroutine tfimpr(nom)
                     ir = zi(lfsvi+izon+1)
                     nomzo = zk8(lfsvk+izon+3)
                     write (ifm, 105) nomzo
-                    if (ir .lt. 100) then
-                        write (ifm, 101) txres1(ir)
-                    else if (ir .lt. 200) then
-                        write (ifm, 101) txres3(ir-100)
+!                   same encoding as in coefam
+                    if (ir .ge. 1001 .and. ir .le. 1008) then
+                        write (ifm, 101) txres1(ir-1000)
+                    else if (ir .ge. 1101 .and. ir .le. 1106) then
+                        write (ifm, 101) txres3(ir-1100)
+                    else if (ir .ge. 1201 .and. ir .le. 1206) then
+                        write (ifm, 101) txres4(ir-1200)
                     else
-                        write (ifm, 101) txres4(ir-1000)
+                        write (ifm, 106) ir
                     end if
                 end do
             else
@@ -191,7 +195,11 @@ subroutine tfimpr(nom)
                     ir = zi(lfsvi+izon+1)
                     nomzo = zk8(lfsvk+izon+3)
                     write (ifm, 105) nomzo
-                    write (ifm, 101) txres2(ir)
+                    if (ir .ge. 1001 .and. ir .le. 1004) then
+                        write (ifm, 101) txres2(ir-1000)
+                    else
+                        write (ifm, 106) ir
+                    end if
                 end do
             end if
             write (ifm, 102) texpas(ip)

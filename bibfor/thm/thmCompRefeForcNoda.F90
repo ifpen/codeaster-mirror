@@ -54,7 +54,7 @@ subroutine thmCompRefeForcNoda(ds_thm)
     aster_logical :: fnoevo
     real(kind=8) :: dt
     integer(kind=8) :: jvMaterc, jv_geom, jv_vectu
-    real(kind=8) :: b(21, 120), r(22)
+    real(kind=8), allocatable :: b(:, :), r(:)
     integer(kind=8) :: nno, nnos, nnom
     integer(kind=8) :: npi, npi2, npg
     integer(kind=8) :: jv_poids, jv_poids2
@@ -124,6 +124,7 @@ subroutine thmCompRefeForcNoda(ds_thm)
     ds_thm%ds_behaviour%BEHInteg%materPara%jvMaterCode = zi(jvMaterc)
 
 ! - Compute REFE_FORC_NODA
+    allocate (b(dimdef, dimuel), r(dimdef+1))
     call refthm(ds_thm, &
                 ndim, l_axi, fnoevo, &
                 mecani, press1, press2, tempe, second, &
@@ -133,5 +134,6 @@ subroutine thmCompRefeForcNoda(ds_thm)
                 jv_func, jv_func2, jv_dfunc, jv_dfunc2, &
                 nddls, nddlm, nddl_meca, nddl_p1, nddl_p2, nddl_2nd, &
                 b, r, zr(jv_vectu))
+    deallocate (b, r)
 !
 end subroutine
