@@ -144,20 +144,21 @@ subroutine catabl(table_new, table_old, time, nume_store, nb_obje, &
         end do
     end if
 !
-! - Memory pointer on old table
-!
-    if (.not. l_new_table) then
-        call jeveuo(tblp(1+(prepar(5)-1)*4+3), 'L', jlins)
-        call jeveuo(tblp(1+(prepar(1)-1)*4+2), 'L', jnobj)
-        call jeveuo(tblp(1+(prepar(2)-1)*4+2), 'L', jtobj)
-        call jeveuo(tblp(1+(prepar(3)-1)*4+2), 'E', jnosd)
-        call jeveuo(tblp(1+(prepar(4)-1)*4+2), 'E', jnuor)
-        call jeveuo(tblp(1+(prepar(5)-1)*4+2), 'E', jrins)
-    end if
-!
 ! - Loop on objects to add new one or replace old one
 !
     do i_obj = 1, nb_obje
+!
+! ----- Memory pointer on old table (columns may be reallocated by tbajli)
+!
+        if (.not. l_new_table) then
+            call jeveuo(nomtab//'.TBLP', 'L', vk24=tblp)
+            call jeveuo(tblp(1+(prepar(5)-1)*4+3), 'L', jlins)
+            call jeveuo(tblp(1+(prepar(1)-1)*4+2), 'L', jnobj)
+            call jeveuo(tblp(1+(prepar(2)-1)*4+2), 'L', jtobj)
+            call jeveuo(tblp(1+(prepar(3)-1)*4+2), 'E', jnosd)
+            call jeveuo(tblp(1+(prepar(4)-1)*4+2), 'E', jnuor)
+            call jeveuo(tblp(1+(prepar(5)-1)*4+2), 'E', jrins)
+        end if
 !
 ! ----- Find the type of object
 !

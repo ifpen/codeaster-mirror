@@ -149,16 +149,18 @@ subroutine jeveuoc(nomlu, cel, pc)
             jctab = jctab+long(jlong(iclaco)+ixdeso)*(idatoc-1)
         end if
     end if
+!     -- cas : on demande un pointeur sur un vecteur :
+!     ------------------------------------------------
+    call jgetlmx(noml32, n1)
+    call jelira(noml32, 'TYPELONG', cval=ktyp)
+
+!   for a collection attribute ($$XATR), n1 and ktyp are already known:
+!   jgetlmx/jelira do not support such names
 100 continue
 
 !     -- cas : on demande l'adresse :
 !     --------------------------------
     jad = jctab
-
-!     -- cas : on demande un pointeur sur un vecteur :
-!     ------------------------------------------------
-    call jgetlmx(noml32, n1)
-    call jelira(noml32, 'TYPELONG', cval=ktyp)
 
     if (ktyp .eq. 'L') then
         call jgetptc(jad, pc, vl=zl(1))
