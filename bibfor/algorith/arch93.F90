@@ -77,7 +77,7 @@ subroutine arch93(resultName, concep, nume, raide, nbmodd, &
     character(len=19) :: chamno, raide
     character(len=24) :: vale, valk, mocb, moatta, moaimp, moauni, mointf, ddlcb
     character(len=24) :: ddlmn, vefreq, ddlac, modele
-    aster_logical :: direct
+    aster_logical :: direct, l_moad
     integer(kind=8), pointer :: modeList(:) => null()
     character(len=16), pointer :: paraName(:) => null()
     character(len=16), pointer :: nom_appui_cmp(:) => null()
@@ -260,7 +260,10 @@ subroutine arch93(resultName, concep, nume, raide, nbmodd, &
             call jelira('&&MSTGET.NOM.APPUI_CMP', 'LONMAX', nb_mode_appui)
         end if
         do ieq = 1, neq+nb_mode_appui
-            if (ieq .gt. neq .or. zi(lddad+ieq-1) .eq. 1) then
+            ! ddlac has neq values: do not read it for the extra modes
+            l_moad = ieq .gt. neq
+            if (.not. l_moad) l_moad = zi(lddad+ieq-1) .eq. 1
+            if (l_moad) then
                 imode = imode+1
                 imoad = imoad+1
 !
