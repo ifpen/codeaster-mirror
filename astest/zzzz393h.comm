@@ -1,0 +1,106 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+# --------------------------------------------------------------------
+# Plaque DKQ carree (2x2 QUAD4), conditions aux limites isostatiques
+# (seuls les mouvements de corps rigide sont bloques), deformation
+# initiale constante PRE_EPSI (EXX, EYY, EXY, KXX, KYY, KXY).
+#
+# Une deformation initiale sur une structure libre ne cree aucune
+# contrainte : la solution exacte est DEGE = eps0, QUEL QUE SOIT LE
+# MATERIAU.
+#
+# Materiaux :
+#   ISO   : ELAS isotrope                    -> dm(1,3) = df(1,3) = 0
+#   COMPO : 1 couche ELAS_ORTH orientee 30 deg -> dm(1,3), df(1,3) /= 0
+# Chargements :
+#   R : AFFE_CHAR_MECA   (CHAR_MECA_EPSI_R -> dxefgi)
+#   F : AFFE_CHAR_MECA_F (CHAR_MECA_EPSI_F -> dxefgi_fonc)
+# --------------------------------------------------------------------
+
+
+DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"), DEBUG=_F(SDVERI="OUI"))
+
+
+MA = LIRE_MAILLAGE(FORMAT="ASTER", UNITE=20)
+
+MO = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(GROUP_MA="PLAQUE", PHENOMENE="MECANIQUE", MODELISATION="DKT"))
+
+EP = 0.1
+CARA = AFFE_CARA_ELEM(MODELE=MO, COQUE=_F(GROUP_MA="PLAQUE", EPAIS=EP, ANGL_REP=(0.0, 0.0)))
+
+# --- materiau isotrope
+MISO = DEFI_MATERIAU(ELAS=_F(E=1.0e5, NU=0.3))
+CMISO = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(GROUP_MA="PLAQUE", MATER=MISO))
+
+# --- composite monocouche orthotrope, axes d'orthotropie tournes de 30 deg
+MORT = DEFI_MATERIAU(
+    ELAS_ORTH=_F(E_L=1.0e5, E_T=1.0e4, NU_LT=0.3, G_LT=5.0e3, G_LN=5.0e3, G_TN=4.0e3)
+)
+MCOMP = DEFI_COMPOSITE(COUCHE=_F(EPAIS=EP, MATER=MORT, ORIENTATION=30.0))
+CMCOMP = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(GROUP_MA="PLAQUE", MATER=MCOMP))
+
+# --- conditions aux limites isostatiques
+#     A=(0,0), B=(1,0), C=(0,1) ; DRZ (rotation fictive) bloquée partout
+CL = AFFE_CHAR_MECA(
+    MODELE=MO,
+    DDL_IMPO=(
+        _F(GROUP_NO="A", DX=0.0, DY=0.0, DZ=0.0),
+        _F(GROUP_NO="B", DY=0.0, DZ=0.0),
+        _F(GROUP_NO="C", DZ=0.0),
+        _F(GROUP_NO="TOUS", DRZ=0.0),
+    ),
+)
+
+# --- deformation initiale (EXY et KXY : composantes tensorielles)
+EPS0 = {"EXX": 1.0e-3, "EYY": -5.0e-4, "EXY": 2.0e-4, "KXX": 1.0e-2, "KYY": -2.0e-2, "KXY": 5.0e-3}
+
+CH_R = AFFE_CHAR_MECA(MODELE=MO, PRE_EPSI=_F(GROUP_MA="PLAQUE", **EPS0))
+
+FEPS = {cmp: DEFI_CONSTANTE(VALE=val) for cmp, val in EPS0.items()}
+CH_F = AFFE_CHAR_MECA_F(MODELE=MO, PRE_EPSI=_F(GROUP_MA="PLAQUE", **FEPS))
+
+# --- calculs et tests : DEGE_ELNO doit valoir EPS0 partout
+for mat, chmat in (("ISO", CMISO), ("COMPO", CMCOMP)):
+    for typ, char in (("R", CH_R), ("F", CH_F)):
+        RESU = MECA_STATIQUE(
+            MODELE=MO, CHAM_MATER=chmat, CARA_ELEM=CARA, EXCIT=(_F(CHARGE=CL), _F(CHARGE=char))
+        )
+        RESU = CALC_CHAMP(reuse=RESU, RESULTAT=RESU, DEFORMATION="DEGE_ELNO")
+
+        print(f"=== cas {mat} / {typ} ===")
+        TEST_RESU(
+            RESU=[
+                _F(
+                    NUME_ORDRE=1,
+                    RESULTAT=RESU,
+                    NOM_CHAM="DEGE_ELNO",
+                    GROUP_MA="E1",
+                    GROUP_NO="A",
+                    NOM_CMP=cmp,
+                    VALE_CALC=val,
+                    VALE_REFE=val,
+                    REFERENCE="ANALYTIQUE",
+                    PRECISION=1.0e-6,
+                    LEGENDE=f"{mat}_{typ}",
+                )
+                for cmp, val in EPS0.items()
+            ]
+        )
+
+FIN()
