@@ -194,11 +194,19 @@ class DataStructure {
 };
 using DataStructurePtr = std::shared_ptr< DataStructure >;
 
-class DSWithCppPickling : public DataStructure {
+/**
+ * @class DSWithCppPickling
+ * @brief Mixin class that marks the DataStructures that are pickled from C++.
+ *
+ * A class deriving from this mixin must define `py::tuple _getState() const` and a constructor
+ * from a `py::tuple`, and use `define_pickling` in its Python binding.
+ * The serializer passes the state as argument to the constructor.
+ */
+class DSWithCppPickling {
   public:
     using DSWithCppPicklingPtr = std::shared_ptr< DSWithCppPickling >;
 
-    using DataStructure::DataStructure; // Inherit all constructors from DataStructure
+    virtual ~DSWithCppPickling() = default;
 };
 
 using DSWithCppPicklingPtr = std::shared_ptr< DSWithCppPickling >;

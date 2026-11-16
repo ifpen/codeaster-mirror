@@ -127,8 +127,7 @@ Returns:
     bool: *True* if all went ok, *False* otherwise.
         )" );
 
-    py::class_< DSWithCppPickling, DSWithCppPicklingPtr, DataStructure >( mod,
-                                                                          "DSWithCppPickling" );
+    py::class_< DSWithCppPickling, DSWithCppPicklingPtr >( mod, "DSWithCppPickling" );
     // fake initFactoryPtr: created by subclasses
     // fake initFactoryPtr: created by subclasses
 };

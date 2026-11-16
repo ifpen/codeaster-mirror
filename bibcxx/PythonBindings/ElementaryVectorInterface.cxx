@@ -30,7 +30,7 @@
 
 void exportElementaryVectorToPython( py::module_ &mod ) {
 
-    py::class_< BaseElementaryVector, BaseElementaryVectorPtr, DSWithCppPickling >(
+    py::class_< BaseElementaryVector, BaseElementaryVectorPtr, DataStructure, DSWithCppPickling >(
         mod, "BaseElementaryVector" )
         .def( py::init(
             &initFactoryPtr< BaseElementaryVector, std::string, std::string, ModelPtr > ) )

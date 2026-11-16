@@ -154,7 +154,7 @@ class DataStructure:
     @userName.setter
     def userName(self, arg1: str) -> None:
         ...
-class DSWithCppPickling(DataStructure):
+class DSWithCppPickling:
     pass
 class PhysicalQuantityManager:
     @staticmethod
@@ -2088,7 +2088,7 @@ class FiberGeometry(DataStructure):
     @typing.overload
     def __init__(self, arg0: str) -> None:
         ...
-class DataField(DSWithCppPickling):
+class DataField(DataStructure, DSWithCppPickling):
     @typing.overload
     def __init__(self) -> None:
         ...
@@ -5091,7 +5091,7 @@ class PairingParameter:
     @hasShellDistance.setter
     def hasShellDistance(self, arg1: bool) -> None:
         ...
-class ContactNew(DSWithCppPickling):
+class ContactNew(DataStructure, DSWithCppPickling):
     def __getstate__(self) -> tuple:
         ...
     @typing.overload
@@ -5215,7 +5215,7 @@ class FrictionNew(ContactNew):
         ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
-class ContactZone(DSWithCppPickling):
+class ContactZone(DataStructure, DSWithCppPickling):
     """
     Object to define a zone of contact.
     """
@@ -5394,7 +5394,7 @@ class ContactZone(DSWithCppPickling):
     @hasSmoothing.setter
     def hasSmoothing(self, arg1: bool) -> None:
         ...
-class MeshPairing(DSWithCppPickling):
+class MeshPairing(DataStructure, DSWithCppPickling):
     """
     Object to create a pairing operator between two meshed surfaces.
     """
@@ -7137,7 +7137,7 @@ class ElementaryMatrixPressureComplex(BaseElementaryMatrix):
         ...
     def hasElementaryTerms(self) -> bool:
         ...
-class BaseElementaryVector(DSWithCppPickling):
+class BaseElementaryVector(DataStructure, DSWithCppPickling):
     @typing.overload
     def __init__(self, arg0: str, arg1: str, arg2: Model) -> None:
         ...
@@ -7764,7 +7764,7 @@ class AcousticDirichletBC(DirichletBC):
     @typing.overload
     def __init__(self, arg0: str, arg1: Model) -> None:
         ...
-class MechanicalLoadReal(DSWithCppPickling, DataStructure):
+class MechanicalLoadReal(DataStructure, DSWithCppPickling):
     def __getstate__(self) -> tuple:
         ...
     @typing.overload
@@ -7814,7 +7814,7 @@ class MechanicalLoadReal(DSWithCppPickling, DataStructure):
         """
     def updateValuePointers(self) -> None:
         ...
-class MechanicalLoadFunction(DSWithCppPickling, DataStructure):
+class MechanicalLoadFunction(DataStructure, DSWithCppPickling):
     def __getstate__(self) -> tuple:
         ...
     @typing.overload
@@ -7848,7 +7848,7 @@ class MechanicalLoadFunction(DSWithCppPickling, DataStructure):
         ...
     def updateValuePointers(self) -> None:
         ...
-class MechanicalLoadComplex(DSWithCppPickling, DataStructure):
+class MechanicalLoadComplex(DataStructure, DSWithCppPickling):
     def __getstate__(self) -> tuple:
         ...
     @typing.overload

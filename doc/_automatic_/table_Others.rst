@@ -22,6 +22,7 @@
    * - :py:class:`~code_aster.Objects.CoordinatesSpace`
    * - :py:class:`~code_aster.Objects.CouplingMethod`
    * - :py:class:`~code_aster.Objects.CrackShape`
+   * - :py:class:`~code_aster.Objects.DSWithCppPickling`
    * - :py:class:`~code_aster.Objects.DiscreteComputation`
    * - :py:class:`~code_aster.Objects.DisplacementReal`
    * - :py:class:`~code_aster.Objects.EntityType`

@@ -33,7 +33,7 @@
 #include "Modeling/Model.h"
 #include "Supervis/ResultNaming.h"
 
-class MeshPairing : public DSWithCppPickling {
+class MeshPairing : public DataStructure, public DSWithCppPickling {
   private:
     /** @brief Mesh */
     BaseMeshPtr _mesh;
