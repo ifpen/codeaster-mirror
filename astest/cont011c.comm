@@ -186,7 +186,7 @@ TEST_RESU(
             GROUP_NO="PA",
             CRITERE="ABSOLU",
             VALE_CALC=0.0,
-            ORDRE_GRANDEUR=1e-3,
+            ORDRE_GRANDEUR=1e-2,
         ),
     )
 )

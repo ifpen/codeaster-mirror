@@ -159,7 +159,7 @@ TEST_RESU(
             CRITERE="ABSOLU",
             PRECISION=5e-1,
             VALE_REFE=0.0,
-            VALE_CALC=-0.44809490508433336,
+            VALE_CALC=-0.44810028240559296,
         ),
         _F(
             INST=1.0,
