@@ -17,7 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"), IMPR_MACRO="OUI")
 
 MA = LIRE_MAILLAGE(FORMAT="MED")
 
@@ -414,6 +414,20 @@ TEST_RESU(
     )
 )
 
+# référence pour le cas SISM_SPE_VITE
+TEST_RESU(
+    RESU=(
+        _F(
+            RESULTAT=SISM_SPE,
+            NOM_CHAM="ACCE_ABSOLU",
+            GROUP_NO="N17",
+            NOM_CMP="DX",
+            VALE_CALC=16.936797601404738,
+            NOM_CAS="TOTA",
+        ),
+    )
+)
+
 TEST_RESU(
     RESU=(
         _F(
@@ -606,6 +620,84 @@ TEST_RESU(
             VALE_REFE=3.28929402203e-08,
             NOM_CAS="TOTA",
             PRECISION=0.02,
+        ),
+    )
+)
+
+# Test avec nature vitesse : le spectre est le même que pour le cas SISM_SPE
+# VITE_XZ = ACCE_XZ/(2*pi*f)
+
+VITE_XZ = DEFI_FONCTION(
+    NOM_PARA="FREQ",
+    INTERPOL="LOG",
+    PROL_DROITE="CONSTANT",
+    PROL_GAUCHE="CONSTANT",
+    VALE=(
+        100.0,
+        0.027533805154897895,
+        110.0,
+        0.023583868839980853,
+        120.0,
+        0.02029225524421666,
+        130.0,
+        0.01750704374010849,
+        300.0,
+        0.005411268065124442,
+        # interpolation jusqu'à la fréquence de coupure
+        1200.0,
+        0.0013528170162811104,
+    ),
+)
+
+SPECT_VITE_XZ = DEFI_NAPPE(
+    NOM_PARA="AMOR",
+    INTERPOL=("LIN", "LOG"),
+    PARA=(0.015, 0.02, 0.025),
+    FONCTION=(VITE_XZ, VITE_XZ, VITE_XZ),
+)
+
+SISM_SPE_VITE = COMB_SISM_MODAL(
+    MODE_MECA=MODE_MEC,
+    AMOR_REDUIT=0.02,
+    MODE_CORR="OUI",
+    PSEUDO_MODE=MODE_STA,
+    TYPE_ANALYSE="MONO_APPUI",
+    SPECTRE=_F(LIST_AXE=("X"), SPEC_OSCI=SPECT_VITE_XZ, ECHELLE=1.0, NATURE="VITE"),
+    COMB_MODE=_F(TYPE="SRSS"),
+    COMB_DIRECTION="QUAD",
+    OPTION=("DEPL", "ACCE_ABSOLU", "EFGE_ELNO"),
+    TYPE_RESU=_F(TYPE="VALE_TOTA"),
+)
+
+# comparaison avec SISM_SPE
+
+TEST_RESU(
+    RESU=(
+        _F(
+            REFERENCE="AUTRE_ASTER",
+            RESULTAT=SISM_SPE_VITE,
+            NOM_CHAM="DEPL",
+            GROUP_NO="N17",
+            NOM_CMP="DX",
+            VALE_CALC=3.48609400765e-05,
+            VALE_REFE=3.48609400765e-05,
+            NOM_CAS="TOTA",
+        ),
+    )
+)
+
+TEST_RESU(
+    RESU=(
+        _F(
+            REFERENCE="AUTRE_ASTER",
+            RESULTAT=SISM_SPE_VITE,
+            NOM_CHAM="ACCE_ABSOLU",
+            GROUP_NO="N17",
+            NOM_CMP="DX",
+            PRECISION=0.005,
+            VALE_CALC=16.936797601404738,
+            VALE_REFE=16.936797601404738,
+            NOM_CAS="TOTA",
         ),
     )
 )
