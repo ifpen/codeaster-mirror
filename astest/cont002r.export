@@ -6,4 +6,5 @@ P mpi_nbnoeud 1
 P testlist submit verification parallel
 
 F comm cont002p.comm D 1
+F comm cont002p.com1 D 1
 F mmed cont002p.med D 20

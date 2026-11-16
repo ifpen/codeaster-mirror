@@ -12093,11 +12093,18 @@ class ParallelContactFEDescriptor(FiniteElementDescriptor):
             list: joints between subdomains.
         """
 class ParallelContactNew(ContactNew):
+    def __getstate__(self) -> tuple:
+        ...
     @typing.overload
     def __init__(self, arg0: str, arg1: Model, arg2: ParallelMesh) -> None:
         ...
     @typing.overload
     def __init__(self, arg0: Model, arg1: ParallelMesh) -> None:
+        ...
+    @typing.overload
+    def __init__(self, arg0: tuple) -> None:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     def build(self) -> bool:
         ...
@@ -12112,11 +12119,18 @@ class ParallelContactNew(ContactNew):
         bool: true if parallel contact.
         """
 class ParallelFrictionNew(ParallelContactNew):
+    def __getstate__(self) -> tuple:
+        ...
     @typing.overload
     def __init__(self, arg0: str, arg1: Model, arg2: ParallelMesh) -> None:
         ...
     @typing.overload
     def __init__(self, arg0: Model, arg1: ParallelMesh) -> None:
+        ...
+    @typing.overload
+    def __init__(self, arg0: tuple) -> None:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
 class ParallelContactPairing(ContactPairing):
     @typing.overload
@@ -12131,12 +12145,19 @@ class ParallelContactPairing(ContactPairing):
         """
         Return ParallelFiniteElementDescriptor
         """
-class ConnectionMesh(BaseMesh):
+class ConnectionMesh(BaseMesh, DSWithCppPickling):
+    def __getstate__(self) -> tuple:
+        ...
     @typing.overload
     def __init__(self, arg0: ParallelMesh, arg1: collections.abc.Sequence[str], arg2: collections.abc.Sequence[str]) -> None:
         ...
     @typing.overload
     def __init__(self, arg0: str, arg1: ParallelMesh, arg2: collections.abc.Sequence[str], arg3: collections.abc.Sequence[str]) -> None:
+        ...
+    @typing.overload
+    def __init__(self, arg0: tuple) -> None:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     def getCells(self, group_name: str = '') -> list[int]:
         """

@@ -45,9 +45,6 @@ ContactNew::ContactNew( const py::tuple &tup )
     _FEDesc = tup[++i].cast< FiniteElementDescriptorPtr >();
     _zones = tup[++i].cast< std::vector< ContactZonePtr > >();
     _verbosity = tup[++i].cast< ASTERINTEGER >();
-    // _FEDesc =
-    //     std::make_shared< FiniteElementDescriptor >( getName() + ".CONT.LIGRE", _model->getMesh()
-    //     );
 }
 py::tuple ContactNew::_getState() const {
     return py::make_tuple( getName(), _model, _FEDesc, _zones, _verbosity );

@@ -44,6 +44,33 @@ ParallelContactNew::ParallelContactNew( const std::string name, const ModelPtr m
     }
 };
 
+ParallelContactNew::ParallelContactNew( const py::tuple &tup, const std::string type )
+    : ParallelContactNew( tup[0].cast< std::string >(), tup[1].cast< ModelPtr >(),
+                          tup[2].cast< ParallelMeshPtr >(), type ) {
+    int i = 2;
+    _model = tup[++i].cast< ModelPtr >();
+    _FEDesc = tup[++i].cast< FiniteElementDescriptorPtr >();
+    _zones = tup[++i].cast< std::vector< ContactZonePtr > >();
+    _verbosity = tup[++i].cast< ASTERINTEGER >();
+    if ( _FEDesc ) {
+        // already built: the ParallelContactFEDescriptor is not stored, rebuild it
+        VectorString slaves, masters;
+        for ( auto &zone_i : _zones ) {
+            slaves.push_back( zone_i->getSlaveGroupOfCells() );
+            masters.push_back( zone_i->getMasterGroupOfCells() );
+        }
+        auto connectionMesh = std::dynamic_pointer_cast< ConnectionMesh >( _model->getMesh() );
+        AS_ASSERT( connectionMesh );
+        _SFEDesc = _FEDesc;
+        _PFEDesc = std::make_shared< ParallelContactFEDescriptor >( _FEDesc, connectionMesh, _model,
+                                                                    _pModel, masters, slaves );
+    }
+}
+
+py::tuple ParallelContactNew::_getState() const {
+    return py::make_tuple( getName(), _pModel, _pMesh, _model, _FEDesc, _zones, _verbosity );
+}
+
 bool ParallelContactNew::build() {
     CALL_JEMARQ();
 

@@ -45,6 +45,9 @@ class ParallelContactNew : public ContactNew {
     ParallelContactNew( const std::string name, const ModelPtr model, ParallelMeshPtr mesh,
                         const std::string type );
 
+    /** @brief restricted constructor (Set) to support pickling */
+    ParallelContactNew( const py::tuple &tup, const std::string type );
+
   public:
     /**
      * @typedef ContactNewPtr
@@ -68,6 +71,10 @@ class ParallelContactNew : public ContactNew {
      */
     ParallelContactNew( const ModelPtr model, ParallelMeshPtr mesh )
         : ParallelContactNew( ResultNaming::getNewResultName(), model, mesh ) {};
+
+    /** @brief restricted constructor (Set) and method (Get) to support pickling */
+    ParallelContactNew( const py::tuple &tup ) : ParallelContactNew( tup, "CHAR_CONT" ) {};
+    py::tuple _getState() const;
 
     bool build();
 
@@ -111,6 +118,9 @@ class ParallelFrictionNew : public ParallelContactNew {
      */
     ParallelFrictionNew( const ModelPtr model, ParallelMeshPtr mesh )
         : ParallelFrictionNew( ResultNaming::getNewResultName(), model, mesh ) {};
+
+    /** @brief restricted constructor (Set) to support pickling */
+    ParallelFrictionNew( const py::tuple &tup ) : ParallelContactNew( tup, "CHAR_FROT" ) {};
 
     bool build() {
         AS_ASSERT( hasFriction() );
