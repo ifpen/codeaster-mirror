@@ -34,6 +34,23 @@
 
 #ifdef ASTER_HAVE_MPI
 
+/** @brief restricted constructor (Set) and method (Get) to support pickling */
+ConnectionMesh::ConnectionMesh( const py::tuple &tup )
+    : ConnectionMesh( tup[0].cast< std::string >(), tup[1].cast< ParallelMeshPtr >() ) {
+    build();
+}
+
+py::tuple ConnectionMesh::_getState() const { return py::make_tuple( getName(), _pMesh ); }
+
+ConnectionMesh::ConnectionMesh( const std::string &name, const ParallelMeshPtr &mesh )
+    : BaseMesh( name, "MAILLAGE_PARTIEL" ),
+      _pMesh( mesh ),
+      _nodesLocalNumbering( getName() + ".NOLOCAL" ),
+      _nodesGlobalNumbering( getName() + ".NOGLOBAL" ),
+      _nodesOwner( getName() + ".NOPROPRIO" ),
+      _cellsLocalNumbering( getName() + ".MALOCAL" ),
+      _cellsOwner( getName() + ".MAPROPRIO" ) {}
+
 /* Initial constructor for an object of ConnectionMesh. This class is only
    defined for the parallel use of a ParrallelMesh. The idea is to rebuild on
    each processor a temporary mesh associated with all the cells and nodes
@@ -42,13 +59,7 @@
 ConnectionMesh::ConnectionMesh( const std::string &name, const ParallelMeshPtr &mesh,
                                 const VectorString &groupsOfNodes,
                                 const VectorString &groupsOfCells )
-    : BaseMesh( name, "MAILLAGE_PARTIEL" ),
-      _pMesh( mesh ),
-      _nodesLocalNumbering( getName() + ".NOLOCAL" ),
-      _nodesGlobalNumbering( getName() + ".NOGLOBAL" ),
-      _nodesOwner( getName() + ".NOPROPRIO" ),
-      _cellsLocalNumbering( getName() + ".MALOCAL" ),
-      _cellsOwner( getName() + ".MAPROPRIO" ) {
+    : ConnectionMesh( name, mesh ) {
 
     /* Stop if no group is given */
     if ( groupsOfNodes.empty() && groupsOfCells.empty() ) {

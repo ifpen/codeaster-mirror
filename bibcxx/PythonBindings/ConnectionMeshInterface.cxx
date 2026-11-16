@@ -29,12 +29,15 @@ void exportConnectionMeshToPython( py::module_ &mod ) {
 
 #ifdef ASTER_HAVE_MPI
 
-    py::class_< ConnectionMesh, ConnectionMesh::ConnectionMeshPtr, BaseMesh >( mod,
-                                                                               "ConnectionMesh" )
+    py::class_< ConnectionMesh, ConnectionMesh::ConnectionMeshPtr, BaseMesh, DSWithCppPickling >(
+        mod, "ConnectionMesh" )
         .def( py::init(
             &initFactoryPtr< ConnectionMesh, ParallelMeshPtr, VectorString, VectorString > ) )
         .def( py::init( &initFactoryPtr< ConnectionMesh, std::string, ParallelMeshPtr, VectorString,
                                          VectorString > ) )
+        .def( py::init( &initFactoryPtr< ConnectionMesh, const py::tuple & > ) )
+        .def( define_pickling< ConnectionMesh >() )
+
         .def( "getGroupsOfCells", &ConnectionMesh::getGroupsOfCells, R"(
 Return the list of the existing groups of cells.
 

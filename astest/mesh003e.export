@@ -6,4 +6,5 @@ P mpi_nbnoeud 1
 P testlist verification parallel
 
 F comm mesh003e.py D 1
+F comm mesh003e_2.py D 1
 F mmed zzzz166e.mmed D 20
