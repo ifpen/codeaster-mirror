@@ -300,26 +300,6 @@ class ExtendedMesh:
 
         return mesh
 
-    def LIST_GROUP_NO(self):
-        """Retourne la liste des groupes de noeuds sous la forme :
-        [ (gno1, nb noeuds  gno1), ...]"""
-        node_groups = self.getGroupsOfNodes()
-        if not node_groups:
-            return []
-        return [(node_group, len(self.getNodes(node_group, True))) for node_group in node_groups]
-
-    def LIST_GROUP_MA(self):
-        """Retourne la liste des groupes de mailles sous la forme :
-        [ (gma1, nb mailles gma1), ...]"""
-        cell_groups = self.getGroupsOfCells()
-        if not cell_groups:
-            return []
-        ngpma = []
-        for grp in cell_groups:
-            cells = self.getCells(grp)
-            ngpma.append((grp.strip(), len(cells)))
-        return ngpma
-
     def buildFromMedCouplingMesh(self, mcmesh, verbose=0):
         """Build mesh from medcoupling mesh.
 

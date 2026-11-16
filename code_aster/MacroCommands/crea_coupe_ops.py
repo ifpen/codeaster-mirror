@@ -342,7 +342,7 @@ class TableCoupes(Table):
         Check if all defined inner skin and outer skin mesh groups
         are well defined on the mesh
         """
-        lgrma = [gr[0] for gr in mesh.LIST_GROUP_MA()]
+        lgrma = mesh.getGroupsOfCells()
         for path in self.rows:
             surf_in = str(path[TableCoupes.ALL_KEYWORDS[TableCoupes.MAIL_IN_ID]])
             surf_out = str(path[TableCoupes.ALL_KEYWORDS[TableCoupes.MAIL_OUT_ID]])
@@ -636,7 +636,7 @@ def get_rotation_matrix(vector, teta):
 
 
 def get_number_of_cells(mesh, group_name):
-    for group, nb_cells in mesh.LIST_GROUP_MA():
-        if group == group_name:
-            return nb_cells
-    UTMESS("F", "COUPE_15", valk=[group_name])
+    groups = mesh.getGroupsOfCells()
+    if group_name not in groups:
+        UTMESS("F", "COUPE_15", valk=[group_name])
+    return len(mesh.getCells(group_name))
