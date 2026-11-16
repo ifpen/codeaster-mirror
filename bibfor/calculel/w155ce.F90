@@ -56,7 +56,7 @@ subroutine w155ce(resultOut, resultIn, nbStore, listStore)
     integer(kind=8) :: nbFieldIn
     integer(kind=8) :: ifm, niv
     integer(kind=8) :: iret, iStore, numeStore, ibid, nocc, iocc
-    character(len=8) :: model, caraElem, mplan, modelSave
+    character(len=8) :: model, caraElem, modelSave
     character(len=4) :: physQuanScal
     character(len=16) :: fieldName
     character(len=19) :: fieldIn, fieldOut, ligrel
@@ -90,13 +90,11 @@ subroutine w155ce(resultOut, resultIn, nbStore, listStore)
     lvide = ASTER_TRUE
     do iocc = 1, nocc
 !
-!     -- 2.  : NOMSYM, MPLAN :
+!     -- 2.  : NOMSYM :
 !     --------------------------------------------------
 
         call getvtx(factorKeyw, 'NOM_CHAM', iocc=iocc, scal=fieldName, nbret=ibid)
         ASSERT(fieldName .eq. 'EFGE_ELNO' .or. fieldName .eq. 'EFGE_ELGA')
-        call getvtx(factorKeyw, 'MODI_PLAN', iocc=iocc, scal=mplan, nbret=ibid)
-        ASSERT(mplan .eq. 'OUI')
         lnoeu = fieldName .eq. 'EFGE_ELNO'
 !
 !
