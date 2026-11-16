@@ -47,6 +47,8 @@ subroutine jgetlmx(nomlu, ival)
 !     ------------------------------------------------------------------
     integer(kind=8) :: iclas, iclaos, iclaco, idatos, idatco, idatoc
     common/iatcje/iclas, iclaos, iclaco, idatos, idatco, idatoc
+    integer(kind=8) :: numatr
+    common/idatje/numatr
 !
     integer(kind=8) :: ipgc, kdesma(2), lgd, lgduti, kposma(2), lgp, lgputi
     common/iadmje/ipgc, kdesma, lgd, lgduti, kposma, lgp, lgputi
@@ -86,7 +88,8 @@ subroutine jgetlmx(nomlu, ival)
         ipgc = -2
         ic = iclaco
         call jjallc(ic, idatco, 'L', ibacol)
-        if (noml32(25:32) .ne. '        ') then
+        ! Ne pas traiter $$XATR comme un sous-objet
+        if (noml32(25:32) .ne. '        ' .and. noml32(25:32) .ne. '$$XATR  ') then
             iret = 3
             call jjcroc(noml32(25:32), icre)
             if (idatoc .eq. 0) then
@@ -95,13 +98,18 @@ subroutine jgetlmx(nomlu, ival)
         end if
         ixdeso = iszon(jiszon+ibacol+iddeso)
         id = ixdeso
+        ! Pour $$XATR, l'identifiant est numatr
+        if (noml32(25:32) .eq. '$$XATR  ') then
+            id = numatr
+        end if
         ixiadd = iszon(jiszon+ibacol+idiadd)
         ixlong = iszon(jiszon+ibacol+idlong)
         ixlono = iszon(jiszon+ibacol+idlono)
         ixluti = iszon(jiszon+ibacol+idluti)
         ixnom = iszon(jiszon+ibacol+idnom)
         ixnum = iszon(jiszon+ibacol+idnum)
-        lconst = (ixlong .eq. 0)
+        ! Un attribut a une taille scalaire fixe
+        lconst = (ixlong .eq. 0 .or. noml32(25:32) .eq. '$$XATR  ')
     end if
     genri = genr(jgenr(ic)+id)
     ltypi = ltyp(jltyp(ic)+id)
