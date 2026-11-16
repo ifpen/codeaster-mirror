@@ -41,11 +41,20 @@ ElementaryTermRealPtr transfertToParallelFEDesc( const ElementaryTermRealPtr cur
     AS_ASSERT( nbGrelP <= nbGrelC );
 
     ElementaryTermRealPtr termToReturn = std::make_shared< ElementaryTermReal >();
-    termToReturn->allocate( pFEDesc, curElemT->getOption(), curElemT->getPhysicalQuantityId(),
-                            curElemT->getLocatedComponentId() );
+    // The local mode depends on the element type: copy it GREL by GREL, since
+    // the contact FED may contain several element types (not a unique mode).
+    termToReturn->allocate( pFEDesc, curElemT->getOption(), curElemT->getPhysicalQuantityId(), 0 );
 
     if ( nbGrelP <= 0 ) {
         return termToReturn;
+    }
+
+    for ( int iC = 0; iC < nbGrelC; ++iC ) {
+        const auto iP = lielMatching[iC];
+        if ( iP >= 0 ) {
+            termToReturn->setLocatedComponentIdOfGroupOfElements(
+                iP, curElemT->getLocatedComponentIdOfGroupOfElements( iC ) );
+        }
     }
 
     const auto &values = curElemT->getValues();

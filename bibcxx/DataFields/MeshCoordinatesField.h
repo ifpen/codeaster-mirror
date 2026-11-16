@@ -197,7 +197,7 @@ class MeshCoordinatesField : public DataField {
      * @param i Indice dans le tableau Jeveux
      * @return la valeur du tableau Jeveux a la position i
      */
-    std::array< ASTERDOUBLE, 3 > operator[]( const ASTERINTEGER &node_id ) const {
+    const std::array< ASTERDOUBLE, 3 > operator[]( const ASTERINTEGER &node_id ) const {
         return { _valuesList->operator[]( 3 * node_id + 0 ),
                  _valuesList->operator[]( 3 * node_id + 1 ),
                  _valuesList->operator[]( 3 * node_id + 2 ) };
