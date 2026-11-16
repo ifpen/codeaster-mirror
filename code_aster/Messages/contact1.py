@@ -47,4 +47,13 @@ Il y a un problème de dimension lié au modèle.
 La méthode de contact est incompatible avec un maillage parallèle.
 """
     ),
+    6: _(
+        """
+%(i1)d mailles sur %(i2)d du groupe maître %(k1)s ne portent pas d'élément fini dans le modèle.
+Les mailles maîtres doivent appartenir au modèle.
+
+Conseil :
+    Ajoutez le groupe maître dans AFFE_MODELE.
+"""
+    ),
 }

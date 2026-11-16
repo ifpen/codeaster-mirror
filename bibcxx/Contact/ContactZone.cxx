@@ -77,6 +77,20 @@ bool ContactZone::build( const ModelPtr model ) {
     _meshPairing->setVerbosity( getVerbosity() );
 
     // Some checks
+    // Master cells must carry a finite element in the model (in parallel, the
+    // model is the connection model built from the user's one)
+    const auto &fEType = _model->getFiniteElementType();
+    fEType->updateValuePointer();
+    ASTERINTEGER nbMasterWithoutFE = 0;
+    for ( const auto &cellId : getMasterCells() ) {
+        if ( ( *fEType )[cellId] == 0 )
+            ++nbMasterWithoutFE;
+    }
+    if ( nbMasterWithoutFE > 0 ) {
+        UTMESS( "F", "CONTACT1_6", { getMasterGroupOfCells() },
+                { nbMasterWithoutFE, ASTERINTEGER( getMasterCells().size() ) } );
+    }
+
     auto hasCommonNodes = _meshPairing->hasCommonNodes();
     if ( hasCommonNodes ) {
         UTMESS( "F", "CONTACT1_1" );

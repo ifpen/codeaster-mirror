@@ -44,7 +44,9 @@ Mail = MODI_MAILLAGE(
 
 MODI = AFFE_MODELE(
     MAILLAGE=Mail,
-    AFFE=_F(GROUP_MA=("Haut", "Bas"), PHENOMENE="MECANIQUE", MODELISATION="DKT"),
+    AFFE=_F(
+        GROUP_MA=("Haut", "Bas", "Group_2", "Group_4"), PHENOMENE="MECANIQUE", MODELISATION="DKT"
+    ),
     VERI_PLAN="NON",
 )
 
