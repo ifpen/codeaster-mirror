@@ -32,17 +32,18 @@ test = CA.TestCase()
 #       - Analytical solution
 # -------------------------------------
 nbrefQuad = 4
+sq2m1 = math.sqrt(2.0) - 1.0
 refValues = {
     "nbPairs": 1,
     "intersectionPts": [
-        [-0.4142135623730953, -0.9999999999999998, 1.0],
-        [-0.9999999999999998, -0.4142135623730953, 1.0],
-        [-0.9999999999999998, 0.4142135623730953, 1.0],
-        [-0.4142135623730953, 0.9999999999999998, 1.0],
-        [0.4142135623730953, 0.9999999999999998, 1.0],
-        [0.9999999999999998, 0.4142135623730953, 1.0],
-        [0.9999999999999998, -0.4142135623730953, 1.0],
-        [0.4142135623730953, -0.9999999999999998, 1.0],
+        [-sq2m1, -1.0, 1.0],
+        [-1.0, -sq2m1, 1.0],
+        [-1.0, sq2m1, 1.0],
+        [-sq2m1, 1.0, 1.0],
+        [sq2m1, 1.0, 1.0],
+        [1.0, sq2m1, 1.0],
+        [1.0, -sq2m1, 1.0],
+        [sq2m1, -1.0, 1.0],
     ],
     "nbQuadPtsTot": 8 * nbrefQuad,
 }
@@ -70,7 +71,9 @@ for pairMeth in pairingMethod:
     # - Test number of pairs
     test.assertEqual(meshPair.getNumberOfPairs(), refValues["nbPairs"])
     # - Test intersection points
-    test.assertSequenceEqual(meshPair.getIntersectionPoints(0), refValues["intersectionPts"])
+    interPts = meshPair.getIntersectionPoints(0)
+    test.assertEqual(len(interPts), len(refValues["intersectionPts"]))
+    test.assertTrue(np.allclose(interPts, refValues["intersectionPts"], rtol=0.0, atol=1.0e-12))
     # - Test number of quadrature points
     test.assertEqual(len(meshPair.getQuadraturePoints(0)), refValues["nbQuadPtsTot"])
 FIN()

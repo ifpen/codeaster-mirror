@@ -67,7 +67,9 @@ for pairMeth in pairingMethod:
     # - Test number of pairs
     test.assertEqual(meshPair.getNumberOfPairs(), refValues["nbPairs"])
     # - Test intersection points
-    test.assertSequenceEqual(meshPair.getIntersectionPoints(0), refValues["intersectionPts"])
+    interPts = meshPair.getIntersectionPoints(0)
+    test.assertEqual(len(interPts), len(refValues["intersectionPts"]))
+    test.assertTrue(np.allclose(interPts, refValues["intersectionPts"], rtol=0.0, atol=1.0e-12))
     # - Test number of quadrature points
     test.assertEqual(len(meshPair.getQuadraturePoints(0)), refValues["nbQuadPtsTot"])
 FIN()

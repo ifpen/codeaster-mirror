@@ -80,6 +80,7 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
     integer(kind=8) :: vali, neq, i, j, k, iret1, valii, icmp
     integer(kind=8) :: ncmp, vnocmp, jcsd, jcsc, jcsv, jcsl, jcmp, ind
     integer(kind=8) :: nl1, nl11, nl2, nl22, rank, nbno, nbno_list, nbma, nbma_list
+    integer(kind=8) :: nb_found
     real(kind=8) :: valr, valrr
     complex(kind=8) :: valc
     character(len=1) :: typrez
@@ -160,20 +161,37 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
         call jeveuo(cnsinr//'.CNSL', 'L', jcsl)
         call jeveuo(cnsinr//'.CNSD', 'L', jcsd)
         ncmp = zi(jcsd-1+2)
+        nb_found = 0
         do i = 1, nbcmp
             noddl = nocmp(i)
+            zi(jcmp-1+i) = 0
             do j = 1, ncmp
                 if (zk8(jcsc-1+j) .eq. noddl) then
                     zi(jcmp-1+i) = j
+                    nb_found = nb_found+1
                     goto 10
                 end if
             end do
-            call utmess('F', 'CHAMPS_3', sk=noddl)
+            if (.not. l_parallel_mesh) then
+                call utmess('F', 'CHAMPS_3', sk=noddl)
+            end if
 10          continue
         end do
+! ----- On a parallel mesh, the component may be missing on a sub-domain only
+!       (e.g. contact Lagrange multipliers): it must exist on at least one process
+        if (l_parallel_mesh) then
+            call asmpi_comm_vect('MPI_MAX', 'I', sci=nb_found)
+            if (nb_found .lt. nbcmp) then
+                call utmess('F', 'CHAMPS_3', sk=nocmp(1))
+            end if
+        end if
         call jelira(cnsinr//'.CNSV', 'TYPE', cval=type)
         call jelira(cnsinr//'.CNSV', 'LONMAX', neq)
         neq = neq/ncmp
+! ----- Component not on this sub-domain: no local value, but take part in MPI reductions
+        if (zi(jcmp) .eq. 0) then
+            neq = 0
+        end if
         if (type(1:1) .ne. typrez) then
             valk(1) = cham19
             valk(2) = type
@@ -262,7 +280,7 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
                 call asmpi_comm_vect('MPI_SUM', 'I', sci=vali)
             end if
             nl2 = lxlgut(lign2)
-            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//zk8(jcsc-1+zi(jcmp))
+            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//nocmp(1)
             lign2(nl2+17:nl2+17) = '.'
 !
         else if (typtes .eq. 'SOMM') then
@@ -280,12 +298,13 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
                 call asmpi_comm_vect('MPI_SUM', 'I', sci=vali)
             end if
             nl2 = lxlgut(lign2)
-            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//zk8(jcsc-1+zi(jcmp))
+            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//nocmp(1)
             lign2(nl2+17:nl2+17) = '.'
 !
         else if (typtes .eq. 'MAX') then
             do i = 1, nbcmp
                 vnocmp = zi(jcmp+i-1)
+                valii = -huge(valii)
                 do j = 1, neq
                     ind = ncmp*(j-1)+(vnocmp-1)+1
                     if (zl(jcsl-1+ind)) then
@@ -314,13 +333,13 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
                 call asmpi_comm_vect('MPI_MAX', 'I', sci=vali)
             end if
             nl2 = lxlgut(lign2)
-            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//zk8(jcsc-1+zi(jcmp- &
-                                                                 1+icmp))
+            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//nocmp(icmp)
             lign2(nl2+17:nl2+17) = '.'
 !
         else if (typtes .eq. 'MIN') then
             do i = 1, nbcmp
                 vnocmp = zi(jcmp+i-1)
+                valii = huge(valii)
                 do j = 1, neq
                     ind = ncmp*(j-1)+(vnocmp-1)+1
                     if (zl(jcsl-1+ind)) then
@@ -350,8 +369,7 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
                 call asmpi_comm_vect('MPI_MIN', 'I', sci=vali)
             end if
             nl2 = lxlgut(lign2)
-            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//zk8(jcsc-1+zi(jcmp- &
-                                                                 1+icmp))
+            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//nocmp(icmp)
             lign2(nl2+17:nl2+17) = '.'
         else
             call utmess('F', 'TEST0_8', sk=typtes)
@@ -376,7 +394,7 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
                 call asmpi_comm_vect('MPI_SUM', 'R', scr=valr)
             end if
             nl2 = lxlgut(lign2)
-            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//zk8(jcsc-1+zi(jcmp))
+            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//nocmp(1)
             lign2(nl2+17:nl2+17) = '.'
         else if (typtes .eq. 'SOMM') then
             valr = 0.d0
@@ -393,7 +411,7 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
                 call asmpi_comm_vect('MPI_SUM', 'R', scr=valr)
             end if
             nl2 = lxlgut(lign2)
-            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//zk8(jcsc-1+zi(jcmp))
+            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//nocmp(1)
             lign2(nl2+17:nl2+17) = '.'
 
         else if (typtes .eq. 'MAX') then
@@ -420,7 +438,7 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
                 call asmpi_comm_vect('MPI_MAX', 'R', scr=valr)
             end if
             nl2 = lxlgut(lign2)
-            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//zk8(jcsc-1+zi(jcmp-1+icmp))
+            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//nocmp(icmp)
             lign2(nl2+17:nl2+17) = '.'
 
         else if (typtes .eq. 'MIN') then
@@ -447,8 +465,7 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
                 call asmpi_comm_vect('MPI_MIN', 'R', scr=valr)
             end if
             nl2 = lxlgut(lign2)
-            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//zk8(jcsc-1+zi(jcmp- &
-                                                                 1+icmp))
+            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//nocmp(icmp)
             lign2(nl2+17:nl2+17) = '.'
         else
             call utmess('F', 'TEST0_8', sk=typtes)
@@ -473,7 +490,7 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
                 end do
             end do
             nl2 = lxlgut(lign2)
-            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//zk8(jcsc-1+zi(jcmp))
+            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//nocmp(1)
             lign2(nl2+17:nl2+17) = '.'
         else if (typtes .eq. 'SOMM') then
             valc = dcmplx(0.d0, 0.d0)
@@ -487,7 +504,7 @@ subroutine tresu_champ_cmp(chamgd, typtes, typres, nbref, tbtxt, &
                 end do
             end do
             nl2 = lxlgut(lign2)
-            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//zk8(jcsc-1+zi(jcmp))
+            lign2(1:nl2+16) = lign2(1:nl2-1)//' '//nocmp(1)
             lign2(nl2+17:nl2+17) = '.'
         else
             call utmess('F', 'TEST0_8', sk=typtes)

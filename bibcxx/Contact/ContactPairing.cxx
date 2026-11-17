@@ -705,9 +705,12 @@ void ContactPairing::updateCoordinates( const FieldOnNodesRealPtr &disp ) {
             }
         }
         AsterMPI::all_reduce( tmp, res, MPI_SUM );
+        // MeshCoordinatesField::operator[] returns a copy: write in the values vector
+        const auto &values = _currentCoordinates->getValues();
+        values->updateValuePointer();
         for ( int i = 0; i < nbNodes; ++i ) {
             for ( int j = 0; j < 3; ++j ) {
-                ( *_currentCoordinates )[i][j] = res[i * 3 + j];
+                ( *values )[i * 3 + j] = res[i * 3 + j];
             }
         }
     } else {

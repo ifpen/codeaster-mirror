@@ -232,6 +232,12 @@ class ElementaryTerm : public DataField {
         return ( *_descriptor )[2 + grel_idx];
     }
 
+    void setLocatedComponentIdOfGroupOfElements( const ASTERINTEGER grel_idx,
+                                                 const ASTERINTEGER modeId ) {
+        _descriptor->updateValuePointer();
+        ( *_descriptor )[2 + grel_idx] = modeId;
+    }
+
     ASTERINTEGER getNumberOfComponentsOfGroupOfElements( const ASTERINTEGER grel_idx ) const {
 
         const auto mode_id = getLocatedComponentIdOfGroupOfElements( grel_idx );
