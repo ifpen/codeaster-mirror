@@ -160,6 +160,9 @@ class GenericCapyConvertibleValue {
                                  bool isSet = false )
         : _isSet( isSet ), _isMandatory( isMandatory ), _name( keyword ) {};
 
+    /** @brief Destructeur virtuel (les objets sont détruits via la classe de base) */
+    virtual ~GenericCapyConvertibleValue() = default;
+
     /**
      * @brief Fonction permettant de desactiver le mot-clé
      */

@@ -54,7 +54,7 @@ subroutine te0286(option, nomte)
     integer(kind=8) :: jvGeom, jvHarmon, jvMaterc, jvDisp
     integer(kind=8) :: jvEner
     integer(kind=8) :: i, iret
-    integer(kind=8) :: nbsig, ndim, nno, npg
+    integer(kind=8) :: nbsig, ndim, ndimGeom, nno, npg
     real(kind=8) :: enerTherTher, enerPote
     type(Material_Para) :: materPara
 !
@@ -62,6 +62,7 @@ subroutine te0286(option, nomte)
 !
     call elrefe_info(fami=fami, ndim=ndim, nno=nno, npg=npg, &
                      jpoids=jvGaussWeight, jvf=jvBaseFunc, jdfde=jvDBaseFunc)
+    ndimGeom = ndim
 
 ! - Initializations
     if (lteatt('FOURIER', 'OUI')) then
@@ -90,7 +91,7 @@ subroutine te0286(option, nomte)
     call initParaCell(fami, zi(jvMaterc), materPara)
 
 ! - Set local coordinate system from user
-    call getUserLCS(ndim, nno, jvGeom, materPara%lcsPara)
+    call getUserLCS(ndimGeom, nno, jvGeom, materPara%lcsPara)
 
 ! - Get current time
     time = r8vide()

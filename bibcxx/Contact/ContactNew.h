@@ -31,7 +31,7 @@
 #include "Modeling/Model.h"
 #include "Supervis/ResultNaming.h"
 
-class ContactNew : public DSWithCppPickling {
+class ContactNew : public DataStructure, public DSWithCppPickling {
   protected:
     /** @brief Model */
     ModelPtr _model;

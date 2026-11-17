@@ -19,7 +19,7 @@
 !
 subroutine xcenfi(elrefp, ndim, ndime, nno, geom, &
                   lsn, pinref, pmiref, cenref, cenfi, &
-                  nn, exit, jonc, num)
+                  nn, exit, jonc, num, pintt, pmitt)
 !
     implicit none
 !
@@ -27,6 +27,7 @@ subroutine xcenfi(elrefp, ndim, ndime, nno, geom, &
 #include "jeveux.h"
 #include "asterfort/assert.h"
 #include "asterfort/elrfdf.h"
+#include "asterfort/reeref.h"
 #include "asterfort/reerel.h"
 #include "asterfort/xcedge.h"
 #include "asterfort/xelrex.h"
@@ -35,6 +36,7 @@ subroutine xcenfi(elrefp, ndim, ndime, nno, geom, &
 #include "MeshTypes_type.h"
     integer(kind=8) :: ndim, ndime, nno, nn(4), exit(2)
     integer(kind=8), intent(in), optional :: num(8)
+    real(kind=8), intent(in), optional :: pintt(*), pmitt(*)
     character(len=8) :: elrefp
     real(kind=8) :: lsn(*), geom(*), pinref(*), pmiref(*)
     real(kind=8) :: cenfi(ndim), cenref(ndime)
@@ -59,6 +61,7 @@ subroutine xcenfi(elrefp, ndim, ndime, nno, geom, &
     real(kind=8) :: epsmax, rbid, crit, maxi, x(3*MT_NNOMAX3D), dekker(4*ndime)
     real(kind=8) :: dff(3, MT_NNOMAX), gradls(ndime)
     real(kind=8) :: ptxx(2*ndime), ksi(ndime), tole, xmi(ndime)
+    real(kind=8) :: ff(MT_NNOMAX), xg(ndim), xe(ndim)
     integer(kind=8) :: ibid, itemax, i, n(3), j, node
     integer(kind=8) :: pi1, pi2, pi3, pi4, m12, m13, m24, m34
     character(len=6) :: name
@@ -176,20 +179,32 @@ subroutine xcenfi(elrefp, ndim, ndime, nno, geom, &
     end do
 !
 !    ON RENSEIGNE LES NOEUDS DU SOUS TETRA POUR LA METHODE DE DEKKER
+!    (coordonnees de reference, seulement utilisees si .not. jonc)
+!    Les noeuds du sous tetra (cnset) > 1000 sont numerotes dans pintt/pmitt
+!    (coordonnees reelles), pas dans pinref/pmiref (numerotation locale)
     dekker(:) = 0.d0
-    call xelrex(elrefp, nno, x)
-    do i = 1, 4
-        node = nn(i)
-        do j = 1, ndime
+    if (.not. jonc) then
+        call xelrex(elrefp, nno, x)
+        do i = 1, 4
+            node = nn(i)
             if (node .lt. 1000) then
-                dekker(j+ndime*(i-1)) = x(ndime*(node-1)+j)
-            else if (node .lt. 2000) then
-                dekker(j+ndime*(i-1)) = pinref(ndime*(node-1001)+j)
+                do j = 1, ndime
+                    dekker(j+ndime*(i-1)) = x(ndime*(node-1)+j)
+                end do
             else
-                dekker(j+ndime*(i-1)) = pmiref(ndime*(node-2001)+j)
+                ASSERT(present(pintt) .and. present(pmitt))
+                if (node .lt. 2000) then
+                    xg(1:ndim) = pintt(ndim*(node-1001)+1:ndim*(node-1001)+ndim)
+                else
+                    xg(1:ndim) = pmitt(ndim*(node-2001)+1:ndim*(node-2001)+ndim)
+                end if
+                call reeref(elrefp, nno, geom, xg, ndim, xe, ff)
+                do j = 1, ndime
+                    dekker(j+ndime*(i-1)) = xe(j)
+                end do
             end if
         end do
-    end do
+    end if
 !!!!!ATTENTION INITIALISATION DU NEWTON:
     ksi(:) = 0.d0
     if (jonc) then

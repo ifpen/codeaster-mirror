@@ -65,7 +65,7 @@ def convertMedFieldToAster(
     Returns:
         DataField: code_aster data field
     """
-    fieldValues = medField.getValues()
+    fieldValues = medField.toNumpy()
     compName = medField.getComponentName()
     toMedGeoType = libaster.getAsterToMedTypes()
     med2aster_connect = libaster.getMedToAsterConnectivity()

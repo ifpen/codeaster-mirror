@@ -32,6 +32,9 @@ void exportParallelContactNewToPython( py::module_ &mod ) {
         .def( py::init(
             &initFactoryPtr< ParallelContactNew, std::string, ModelPtr, ParallelMeshPtr > ) )
         .def( py::init( &initFactoryPtr< ParallelContactNew, ModelPtr, ParallelMeshPtr > ) )
+        .def( py::init( &initFactoryPtr< ParallelContactNew, const py::tuple & > ) )
+        .def( define_pickling< ParallelContactNew >() )
+
         .def( "build", &ParallelContactNew::build )
         .def( "getConnectionModel", &ParallelContactNew::getConnectionModel )
         .def( "getParallelFiniteElementDescriptor",
@@ -45,7 +48,9 @@ bool: true if parallel contact.
         mod, "ParallelFrictionNew" )
         .def( py::init(
             &initFactoryPtr< ParallelFrictionNew, std::string, ModelPtr, ParallelMeshPtr > ) )
-        .def( py::init( &initFactoryPtr< ParallelFrictionNew, ModelPtr, ParallelMeshPtr > ) );
+        .def( py::init( &initFactoryPtr< ParallelFrictionNew, ModelPtr, ParallelMeshPtr > ) )
+        .def( py::init( &initFactoryPtr< ParallelFrictionNew, const py::tuple & > ) )
+        .def( define_pickling< ParallelFrictionNew >() );
 };
 
 #endif /* ASTER_HAVE_MPI */

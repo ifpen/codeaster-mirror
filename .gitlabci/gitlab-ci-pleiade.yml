@@ -105,6 +105,7 @@ doc_html:
   script:
     - .gitlabci/doc_html.sh
   artifacts:
+    when: always
     paths:
       - doc/_automatic_/libaster.pyi
       - install/share/doc/html/*

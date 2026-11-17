@@ -211,12 +211,6 @@ class ExecuteCommand:
         if ExecutionParameter().option & Options.TestMode:
             Tracking.add("KWDS", self._cata, self.command_name, keywords)
         self.create_result_(keywords)
-        if not getattr(self._result, "userName", "n/a"):
-            # attribute does exist but is not defined
-            self._result.userName = get_user_name(
-                self.command_name, self._caller["filename"], self._caller["lineno"]
-            )
-
         self.print_syntax(keywords)
         with ExceptHookManager.wraps(self):
             try:
@@ -225,14 +219,32 @@ class ExecuteCommand:
                     libaster.call_oper_init()
                 with command_execution():
                     self.exec_(keywords)
+                self._set_user_name()
             except libaster.AsterError as exc:
                 self._exc = exc
+                # the (partial) result may be used after catching the exception
+                self._set_user_name()
                 self.publish_result()
                 raise
             finally:
                 self.post_exec_(keywords)
                 ExecuteCommand.level -= 1
         return self._result
+
+    def _set_user_name(self, force=False):
+        """Assign the user name to the result.
+
+        Arguments:
+            force (bool): if *True*, overwrite an existing name (for example,
+                the name of a result created by a sub-command of a macro).
+        """
+        # if the result is a DS and that the name is not already defined
+        if hasattr(self._result, "userName") and (force or not self._result.userName):
+            user_name = get_user_name(
+                self.command_name, self._caller["filename"], self._caller["lineno"]
+            )
+            # attribute does exist but is not defined
+            self._result.userName = user_name
 
     def publish_result(self):
         """Publish the result in the caller context."""
@@ -762,11 +774,7 @@ class ExecuteMacro(ExecuteCommand):
         if not self._tuplmode:
             self._result = output
             # re-assign the user variable name
-            if hasattr(self._result, "userName"):
-                user_name = get_user_name(
-                    self.command_name, self._caller["filename"], self._caller["lineno"]
-                )
-                self._result.userName = user_name
+            self._set_user_name(force=True)
             if self._add_results:
                 publish_in(self.caller_context, self._add_results)
             return

@@ -278,6 +278,8 @@ TEST_RESU(
             GROUP_NO="M8",
             NOM_CMP="DY",
             VALE_CALC=0.0441197961789,
+            # sensitive to round-off errors (debug/optimized builds)
+            TOLE_MACHINE=1.0e-5,
         ),
         _F(
             INST=1.0,
@@ -286,6 +288,8 @@ TEST_RESU(
             GROUP_NO="O8",
             NOM_CMP="DY",
             VALE_CALC=0.00588734689581,
+            # sensitive to round-off errors (debug/optimized builds)
+            TOLE_MACHINE=1.0e-5,
         ),
         _F(
             INST=1.0,

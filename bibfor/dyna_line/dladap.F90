@@ -619,8 +619,7 @@ subroutine dladap(result, tinit, lcrea, lamort, neq, &
 !
     vali(1) = ipas
     vali(2) = nbiter
-    call utmess('I', 'DYNALINE1_21', ni=2, vali=vali, nr=8, &
-                valr=valr)
+    call utmess('I', 'DYNALINE1_21', ni=2, vali=vali)
 !
 !     --- DESTRUCTION DES OBJETS DE TRAVAIL ---
 !

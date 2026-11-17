@@ -28,6 +28,7 @@
 
 #ifdef ASTER_HAVE_MPI
 
+#include "DataStructures/DataStructure.h"
 #include "Meshes/BaseMesh.h"
 #include "Meshes/ParallelMesh.h"
 #include "Supervis/ResultNaming.h"
@@ -38,7 +39,7 @@
  * noeuds
  * @author Nicolas Sellenet
  */
-class ConnectionMesh : public BaseMesh {
+class ConnectionMesh : public BaseMesh, public DSWithCppPickling {
   private:
     /** @brief Base ParallelMesh */
     ParallelMeshPtr _pMesh;
@@ -54,6 +55,11 @@ class ConnectionMesh : public BaseMesh {
     JeveuxVectorLong _cellsOwner;
 
     VectorLong getCellsGlobalNumbering( const JeveuxVectorLong &rankOfCells ) const;
+
+    /**
+     * @brief Constructeur, only initializes the members (empty mesh)
+     */
+    ConnectionMesh( const std::string &name, const ParallelMeshPtr &mesh );
 
   public:
     /**
@@ -74,6 +80,10 @@ class ConnectionMesh : public BaseMesh {
      */
     ConnectionMesh( const std::string &name, const ParallelMeshPtr &mesh,
                     const VectorString &groupsOfNodes, const VectorString &groupsOfCells );
+
+    /** @brief restricted constructor (Set) and method (Get) to support pickling */
+    ConnectionMesh( const py::tuple &tup );
+    py::tuple _getState() const;
 
     const JeveuxVectorLong &getNodesGlobalNumbering() const { return _nodesGlobalNumbering; };
 

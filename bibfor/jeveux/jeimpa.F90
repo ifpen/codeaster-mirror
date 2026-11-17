@@ -70,7 +70,7 @@ subroutine jeimpa(unit, nomlu, com)
     character(len=1) :: tac(nnac), tao(nnao), genri
     integer(kind=8) :: lac(nnac), lao(nnao)
     aster_logical :: tab1(5, 4), tab2(5, 4), tab3(2, 3)
-    aster_logical :: lconst, lconti, lcol
+    aster_logical :: lconst, lconti, lcol, lprint
 !
     data nume, nome&
      &               /'$$XNUM  ', '$$XNOM  '/
@@ -179,11 +179,18 @@ subroutine jeimpa(unit, nomlu, com)
         icol = k-10
         if (nao(k) (1:3) .eq. 'LON') ilon = 1
         if (nao(k) (1:3) .eq. 'NOM') ilon = 2
-        if ((k .le. 6) .or. (k .gt. 6 .and. k .le. 10 .and. lconst .and. tab3(ilon, jlon)) .or. &
-          ((iret .eq. 1 .or. iret .eq. 3) .and. (k .gt. 6 .and. k .le. 10) .and. tab3(ilon, jlon)) &
-            .or. (iret .eq. 2 .and. (k .gt. 10 .and. tab2(icol, jcol))) .or. &
-            (iret .eq. 3 .and. (k .gt. 10 .and. tab1(icol, jcol))) .or. &
-            (iret .eq. 1 .and. (k .gt. 10))) then
+!       tab1/tab2 are only valid for k > 10 (icol >= 1), tab3 for 6 < k <= 10
+        if (k .le. 6) then
+            lprint = ASTER_TRUE
+        else if (k .le. 10) then
+            lprint = lconst .or. iret .eq. 1 .or. iret .eq. 3
+            if (lprint) lprint = tab3(ilon, jlon)
+        else
+            lprint = iret .eq. 1
+            if (iret .eq. 2) lprint = tab2(icol, jcol)
+            if (iret .eq. 3) lprint = tab1(icol, jcol)
+        end if
+        if (lprint) then
             call jelira(noml32, nao(k), ival, cval)
             if (tao(k) .eq. 'I') then
                 write (unit, '(A8,I12)') nao(k), ival

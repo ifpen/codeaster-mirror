@@ -520,7 +520,8 @@ class FieldOnCells : public DataField {
         const auto nbGrel = getNumberOfGroupOfElements();
         _descriptor->updateValuePointer();
         const std::string cata = "&CATA.TE.NOMMOLOC";
-        JeveuxChar24 objName, charName;
+        JeveuxChar32 objName;
+        JeveuxChar24 charName;
 
         std::string modeName;
         for ( auto igr = 0; igr < nbGrel; igr++ ) {

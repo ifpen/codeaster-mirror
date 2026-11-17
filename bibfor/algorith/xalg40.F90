@@ -200,7 +200,7 @@ subroutine xalg40(ndim, elrefp, nnop, it, nnose, &
 !    LE NOEUD MILIEU AU CENTRE DE LA FACE QUADRANGLE
     call xcenfi(elrefp, ndim, ndime, nnop, geom, &
                 lsnelp, pinref, pmiref, ksia, cenfi, &
-                nn, exit, jonc)
+                nn, exit, jonc, pintt=pintt, pmitt=pmitt)
     mfisloc = mfisloc+1
     call xajpmi(ndim, pmilie, pmmax, ipm, inm, &
                 cenfi, lonref, ajout)

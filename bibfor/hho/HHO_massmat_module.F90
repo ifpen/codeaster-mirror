@@ -253,7 +253,10 @@ contains
 !
             if (hhoBasisFace%isOrthonormal() .and. dbg) then
                 if (hhoFace%measure .ge. 1.d-7) then
-                    ASSERT(hhoIsIdentityMat(this%m, dimMat))
+                    if (.not. hhoIsIdentityMat(this%m, dimMat)) then
+                        call hhoPrintMat(this%m(1:dimMat, 1:dimMat))
+                        ASSERT(ASTER_FALSE)
+                    end if
                 end if
             end if
         end if

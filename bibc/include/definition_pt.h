@@ -37,7 +37,7 @@
 #define CALL_P_PPPPPSPPPP(NAME,a,b,c,d,e,f,g,h,i,j)                 (NAME)(a,b,c,d,e,f,g,h,i,j,strlen(f))
 
 #define DEFUMAT(NAME,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,ls,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K)               (NAME)(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K,ls)
-#define CALLUMAT(NAME,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K)                 (NAME)(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K,strlen(s))
+#define CALLUMAT(NAME,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,ls,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K)                 (NAME)(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K,ls)
 
 #define DEFMFRONTBEHAVIOUR(NAME,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q)               (NAME)(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q)
 #define CALLMFRONTBEHAVIOUR(NAME,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q)                 (NAME)(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q)
@@ -61,7 +61,7 @@
 #define CALL_P_PPPPPSPPPP(NAME,a,b,c,d,e,f,g,h,i,j)                 (NAME)(a,b,c,d,e,f,strlen(f),g,h,i,j)
 
 #define DEFUMAT(NAME,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,ls,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K)               (NAME)(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,ls,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K)
-#define CALLUMAT(NAME,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K)                 (NAME)(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,strlen(s),t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K)
+#define CALLUMAT(NAME,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,ls,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K)                 (NAME)(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,ls,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,I,J,K)
 
 #define DEFMFRONTBEHAVIOUR(NAME,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q)               (NAME)(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q)
 #define CALLMFRONTBEHAVIOUR(NAME,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q)                 (NAME)(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q)

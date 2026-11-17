@@ -154,7 +154,7 @@ class DataStructure:
     @userName.setter
     def userName(self, arg1: str) -> None:
         ...
-class DSWithCppPickling(DataStructure):
+class DSWithCppPickling:
     pass
 class PhysicalQuantityManager:
     @staticmethod
@@ -2088,7 +2088,7 @@ class FiberGeometry(DataStructure):
     @typing.overload
     def __init__(self, arg0: str) -> None:
         ...
-class DataField(DSWithCppPickling):
+class DataField(DataStructure, DSWithCppPickling):
     @typing.overload
     def __init__(self) -> None:
         ...
@@ -5091,7 +5091,7 @@ class PairingParameter:
     @hasShellDistance.setter
     def hasShellDistance(self, arg1: bool) -> None:
         ...
-class ContactNew(DSWithCppPickling):
+class ContactNew(DataStructure, DSWithCppPickling):
     def __getstate__(self) -> tuple:
         ...
     @typing.overload
@@ -5215,7 +5215,7 @@ class FrictionNew(ContactNew):
         ...
     def __setstate__(self, arg0: tuple) -> None:
         ...
-class ContactZone(DSWithCppPickling):
+class ContactZone(DataStructure, DSWithCppPickling):
     """
     Object to define a zone of contact.
     """
@@ -5394,7 +5394,7 @@ class ContactZone(DSWithCppPickling):
     @hasSmoothing.setter
     def hasSmoothing(self, arg1: bool) -> None:
         ...
-class MeshPairing(DSWithCppPickling):
+class MeshPairing(DataStructure, DSWithCppPickling):
     """
     Object to create a pairing operator between two meshed surfaces.
     """
@@ -7137,7 +7137,7 @@ class ElementaryMatrixPressureComplex(BaseElementaryMatrix):
         ...
     def hasElementaryTerms(self) -> bool:
         ...
-class BaseElementaryVector(DSWithCppPickling):
+class BaseElementaryVector(DataStructure, DSWithCppPickling):
     @typing.overload
     def __init__(self, arg0: str, arg1: str, arg2: Model) -> None:
         ...
@@ -7764,7 +7764,7 @@ class AcousticDirichletBC(DirichletBC):
     @typing.overload
     def __init__(self, arg0: str, arg1: Model) -> None:
         ...
-class MechanicalLoadReal(DSWithCppPickling, DataStructure):
+class MechanicalLoadReal(DataStructure, DSWithCppPickling):
     def __getstate__(self) -> tuple:
         ...
     @typing.overload
@@ -7814,7 +7814,7 @@ class MechanicalLoadReal(DSWithCppPickling, DataStructure):
         """
     def updateValuePointers(self) -> None:
         ...
-class MechanicalLoadFunction(DSWithCppPickling, DataStructure):
+class MechanicalLoadFunction(DataStructure, DSWithCppPickling):
     def __getstate__(self) -> tuple:
         ...
     @typing.overload
@@ -7848,7 +7848,7 @@ class MechanicalLoadFunction(DSWithCppPickling, DataStructure):
         ...
     def updateValuePointers(self) -> None:
         ...
-class MechanicalLoadComplex(DSWithCppPickling, DataStructure):
+class MechanicalLoadComplex(DataStructure, DSWithCppPickling):
     def __getstate__(self) -> tuple:
         ...
     @typing.overload
@@ -12093,11 +12093,18 @@ class ParallelContactFEDescriptor(FiniteElementDescriptor):
             list: joints between subdomains.
         """
 class ParallelContactNew(ContactNew):
+    def __getstate__(self) -> tuple:
+        ...
     @typing.overload
     def __init__(self, arg0: str, arg1: Model, arg2: ParallelMesh) -> None:
         ...
     @typing.overload
     def __init__(self, arg0: Model, arg1: ParallelMesh) -> None:
+        ...
+    @typing.overload
+    def __init__(self, arg0: tuple) -> None:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     def build(self) -> bool:
         ...
@@ -12112,11 +12119,18 @@ class ParallelContactNew(ContactNew):
         bool: true if parallel contact.
         """
 class ParallelFrictionNew(ParallelContactNew):
+    def __getstate__(self) -> tuple:
+        ...
     @typing.overload
     def __init__(self, arg0: str, arg1: Model, arg2: ParallelMesh) -> None:
         ...
     @typing.overload
     def __init__(self, arg0: Model, arg1: ParallelMesh) -> None:
+        ...
+    @typing.overload
+    def __init__(self, arg0: tuple) -> None:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
 class ParallelContactPairing(ContactPairing):
     @typing.overload
@@ -12131,12 +12145,19 @@ class ParallelContactPairing(ContactPairing):
         """
         Return ParallelFiniteElementDescriptor
         """
-class ConnectionMesh(BaseMesh):
+class ConnectionMesh(BaseMesh, DSWithCppPickling):
+    def __getstate__(self) -> tuple:
+        ...
     @typing.overload
     def __init__(self, arg0: ParallelMesh, arg1: collections.abc.Sequence[str], arg2: collections.abc.Sequence[str]) -> None:
         ...
     @typing.overload
     def __init__(self, arg0: str, arg1: ParallelMesh, arg2: collections.abc.Sequence[str], arg3: collections.abc.Sequence[str]) -> None:
+        ...
+    @typing.overload
+    def __init__(self, arg0: tuple) -> None:
+        ...
+    def __setstate__(self, arg0: tuple) -> None:
         ...
     def getCells(self, group_name: str = '') -> list[int]:
         """
@@ -13644,13 +13665,6 @@ class MedVector:
         Returns:
             list: Cumulated sizes for each element
         """
-    def getValues(self) -> typing.Any:
-        """
-        Get vector values (WARNING values are owned by MedVector: no copy)
-        
-        Returns:
-            numpy array: all field values
-        """
     def setComponentName(self, arg0: collections.abc.Sequence[str]) -> None:
         """
         Set component name
@@ -13816,6 +13830,8 @@ def _initDefinition(mesh: BaseMesh, dimension: typing.SupportsInt | typing.Suppo
         nbnodes (array[int]): Number of nodes of each cell (size: number of cells).
         types (array[int]): Types of each cell (size: number of cells).
     """
+def _medVectorToNumpy(arg0: ...) -> numpy.typing.NDArray[numpy.float64]:
+    ...
 def _setGroupsOfCells(mesh: BaseMesh, groups: dict) -> None:
     """
     Set groups of cells (*for internal use only*).

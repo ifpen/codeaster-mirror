@@ -535,11 +535,13 @@ subroutine te0146(option, nomte)
                         call utmess('A', 'CALCULEL7_38')
                     end if
 
-                elseif ((N .gt. 0.d0) .and. (abs(M/N) .lt. ht/6.d0)) then
+                elseif ((N .gt. 0.d0) .and. (abs(M) .lt. N*ht/6.d0)) then
                     ! Full compression
+                    ! (abs(M/N) < ht/6 written without division: Fortran does not
+                    !  short-circuit .and., M/N would be evaluated for N=0)
                     Asmininf = 0.d0
                     Asminsup = 0.d0
-                elseif ((N .lt. 0.d0) .and. (abs(-M/N) .lt. ht/6.d0)) then
+                elseif ((N .lt. 0.d0) .and. (abs(M) .lt. -N*ht/6.d0)) then
                     ! Full tension
 
                     Act = b*ht

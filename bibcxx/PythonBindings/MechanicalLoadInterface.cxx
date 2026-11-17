@@ -27,8 +27,8 @@
 
 void exportMechanicalLoadToPython( py::module_ &mod ) {
 
-    py::class_< MechanicalLoadReal, MechanicalLoadReal::MechanicalLoadPtr, DSWithCppPickling,
-                DataStructure >( mod, "MechanicalLoadReal" )
+    py::class_< MechanicalLoadReal, MechanicalLoadReal::MechanicalLoadPtr, DataStructure,
+                DSWithCppPickling >( mod, "MechanicalLoadReal" )
         .def( py::init( &initFactoryPtr< MechanicalLoadReal, ModelPtr > ) )
         .def( py::init( &initFactoryPtr< MechanicalLoadReal, std::string, ModelPtr > ) )
         .def( py::init( &initFactoryPtr< MechanicalLoadReal, const py::tuple & > ) )
@@ -64,8 +64,8 @@ Returns:
         )",
               py::arg( "identifier" ) );
 
-    py::class_< MechanicalLoadFunction, MechanicalLoadFunction::MechanicalLoadPtr,
-                DSWithCppPickling, DataStructure >( mod, "MechanicalLoadFunction" )
+    py::class_< MechanicalLoadFunction, MechanicalLoadFunction::MechanicalLoadPtr, DataStructure,
+                DSWithCppPickling >( mod, "MechanicalLoadFunction" )
         .def( py::init( &initFactoryPtr< MechanicalLoadFunction, ModelPtr > ) )
         .def( py::init( &initFactoryPtr< MechanicalLoadFunction, std::string, ModelPtr > ) )
         .def( py::init( &initFactoryPtr< MechanicalLoadFunction, const py::tuple & > ) )
@@ -86,8 +86,8 @@ Returns:
         )",
               py::arg( "identifier" ) );
 
-    py::class_< MechanicalLoadComplex, MechanicalLoadComplex::MechanicalLoadPtr, DSWithCppPickling,
-                DataStructure >( mod, "MechanicalLoadComplex" )
+    py::class_< MechanicalLoadComplex, MechanicalLoadComplex::MechanicalLoadPtr, DataStructure,
+                DSWithCppPickling >( mod, "MechanicalLoadComplex" )
         .def( py::init( &initFactoryPtr< MechanicalLoadComplex, ModelPtr > ) )
         .def( py::init( &initFactoryPtr< MechanicalLoadComplex, std::string, ModelPtr > ) )
         .def( py::init( &initFactoryPtr< MechanicalLoadComplex, const py::tuple & > ) )

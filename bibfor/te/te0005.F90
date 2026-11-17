@@ -99,11 +99,13 @@ subroutine te0005(option, nomte)
 ! - Initialisation of behaviour datastructure
     call behaviourInit(BEHInteg)
 
-! - Set main parameters for behaviour (on cell)
-    call behaviourSetParaCell(typmod, option, &
-                              compor, zr(jvCarcri), &
-                              zr(iinstm), zr(iinstp), &
-                              materPara, BEHInteg)
+! - Set main parameters for behaviour (on cell), not needed (and not available) for nodal forces
+    if (option .ne. 'FORC_NODA' .and. option .ne. 'REFE_FORC_NODA') then
+        call behaviourSetParaCell(typmod, option, &
+                                  compor, zr(jvCarcri), &
+                                  zr(iinstm), zr(iinstp), &
+                                  materPara, BEHInteg)
+    end if
 
 ! ======================================================================
 ! --- CALCUL DES OPTIONS -----------------------------------------------

@@ -26,6 +26,7 @@
 #include "DataFields/MeshCoordinatesField.h"
 #include "DataFields/SimpleFieldOnCells.h"
 #include "DataFields/SimpleFieldOnNodes.h"
+#include "IOManager/MedVector.h"
 #include "MemoryManager/JeveuxCollection.h"
 #include "Meshes/BaseMesh.h"
 
@@ -35,6 +36,10 @@ using NpyArrayLong = py::array_t< ASTERINTEGER, py::array::c_style >;
 namespace py = pybind11;
 
 NpyArrayReal coordinatesToNumpy( MeshCoordinatesFieldPtr );
+
+#ifdef ASTER_HAVE_MED
+NpyArrayReal medVectorToNumpy( MedVectorPtr );
+#endif
 
 NpyArrayLong connectivityToNumpy( BaseMeshPtr );
 

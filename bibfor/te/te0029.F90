@@ -53,7 +53,7 @@ subroutine te0029(option, nomte)
     real(c_double) :: paraVale(4)
     integer(kind=8) :: ndim, nno, nnos, npg, jpoids, jvf, jdfde, jgano, jvGeom, jvMaterc
     integer(kind=8) :: i, j, ier, jpres, itemps, ivectu, elas_id
-    real(c_double) :: pgl(3, 3), xyzl(3, 4)
+    real(c_double) :: pgl(3, 3), xyzl(3, 9)
     real(c_double) :: e, nu, epais, rho, pres, pr
     character(len=8), parameter :: fami = 'RIGI'
 

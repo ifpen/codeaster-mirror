@@ -52,7 +52,7 @@ subroutine vpcrea(icond, modes, masse, amor, raide, &
     call exisd('MATR_ASSE', amor, imat(3))
     nomat(3) = amor
     call exisd('NUME_DDL', nume, i4)
-    nume2 = nume(1:14)
+    nume2 = nume
 !
 !     VERIFICATION DE LA COHERENCE DES MATRICES ET DE LA NUMEROTATION
     do i = 1, 3

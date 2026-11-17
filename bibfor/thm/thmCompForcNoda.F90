@@ -61,7 +61,7 @@ subroutine thmCompForcNoda(ds_thm)
     integer(kind=8) :: dimdep, dimdef, dimcon, dimuel
     integer(kind=8) :: nddls, nddlm
     integer(kind=8) :: nddl_meca, nddl_p1, nddl_p2, nddl_2nd
-    real(kind=8) :: b(21, 120), r(22)
+    real(kind=8), allocatable :: b(:, :), r(:)
     integer(kind=8) :: jv_poids, jv_poids2
     integer(kind=8) :: jv_func, jv_func2, jv_dfunc, jv_dfunc2, jv_gano
     aster_logical :: l_axi, l_vf
@@ -139,6 +139,7 @@ subroutine thmCompForcNoda(ds_thm)
     ds_thm%ds_behaviour%BEHInteg%materPara%jvMaterCode = zi(jvMaterc)
 
 ! - Compute
+    allocate (b(dimdef, dimuel), r(dimdef+1))
     call fnothm(ds_thm, &
                 ndim, l_axi, fnoevo, &
                 mecani, press1, press2, tempe, second, &
@@ -148,5 +149,6 @@ subroutine thmCompForcNoda(ds_thm)
                 jv_func, jv_func2, jv_dfunc, jv_dfunc2, &
                 nddls, nddlm, nddl_meca, nddl_p1, nddl_p2, nddl_2nd, &
                 zr(jv_contm), zr(jvSief), b, r, zr(jv_vect))
+    deallocate (b, r)
 !
 end subroutine

@@ -33,10 +33,15 @@
 #   pouvant servir de champ de variables internes initiales pour STAT_NON_LINE
 # ----------------------------------------------------------------
 
+import gc
+import weakref
+
+import libaster
+import numpy as np
+
 from code_aster.Commands import *
 from code_aster import CA
 from code_aster.Helpers.debugging import DebugChrono
-
 
 DEBUT(CODE="OUI", IGNORE_ALARM=("MECANONLINE5_37", "MECANONLINE2_37"), DEBUG=_F(SDVERI="OUI"))
 
@@ -45,7 +50,6 @@ DEBUT(CODE="OUI", IGNORE_ALARM=("MECANONLINE5_37", "MECANONLINE2_37"), DEBUG=_F(
 MA = LIRE_MAILLAGE(FORMAT="ASTER")
 
 MO = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
-
 
 # ===========================================================
 # 1) Construction de sigm_init en passant par un champ simple
@@ -201,7 +205,6 @@ with DebugChrono.measure("vari.init"):
     vari_elga.setValues(0.0)
 
 with DebugChrono.measure("build vari_elga"):
-
     with DebugChrono.measure("vari.toSimple"):
         # Conversion en champ simple
         vari_elga = vari_elga.toSimpleFieldOnCells()
@@ -302,5 +305,80 @@ TEST_RESU(
         VALE_REFE=0.0,
     )
 )
+
+# ===========================================================
+# 4) Check that simple fields are released after numpy access (issue36168)
+#    (numpy arrays stored in the cache hold a reference on the field)
+# ===========================================================
+
+test = CA.TestCase()
+
+
+def check_released(label, create, access):
+    sfield = create()
+    access(sfield)
+    ref = weakref.ref(sfield)
+    del sfield
+    gc.collect()
+    test.assertIsNone(ref(), msg=f"field not released: {label}")
+
+
+def new_sfoc():
+    return CALC_CHAM_ELEM(MODELE=MO, OPTION="COOR_ELGA").toSimpleFieldOnCells()
+
+
+def new_sfon():
+    return CA.FieldOnNodesReal(MO).toSimpleFieldOnNodes()
+
+
+check_released("SFoC: no access", new_sfoc, lambda f: None)
+check_released("SFoC: toNumpy", new_sfoc, lambda f: f.toNumpy())
+check_released("SFoC: getValues", new_sfoc, lambda f: f.getValues())
+check_released("SFoC: getComponentOnCells", new_sfoc, lambda f: f.getComponentOnCells("X"))
+
+check_released("SFoN: no access", new_sfon, lambda f: None)
+check_released("SFoN: toNumpy", new_sfon, lambda f: f.toNumpy())
+check_released("SFoN: getValues", new_sfon, lambda f: f.getValues())
+check_released("SFoN: getComponentOnNodes", new_sfon, lambda f: f.getComponentOnNodes("DX"))
+
+# the arrays must remain valid after the deletion of the field
+sfield = new_sfoc()
+values, mask = sfield.toNumpy()[:2]
+ref_values = values.copy()
+del sfield
+gc.collect()
+test.assertTrue((values == ref_values).all(), msg="values still readable")
+
+# the cache must be reset by setValues (values are reallocated)
+for label, create in (("SFoC", new_sfoc), ("SFoN", new_sfon)):
+    sfield = create()
+    values, mask = sfield.getValues()
+    new_values = np.arange(values.size, dtype=float) + 1.0
+    sfield.setValues(new_values.tolist())
+    values, mask = sfield.getValues()
+    test.assertTrue(
+        (values.ravel() == new_values).all(), msg=f"{label}: new values after setValues"
+    )
+    test.assertTrue(mask.all(), msg=f"{label}: mask after setValues")
+
+# same checks on mesh arrays (base objects are capsules on the Jeveux objects)
+mesh = CA.Mesh.buildSquare(refine=1, info=0)
+grno = mesh.getGroupsOfNodes()[0]
+grma = mesh.getGroupsOfCells()[0]
+arrays = {
+    "coordinates": mesh.getCoordinates().toNumpy(),
+    "types": libaster._typesToNumpy(mesh),
+    "connectivity": libaster._connectivityToNumpy(mesh),
+    "group of nodes": libaster._groupOfNodesToNumpy(mesh, grno),
+    "group of cells": libaster._groupOfCellsToNumpy(mesh, grma),
+}
+refs = {key: array.copy() for key, array in arrays.items()}
+ref = weakref.ref(mesh)
+del mesh
+gc.collect()
+test.assertIsNone(ref(), msg="mesh released")
+for key, array in arrays.items():
+    test.assertGreater(array.size, 0, msg=f"{key} not empty")
+    test.assertTrue((array == refs[key]).all(), msg=f"{key} still readable")
 
 FIN()

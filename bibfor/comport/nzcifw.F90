@@ -195,6 +195,7 @@ subroutine nzcifw(option, &
         xcinHotPrev(i) = vim(6*nbPhaseCold+i)
     end do
     indicPlasPrev = vim(viIndxIPlas)
+    indicPlas = indicPlasPrev
 
 ! - Mixture law (yield limit)
     call metaGetParaMixture(poum, fami, kpg, ksp, jvMaterCode, &

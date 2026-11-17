@@ -43,6 +43,10 @@ else:
 nb_para = 1000
 # tole set to 2MB ~ 524288 floats
 tole = 2048
+# with AddressSanitizer, freed memory is kept in quarantine (256 MB by default),
+# so the virtual memory size is not relevant to detect leaks
+if "libasan" in os.environ.get("LD_PRELOAD", ""):
+    tole = 512 * 1024
 
 
 CA.init("--test", ERREUR=_F(ALARME="EXCEPTION"))

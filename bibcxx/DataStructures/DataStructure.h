@@ -97,9 +97,9 @@ class DataStructure {
     DataStructure &operator=( DataStructure && );
 
     /**
-     * @brief Destructeur
+     * @brief Destructeur virtuel (les objets peuvent être détruits via la classe de base)
      */
-    ~DataStructure();
+    virtual ~DataStructure();
 
     inline ASTERINTEGER id() { return (ASTERINTEGER)this; };
 
@@ -176,6 +176,11 @@ class DataStructure {
     void setCache( py::object &cache ) { _cache = cache; }
 
     /**
+     * @brief Reset the cache property.
+     */
+    void clearCache() { _cache = py::none(); }
+
+    /**
      * @brief Virtual function to update DataStructure
      */
     virtual bool build() { return true; };
@@ -189,11 +194,19 @@ class DataStructure {
 };
 using DataStructurePtr = std::shared_ptr< DataStructure >;
 
-class DSWithCppPickling : public DataStructure {
+/**
+ * @class DSWithCppPickling
+ * @brief Mixin class that marks the DataStructures that are pickled from C++.
+ *
+ * A class deriving from this mixin must define `py::tuple _getState() const` and a constructor
+ * from a `py::tuple`, and use `define_pickling` in its Python binding.
+ * The serializer passes the state as argument to the constructor.
+ */
+class DSWithCppPickling {
   public:
     using DSWithCppPicklingPtr = std::shared_ptr< DSWithCppPickling >;
 
-    using DataStructure::DataStructure; // Inherit all constructors from DataStructure
+    virtual ~DSWithCppPickling() = default;
 };
 
 using DSWithCppPicklingPtr = std::shared_ptr< DSWithCppPickling >;

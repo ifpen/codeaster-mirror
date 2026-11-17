@@ -305,6 +305,9 @@ subroutine xpomax(mo, malini, mailx, nbnoc, nbmac, &
     call dismoi('NOM_LIGREL', mo, 'MODELE', repk=ligrel)
     call jeveuo(ligrel//'.TYFE', 'L', vi=maille)
 !
+!   lvarc is only set by res2mat for POST_CHAM_XFEM but it is evaluated
+!   with opmail below (no short-circuit in Fortran)
+    lvarc = ASTER_FALSE
     if (.not. opmail) then
         call jeveuo(cns1//'.CNSK', 'L', vk8=cnsk)
         call jeveuo(cns1//'.CNSD', 'L', vi=cnsd)

@@ -67,6 +67,9 @@ subroutine tresu_tabl(nomta, para, typtes, typres, tbtxt, &
     character(len=24) :: valk(2)
     aster_logical :: skip
     real(kind=8) :: ordgrd
+    integer(kind=8) :: refi_(1)
+    real(kind=8) :: refr_(1)
+    complex(kind=8) :: refc_(1)
     character(len=24), pointer :: tblp(:) => null()
     integer(kind=8), pointer :: tbnp(:) => null()
 !     ------------------------------------------------------------------
@@ -178,10 +181,20 @@ subroutine tresu_tabl(nomta, para, typtes, typres, tbtxt, &
             goto 999
         end if
     end if
-!
+!   only the reference of the tested type is valid (the others may point outside zi/zr/zc)
+    refi_(1) = 0
+    refr_(1) = 0.d0
+    refc_(1) = (0.d0, 0.d0)
+    if (typrez .eq. 'I') then
+        refi_(1) = refi
+    else if (typrez .eq. 'R') then
+        refr_(1) = refr
+    else if (typrez .eq. 'C') then
+        refc_(1) = refc
+    end if
     call tresu_print_all(tbtxt(1), tbtxt(2), llab, typres, 1, &
-                         crit, epsi, ssigne, [refr], valr, &
-                         [refi], vali, [refc], valc, ignore=skip, &
+                         crit, epsi, ssigne, refr_, valr, &
+                         refi_, vali, refc_, valc, ignore=skip, &
                          compare=ordgrd)
 !
 999 continue

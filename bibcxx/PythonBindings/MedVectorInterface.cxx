@@ -48,12 +48,6 @@ Get cumulated sizes vector
 Returns:
     list: Cumulated sizes for each element
             )" )
-        .def( "getValues", &MedVector< double >::getValues, R"(
-Get vector values (WARNING values are owned by MedVector: no copy)
-
-Returns:
-    numpy array: all field values
-            )" )
         .def( "setComponentName", &MedVector< double >::setComponentName, R"(
 Set component name
             )" )
