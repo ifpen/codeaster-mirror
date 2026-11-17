@@ -22,6 +22,7 @@ __all__ = ["Graph", "AjoutParaCourbe"]
 # TODO solve dependency TablePy/Graph
 # aslint: disable=C4008
 
+import gc
 import os
 import os.path
 import re
@@ -1308,6 +1309,10 @@ class TraceMatplotlib(TraceGraph):
 
         with disable_fpe():
             plt.savefig(fichier[0], format="png", bbox_inches="tight")
+        # matplotlib objects contain many reference cycles: release them now
+        # because generation 2 collections are disabled during commands
+        plt.close(fig)
+        gc.collect()
 
 
 def ValCycl(val, vmin, vmax, vdef):

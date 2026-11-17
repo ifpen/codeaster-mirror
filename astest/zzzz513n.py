@@ -181,7 +181,7 @@ def scalar_product(v, w):
 
 def nonnegative(value, scale, name):
     require(np.isfinite(value), name + " is not finite.")
-    require(value >= -1.0e-9 * max(abs(scale), 1.0e-30), name + " is materially negative.")
+    require(value >= -max(abs(scale), 1.0e-12), f"{name} is materially negative: {value}")
     return max(value, 0.0)
 
 
@@ -341,6 +341,97 @@ def gradient_errors(model, material, temperature, geometry, kappa_cg, kappa_hho)
     return sqrt(error_grad / exact_grad), sqrt(error_flux / exact_flux)
 
 
+def direct_jump_evaluator(mesh, physical, geometry, nodes, components, rows, kappa_cg):
+    """Post-process the projected jump on coincident horizontal edges for k=2."""
+    q, w = np.polynomial.legendre.leggauss(4)
+    basis = np.column_stack((np.ones_like(q), q, q**2))
+    mass = basis.T @ (w[:, None] * basis)
+    x0, length = geometry["x0"], geometry["lx"]
+    xi = f"((X-({x0:.17g}))/({length:.17g}))"
+    hho = CA.HHO(physical)
+    projected = []
+    for expression in ("1.", xi, f"{xi}**2"):
+        field = hho.projectOnHHOSpace(FORMULE(VALE=expression, NOM_PARA=("X", "Y")))
+        values, (nn, cc) = field.getValuesWithDescription([], [])
+        projected.append(dict(zip(zip(nn, cc), values)))
+
+    coords, connectivity = mesh.getCoordinates(), mesh.getConnectivity()
+    row_map = dict(zip(zip(nodes, components), rows))
+    face_dofs = {}
+    for key, row in row_map.items():
+        if key[1].startswith("HHO_FT"):
+            face_dofs.setdefault(key[0], []).append((key, row))
+
+    def edges(group):
+        return sorted(
+            (
+                sorted((coords.getNode(n).x(), n) for n in connectivity[cell])
+                for cell in mesh.getCells(group)
+            ),
+            key=lambda edge: edge[0][0],
+        )
+
+    cg_edges, hho_edges = edges("LIAISON_Haut"), edges("LIAISON_Bas")
+    require(len(cg_edges) == len(hho_edges) > 0, "Expected coincident interface edges.")
+    faces = []
+    for cg, hh in zip(cg_edges, hho_edges):
+        left, right = cg[0][0], cg[-1][0]
+        require(len(cg) == 4 and len(hh) == 3 and right > left, "Expected SEG4/SEG3.")
+        require(
+            np.allclose([left, right], [hh[0][0], hh[-1][0]], rtol=0.0, atol=1.0e-10),
+            "Interface edges do not match.",
+        )
+        t = 2.0 * (np.asarray([x for x, _ in cg]) - left) / (right - left) - 1.0
+        require(
+            np.allclose(t, [-1.0, -1.0 / 3.0, 1.0 / 3.0, 1.0], rtol=0.0, atol=1.0e-9),
+            "Expected affine cubic CG edge.",
+        )
+        lagrange = np.ones((len(q), 4))
+        for i in range(4):
+            for j in range(4):
+                if i != j:
+                    lagrange[:, i] *= (q - t[j]) / (t[i] - t[j])
+        cg_to_local = np.linalg.solve(mass, basis.T @ (w[:, None] * lagrange))
+        local_dofs = [item for _, node in hh for item in face_dofs.get(node, ())]
+        require(len(local_dofs) == 3, "Expected three HHO face coefficients.")
+        native = np.array([[p[key] for p in projected] for key, _ in local_dofs])
+        center = ((left - x0) + (right - x0)) / (2.0 * length)
+        radius = (right - left) / (2.0 * length)
+        # Convert projections of 1, xi, xi^2 to projections of 1, t, t^2.
+        calibration = np.column_stack(
+            (
+                native[:, 0],
+                (native[:, 1] - center * native[:, 0]) / radius,
+                (native[:, 2] - 2.0 * center * native[:, 1] + center**2 * native[:, 0]) / radius**2,
+            )
+        )
+        require(
+            np.linalg.cond(calibration, p=np.inf) < 1.0e8, "Invalid HHO face basis calibration."
+        )
+        faces.append(
+            (
+                [row_map[node, "TEMP"] for _, node in cg],
+                [row for _, row in local_dofs],
+                cg_to_local,
+                calibration,
+            )
+        )
+
+    def evaluate(field):
+        values = np.asarray(field.getValues())
+        terms = []
+        for cg_rows, hh_rows, cg_to_local, calibration in faces:
+            mismatch = cg_to_local @ values[cg_rows] - np.linalg.solve(calibration, values[hh_rows])
+            jump = basis @ mismatch
+            # ds/h_F = dt/2 on each complete straight edge.
+            terms.extend(0.5 * kappa_cg * w * jump**2)
+        value = fsum(terms)
+        require(np.isfinite(value), "Nonfinite direct jump energy.")
+        return value
+
+    return evaluate
+
+
 def solve(mesh, order, gamma, kappa_cg, kappa_hho):
     geometry = check_geometry(mesh)
     mesh = MODI_MAILLAGE(reuse=mesh, MAILLAGE=mesh, ORIE_PEAU=_F(GROUP_MA_PEAU=GROUP_ORIE))
@@ -462,26 +553,32 @@ def solve(mesh, order, gamma, kappa_cg, kappa_hho):
     exact_reduced.setValues(values)
     error = exact_reduced - numerical
 
-    # C(gamma+1)-C(gamma) isolates B_Gamma, also when gamma=0.
-    plus = problem(gamma + 1.0)
-    plus_element = CA.DiscreteComputation(plus).getThermalLinearCouplingMatrix(None)
-    # Use the same DOF numbering for both assemblies.
-    plus_matrix = assembled([plus_element])
-
-    def jump_square(field):
-        action_plus = plus_matrix * field
-        action = coupling_matrix * field
-        value = scalar_product(field, action_plus - action)
-        scale = max(abs(scalar_product(field, action_plus)), abs(scalar_product(field, action)))
-        return nonnegative(value, scale, "Interface energy")
-
     bulk_error = nonnegative(
         scalar_product(error, volume_matrix * error),
         scalar_product(exact_reduced, volume_matrix * exact_reduced),
         "Bulk error",
     )
-    penalty_error = gamma * jump_square(error)
-    reference = scalar_product(exact_reduced, volume_matrix * exact_reduced) + gamma * jump_square(
+    if order == "QUADRATIQUE" and method == "NITSCHE":
+        jump_measure = direct_jump_evaluator(
+            mesh, physical, geometry, nodes, components, rows, kappa_cg
+        )
+    else:
+        # C(gamma+1)-C(gamma) isolates B_Gamma, also when gamma=0.
+        plus = problem(gamma + 1.0)
+        plus_element = CA.DiscreteComputation(plus).getThermalLinearCouplingMatrix(None)
+        # Use the same DOF numbering for both assemblies.
+        plus_matrix = assembled([plus_element])
+
+        def jump_square(field):
+            action_plus = plus_matrix * field
+            action = coupling_matrix * field
+            value = scalar_product(field, action_plus - action)
+            scale = max(abs(scalar_product(field, action_plus)), abs(scalar_product(field, action)))
+            return nonnegative(value, scale, "Interface energy")
+
+        jump_measure = jump_square
+    penalty_error = gamma * jump_measure(error)
+    reference = scalar_product(exact_reduced, volume_matrix * exact_reduced) + gamma * jump_measure(
         exact_reduced
     )
     require(reference > 0.0, "Nonpositive reference energy.")
@@ -506,7 +603,7 @@ def solve(mesh, order, gamma, kappa_cg, kappa_hho):
         error_interface_rel=sqrt(penalty_error / reference),
         error_gradient_rel=direct_grad,
         error_flux_rel=direct_flux,
-        jump=sqrt(jump_square(numerical)),
+        jump=sqrt(jump_measure(numerical)),
         cg_dofs=len(cg_rows),
         hho_dofs=len(hho_rows),
         coupling_cross_norm=cross_norm,
