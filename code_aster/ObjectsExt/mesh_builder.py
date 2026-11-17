@@ -680,6 +680,15 @@ def spline1d(coordlist, groups=False, verbose=1):
 
     with timer("groups"):
         grp_points = []
+
+        grp_p_start = medc.DataArrayInt([0])
+        grp_p_start.setName("START")
+        grp_points.append(grp_p_start)
+
+        grp_p_end = medc.DataArrayInt([meshU.getNumberOfNodes() - 1])
+        grp_p_end.setName("END")
+        grp_points.append(grp_p_end)
+
         grp_p_all = medc.DataArrayInt.Range(0, meshU.getNumberOfNodes(), 1)
         grp_p_all.setName("NODES")
         grp_points.append(grp_p_all)

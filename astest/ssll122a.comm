@@ -1,0 +1,117 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+from code_aster.Commands import *
+from code_aster import CA
+
+import numpy as np
+
+
+DEBUT(CODE="OUI", ERREUR=_F(ERREUR_F="EXCEPTION"))
+
+# ------------------------------------------------------------------------------
+# 1. CONSTRUCTION DE LA GÉOMÉTRIE ET DU MAILLAGE
+# ------------------------------------------------------------------------------
+# Poutre 1D discrétisée en 4 éléments SEG2 (5 nœuds, L = 1000 mm)
+nbnodes, length = 4, 1000.0
+coords = np.zeros(shape=(nbnodes + 1, 3))
+coords[:, 0] = np.linspace(0, length, nbnodes + 1)
+
+MA = CA.Mesh.buildSpline1D(coords)
+
+# ------------------------------------------------------------------------------
+# 2. MODÈLE, MATÉRIAU ET CARACTÉRISTIQUES DE SECTION
+# ------------------------------------------------------------------------------
+ACIER = DEFI_MATERIAU(ELAS=_F(E=200000.0, NU=0.3, ALPHA=1.0e-5))
+
+# Élément POU_D_TG : Poutre droite de Timoshenko avec gauchissement (7 DDL/nœud)
+MOD = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="POU_D_TG"))
+
+# Section générale asymétrique avec :
+# - Souplesses en cisaillement transverse : AY = 2.0, AZ = 1.5
+# - Excentricité du centre de cisaillement/torsion : EZ = -30 mm
+CARAEL = AFFE_CARA_ELEM(
+    MODELE=MOD,
+    POUTRE=_F(
+        GROUP_MA="LINE",
+        SECTION="GENERALE",
+        CARA=("A", "IY", "IZ", "JX", "AY", "AZ", "JG", "IYR2", "IZR2", "EY", "EZ"),
+        VALE=(1000.0, 1.0e6, 4.0e6, 2.0e4, 2.0, 1.5, 1.0e9, 0.0, 0.0, 0.0, -30),
+    ),
+    ORIENTATION=_F(GROUP_MA="LINE", CARA="VECT_Y", VALE=(0.0, 1.0, 0.0)),
+)
+
+# ------------------------------------------------------------------------------
+# 3. DÉFINITION DE L'ÉVOLUTION THERMIQUE
+# ------------------------------------------------------------------------------
+# Température de référence : T_ref = 20 °C
+# INST = 0.0 : T = 20 °C  (deltaT = 0 °C)
+# INST = 1.0 : T = 120 °C (deltaT = +100 °C)
+
+CHT0 = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=MA,
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=20.0),
+)
+
+CHT1 = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=MA,
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=120.0),
+)
+
+EVOL_TEMP = CREA_RESU(
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_THER",
+    AFFE=(_F(NOM_CHAM="TEMP", CHAM_GD=CHT0, INST=0.0), _F(NOM_CHAM="TEMP", CHAM_GD=CHT1, INST=1.0)),
+)
+
+CMAT = AFFE_MATERIAU(
+    MAILLAGE=MA,
+    MODELE=MOD,
+    AFFE=_F(TOUT="OUI", MATER=ACIER),
+    AFFE_VARC=_F(TOUT="OUI", NOM_VARC="TEMP", VALE_REF=20.0, EVOL=EVOL_TEMP),
+)
+
+# ------------------------------------------------------------------------------
+# 4. CONDITIONS AUX LIMITES ET CHARGEMENTS MÉCANIQUES
+# ------------------------------------------------------------------------------
+# Encastrement complet des 7 DDL au nœud 1 (x = 0)
+LOCK1 = AFFE_CHAR_MECA(
+    MODELE=MOD,
+    DDL_IMPO=_F(GROUP_NO="START", DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0, GRX=0.0),
+)
+
+# Encastrement complet des 7 DDL au nœud 5 (x = 1000 mm) pour le test thermique
+LOCK2 = AFFE_CHAR_MECA(
+    MODELE=MOD,
+    DDL_IMPO=_F(GROUP_NO="END", DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0, GRX=0.0),
+)
+
+# Force transversale ponctuelle à l'extrémité libre (x = 1000 mm, FY = 1000 N)
+LOAD = AFFE_CHAR_MECA(MODELE=MOD, FORCE_NODALE=_F(GROUP_NO="END", FY=1000.0))
+
+RAMPE = DEFI_FONCTION(NOM_PARA="INST", VALE=(0.0, 0.0, 1.0, 1.0))
+
+INSTS = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=1))
+
+
+FIN()
