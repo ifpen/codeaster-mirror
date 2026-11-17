@@ -80,12 +80,29 @@ subroutine dxefgi(plateCara, plateOrie, &
         kxx = epsini(ncomp*(kpg-1)+4)
         kyy = epsini(ncomp*(kpg-1)+5)
         kxy = 2.d0*epsini(ncomp*(kpg-1)+6)
-        efge(1+8*(kpg-1)) = dm(1, 1)*epxx+dm(1, 2)*epyy+dm(1, 3)*epxy
-        efge(2+8*(kpg-1)) = dm(2, 1)*epxx+dm(2, 2)*epyy+dm(2, 3)*epxy
-        efge(3+8*(kpg-1)) = dm(3, 1)*epxx+dm(3, 2)*epyy+dm(3, 3)*epxy
-        efge(4+8*(kpg-1)) = df(1, 1)*kxx+df(1, 2)*kyy+df(1, 3)*kxy
-        efge(5+8*(kpg-1)) = df(2, 1)*kxx+df(2, 2)*kyy+df(2, 3)*kxy
-        efge(6+8*(kpg-1)) = df(3, 1)*kxx+df(3, 2)*kyy+df(3, 3)*kxy
+        efge(1+8*(kpg-1)) = &
+            dm(1, 1)*epxx+dm(1, 2)*epyy+dm(1, 3)*epxy &
+            +dmf(1, 1)*kxx+dmf(1, 2)*kyy+dmf(1, 3)*kxy
+
+        efge(2+8*(kpg-1)) = &
+            dm(2, 1)*epxx+dm(2, 2)*epyy+dm(2, 3)*epxy &
+            +dmf(2, 1)*kxx+dmf(2, 2)*kyy+dmf(2, 3)*kxy
+
+        efge(3+8*(kpg-1)) = &
+            dm(3, 1)*epxx+dm(3, 2)*epyy+dm(3, 3)*epxy &
+            +dmf(3, 1)*kxx+dmf(3, 2)*kyy+dmf(3, 3)*kxy
+
+        efge(4+8*(kpg-1)) = &
+            dmf(1, 1)*epxx+dmf(1, 2)*epyy+dmf(1, 3)*epxy &
+            +df(1, 1)*kxx+df(1, 2)*kyy+df(1, 3)*kxy
+
+        efge(5+8*(kpg-1)) = &
+            dmf(2, 1)*epxx+dmf(2, 2)*epyy+dmf(2, 3)*epxy &
+            +df(2, 1)*kxx+df(2, 2)*kyy+df(2, 3)*kxy
+
+        efge(6+8*(kpg-1)) = &
+            dmf(3, 1)*epxx+dmf(3, 2)*epyy+dmf(3, 3)*epxy &
+            +df(3, 1)*kxx+df(3, 2)*kyy+df(3, 3)*kxy
         efge(7+8*(kpg-1)) = zero
         efge(8+8*(kpg-1)) = zero
     end do

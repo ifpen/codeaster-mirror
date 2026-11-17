@@ -26,7 +26,8 @@
 # MATERIAU.
 #
 # Materiaux :
-#   ISO   : ELAS isotrope                    -> dm(1,3) = df(1,3) = 0
+#   ISO   : ELAS isotrope                      -> dm(1,3) = df(1,3) = 0
+#   ELAS_CO : cas 2 de ELAS_COQUE avec M_LLLL  -> dm(1,3), df(1,3) /= 0  et dfm /=0
 #   COMPO : 1 couche ELAS_ORTH orientee 30 deg -> dm(1,3), df(1,3) /= 0
 # Chargements :
 #   R : AFFE_CHAR_MECA   (CHAR_MECA_EPSI_R -> dxefgi)
@@ -47,6 +48,83 @@ CARA = AFFE_CARA_ELEM(MODELE=MO, COQUE=_F(GROUP_MA="PLAQUE", EPAIS=EP, ANGL_REP=
 # --- materiau isotrope
 MISO = DEFI_MATERIAU(ELAS=_F(E=1.0e5, NU=0.3))
 CMISO = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(GROUP_MA="PLAQUE", MATER=MISO))
+
+
+C1111 = 22.0457389616
+
+C1122 = 4.77093968683
+
+C2222 = 22.0457389616
+
+C1212 = 4.6
+
+D1111 = 7.34857965387e-06
+
+D1122 = 1.59031322894e-06
+
+D2222 = 7.34857965387e-06
+
+D1212 = 1.5333333333e-06
+
+B1111 = 0.0032735817315
+
+B1122 = -0.00032678086884
+
+B2222 = 0.0032735817315
+
+B1212 = -0.00023
+
+G11 = 4.6
+
+G22 = 4.6
+
+
+MECOQ = DEFI_MATERIAU(
+    ELAS_COQUE=_F(
+        # Membrane
+        M_LLLL=10989.010989,
+        M_LLTT=3296.703297,
+        M_LLLT=0.0,
+        M_TTTT=10989.010989,
+        M_TTLT=0.0,
+        M_LTLT=3846.153846,
+        # Flexion avec excentrement e=0.02
+        F_LLLL=13.553114,
+        F_LLTT=4.065934,
+        F_LLLT=0.0,
+        F_TTTT=13.553114,
+        F_TTLT=0.0,
+        F_LTLT=4.743590,
+        # Couplage membrane-flexion
+        MF_LLLL=219.780220,
+        MF_LLTT=65.934066,
+        MF_LLLT=0.0,
+        MF_TTTT=219.780220,
+        MF_TTLT=0.0,
+        MF_LTLT=76.923077,
+        # Couplage membrane-cisaillement
+        MC_LLLZ=0.0,
+        MC_LLTZ=0.0,
+        MC_TTLZ=0.0,
+        MC_TTTZ=0.0,
+        MC_LTLZ=0.0,
+        MC_LTTZ=0.0,
+        # Couplage flexion-cisaillement
+        FC_LLLZ=0.0,
+        FC_LLTZ=0.0,
+        FC_TTLZ=0.0,
+        FC_TTTZ=0.0,
+        FC_LTLZ=0.0,
+        FC_LTTZ=0.0,
+        # Cisaillement transverse
+        C_LZLZ=3205.128205,
+        C_LZTZ=0.0,
+        C_TZTZ=3205.128205,
+    )
+)
+
+CMECOQ = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(GROUP_MA="PLAQUE", MATER=MECOQ))
+
 
 # --- composite monocouche orthotrope, axes d'orthotropie tournes de 30 deg
 MORT = DEFI_MATERIAU(
@@ -76,7 +154,7 @@ FEPS = {cmp: DEFI_CONSTANTE(VALE=val) for cmp, val in EPS0.items()}
 CH_F = AFFE_CHAR_MECA_F(MODELE=MO, PRE_EPSI=_F(GROUP_MA="PLAQUE", **FEPS))
 
 # --- calculs et tests : DEGE_ELNO doit valoir EPS0 partout
-for mat, chmat in (("ISO", CMISO), ("COMPO", CMCOMP)):
+for mat, chmat in (("ISO", CMISO), ("ELAS_CO", CMECOQ), ("COMPO", CMCOMP)):
     for typ, char in (("R", CH_R), ("F", CH_F)):
         RESU = MECA_STATIQUE(
             MODELE=MO, CHAM_MATER=chmat, CARA_ELEM=CARA, EXCIT=(_F(CHARGE=CL), _F(CHARGE=char))
