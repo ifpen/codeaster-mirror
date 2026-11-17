@@ -27,6 +27,7 @@ subroutine pj2dap(ino2, geom2, geom1, tria3, cobary, &
 #include "asterfort/pj2da1.h"
 #include "asterfort/pj2da2.h"
 #include "asterfort/pj2dgb.h"
+#include "asterfort/pjtieb.h"
 !
     real(kind=8) :: cobary(3), geom1(*), geom2(*), btvr(*)
     integer(kind=8) :: itr3, nbtrou, btdi(*), btnb(*), btlc(*), btco(*), tria3(*)
@@ -64,6 +65,8 @@ subroutine pj2dap(ino2, geom2, geom1, tria3, cobary, &
 !
 !
     real(kind=8) :: cobar2(3), dmin, d2, dx, dy, xmin, ymin, surf, rtr3
+    real(kind=8) :: dist, tole
+    aster_logical :: lbest
     integer(kind=8) :: p, q, p1, q1, p2, q2, ino2, i, k, iposi, nx, ntrbt
     aster_logical :: ok
 !
@@ -123,10 +126,21 @@ subroutine pj2dap(ino2, geom2, geom1, tria3, cobary, &
                 i = btco(iposi+k)
                 call pj2da2(ino2, geom2, i, geom1, tria3, &
                             cobar2, d2, surf)
-                if (sqrt(d2) .lt. dmin) then
+                dist = sqrt(d2)
+                ! Element le plus proche. En cas d'egalite (aux arrondis pres),
+                ! le choix ne doit pas dependre de l'ordre des mailles
+                ! (maillage sequentiel ou ConnectionMesh en HPC)
+                lbest = dist .lt. dmin
+                if (nbtrou .eq. 1) then
+                    tole = 1.d-10*max(sqrt(surf), sqrt(rtr3))
+                    if (abs(dist-dmin) .le. tole) then
+                        call pjtieb(i, itr3, 3_8, 4_8, tria3, geom1, lbest)
+                    end if
+                end if
+                if (lbest) then
                     rtr3 = surf
                     itr3 = i
-                    dmin = sqrt(d2)
+                    dmin = dist
                     nbtrou = 1
                     cobary(1) = cobar2(1)
                     cobary(2) = cobar2(2)
@@ -142,7 +156,7 @@ subroutine pj2dap(ino2, geom2, geom1, tria3, cobary, &
         if (dala .ge. 0.d0) then
             if (dmin .lt. dala) loin = .false.
         else
-            if (rtr3 .eq. 0) then
+            if (rtr3 .le. 0.d0) then
                 loin = .true.
             else
                 rtr3 = rtr3**(1.d0/2.d0)
