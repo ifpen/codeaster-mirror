@@ -49,9 +49,6 @@ EDEPLPG = LocatedComponents(
 DDL_MECC = LocatedComponents(phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY"))
 
 
-EENERR = LocatedComponents(phys=PHY.ENER_R, type="ELEM", components=("TOTALE",))
-
-
 EDEFONO = LocatedComponents(
     phys=PHY.EPSI_R, type="ELNO", components=("EPXX", "EPYY", "EPZZ", "EPXY")
 )
@@ -496,7 +493,7 @@ class MEDPTR3_XHT(Element):
                 (SP.PVARCRR, LC.ZVARCPG),
                 (OP.ENEL_ELEM.PVARIPR, ZVARIPG),
             ),
-            para_out=((SP.PENERD1, EENERR),),
+            para_out=((SP.PENERD1, LC.CENEISO),),
         ),
         OP.EPSI_ELGA(te=-2),
         OP.EPSP_ELGA(te=-2),

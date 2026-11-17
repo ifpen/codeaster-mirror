@@ -38,9 +38,6 @@ NDEPLAC = LocatedComponents(phys=PHY.DEPL_C, type="ELNO", components=("DX", "DY"
 DDL_MECA = LocatedComponents(phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY", "DZ"))
 
 
-EENERR = LocatedComponents(phys=PHY.ENER_R, type="ELEM", components=("TOTALE",))
-
-
 CEPSINR = LocatedComponents(
     phys=PHY.EPSI_R, type="ELGA", location="RIGI", components=("EXX", "EYY", "EXY")
 )
@@ -242,7 +239,7 @@ class MEMBTR3(Element):
                 (OP.EPOT_ELEM.PVARCPR, LC.ZVARCPG),
                 (SP.PVARCRR, LC.ZVARCPG),
             ),
-            para_out=((OP.EPOT_ELEM.PENERDR, EENERR),),
+            para_out=((OP.EPOT_ELEM.PENERDR, LC.CENEISO),),
         ),
         OP.EPSI_ELGA(
             te=436,

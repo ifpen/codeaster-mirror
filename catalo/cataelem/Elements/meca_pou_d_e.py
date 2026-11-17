@@ -85,7 +85,7 @@ DDL_MECA = LocatedComponents(
 NVITER = LocatedComponents(phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY", "DZ"))
 
 
-EENERR = LocatedComponents(
+CENERR = LocatedComponents(
     phys=PHY.ENER_R, type="ELEM", components=("TOTALE", "TRAC_COM", "TORSION", "FLEX_Y", "FLEX_Z")
 )
 
@@ -417,7 +417,7 @@ class MECA_POU_D_E(Element):
                 (OP.EPOT_ELEM.PVARCPR, LC.ZVARCPG),
                 (SP.PVARCRR, LC.ZVARCPG),
             ),
-            para_out=((OP.EPOT_ELEM.PENERDR, EENERR),),
+            para_out=((OP.EPOT_ELEM.PENERDR, CENERR),),
         ),
         OP.FERR_ELEM(
             te=265,

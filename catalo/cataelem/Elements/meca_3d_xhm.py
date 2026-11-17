@@ -91,9 +91,6 @@ EDEPLPG = LocatedComponents(
 DDL_MECC = LocatedComponents(phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY", "DZ"))
 
 
-EENERR = LocatedComponents(phys=PHY.ENER_R, type="ELEM", components=("TOTALE",))
-
-
 EFACY_R = LocatedComponents(
     phys=PHY.FACY_R,
     type="ELGA",
@@ -447,7 +444,7 @@ class MECA_XH1_HEXA8(Element):
                 (SP.PVARCRR, LC.ZVARCPG),
                 (OP.ENEL_ELEM.PVARIPR, ZVARIPG),
             ),
-            para_out=((SP.PENERD1, EENERR),),
+            para_out=((SP.PENERD1, LC.CENEISO),),
         ),
         OP.FORC_NODA(
             te=542,

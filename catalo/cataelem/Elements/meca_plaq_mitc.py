@@ -49,25 +49,6 @@ ECHGREP = LocatedComponents(phys=PHY.CHGREPER, type="ELEM", components=("NATCHG"
 
 NACCELR = LocatedComponents(phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY", "DZ"))
 
-EENERR = LocatedComponents(
-    phys=PHY.ENER_R,
-    type="ELEM",
-    components=("TOTALE", "MEMBRANE", "FLEXION", "CISAILLE", "COUPL_MF"),
-)
-
-EENERPG = LocatedComponents(
-    phys=PHY.ENER_R,
-    type="ELGA",
-    location="RIGI",
-    components=("TOTALE", "MEMBRANE", "FLEXION", "CISAILLE", "COUPL_MF"),
-)
-
-EENERNO = LocatedComponents(
-    phys=PHY.ENER_R,
-    type="ELNO",
-    components=("TOTALE", "MEMBRANE", "FLEXION", "CISAILLE", "COUPL_MF"),
-)
-
 EDEFOPC = LocatedComponents(
     phys=PHY.EPSI_C,
     type="ELGA",
@@ -254,7 +235,6 @@ class TemplateElement(Element):
 
 
 class PLAQ_MITC_QUAD9(TemplateElement):
-
     meshType = MT.QUAD9
     nodes = (SetOfNodes("EN1", (1, 2, 3, 4)), SetOfNodes("EN2", (5, 6, 7, 8, 9)))
     elrefe = (
@@ -310,7 +290,6 @@ class PLAQ_MITC_QUAD9(TemplateElement):
 
 
 class PLAQ_MITC_TRIA6(TemplateElement):
-
     meshType = MT.TRIA6
     nodes = (SetOfNodes("EN1", (1, 2, 3)), SetOfNodes("EN2", (4, 5, 6)))
     elrefe = (

@@ -45,15 +45,6 @@ DDL_MECA = LocatedComponents(
 EDEPLPG = LocatedComponents(phys=PHY.DEPL_R, type="ELGA", location="RIGI", components=("DX", "DY"))
 
 
-EENERR = LocatedComponents(phys=PHY.ENER_R, type="ELEM", components=("TOTALE",))
-
-
-EENERPG = LocatedComponents(phys=PHY.ENER_R, type="ELGA", location="RIGI", components=("TOTALE",))
-
-
-EENERNO = LocatedComponents(phys=PHY.ENER_R, type="ELNO", components=("TOTALE",))
-
-
 EDEFOPC = LocatedComponents(
     phys=PHY.EPSI_C, type="ELGA", location="RIGI", components=("EPXX", "EPYY", "EPZZ", "EPXY")
 )
@@ -311,7 +302,7 @@ class MGSPQU8(Element):
                 (SP.PVARCRR, LC.ZVARCPG),
                 (OP.ENEL_ELEM.PVARIPR, ZVARIPG),
             ),
-            para_out=((SP.PENERD1, EENERR),),
+            para_out=((SP.PENERD1, LC.CENEISO),),
         ),
         OP.ENEL_ELGA(
             te=575,
@@ -327,10 +318,12 @@ class MGSPQU8(Element):
                 (SP.PVARCRR, LC.ZVARCPG),
                 (SP.PVARIGR, ZVARIPG),
             ),
-            para_out=((OP.ENEL_ELGA.PENERDR, EENERPG),),
+            para_out=((OP.ENEL_ELGA.PENERDR, LC.EENEISO),),
         ),
         OP.ENEL_ELNO(
-            te=4, para_in=((OP.ENEL_ELNO.PENERPG, EENERPG),), para_out=((SP.PENERNO, EENERNO),)
+            te=4,
+            para_in=((OP.ENEL_ELNO.PENERPG, LC.EENEISO),),
+            para_out=((SP.PENERNO, LC.NENEISO),),
         ),
         OP.ENER_TOTALE(
             te=490,
@@ -346,7 +339,7 @@ class MGSPQU8(Element):
                 (SP.PVARCRR, LC.ZVARCPG),
                 (OP.ENER_TOTALE.PVARIPR, ZVARIPG),
             ),
-            para_out=((SP.PENERD1, EENERR),),
+            para_out=((SP.PENERD1, LC.CENEISO),),
         ),
         OP.EPEQ_ELGA(
             te=335,
@@ -378,7 +371,7 @@ class MGSPQU8(Element):
                 (OP.EPOT_ELEM.PVARCPR, LC.ZVARCPG),
                 (SP.PVARCRR, LC.ZVARCPG),
             ),
-            para_out=((OP.EPOT_ELEM.PENERDR, EENERR),),
+            para_out=((OP.EPOT_ELEM.PENERDR, LC.CENEISO),),
         ),
         OP.EPSI_ELGA(
             te=87,
@@ -501,7 +494,7 @@ class MGSPQU8(Element):
                 (SP.PVARCRR, LC.ZVARCPG),
                 (OP.INDIC_ENER.PVARIPR, ZVARIPG),
             ),
-            para_out=((SP.PENERD1, EENERR), (SP.PENERD2, EENERR)),
+            para_out=((SP.PENERD1, LC.CENEISO), (SP.PENERD2, LC.CENEISO)),
         ),
         OP.INDIC_SEUIL(
             te=490,
@@ -515,7 +508,7 @@ class MGSPQU8(Element):
                 (SP.PVARCRR, LC.ZVARCPG),
                 (OP.INDIC_SEUIL.PVARIPR, ZVARIPG),
             ),
-            para_out=((SP.PENERD1, EENERR), (SP.PENERD2, EENERR)),
+            para_out=((SP.PENERD1, LC.CENEISO), (SP.PENERD2, LC.CENEISO)),
         ),
         OP.INIT_MAIL_VOIS(te=99, para_out=((OP.INIT_MAIL_VOIS.PVOISIN, LC.EVOISIN),)),
         OP.INIT_VARC(te=99, para_out=((OP.INIT_VARC.PVARCPR, LC.ZVARCPG),)),

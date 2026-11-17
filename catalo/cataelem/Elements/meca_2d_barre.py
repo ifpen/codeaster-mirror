@@ -41,9 +41,6 @@ DDL_MECA = LocatedComponents(phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY
 NVITER = LocatedComponents(phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY"))
 
 
-EENERR = LocatedComponents(phys=PHY.ENER_R, type="ELEM", components=("TOTALE",))
-
-
 EDEFOPC = LocatedComponents(phys=PHY.EPSI_C, type="ELGA", location="RIGI", components=("EPXX",))
 
 
@@ -218,7 +215,7 @@ class MECA_2D_BARRE(Element):
                 (OP.ECIN_ELEM.PVARCPR, LC.ZVARCPG),
                 (SP.PVITESR, DDL_MECA),
             ),
-            para_out=((SP.PENERCR, EENERR),),
+            para_out=((SP.PENERCR, LC.CENEISO),),
         ),
         OP.EFGE_ELGA(
             te=546,
@@ -260,7 +257,7 @@ class MECA_2D_BARRE(Element):
                 (SP.PMATERC, LC.CMATERC),
                 (OP.EPOT_ELEM.PVARCPR, LC.ZVARCPG),
             ),
-            para_out=((OP.EPOT_ELEM.PENERDR, EENERR),),
+            para_out=((OP.EPOT_ELEM.PENERDR, LC.CENEISO),),
         ),
         OP.EPSI_ELGA(
             te=154,

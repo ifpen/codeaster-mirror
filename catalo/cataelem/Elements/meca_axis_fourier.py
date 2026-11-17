@@ -33,12 +33,6 @@ from cataelem.Options.options import OP
 DDL_MECA = LocatedComponents(phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY", "DZ"))
 
 
-EENERR = LocatedComponents(phys=PHY.ENER_R, type="ELEM", components=("TOTALE",))
-
-
-EENERNO = LocatedComponents(phys=PHY.ENER_R, type="ELNO", components=("TOTALE",))
-
-
 EDEFOPC = LocatedComponents(
     phys=PHY.EPSI_C,
     type="ELGA",
@@ -264,7 +258,7 @@ class MEFOQU4(Element):
                 (OP.EPOT_ELEM.PVARCPR, LC.ZVARCPG),
                 (SP.PVARCRR, LC.ZVARCPG),
             ),
-            para_out=((OP.EPOT_ELEM.PENERDR, EENERR),),
+            para_out=((OP.EPOT_ELEM.PENERDR, LC.CENEISO),),
         ),
         OP.EPSI_ELGA(
             te=114,

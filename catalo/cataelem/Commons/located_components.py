@@ -158,6 +158,13 @@ CCAMASS = LocatedComponents(
 # For energy (isoparametric elements)
 CENEISO = LocatedComponents(phys=PHY.ENER_R, type="ELEM", components=("TOTALE",))
 
+# For energy (plate elements)
+CENEPLT = LocatedComponents(
+    phys=PHY.ENER_R,
+    type="ELEM",
+    components=("TOTALE", "MEMBRANE", "FLEXION", "CISAILLE", "COUPL_MF"),
+)
+
 # For TOU_INI_ELEM
 CNTINIF = LocatedComponents(phys=PHY.NEUT_F, type="ELEM", components=("X[30]",))
 CNTINIR = LocatedComponents(phys=PHY.NEUT_R, type="ELEM", components=("X[30]",))
@@ -1027,6 +1034,13 @@ NFOR3DR = LocatedComponents(phys=PHY.FORC_R, type="ELNO", components=("FX", "FY"
 # For energy (isoparametric elements)
 NENEISO = LocatedComponents(phys=PHY.ENER_R, type="ELNO", components=("TOTALE",))
 
+# For energy (plate elements)
+NENEPLT = LocatedComponents(
+    phys=PHY.ENER_R,
+    type="ELNO",
+    components=("TOTALE", "MEMBRANE", "FLEXION", "CISAILLE", "COUPL_MF"),
+)
+
 # For error
 NERROR = LocatedComponents(
     phys=PHY.ERRE_R,
@@ -1388,6 +1402,14 @@ EGINST_R = LocatedComponents(phys=PHY.INST_R, type="ELGA", location="RIGI", comp
 
 # For energy (isoparametric elements)
 EENEISO = LocatedComponents(phys=PHY.ENER_R, type="ELGA", location="RIGI", components=("TOTALE",))
+
+# For energy (plate elements)
+EENEPLT = LocatedComponents(
+    phys=PHY.ENER_R,
+    type="ELGA",
+    location="RIGI",
+    components=("TOTALE", "MEMBRANE", "FLEXION", "CISAILLE", "COUPL_MF"),
+)
 
 # For nodal forces (Real-2D)
 EFOR2DR = LocatedComponents(phys=PHY.FORC_R, type="ELGA", location="RIGI", components=("FX", "FY"))

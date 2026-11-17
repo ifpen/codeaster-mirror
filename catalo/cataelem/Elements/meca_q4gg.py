@@ -48,26 +48,6 @@ EDISSPG = LocatedComponents(phys=PHY.DISS_R, type="ELGA", location="RIGI", compo
 
 EDISSNO = LocatedComponents(phys=PHY.DISS_R, type="ELNO", components=("ENDO",))
 
-EENERR = LocatedComponents(
-    phys=PHY.ENER_R,
-    type="ELEM",
-    components=("TOTALE", "MEMBRANE", "FLEXION", "CISAILLE", "COUPL_MF"),
-)
-
-EENERPG = LocatedComponents(
-    phys=PHY.ENER_R,
-    type="ELGA",
-    location="RIGI",
-    components=("TOTALE", "MEMBRANE", "FLEXION", "CISAILLE", "COUPL_MF"),
-)
-
-EENERNO = LocatedComponents(
-    phys=PHY.ENER_R,
-    type="ELNO",
-    components=("TOTALE", "MEMBRANE", "FLEXION", "CISAILLE", "COUPL_MF"),
-)
-
-
 EDEFGPC = LocatedComponents(
     phys=PHY.EPSI_C,
     type="ELGA",
@@ -328,7 +308,7 @@ class MEQ4GG4(Element):
                 (OP.ECIN_ELEM.PVARCPR, LC.ZVARCPG),
                 (SP.PVITESR, DDL_MECA),
             ),
-            para_out=((SP.PENERCR, EENERR),),
+            para_out=((SP.PENERCR, LC.CENEPLT),),
         ),
         OP.EFGE_ELGA(
             te=546,
@@ -380,7 +360,7 @@ class MEQ4GG4(Element):
                 (SP.PVARCRR, LC.ZVARCPG),
                 (OP.ENEL_ELEM.PVARIPR, ZVARIPG),
             ),
-            para_out=((SP.PENERD1, EENERR),),
+            para_out=((SP.PENERD1, LC.CENEPLT),),
         ),
         OP.ENEL_ELGA(
             te=412,
@@ -395,10 +375,12 @@ class MEQ4GG4(Element):
                 (OP.ENEL_ELGA.PVARCPR, LC.ZVARCPG),
                 (SP.PVARIGR, ZVARIPG),
             ),
-            para_out=((OP.ENEL_ELGA.PENERDR, EENERPG),),
+            para_out=((OP.ENEL_ELGA.PENERDR, LC.EENEPLT),),
         ),
         OP.ENEL_ELNO(
-            te=4, para_in=((OP.ENEL_ELNO.PENERPG, EENERPG),), para_out=((SP.PENERNO, EENERNO),)
+            te=4,
+            para_in=((OP.ENEL_ELNO.PENERPG, LC.EENEPLT),),
+            para_out=((SP.PENERNO, LC.NENEPLT),),
         ),
         OP.EPOT_ELEM(
             te=444,
@@ -410,7 +392,7 @@ class MEQ4GG4(Element):
                 (OP.EPOT_ELEM.PVARCPR, LC.ZVARCPG),
                 (SP.PVARCRR, LC.ZVARCPG),
             ),
-            para_out=((OP.EPOT_ELEM.PENERDR, EENERR),),
+            para_out=((OP.EPOT_ELEM.PENERDR, LC.CENEPLT),),
         ),
         OP.FERR_ELEM(
             te=146,

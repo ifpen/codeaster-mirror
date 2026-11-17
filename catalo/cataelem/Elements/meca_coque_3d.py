@@ -56,10 +56,6 @@ DDL_MECA = LocatedComponents(
     components=(("EN1", ("DX", "DY", "DZ", "DRX", "DRY", "DRZ")), ("EN2", ("DRX", "DRY", "DRZ"))),
 )
 
-EENERR = LocatedComponents(
-    phys=PHY.ENER_R, type="ELEM", components=("TOTALE", "MEMBRANE", "FLEXION")
-)
-
 EDEFOPC = LocatedComponents(
     phys=PHY.EPSI_C,
     type="ELGA",
@@ -433,7 +429,7 @@ class TemplateElement(Element):
                 (OP.ECIN_ELEM.PVARCPR, LC.ZVARCPG),
                 (SP.PVITESR, DDL_MECA),
             ),
-            para_out=((SP.PENERCR, EENERR),),
+            para_out=((SP.PENERCR, LC.CENEPLT),),
         ),
         OP.EFGE_ELGA(
             te=451,
@@ -483,7 +479,7 @@ class TemplateElement(Element):
                 (OP.EPOT_ELEM.PVARCPR, LC.ZVARCPG),
                 (SP.PVARCRR, LC.ZVARCPG),
             ),
-            para_out=((OP.EPOT_ELEM.PENERDR, EENERR),),
+            para_out=((OP.EPOT_ELEM.PENERDR, LC.CENEPLT),),
         ),
         OP.EPSI_ELGA(
             te=410,
