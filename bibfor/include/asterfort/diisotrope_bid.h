@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -17,11 +17,12 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, icontm, klv, raide) 
+    subroutine diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, sigm, klv, raide) 
         use te0047_type
         type(te0047_dscr), intent(in)    :: for_discret
         integer(kind=8),   intent(inout) :: iret
-        integer(kind=8),   intent(in)    :: ipi, jmat, ivarim, icontm
+        integer(kind=8),   intent(in)    :: ipi, jmat, ivarim
+        real(kind=8),      intent(in)    :: sigm(*)
         real(kind=8),      intent(inout) :: klv(78), raide(6) 
 
     end subroutine diisotrope_bid

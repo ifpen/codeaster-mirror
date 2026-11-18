@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-subroutine diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, icontm, klv, raide)
+subroutine diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, sigm, klv, raide)
 ! --- Extraction de diisotrope à partir de la ligne 172 ---
 !     Cette procédure est indépendante : toutes les variables nécessaires
 !     sont passées en arguments et les constantes locales sont redéclarées.
@@ -45,7 +45,8 @@ subroutine diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, icontm, klv, rai
 
     type(te0047_dscr), intent(in)    :: for_discret
     integer(kind=8), intent(inout) :: iret
-    integer(kind=8), intent(in)    :: ipi, jmat, ivarim, icontm
+    integer(kind=8), intent(in)    :: ipi, jmat, ivarim
+    real(kind=8), intent(in)       :: sigm(*)
     real(kind=8), intent(inout) :: klv(78), raide(6)
 
 ! --- paramètres / tableaux locaux ---
@@ -128,9 +129,9 @@ subroutine diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, icontm, klv, rai
                     raide(3) = zr(ivarim-1+17)
                 end if
             end if
-            resu(1) = zr(icontm)
-            resu(2) = zr(icontm+1)
-            resu(3) = zr(icontm+2)
+            resu(1) = sigm(1)
+            resu(2) = sigm(2)
+            resu(3) = sigm(3)
         end if
         !     !
         ! loi de comportement non-linéaire : récupération du temps + et - , calcul de dt
@@ -165,7 +166,7 @@ subroutine diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, icontm, klv, rai
                     dy0(4) = (for_discret%dul(1+for_discret%nc)-for_discret%dul(1))/dtemps
                 end if
                 ! Efforts précédents
-                y0(1) = zr(icontm)
+                y0(1) = sigm(1)
             else
                 ! Déplacements précédent + incréments
                 if (for_discret%nno == 1) then
@@ -180,8 +181,8 @@ subroutine diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, icontm, klv, rai
                     dy0(6) = (for_discret%dul(3+for_discret%nc)-for_discret%dul(3))/dtemps
                 end if
                 ! Efforts précédents
-                y0(2) = zr(icontm+1)
-                y0(3) = zr(icontm+2)
+                y0(2) = sigm(2)
+                y0(3) = sigm(3)
             end if
             ! Récupération des variables internes
             if (iloi == 1) then
@@ -276,16 +277,16 @@ subroutine diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, icontm, klv, rai
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, for_discret%nc
-                zr(icontp-1+ii) = fl(ii)+zr(icontm-1+ii)
+                zr(icontp-1+ii) = fl(ii)+sigm(ii)
             end do
             zr(icontp-1+1) = resu(1)
             zr(icontp-1+2) = resu(2)
             zr(icontp-1+3) = resu(3)
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                zr(icontp-1+ii) = -fl(ii)+zr(icontm-1+ii)
+                zr(icontp-1+ii) = -fl(ii)+sigm(ii)
                 zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+&
-                &                                zr(icontm-1+ii+for_discret%nc)
+                &                                sigm(ii+for_discret%nc)
             end do
             zr(icontp-1+1) = resu(1)
             zr(icontp-1+1+for_discret%nc) = resu(1)
@@ -301,15 +302,15 @@ subroutine diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, icontm, klv, rai
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, for_discret%nc
-                fl(ii) = fl(ii)+zr(icontm-1+ii)
+                fl(ii) = fl(ii)+sigm(ii)
             end do
             fl(1) = resu(1)
             fl(2) = resu(2)
             fl(3) = resu(3)
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                fl(ii) = fl(ii)-zr(icontm-1+ii)
-                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc)
+                fl(ii) = fl(ii)-sigm(ii)
+                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
             end do
             fl(1) = -resu(1)
             fl(1+for_discret%nc) = resu(1)

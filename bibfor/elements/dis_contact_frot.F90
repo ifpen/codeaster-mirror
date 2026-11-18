@@ -41,7 +41,7 @@ subroutine dis_contact_frot(for_discret, iret)
 #include "asterc/r8prem.h"
 #include "asterfort/assert.h"
 #include "asterfort/diraidklv.h"
-#include "asterfort/dikpkt.h"
+#include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/diklvraid.h"
 #include "asterfort/ldc_dis_contact_frot.h"
 #include "asterfort/infdis.h"
@@ -116,7 +116,7 @@ subroutine dis_contact_frot(for_discret, iret)
 ! --------------------------------------------------------------------------------------------------
     integer(kind=8) :: nbout
     real(kind=8) :: xl(6), xd(3), rignor, rigtan, coulom, deplac, evoljeu0, evoljeu1, xjeu
-    real(kind=8) :: LgDiscret, Dist12, inst0, inst1, ktcont(2), kp, kt1, kt2
+    real(kind=8) :: LgDiscret, Dist12, inst0, inst1, ktcont(2), sigm(12)
     real(kind=8) :: ulp(for_discret%neq), utotm(3), utotp(3), tdeb, dtint, tau
     blas_int :: b_incx, b_incy, b_n
 ! --------------------------------------------------------------------------------------------------
@@ -328,16 +328,15 @@ subroutine dis_contact_frot(for_discret, iret)
     do ii = 1, for_discret%ndim
         y0(ii) = utotm(ii)
         dy0(ii) = (utotp(ii)-utotm(ii))/dtemps
-        y0(3+ii) = zr(icontm-1+ii)
     end do
-!   Les efforts stockés incluent ceux du ressort élastique parallèle (KP, KT : dis_elas_para) :
-!   la loi repart de ses propres efforts
+!   Efforts du comportement au début du pas, sans ceux de l'élément élastique parallèle
+!   (calculés avec la position totale stockée)
     if (nint(varmo(idebut)) .eq. 2) then
-        call dikpkt(zi(imat), 'DIS_CONTACT', kp, kt1, kt2)
-        y0(4) = y0(4)-kp*utotm(1)
-        y0(5) = y0(5)-kt1*utotm(2)
-        y0(6) = y0(6)-kt2*utotm(3)
+        call dis_elas_para_sigm(for_discret, 'DIS_CONTACT', sigm, utotm)
+    else
+        call dis_elas_para_sigm(for_discret, 'DIS_CONTACT', sigm)
     end if
+    y0(4:3+for_discret%ndim) = sigm(1:for_discret%ndim)
 !   Les vitesses relatives totales et leurs dérivées
     if (for_discret%nno .eq. 1) then
         do ii = 1, for_discret%ndim
@@ -466,13 +465,12 @@ subroutine dis_contact_frot(for_discret, iret)
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, for_discret%neq
-                zr(icontp-1+ii) = fl(ii)+zr(icontm-1+ii)
+                zr(icontp-1+ii) = fl(ii)+sigm(ii)
             end do
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                zr(icontp-1+ii) = -fl(ii)+zr(icontm-1+ii)
-                zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discre&
-                                                 &t%nc)
+                zr(icontp-1+ii) = -fl(ii)+sigm(ii)
+                zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
             end do
         end if
         if (for_discret%nno .eq. 1) then
@@ -498,12 +496,12 @@ subroutine dis_contact_frot(for_discret, iret)
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, for_discret%neq
-                fl(ii) = fl(ii)+zr(icontm-1+ii)
+                fl(ii) = fl(ii)+sigm(ii)
             end do
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                fl(ii) = fl(ii)-zr(icontm-1+ii)
-                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc)
+                fl(ii) = fl(ii)-sigm(ii)
+                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
             end do
         end if
         if (for_discret%nno .eq. 1) then
