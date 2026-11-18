@@ -42,6 +42,8 @@ class MeshesMapping : public DataStructure {
     JeveuxVectorChar24 _pjxxK1;
     /** @brief Objet Jeveux '.PJEF_NB' */
     JeveuxVectorLong _pjefNb;
+    /** @brief Objet Jeveux '.PJEF_MA' */
+    JeveuxVectorLong _pjefMa;
     /** @brief Objet Jeveux '.PJEF_NU' */
     JeveuxVectorLong _pjefNu;
     /** @brief Objet Jeveux '.PJEF_M1' */

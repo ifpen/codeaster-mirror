@@ -41,8 +41,8 @@ subroutine pjcovide(noma1, noma2, corres)
 ! 0.3. ==> VARIABLES LOCALES
 !
 !
-    aster_logical :: l_parallel_mesh
-    integer(kind=8) :: jxxk1, nbno
+    integer(kind=8) :: jxxk1, nbno, nbma
+    integer(kind=8), pointer :: pjef_ma(:) => null()
     integer(kind=8), pointer :: pjef_nb(:) => null()
     integer(kind=8), pointer :: pjef_nu(:) => null()
     real(kind=8), pointer :: pjef_cf(:) => null()
@@ -61,6 +61,8 @@ subroutine pjcovide(noma1, noma2, corres)
     call wkvect(corres//'.PJEF_NU', 'V V I', 4, vi=pjef_nu)
     call wkvect(corres//'.PJEF_CF', 'V V R', 4, vr=pjef_cf)
     call wkvect(corres//'.PJEF_TR', 'V V I', 1, vi=pjef_tr)
+    call dismoi('NB_MA_MAILLA', noma1, 'MAILLAGE', nbma)
+    call wkvect(corres//'.PJEF_MA', 'V V I', nbma, vi=pjef_ma)
 !
     call jedema()
 end subroutine

@@ -18,6 +18,7 @@
 
 subroutine cesprj(ces1z, correz, basez, ces2z, iret)
     implicit none
+#include "asterf_types.h"
 #include "jeveux.h"
 #include "asterfort/assert.h"
 #include "asterfort/cesces.h"
@@ -33,6 +34,7 @@ subroutine cesprj(ces1z, correz, basez, ces2z, iret)
 #include "asterfort/jeveuo.h"
 #include "asterfort/jexatr.h"
 #include "asterfort/jexnom.h"
+#include "asterfort/pjelam.h"
 #include "asterfort/utmess.h"
 #include "asterfort/as_deallocate.h"
 #include "asterfort/as_allocate.h"
@@ -83,6 +85,8 @@ subroutine cesprj(ces1z, correz, basez, ces2z, iret)
     real(kind=8), pointer :: pjef_cf(:) => null()
     integer(kind=8), pointer :: pjef_m1(:) => null()
     integer(kind=8), pointer :: videcal(:) => null()
+    integer(kind=8) :: nbamb
+    real(kind=8) :: ecamax
 !     ------------------------------------------------------------------
 !
     call jemarq()
@@ -98,7 +102,7 @@ subroutine cesprj(ces1z, correz, basez, ces2z, iret)
 !        (SI C'EST NECESSAIRE)
 !     -------------------------------------------------------------
     call jeveuo(ces1//'.CESK', 'L', jce1k)
-    typces = zk8(jce1k-1+3)
+    typces = zk8(jce1k-1+3) (1:4)
     if (typces .eq. 'ELNO') then
         ces1 = ces1z
         ces2 = ces2z
@@ -142,7 +146,7 @@ subroutine cesprj(ces1z, correz, basez, ces2z, iret)
     call jeveuo(corres//'.PJEF_NU', 'L', iaconu)
     call jeveuo(corres//'.PJEF_CF', 'L', vr=pjef_cf)
 !
-    ma2 = pjxx_k1(2)
+    ma2 = pjxx_k1(2) (1:8)
 !
 !------------------------------------------------------------------
 !     3- QUELQUES VERIFS :
@@ -260,6 +264,10 @@ subroutine cesprj(ces1z, correz, basez, ces2z, iret)
         end do
     end do
 !
+!
+!     -- ALARME SI DES VALEURS DEPENDENT DU CHOIX DE LA MAILLE ASSOCIEE:
+    call pjelam(corres, ces1, ces2, nbamb, ecamax)
+    if (nbamb .gt. 0) call utmess('A', 'CALCULEL5_87', si=nbamb, sr=1.d2*ecamax)
 !
 !     -- VERIFICATION DE LA QUALITE DE CES2:
     if (niv .gt. 1) call cesver(ces2)

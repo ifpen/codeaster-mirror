@@ -33,6 +33,7 @@ class sd_corresp_2_mailla(sd_titre):
     PJEF_NB = Facultatif(AsVI())
     PJEF_NU = Facultatif(AsVI())
     PJEF_M1 = Facultatif(AsVI())
+    PJEF_MA = Facultatif(AsVI())
     PJEF_CF = Facultatif(AsVR())
     PJEF_TR = Facultatif(AsVI())
     PJEF_CO = Facultatif(AsVR())

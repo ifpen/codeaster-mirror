@@ -27,6 +27,7 @@ MeshesMapping::MeshesMapping( const std::string name )
     : DataStructure( name, 16, "CORRESP_2_MAILLA" ),
       _pjxxK1( JeveuxVectorChar24( getName() + ".PJXX_K1" ) ),
       _pjefNb( JeveuxVectorLong( getName() + ".PJEF_NB" ) ),
+      _pjefMa( JeveuxVectorLong( getName() + ".PJEF_MA" ) ),
       _pjefNu( JeveuxVectorLong( getName() + ".PJEF_NU" ) ),
       _pjefM1( JeveuxVectorLong( getName() + ".PJEF_M1" ) ),
       _pjefCf( JeveuxVectorReal( getName() + ".PJEF_CF" ) ),
