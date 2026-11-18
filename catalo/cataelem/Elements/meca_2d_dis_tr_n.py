@@ -110,8 +110,11 @@ class MECA_2D_DIS_TR_N(Element):
             te=41,
             para_in=(
                 (SP.PCADISA, CCADISA),
+                (SP.PCADISK, CCADISK),
                 (OP.AMOR_MECA.PCAORIE, CCAORIE),
                 (SP.PCINFDI, LC.CCINFDI),
+                (SP.PMATERC, LC.CMATERC),
+                (SP.PRIGIEL, MMATUUR),
                 (OP.AMOR_MECA.PVARCPR, LC.ZVARCPG),
                 (OP.AMOR_MECA.PCOMPOR, LC.CCOMPOR),
                 (SP.PNONLIN, LC.ENONLIN),
