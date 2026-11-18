@@ -422,12 +422,12 @@ def macr_cara_poutre_ops(
         # CALCUL DU RAYON DE TORSION :
         # CALCUL DU RAYON DE TORSION EXTERNE : rtext
         __tempe1 = CALC_CHAMP(
-            reuse=__tempe1, RESULTAT=__tempe1, TOUT_ORDRE="OUI", THERMIQUE="FLUX_ELNO"
+            reuse=__tempe1, RESULTAT=__tempe1, TOUT_ORDRE="OUI", THERMIQUE="FLUX_NOEU"
         )
 
         __flun = MACR_LIGN_COUPE(
             RESULTAT=__tempe1,
-            NOM_CHAM="FLUX_ELNO",
+            NOM_CHAM="FLUX_NOEU",
             LIGN_COUPE=_F(
                 TYPE="GROUP_MA",
                 MAILLAGE=__nomapi,
@@ -457,7 +457,7 @@ def macr_cara_poutre_ops(
                 for i in range(0, len(l_group_ma_inte)):
                     __flun = MACR_LIGN_COUPE(
                         RESULTAT=__tempe1,
-                        NOM_CHAM="FLUX_ELNO",
+                        NOM_CHAM="FLUX_NOEU",
                         LIGN_COUPE=_F(
                             TYPE="GROUP_MA",
                             MAILLAGE=__nomapi,
@@ -840,12 +840,12 @@ def macr_cara_poutre_ops(
             # CALCUL DU RAYON DE TORSION :
             # CALCUL DU RAYON DE TORSION EXTERNE : rtext
             __tempe1 = CALC_CHAMP(
-                reuse=__tempe1, RESULTAT=__tempe1, TOUT_ORDRE="OUI", THERMIQUE="FLUX_ELNO"
+                reuse=__tempe1, RESULTAT=__tempe1, TOUT_ORDRE="OUI", THERMIQUE="FLUX_NOEU"
             )
 
             __flun = MACR_LIGN_COUPE(
                 RESULTAT=__tempe1,
-                NOM_CHAM="FLUX_ELNO",
+                NOM_CHAM="FLUX_NOEU",
                 LIGN_COUPE=_F(
                     TYPE="GROUP_MA",
                     MAILLAGE=__nomapi,
@@ -876,7 +876,7 @@ def macr_cara_poutre_ops(
                     for j in range(0, len(l_group_ma_inte)):
                         __flun = MACR_LIGN_COUPE(
                             RESULTAT=__tempe1,
-                            NOM_CHAM="FLUX_ELNO",
+                            NOM_CHAM="FLUX_NOEU",
                             LIGN_COUPE=_F(
                                 TYPE="GROUP_MA",
                                 MAILLAGE=__nomapi,
@@ -884,13 +884,13 @@ def macr_cara_poutre_ops(
                                 NOM_CMP=("FLUX", "FLUY"),
                                 OPERATION="MOYENNE",
                                 INTITULE="FLUX_NORM",
-                                GROUP_MA=l_group_ma_inte[i],
+                                GROUP_MA=l_group_ma_inte[j],
                             ),
                         )
                         __nomapi = DEFI_GROUP(
                             reuse=__nomapi,
                             MAILLAGE=__nomapi,
-                            DETR_GROUP_NO=_F(NOM=l_group_ma_inte[i]),
+                            DETR_GROUP_NO=_F(NOM=l_group_ma_inte[j]),
                         )
                         __m1 = (abs(__flun["TRAC_NOR", 3]) + abs(__flun["TRAC_NOR", 4])) / 2.0
                         if __m1 > __rtext:
