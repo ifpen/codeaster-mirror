@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -19,7 +19,6 @@
 subroutine ldc_dis_contact_frot(ppr, ppi, ppc, yy0, dy0, dyy, decoup)
 !
 ! --------------------------------------------------------------------------------------------------
-! person_in_charge: jean-luc.flejou at edf.fr
 !
 !        LOI DE COMPORTEMENT : DISCRET DE CHOC AVEC FROTTEMENT DE COULOMB
 !
@@ -51,14 +50,14 @@ subroutine ldc_dis_contact_frot(ppr, ppi, ppc, yy0, dy0, dyy, decoup)
 #include "asterc/r8prem.h"
 #include "asterfort/assert.h"
 !
-    real(kind=8) :: seuil, ft, dlam, dffx, dffy, dffz, ctamor, cnamor, xjeu
+    real(kind=8) :: seuil, ft, dlam, dffx, dffy, dffz, ctamor, xjeu
 !
 !   système d'équations
     integer(kind=8), parameter :: iux = 1, iuy = 2, iuz = 3, ifx = 4, ify = 5, ifz = 6
     integer(kind=8), parameter :: ivx = 7, ivy = 8, ivz = 9, iuyan = 10
     integer(kind=8), parameter  :: iuzan = 11, ifcy = 12, ifcz = 13, ije = 14
 !   paramètres du modèle :
-    integer(kind=8), parameter  :: ikn = 1, ikt = 2, imu = 3, icn = 4
+    integer(kind=8), parameter  :: ikn = 1, ikt = 2, imu = 3
     integer(kind=8), parameter  :: ict = 5, ijeu = 6, iky = 7, ikz = 8
 !
     decoup = ASTER_FALSE
@@ -85,8 +84,9 @@ subroutine ldc_dis_contact_frot(ppr, ppi, ppc, yy0, dy0, dyy, decoup)
         dyy(ifcy) = 0.0
         dyy(ifcz) = 0.0
         dyy(ifx) = 0.0
-        dyy(ify) = ppr(iky)*dyy(iuy)
-        dyy(ifz) = ppr(ikz)*dyy(iuz)
+!       Hors contact : pas d'effort (un ressort en parallèle se définit avec KP, KT)
+        dyy(ify) = 0.0
+        dyy(ifz) = 0.0
         goto 999
     end if
 !
@@ -95,15 +95,11 @@ subroutine ldc_dis_contact_frot(ppr, ppi, ppc, yy0, dy0, dyy, decoup)
         dyy(iuzan) = 0.0
         dyy(ifcy) = 0.0
         dyy(ifcz) = 0.0
-        ! Si on s'enfonce
-        if (dyy(ivx) < 0.0) then
-            dyy(ifx) = ppr(ikn)*dyy(iux)+ppr(icn)*dyy(ivx)
-        else
-            if (yy0(ifx) < 0.0) then
-                dyy(ifx) = ppr(ikn)*dyy(iux)+ppr(icn)*dyy(ivx)
-            else
-                dyy(ifx) = 0.0
-            end if
+        ! Effort normal élastique : l'amortissement normal est dans la matrice d'amortissement
+        dyy(ifx) = ppr(ikn)*dyy(iux)
+        ! L'effort de contact ne peut être que négatif ou nul (comme pour CHOC_ENDO)
+        if ((yy0(ifx) >= 0.0) .and. (dyy(ifx) > 0.0)) then
+            dyy(ifx) = 0.0
         end if
         dyy(ify) = ppr(iky)*dyy(iuy)
         dyy(ifz) = ppr(ikz)*dyy(iuz)
@@ -122,7 +118,7 @@ subroutine ldc_dis_contact_frot(ppr, ppi, ppc, yy0, dy0, dyy, decoup)
     else if (ppi(1) == 2) then
         ft = (yy0(ifcy)**2+yy0(ifcz)**2)**0.5
         seuil = ft-ppr(imu)*abs(yy0(ifx))
-        ctamor = 0.0; cnamor = ppr(icn)
+        ctamor = 0.0
         if (seuil < 0.0) then
             dyy(iuyan) = 0.0
             dyy(iuzan) = 0.0
@@ -153,7 +149,11 @@ subroutine ldc_dis_contact_frot(ppr, ppi, ppc, yy0, dy0, dyy, decoup)
         end if
         dyy(ifcy) = ppr(ikt)*(dyy(iuy)-dyy(iuyan))+ctamor*dyy(ivy)
         dyy(ifcz) = ppr(ikt)*(dyy(iuz)-dyy(iuzan))+ctamor*dyy(ivz)
-        dyy(ifx) = ppr(ikn)*dyy(iux)+cnamor*dyy(ivx)
+        ! Effort normal élastique : l'amortissement normal est dans la matrice d'amortissement
+        dyy(ifx) = ppr(ikn)*dyy(iux)
+        if ((yy0(ifx) >= 0.0) .and. (dyy(ifx) > 0.0)) then
+            dyy(ifx) = 0.0
+        end if
         dyy(ify) = ppr(iky)*dyy(iuy)+dyy(ifcy)
         dyy(ifz) = ppr(ikz)*dyy(iuz)+dyy(ifcz)
     else

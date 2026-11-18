@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2023 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -17,7 +17,6 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-# person_in_charge: jean-luc.flejou at edf.fr
 
 from .cata_comportement import LoiComportement
 
@@ -27,8 +26,8 @@ loi = LoiComportement(
     doc="""Relation de comportement sur élément discret à seuil plastique,
                         raideur et amortissement variables""",
     num_lc=0,
-    nb_vari=5,
-    nom_vari=("DIS1", "DIS2", "DIS3", "DIS4", "DIS5"),
+    nb_vari=6,
+    nom_vari=("DIS1", "DIS2", "DIS3", "DIS4", "DIS5", "DIS6"),
     mc_mater=None,
     modelisation=("DIS_T",),
     deformation=("PETIT",),

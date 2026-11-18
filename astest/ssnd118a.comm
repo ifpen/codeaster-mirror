@@ -1,5 +1,5 @@
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -139,15 +139,15 @@ RESUDYN = DYNA_NON_LINE(
 # ----------------------------------------------------
 
 
-Force1stat = -992.0269126494252
-Force1dyna = -992.0243881623185
+Force1stat = -994.0163226715
+Force2stat = -990.0235693670
+Force3stat = -994.9913194162
+Force4stat = -999.0778652458
 
-Force2stat = Force2dyna = -989.6534492314452
-
-Force3dyna = -997.0092249261018
-Force3stat = -997.0071767812262
-
-Force4stat = Force4dyna = -999.4534523549171
+Force1dyna = -992.9979909969
+Force2dyna = -989.7175673909
+Force3dyna = -996.0226977719
+Force4dyna = -999.3871263749
 
 Lforcedyna = [
     Force1dyna,

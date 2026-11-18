@@ -130,6 +130,7 @@ class MECA_DIS_TR_L(Element):
             te=41,
             para_in=(
                 (SP.PCADISA, CCADISA),
+                (SP.PCADISK, CCADISK),
                 (OP.AMOR_MECA.PCAORIE, CCAORIE),
                 (SP.PCINFDI, LC.CCINFDI),
                 (SP.PMATERC, LC.CMATERC),
