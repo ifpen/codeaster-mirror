@@ -35,7 +35,7 @@ subroutine dichoc_endo_ldc(for_discret, iret)
 #include "jeveux.h"
 #include "asterfort/assert.h"
 #include "asterfort/diraidklv.h"
-#include "asterfort/dikpkt.h"
+#include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/diklvraid.h"
 #include "asterfort/infdis.h"
 #include "asterfort/jevech.h"
@@ -101,7 +101,7 @@ subroutine dichoc_endo_ldc(for_discret, iret)
 ! --------------------------------------------------------------------------------------------------
     real(kind=8) :: xl(6), xd(3), rignor, evoljeu0, evoljeu1, xjeu
     real(kind=8) :: LongDist, Dist12, forceref, rigidref, deplaref
-    real(kind=8) :: utotm, utotp, tdeb, dtint, tau, seuil, kp, kt1, kt2
+    real(kind=8) :: utotm, utotp, tdeb, dtint, tau, seuil, sigm(12), utotm3(3)
 ! --------------------------------------------------------------------------------------------------
 !   Paramètres associés au matériau codé
     integer(kind=8), parameter :: lmat = 9, lfct = 10
@@ -314,13 +314,20 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     end if
 !   L'avancement inclut la variation de l'entraînement
     y0(1) = utotm
-    y0(2) = zr(icontm)
-!   L'effort stocké inclut celui du ressort élastique parallèle (KP : dis_elas_para) : la loi
-!   repart de son propre effort
+!   Effort du comportement au début du pas, sans celui de l'élément élastique parallèle
+!   (calculé avec la position totale stockée selon x ; selon y et z, avec le déplacement au
+!   début du pas et le déplacement d'entraînement courant)
     if (nint(varmo(idebut)) .eq. 2) then
-        call dikpkt(zi(imater), 'DIS_CHOC_ENDO', kp, kt1, kt2)
-        y0(2) = y0(2)-kp*utotm
+        utotm3(1) = utotm
+        do ii = 2, 3
+            utotm3(ii) = for_discret%ulm(ii+for_discret%nc)-for_discret%ulm(ii)+ &
+                         dpe(ii+for_discret%nc)-dpe(ii)
+        end do
+        call dis_elas_para_sigm(for_discret, 'DIS_CHOC_ENDO', sigm, utotm3)
+    else
+        call dis_elas_para_sigm(for_discret, 'DIS_CHOC_ENDO', sigm)
     end if
+    y0(2) = sigm(1)
     dy0(1) = (utotp-utotm)/dtemps
     dy0(3) = (dvl(1+for_discret%nc)-dvl(1)+dve(1+for_discret%nc)-dve(1)-y0(3))/dtemps
 !   calcul de la vitesse d'évolution du jeu
@@ -447,11 +454,10 @@ subroutine dichoc_endo_ldc(for_discret, iret)
 !       efforts généralisés aux noeuds 1 et 2 (repère local)
 !       on change le signe des efforts sur le premier noeud pour les MECA_DIS_TR_L et MECA_DIS_T_L
         do ii = 1, for_discret%nc
-            zr(icontp-1+ii) = -fl(ii)+zr(icontm-1+ii)
-            zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc&
-                                             &)
-            fl(ii) = fl(ii)-zr(icontm-1+ii)
-            fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc)
+            zr(icontp-1+ii) = -fl(ii)+sigm(ii)
+            zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
+            fl(ii) = fl(ii)-sigm(ii)
+            fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
         end do
         zr(icontp-1+1) = force(1)
         zr(icontp-1+1+for_discret%nc) = force(1)

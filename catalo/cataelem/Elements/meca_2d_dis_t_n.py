@@ -231,6 +231,7 @@ class MECA_2D_DIS_T_N(Element):
             para_out=(
                 (SP.PCODRET, LC.ECODRET),
                 (OP.FULL_MECA.PCONTPR, EEFGEGA),
+                (SP.PMATUNS, MMATUNS),
                 (SP.PMATUUR, MMATUUR),
                 (OP.FULL_MECA.PVARIPR, ZVARIPG),
                 (SP.PVECTUR, MVECTUR),
@@ -434,6 +435,7 @@ class MECA_2D_DIS_T_N(Element):
                 (SP.PVITPLU, DDL_MECA),
             ),
             para_out=(
+                (SP.PMATUNS, MMATUNS),
                 (SP.PMATUUR, MMATUUR),
                 (SP.PVECTUR, MVECTUR),
                 (OP.RIGI_MECA_TANG.PCONTPR, EEFGEGA),

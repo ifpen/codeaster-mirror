@@ -41,14 +41,15 @@ subroutine utpnlg(nno, nnc, pgl, matl, mate)
     integer(kind=8) :: i, j, k, ii, nj
     real(kind=8) :: mt(nno*nnc, nno*nnc), matg(nno*nnc, nno*nnc)
 ! .....................................................................
-    ASSERT(nnc .eq. 3)
+!   3 composantes (3D) ou 2 composantes (2D : bloc 2x2 de la matrice de passage)
+    ASSERT((nnc .eq. 2) .or. (nnc .eq. 3))
     nj = nno*nnc
 ! --- MATRICE DE TRANSFERT
     call r8inir(nno*nno*nnc*nnc, 0.d0, mt, 1)
-    do i = 1, 3
-        do j = 1, 3
+    do i = 1, nnc
+        do j = 1, nnc
             do k = 0, nno-1
-                mt(i+k*3, j+k*3) = pgl(i, j)
+                mt(i+k*nnc, j+k*nnc) = pgl(i, j)
             end do
         end do
     end do

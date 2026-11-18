@@ -17,11 +17,12 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine diisotrope_uni(for_discret, iret, ipi, jmat, ivarim, icontm, klv, raide) 
+    subroutine diisotrope_uni(for_discret, iret, ipi, jmat, ivarim, sigm, klv, raide) 
         use te0047_type
         type(te0047_dscr), intent(in)    :: for_discret
         integer(kind=8),   intent(inout) :: iret
-        integer(kind=8),   intent(in)    :: ipi, jmat, ivarim, icontm
+        integer(kind=8),   intent(in)    :: ipi, jmat, ivarim
+        real(kind=8),      intent(in)    :: sigm(*)
         real(kind=8),      intent(inout) :: klv(78), raide(6) 
 
     end subroutine diisotrope_uni

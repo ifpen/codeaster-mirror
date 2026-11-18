@@ -1,0 +1,333 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# Parallel elastic element of the discrete behaviours (keywords KP, KT, KT1, KT2)
+# ================================================================================
+#
+# The parallel elastic element is added to the discrete element after the integration of the
+# behaviour (routine dis_elas_para): its force is added to the generalized forces (SIEF_ELGA).
+#
+# Principle of the test:
+#   - a discrete element is loaded with fully imposed displacements, so the behaviour itself is
+#     not affected by the parallel spring;
+#   - the same computation is done without and with a parallel spring (KP along the local x
+#     axis, KT1 along y, KT2 along z, with different values);
+#   - at each time step and for each loaded direction, the difference of the generalized forces
+#     must be exactly the stiffness of the spring times the displacement.
+#
+# The loading path goes forth and back (loading, unloading with a change of sign, reloading),
+# so that the shock behaviours open and close the contact, and the hardening behaviours unload.
+#
+# Modeling C: DIS_TR modeling (3D), SEG2 and POI1 elements, behaviours ARME, ASSE_CORN,
+# DIS_GRICRA and FONDATION.
+#
+# Before the fix, the behaviours which restart from the generalized forces of the beginning of
+# the step (SIEF_ELGA at t-) counted the force of the parallel spring once more at each step.
+#
+# Mesh (unit 20):
+#   - S1 (group GS): SEG2 element between N1 (group G1, fixed) and N2 (group G2, loaded);
+#   - P1 (group GP): POI1 element on N3 (group G3, loaded).
+
+from code_aster.Commands import *
+from code_aster import CA
+
+DEBUT(CODE="OUI", ERREUR=_F(ERREUR_F="EXCEPTION"))
+
+test = CA.TestCase()
+
+# Stiffnesses of the parallel spring along the local axes x, y, z
+KP = 100.0
+KT1 = 150.0
+KT2 = 200.0
+SPRING_3D = dict(KP=KP, KT1=KT1, KT2=KT2)
+STIFFNESS = {"DX": KP, "DY": KT1, "DZ": KT2}
+# Tolerance on the relative error
+TOLE = 1.0e-5
+
+
+# --------------------------------------------------------------------------------------------------
+# Tools
+# --------------------------------------------------------------------------------------------------
+DOFS = {
+    "DIS_T": ("DX", "DY", "DZ"),
+    "DIS_TR": ("DX", "DY", "DZ", "DRX", "DRY", "DRZ"),
+    "2D_DIS_T": ("DX", "DY"),
+    "2D_DIS_TR": ("DX", "DY", "DRZ"),
+}
+# Index of the generalized force (N, VY, VZ) and of the displacement (DX, DY, DZ)
+CMP_INDEX = {"DX": 0, "DY": 1, "DZ": 2}
+
+
+def get_values(result, node_index, dofs, sief_cmp=None):
+    """Return, for each dof, the list of (generalized force, displacement) at each step.
+
+    `sief_cmp` gives the index of the generalized force (local axes) associated to each dof
+    (global axes), if the local axes of the element are not the global ones.
+    """
+    sief_cmp = sief_cmp or CMP_INDEX
+    values = {dof: [] for dof in dofs}
+    for index in range(1, result.getNumberOfIndexes()):
+        sief = result.getField("SIEF_ELGA", index).toSimpleFieldOnCells().getValues()[0]
+        depl = result.getField("DEPL", index).toSimpleFieldOnNodes().getValues()[0]
+        for dof in dofs:
+            values[dof].append((sief[0, sief_cmp[dof]], depl[node_index, CMP_INDEX[dof]]))
+    return values
+
+
+def check_parallel_spring(name, without_spring, with_spring, stiffness):
+    """Check that F(with spring) - F(without spring) = K * u at each step, for each dof.
+
+    The error is relative to the maximum value of K * u.
+    """
+    for dof, k_spring in stiffness.items():
+        max_spring_force = max(abs(k_spring * displ) for (_, displ) in with_spring[dof])
+        max_error = 0.0
+        for (force0, _), (force1, displ) in zip(without_spring[dof], with_spring[dof]):
+            max_error = max(max_error, abs(force1 - force0 - k_spring * displ))
+        error = max_error / max_spring_force
+        label = "%s %s" % (name, dof)
+        print("Parallel spring with %-30s: relative error = %.3e" % (label, error))
+        test.assertLess(error, TOLE, msg=label)
+
+
+def compute(name, behaviour, mesh, modeling, cara, mater_without, mater_with, displ, **kwargs):
+    """Compute the discrete element without and with the parallel spring, then check.
+
+    Arguments:
+        name (str): label of the case.
+        behaviour (str): behaviour of the discrete element.
+        mesh: mesh (3D or 2D).
+        modeling (str): modeling of the discrete element.
+        cara (dict): keywords of the discrete characteristics (DISCRET or DISCRET_2D).
+        mater_without, mater_with (dict): keywords of DEFI_MATERIAU without and with the spring.
+        displ (dict): maximal imposed displacement for each loaded dof.
+        kwargs: "poi1" (bool) for the POI1 element, "path" for the loading path, "orientation"
+            for the orientation of the element, "stiffness" for the stiffness of the spring
+            along each loaded dof (default: STIFFNESS, signed if the local axis is opposed to
+            the global one), "sief_cmp" for the index of the generalized force associated to
+            each loaded dof (default: CMP_INDEX), "compor" for additional keywords of
+            COMPORTEMENT.
+    """
+    poi1 = kwargs.get("poi1", False)
+    group_ma, group_no, node_index = ("GP", "G3", 2) if poi1 else ("GS", "G2", 1)
+    model = AFFE_MODELE(
+        MAILLAGE=mesh, AFFE=_F(GROUP_MA=group_ma, PHENOMENE="MECANIQUE", MODELISATION=modeling)
+    )
+    cara_kws = {"MODELE": model}
+    cara_kws.update(cara)
+    if "orientation" in kwargs:
+        cara_kws["ORIENTATION"] = _F(GROUP_MA=group_ma, **kwargs["orientation"])
+    carael = AFFE_CARA_ELEM(**cara_kws)
+
+    fixed = {dof: 0.0 for dof in DOFS[modeling]}
+    others = {dof: 0.0 for dof in DOFS[modeling] if dof not in displ}
+    bc_kws = [_F(GROUP_NO=group_no, **others)] if others else []
+    if not poi1:
+        bc_kws.append(_F(GROUP_NO="G1", **fixed))
+    load = AFFE_CHAR_MECA(MODELE=model, DDL_IMPO=_F(GROUP_NO=group_no, **displ))
+    excit = [_F(CHARGE=load, FONC_MULT=kwargs.get("path", PATH))]
+    if bc_kws:
+        excit.append(_F(CHARGE=AFFE_CHAR_MECA(MODELE=model, DDL_IMPO=bc_kws)))
+
+    results = []
+    for mater in (mater_without, mater_with):
+        chmat = AFFE_MATERIAU(
+            MAILLAGE=mesh, AFFE=_F(GROUP_MA=group_ma, MATER=DEFI_MATERIAU(**mater))
+        )
+        resu = STAT_NON_LINE(
+            MODELE=model,
+            CHAM_MATER=chmat,
+            CARA_ELEM=carael,
+            EXCIT=excit,
+            COMPORTEMENT=_F(RELATION=behaviour, GROUP_MA=group_ma, **kwargs.get("compor", {})),
+            INCREMENT=_F(LIST_INST=TIMES),
+        )
+        results.append(get_values(resu, node_index, displ.keys(), kwargs.get("sief_cmp")))
+    stiffness = kwargs.get("stiffness", {dof: STIFFNESS[dof] for dof in displ})
+    check_parallel_spring(name, results[0], results[1], stiffness)
+
+
+def with_spring(mater, keyword, spring):
+    """Return the keywords of DEFI_MATERIAU with the parallel spring added under `keyword`."""
+    new = dict(mater)
+    new[keyword] = dict(mater[keyword])
+    new[keyword].update(spring)
+    return {key: _F(**value) if isinstance(value, dict) else value for key, value in new.items()}
+
+
+def plane(mater, keyword):
+    """Return the material without the parameters along DZ (2D modelings)."""
+    new = dict(mater)
+    new[keyword] = {key: value for key, value in mater[keyword].items() if "_DZ" not in key}
+    return new
+
+
+def without_spring(mater):
+    """Return the keywords of DEFI_MATERIAU without the parallel spring."""
+    return {key: _F(**value) if isinstance(value, dict) else value for key, value in mater.items()}
+
+
+# --------------------------------------------------------------------------------------------------
+# Common data
+# --------------------------------------------------------------------------------------------------
+MESH = LIRE_MAILLAGE(FORMAT="ASTER", UNITE=20)
+
+TIMES = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=20))
+# Monotonic loading
+RAMP = DEFI_FONCTION(NOM_PARA="INST", VALE=(0.0, 0.0, 1.0, 1.0))
+# Loading, unloading with a change of sign, reloading (the displacement is never zero at a
+# computed time step: an elastic behaviour would give a zero reference for the residual)
+PATH = DEFI_FONCTION(NOM_PARA="INST", VALE=(0.0, 0.0, 0.4, 1.0, 0.75, -0.5, 1.0, 0.8))
+
+# Elastic stiffnesses of the discrete elements
+K_TR_D_L = _F(
+    GROUP_MA="GS", CARA="K_TR_D_L", REPERE="LOCAL", VALE=(1.0e6, 1.0e6, 1.0e6, 1.0e9, 1.0e9, 1.0e9)
+)
+CARA_TR = {"DISCRET": K_TR_D_L}
+
+# --------------------------------------------------------------------------------------------------
+# ARME: displacement along DY (behaviour), DX and DZ (elastic)
+# --------------------------------------------------------------------------------------------------
+ARME = {"ARME": dict(KYE=1.67e4, DLE=0.048, KYP=2.9e3, DLP=0.7, KYG=1.0e6)}
+compute(
+    "ARME SEG2 3D",
+    "ARME",
+    MESH,
+    "DIS_TR",
+    CARA_TR,
+    without_spring(ARME),
+    with_spring(ARME, "ARME", SPRING_3D),
+    {"DX": 1.0e-3, "DY": 0.2, "DZ": 1.0e-3},
+)
+
+# --------------------------------------------------------------------------------------------------
+# ASSE_CORN: traction along DX (data of ssnl102a), DY and DZ (elastic)
+#   monotonic loading: the behaviour is rigid in unloading
+# --------------------------------------------------------------------------------------------------
+ASSE_CORN = {
+    "ASSE_CORN": dict(
+        NU_1=10050.0,
+        MU_1=150000.0,
+        DXU_1=1.0,
+        DRYU_1=67.0e-3,
+        C_1=0.95,
+        NU_2=50000.0,
+        MU_2=750000.0,
+        DXU_2=10.0,
+        DRYU_2=0.01,
+        C_2=0.95,
+        KY=1.0e6,
+        KZ=1.0e6,
+        KRX=1.0e9,
+        KRZ=1.0e9,
+    )
+}
+compute(
+    "ASSE_CORN SEG2 3D",
+    "ASSE_CORN",
+    MESH,
+    "DIS_TR",
+    CARA_TR,
+    without_spring(ASSE_CORN),
+    with_spring(ASSE_CORN, "ASSE_CORN", SPRING_3D),
+    {"DX": 2.0, "DY": 1.0e-3, "DZ": 1.0e-3},
+    path=RAMP,
+)
+
+# --------------------------------------------------------------------------------------------------
+# DIS_GRICRA: grid to rod link (data of ssnl131a), DIS_TR element oriented by VECT_Y=(0, 0, 1):
+#   local x = global X, local y = global Z, local z = -global Y
+# --------------------------------------------------------------------------------------------------
+GRICRA = {
+    "DIS_GRICRA": dict(
+        KN_AX=1.0e5,
+        KT_AX=5.0e5,
+        F_SER=20.0,
+        COUL_AX=0.5,
+        ANG1=0.001,
+        ANG2=0.003,
+        ANG3=0.005,
+        PEN1=1000.0,
+        PEN2=250.0,
+        PEN3=71.5,
+        PEN4=10.0,
+    ),
+    "ELAS": dict(E=1.0e5, NU=0.3),
+}
+compute(
+    "DIS_GRICRA SEG2 3D",
+    "DIS_GRICRA",
+    MESH,
+    "DIS_TR",
+    {"DISCRET": _F(GROUP_MA="GS", CARA="K_TR_D_L", REPERE="LOCAL", VALE=(0.0,) * 6)},
+    without_spring(GRICRA),
+    with_spring(GRICRA, "DIS_GRICRA", SPRING_3D),
+    {"DX": 1.0e-4, "DY": 1.0e-4, "DZ": 1.0e-4},
+    orientation=dict(CARA="VECT_Y", VALE=(0.0, 0.0, 1.0)),
+    sief_cmp={"DX": 0, "DY": 2, "DZ": 1},
+    stiffness={"DX": KP, "DY": -KT2, "DZ": KT1},
+)
+
+# --------------------------------------------------------------------------------------------------
+# FONDATION: POI1 element (data of ssnl201d), spring KP
+#   - from t=0 to t=0.5: vertical displacement DZ up to -0.00625 (compression),
+#   - from t=0.5 to t=1: horizontal displacement DX up to 0.05.
+# --------------------------------------------------------------------------------------------------
+MODEL_P = AFFE_MODELE(
+    MAILLAGE=MESH, AFFE=_F(GROUP_MA="GP", PHENOMENE="MECANIQUE", MODELISATION="DIS_TR")
+)
+CARA_P = AFFE_CARA_ELEM(
+    MODELE=MODEL_P,
+    DISCRET=_F(
+        GROUP_MA="GP",
+        CARA="K_TR_D_N",
+        REPERE="LOCAL",
+        VALE=(7.5e4, 5.0e4, 8.0e4, 1.0e4, 1.5e4, 5.0e3),
+    ),
+    ORIENTATION=_F(GROUP_MA="GP", CARA="ANGL_NAUT", VALE=(0.0, 0.0, 0.0)),
+)
+TIMES_P = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=20))
+MULT_V = DEFI_FONCTION(NOM_PARA="INST", VALE=(0.0, 0.0, 0.5, 1.0, 1.0, 1.0))
+MULT_H = DEFI_FONCTION(NOM_PARA="INST", VALE=(0.0, 0.0, 0.5, 0.0, 1.0, 1.0))
+LOAD_V = AFFE_CHAR_MECA(
+    MODELE=MODEL_P, DDL_IMPO=_F(GROUP_NO="G3", DY=0.0, DZ=-0.00625, DRX=0.0, DRY=0.0, DRZ=0.0)
+)
+LOAD_H = AFFE_CHAR_MECA(MODELE=MODEL_P, DDL_IMPO=_F(GROUP_NO="G3", DX=0.05))
+
+FONDA = dict(LONG_X=1.0, LONG_Y=1.0, PHI=15.0, COHESION=0.0, CP_SERVICE=80000.0)
+results = []
+for mater in (
+    DEFI_MATERIAU(FONDA_SUPERFI=_F(**FONDA)),
+    DEFI_MATERIAU(FONDA_SUPERFI=_F(KP=KP, **FONDA)),
+):
+    chmat = AFFE_MATERIAU(MAILLAGE=MESH, AFFE=_F(GROUP_MA="GP", MATER=mater))
+    resu = STAT_NON_LINE(
+        MODELE=MODEL_P,
+        CHAM_MATER=chmat,
+        CARA_ELEM=CARA_P,
+        EXCIT=(_F(CHARGE=LOAD_V, FONC_MULT=MULT_V), _F(CHARGE=LOAD_H, FONC_MULT=MULT_H)),
+        COMPORTEMENT=_F(RELATION="FONDATION"),
+        INCREMENT=_F(LIST_INST=TIMES_P),
+    )
+    results.append(get_values(resu, 2, ("DX",)))
+check_parallel_spring("FONDATION POI1 3D", results[0], results[1], {"DX": KP})
+
+test.printSummary()
+
+FIN()

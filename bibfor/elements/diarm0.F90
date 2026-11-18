@@ -29,6 +29,7 @@ subroutine diarm0(for_discret, iret)
     implicit none
 !
 #include "jeveux.h"
+#include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/diarme.h"
 #include "asterfort/infdis.h"
 #include "asterfort/jevech.h"
@@ -46,6 +47,7 @@ subroutine diarm0(for_discret, iret)
 ! --------------------------------------------------------------------------------------------------
 !
     integer(kind=8) :: jdc, irep, imat, ivarim, ifono, icontp, ivarip, icontm, neq, ii
+    real(kind=8) :: sigm(12)
     real(kind=8) :: r8bid, klv(78), force(3), klc(144), fl(12), duly, ulp(12), varip
     character(len=8) :: k8bid
     blas_int :: b_incx, b_incy, b_n
@@ -66,12 +68,14 @@ subroutine diarm0(for_discret, iret)
     call jevech('PMATERC', 'L', imat)
     call jevech('PVARIMR', 'L', ivarim)
     call jevech('PCONTMR', 'L', icontm)
+!   Efforts du comportement au début du pas, sans ceux de l'élément élastique parallèle
+    call dis_elas_para_sigm(for_discret, 'ARME', sigm)
 !   relation de comportement de l'armement
     force(:) = 0.0d0
     ulp(1:12) = for_discret%ulm(1:12)+for_discret%dul(1:12)
 !
     call diarme(for_discret%nbt, neq, zi(imat), for_discret%ulm, for_discret%dul, &
-                ulp, zr(icontm), zr(ivarim), klv, varip, &
+                ulp, sigm, zr(ivarim), klv, varip, &
                 force(1), duly)
 !   actualisation de la matrice tangente
     if (for_discret%lMatr) then
@@ -92,18 +96,17 @@ subroutine diarm0(for_discret, iret)
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, neq
-                zr(icontp-1+ii) = fl(ii)+zr(icontm-1+ii)
+                zr(icontp-1+ii) = fl(ii)+sigm(ii)
             end do
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                zr(icontp-1+ii) = -fl(ii)+zr(icontm-1+ii)
-                zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discre&
-                                                 &t%nc)
+                zr(icontp-1+ii) = -fl(ii)+sigm(ii)
+                zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
             end do
         end if
 !       modif pour les armements
-        zr(icontp-1+2) = zr(icontm-1+2)+force(1)*duly
-        zr(icontp-1+8) = zr(icontm-1+8)+force(1)*duly
+        zr(icontp-1+2) = sigm(2)+force(1)*duly
+        zr(icontp-1+8) = sigm(8)+force(1)*duly
     end if
 ! calcul des forces nodales
     if (for_discret%lVect) then
@@ -111,17 +114,17 @@ subroutine diarm0(for_discret, iret)
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, neq
-                fl(ii) = fl(ii)+zr(icontm-1+ii)
+                fl(ii) = fl(ii)+sigm(ii)
             end do
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                fl(ii) = fl(ii)-zr(icontm-1+ii)
-                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc)
+                fl(ii) = fl(ii)-sigm(ii)
+                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
             end do
         end if
 !       modif pour les armements
-        fl(2) = -zr(icontm-1+2)-force(1)*duly
-        fl(8) = zr(icontm-1+8)+force(1)*duly
+        fl(2) = -sigm(2)-force(1)*duly
+        fl(8) = sigm(8)+force(1)*duly
 !       forces nodales aux noeuds 1 et 2 (repère global)
         if (for_discret%nc .ne. 2) then
             call utpvlg(for_discret%nno, for_discret%nc, for_discret%pgl, fl, zr(ifono))

@@ -41,6 +41,7 @@ subroutine dizeng(for_discret, iret)
 #include "asterf_types.h"
 #include "jeveux.h"
 #include "asterc/r8miem.h"
+#include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/assert.h"
 #include "asterfort/diraidklv.h"
 #include "asterfort/diklvraid.h"
@@ -67,6 +68,7 @@ subroutine dizeng(for_discret, iret)
     integer(kind=8) :: imat, ivarim, jdc, irep, jtp, jtm, ifono, icontp, ivarip, iadzi, iazk24
     integer(kind=8) :: icarcr
     integer(kind=8) :: icontm, ii, neq
+    real(kind=8) :: sigm(12)
     real(kind=8) :: r8bid, raide(6), fl(12), klv(78), klc(144), raideurDeno
     character(len=8) :: k8bid
     character(len=24) :: messak(5)
@@ -104,6 +106,8 @@ subroutine dizeng(for_discret, iret)
 !   variables a t-
     call jevech('PVARIMR', 'L', ivarim)
     call jevech('PCONTMR', 'L', icontm)
+!   Efforts du comportement au début du pas, sans ceux de l'élément élastique parallèle
+    call dis_elas_para_sigm(for_discret, 'DIS_VISC', sigm)
 !   récupération des caractéristiques élastique
     call jevech('PCADISK', 'L', jdc)
     call infdis('REPK', irep, r8bid, k8bid)
@@ -223,7 +227,7 @@ subroutine dizeng(for_discret, iret)
         dy0(3) = (for_discret%dul(1+for_discret%nc)-for_discret%dul(1))/dtemps
     end if
 !   récupération de l'effort précédent, suivant l'axe x local
-    y0(1) = zr(icontm)
+    y0(1) = sigm(1)
 !   récupération des variables internes : epsivis  puiss  tangente
     y0(2) = zr(ivarim+1)
     y0(4) = zr(ivarim+2)
@@ -267,14 +271,13 @@ subroutine dizeng(for_discret, iret)
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, for_discret%nc
-                zr(icontp-1+ii) = fl(ii)+zr(icontm-1+ii)
+                zr(icontp-1+ii) = fl(ii)+sigm(ii)
             end do
             zr(icontp) = resu(1)
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                zr(icontp-1+ii) = -fl(ii)+zr(icontm-1+ii)
-                zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discre&
-                                                 &t%nc)
+                zr(icontp-1+ii) = -fl(ii)+sigm(ii)
+                zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
             end do
             zr(icontp) = resu(1)
             zr(icontp+for_discret%nc) = resu(1)
@@ -286,13 +289,13 @@ subroutine dizeng(for_discret, iret)
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, for_discret%nc
-                fl(ii) = fl(ii)+zr(icontm-1+ii)
+                fl(ii) = fl(ii)+sigm(ii)
             end do
             fl(1) = resu(1)
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                fl(ii) = fl(ii)-zr(icontm-1+ii)
-                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc)
+                fl(ii) = fl(ii)-sigm(ii)
+                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
             end do
             fl(1) = -resu(1)
             fl(1+for_discret%nc) = resu(1)
