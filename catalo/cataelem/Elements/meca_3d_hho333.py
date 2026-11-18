@@ -345,6 +345,15 @@ class MECA3DH27_HHO333(Element):
             para_in=((OP.NSPG_NBVA.PCOMPOR, LC.CCOMPO2),),
             para_out=((SP.PDCEL_I, LC.EDCEL_I),),
         ),
+        OP.PAS_COURANT(
+            te=404,
+            para_in=(
+                (SP.PGEOMER, LC.EGEOM3D),
+                (SP.PMATERC, LC.CMATERC),
+                (OP.PAS_COURANT.PVARCPR, LC.ZVARCPG),
+            ),
+            para_out=((SP.PCOURAN, LC.ECOURAN),),
+        ),
         OP.PILO_PRED_DEFO(
             te=495,
             para_in=(

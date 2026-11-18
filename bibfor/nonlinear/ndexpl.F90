@@ -19,7 +19,7 @@
 !
 subroutine ndexpl(modele, numedd, ds_material, carele, &
                   ds_constitutive, lischa, ds_algopara, fonact, ds_system, &
-                  ds_print, ds_measure, sdnume, &
+                  ds_print, ds_measure, sdnume, hhoField, &
                   sddyna, nlDynaDamping, &
                   sddisc, sderro, valinc, numins, solalg, solveu, &
                   matass, maprec, ds_inout, meelem, measse, &
@@ -27,6 +27,7 @@ subroutine ndexpl(modele, numedd, ds_material, carele, &
 !
     use NonLin_Datastructure_type
     use NonLinearDyna_type
+    use HHO_type
 !
     implicit none
 !
@@ -45,6 +46,7 @@ subroutine ndexpl(modele, numedd, ds_material, carele, &
     type(NL_DS_Measure), intent(inout) :: ds_measure
     character(len=19), intent(in) :: sdnume, sddisc
     character(len=19), intent(in) :: sddyna
+    type(HHO_Field), intent(in) :: hhoField
     type(NLDYNA_DAMPING), intent(in) :: nlDynaDamping
     type(NL_DS_InOut), intent(in) :: ds_inout
     type(NL_DS_Print), intent(inout) :: ds_print
@@ -112,7 +114,7 @@ subroutine ndexpl(modele, numedd, ds_material, carele, &
 ! - Compute forces for second member when constant in time step
     call ndxforc_step(fonact, &
                       modele, carele, numedd, &
-                      lischa, sddyna, &
+                      lischa, hhoField, sddyna, &
                       ds_material, ds_constitutive, &
                       ds_measure, ds_inout, &
                       sddisc, numins, &

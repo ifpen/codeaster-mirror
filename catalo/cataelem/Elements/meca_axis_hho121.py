@@ -334,6 +334,15 @@ class MECA_AXQ9_HHO121(Element):
             para_in=((OP.NSPG_NBVA.PCOMPOR, LC.CCOMPO2),),
             para_out=((SP.PDCEL_I, LC.EDCEL_I),),
         ),
+        OP.PAS_COURANT(
+            te=404,
+            para_in=(
+                (SP.PGEOMER, LC.EGEOM2D),
+                (SP.PMATERC, LC.CMATERC),
+                (OP.PAS_COURANT.PVARCPR, LC.ZVARCPG),
+            ),
+            para_out=((SP.PCOURAN, LC.ECOURAN),),
+        ),
         OP.PILO_PRED_DEFO(
             te=495,
             para_in=(

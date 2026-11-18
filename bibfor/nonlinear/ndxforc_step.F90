@@ -18,7 +18,7 @@
 !
 subroutine ndxforc_step(list_func_acti, &
                         model, cara_elem, nume_dof, &
-                        list_load, sddyna, &
+                        list_load, hhoField, sddyna, &
                         ds_material, ds_constitutive, &
                         ds_measure, ds_inout, &
                         sddisc, nume_inst, &
@@ -26,6 +26,7 @@ subroutine ndxforc_step(list_func_acti, &
                         hval_veelem, hval_veasse)
 !
     use NonLin_Datastructure_type
+    use HHO_type
 !
     implicit none
 !
@@ -41,6 +42,7 @@ subroutine ndxforc_step(list_func_acti, &
     integer(kind=8), intent(in) :: list_func_acti(*)
     character(len=24), intent(in) :: model, cara_elem, nume_dof
     character(len=19), intent(in) :: list_load, sddyna
+    type(HHO_Field), intent(in) :: hhoField
     type(NL_DS_Material), intent(in) :: ds_material
     type(NL_DS_Constitutive), intent(in) :: ds_constitutive
     type(NL_DS_Measure), intent(inout) :: ds_measure
@@ -104,7 +106,7 @@ subroutine ndxforc_step(list_func_acti, &
                            ds_material, ds_constitutive, ds_measure, &
                            time_prev, time_curr, &
                            hval_incr, hval_algo, &
-                           hval_veelem, hval_veasse)
+                           hval_veelem, hval_veasse, hhoField)
 !
 ! - Compute loads (for dynamic)
 !

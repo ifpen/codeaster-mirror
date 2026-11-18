@@ -311,6 +311,26 @@ class MECA_DPQ9_HHO111(Element):
             ),
             para_out=((SP.PMATUUR, MMATUUR),),
         ),
+        OP.MASS_MECA_DIAG(
+            te=474,
+            para_in=(
+                (SP.PGEOMER, LC.EGEOM2D),
+                (SP.PMATERC, LC.CMATERC),
+                (OP.MASS_MECA_DIAG.PVARCPR, LC.ZVARCPG),
+                (OP.MASS_MECA_DIAG.PCHHOBS, CHHOBS),
+            ),
+            para_out=((SP.PMATUUR, MMATUUR),),
+        ),
+        OP.MASS_MECA_EXPLI(
+            te=474,
+            para_in=(
+                (SP.PGEOMER, LC.EGEOM2D),
+                (SP.PMATERC, LC.CMATERC),
+                (OP.MASS_MECA_EXPLI.PVARCPR, LC.ZVARCPG),
+                (OP.MASS_MECA_EXPLI.PCHHOBS, CHHOBS),
+            ),
+            para_out=((SP.PMATUUR, MMATUUR),),
+        ),
         OP.MATE_ELGA(
             te=142,
             para_in=(
@@ -333,6 +353,15 @@ class MECA_DPQ9_HHO111(Element):
             te=496,
             para_in=((OP.NSPG_NBVA.PCOMPOR, LC.CCOMPO2),),
             para_out=((SP.PDCEL_I, LC.EDCEL_I),),
+        ),
+        OP.PAS_COURANT(
+            te=404,
+            para_in=(
+                (SP.PGEOMER, LC.EGEOM2D),
+                (SP.PMATERC, LC.CMATERC),
+                (OP.PAS_COURANT.PVARCPR, LC.ZVARCPG),
+            ),
+            para_out=((SP.PCOURAN, LC.ECOURAN),),
         ),
         OP.PILO_PRED_DEFO(
             te=495,

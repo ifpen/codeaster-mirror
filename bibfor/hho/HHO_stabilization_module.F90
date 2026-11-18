@@ -30,6 +30,7 @@ module HHO_stabilization_module
 !
     implicit none
 !
+    private
 #include "asterf_types.h"
 #include "asterf_debug.h"
 #include "asterfort/assert.h"
@@ -40,6 +41,7 @@ module HHO_stabilization_module
 #include "blas/dpotrf.h"
 #include "blas/dpotrs.h"
 #include "blas/dsyrk.h"
+#include "blas/dsyr.h"
 !
 !---------------------------------------------------------------------------------------------------
 !  HHO - stabilization
@@ -49,6 +51,7 @@ module HHO_stabilization_module
 !---------------------------------------------------------------------------------------------------
 !
     public :: hhoStabScal, hhoStabVec, hdgStabScal, hdgStabVec, hhoStabSymVec, MatScal2Vec
+    public :: dgStabScal, dgStabVec
 !    private ::
 !
 contains
@@ -806,6 +809,131 @@ contains
 !
 ! -- compute scalar stabilization
         call hdgStabScal(hhoCell, hhoData, stab_scal)
+!
+! -- copy the scalar stabilization in the vectorial stabilization
+        call MatScal2Vec(hhoCell, hhoData, stab_scal, stab)
+        call stab_scal%free()
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+    subroutine dgStabScal(hhoCell, hhoData, stab)
+!
+        implicit none
+!
+        type(HHO_Cell), intent(in) :: hhoCell
+        type(HHO_Data), intent(in) :: hhoData
+        type(HHO_matrix), intent(out) :: stab
+!
+! --------------------------------------------------------------------------------------------------
+!   HHO - DG type stabilisation 1/h_F(v_F - vT)_F
+!
+!   Compute the DG stabilization of a scalar function
+!   In hhoCell      : the current HHO Cell
+!   In hhoData      : information on HHO methods
+!   Out stab        : matrix of stabilization (lhs member for laplacian problem)
+!
+! --------------------------------------------------------------------------------------------------
+!
+        type(HHO_Face) :: hhoFace
+        type(HHO_basis_cell) :: hhoBasisCell
+        type(HHO_basis_face) :: hhoBasisFace
+        type(HHO_quadrature) :: hhoQuadFace
+        real(kind=8) :: invH
+        real(kind=8) :: BSCellEval(MSIZE_CELL_SCAL), BSFaceEval(MSIZE_FACE_SCAL)
+        real(kind=8) :: BSCFEval(MSIZE_FACE_SCAL+MSIZE_CELL_SCAL)
+        real(kind=8) :: S_loc(MSIZE_FACE_SCAL+MSIZE_CELL_SCAL, MSIZE_FACE_SCAL+MSIZE_CELL_SCAL)
+        integer(kind=8) :: cbs, fbs, total_dofs, iface, fromFace, toFace
+        integer(kind=8) :: cell_offset, ipg
+        blas_int :: b_n, b_lda, b_incx
+! --------------------------------------------------------------------------------------------------
+!
+        ASSERT(hhoCell%l_face_init)
+! -- init cell basis
+        call hhoBasisCell%initialize(hhoCell)
+!
+! -- number of dofs
+        call hhoTherDofs(hhoCell, hhoData, cbs, fbs, total_dofs)
+        cell_offset = total_dofs-cbs+1
+!
+        call stab%initialize(total_dofs, total_dofs, 0.d0)
+!
+! Step 3: project on faces (eqn. 21)
+        toFace = 0
+!
+! -- Loop on the faces
+        do iface = 1, hhoCell%nbfaces
+            hhoFace = hhoCell%faces(iface)
+            invH = 1.d0/hhoFace%diameter
+            fromFace = toFace+1
+            toFace = fromFace+fbs-1
+!
+            call hhoBasisFace%initialize(hhoFace)
+!
+! --------- get quadrature
+            call hhoQuadFace%GetQuadFace(hhoFace, hhoData%cell_degree()+hhoData%face_degree())
+            S_loc = 0.d0
+!
+! --------- Loop on quadrature point
+            do ipg = 1, hhoQuadFace%nbQuadPoints
+! ------------- Eval cell basis function at the quadrature point
+                call hhoBasisCell%BSEval(hhoQuadFace%points(1:3, ipg), 0, hhoData%cell_degree(), &
+                                         BSCellEval)
+! ------------- Eval face basis function at the quadrature point
+                call hhoBasisFace%BSEval(hhoQuadFace%points(1:3, ipg), 0, hhoData%face_degree(), &
+                                         BSFaceEval)
+!
+                BSCFEval(1:fbs) = BSFaceEval(1:fbs)
+                BSCFEval(fbs+1:fbs+cbs) = -BSCellEval(1:cbs)
+! -------------  Eval Local stabilisation
+                b_lda = to_blas_int(MSIZE_FACE_SCAL+MSIZE_CELL_SCAL)
+                b_n = to_blas_int(fbs+cbs)
+                b_incx = to_blas_int(1)
+                call dsyr("U", b_n, hhoQuadFace%weights(ipg)*invH, BSCFEval, b_incx, S_loc, b_lda)
+            end do
+!
+            stab%m(fromFace:toFace, cell_offset:total_dofs) = S_loc(1:fbs, fbs+1:fbs+cbs)
+            stab%m(fromFace:toFace, fromFace:toFace) = S_loc(1:fbs, 1:fbs)
+            stab%m(cell_offset:total_dofs, cell_offset:total_dofs) = &
+                stab%m(cell_offset:total_dofs, cell_offset:total_dofs)+ &
+                S_loc(fbs+1:fbs+cbs, fbs+1:fbs+cbs)
+!
+        end do
+!
+        call stab%copySymU()
+!
+    end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+    subroutine dgStabVec(hhoCell, hhoData, stab)
+!
+        implicit none
+!
+        type(HHO_Cell), intent(in) :: hhoCell
+        type(HHO_Data), intent(in) :: hhoData
+        type(HHO_matrix), intent(out) :: stab
+!
+! --------------------------------------------------------------------------------------------------
+!   HHO
+!
+!   Compute the DG stabilization of a vectorial function
+!   In hhoCell      : the current HHO Cell
+!   In hhoData      : information on HHO methods
+!   Out stab        : matrix of stabilization (lhs member for vectorial laplacian problem)
+!
+! --------------------------------------------------------------------------------------------------
+!
+        type(HHO_matrix) :: stab_scal
+! --------------------------------------------------------------------------------------------------
+!
+! -- compute scalar stabilization
+        call dgStabScal(hhoCell, hhoData, stab_scal)
 !
 ! -- copy the scalar stabilization in the vectorial stabilization
         call MatScal2Vec(hhoCell, hhoData, stab_scal, stab)

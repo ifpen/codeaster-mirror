@@ -39,6 +39,7 @@ PNBSP_I = InputParameter(
 
 
 PCOMPOR = InputParameter(phys=PHY.COMPOR)
+PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
 
 
 MASS_MECA_DIAG = Option(
@@ -55,6 +56,7 @@ MASS_MECA_DIAG = Option(
         SP.PMATERC,
         PNBSP_I,
         PVARCPR,
+        PCHHOBS,
     ),
     para_out=(SP.PMATUNS, SP.PMATUUR),
     condition=(

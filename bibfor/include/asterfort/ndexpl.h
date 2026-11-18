@@ -19,13 +19,14 @@
 interface
     subroutine ndexpl(modele, numedd, ds_material, carele,&
                       ds_constitutive, lischa, ds_algopara, fonact, ds_system,&
-                      ds_print, ds_measure, sdnume,&
+                      ds_print, ds_measure, sdnume, hhoField, &
                       sddyna, nlDynaDamping,&
                       sddisc, sderro, valinc, numins, solalg, solveu,&
                       matass, maprec, ds_inout, meelem, measse,&
                       veelem, veasse, nbiter)
         use NonLin_Datastructure_type
         use NonLinearDyna_type
+        use HHO_type
         character(len=24) :: modele
         character(len=24) :: numedd
         type(NL_DS_Material), intent(in) :: ds_material
@@ -39,6 +40,7 @@ interface
         type(NL_DS_Print), intent(inout) :: ds_print
         type(NL_DS_Measure), intent(inout) :: ds_measure
         character(len=19), intent(in) :: sdnume, sddisc
+        type(HHO_Field), intent(in) :: hhoField
         character(len=19), intent(in) :: sddyna
         type(NLDYNA_DAMPING), intent(in) :: nlDynaDamping
         character(len=24) :: sderro

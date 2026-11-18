@@ -1,0 +1,134 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+import math
+
+DEBUT(CODE="OUI")
+
+mesh0 = LIRE_MAILLAGE(FORMAT="MED")
+
+mesh = CREA_MAILLAGE(MAILLAGE=mesh0, MODI_HHO=_F(TOUT="OUI"))
+
+model = AFFE_MODELE(
+    MAILLAGE=mesh,
+    AFFE=_F(MODELISATION="D_PLAN_HHO", FORMULATION="LINEAIRE", PHENOMENE="MECANIQUE", TOUT="OUI"),
+)
+
+COND_LIM = AFFE_CHAR_CINE(
+    MODELE=model,
+    MECA_IMPO=(
+        _F(GROUP_MA="LeftEdge", DX=0.0, DY=0.0),
+        _F(GROUP_MA="RightEdge", DX=1.0e-3, DY=0.0),
+    ),
+)
+
+# Material parameters
+betonStd = DEFI_MATERIAU(ELAS=_F(E=3.6e10, RHO=2400.0, NU=0.2))
+betonRayleigh = DEFI_MATERIAU(ELAS=_F(E=3.6e10, RHO=2400.0, NU=0.2, AMOR_ALPHA=0.1, AMOR_BETA=0.1))
+betonRayleighHalf = DEFI_MATERIAU(
+    ELAS=_F(E=3.6e10, RHO=2400.0, NU=0.2, AMOR_ALPHA=0.05, AMOR_BETA=0.05)
+)
+mateStd = AFFE_MATERIAU(MAILLAGE=mesh, AFFE=(_F(MATER=betonStd, TOUT="OUI"),))
+mateRayleigh = AFFE_MATERIAU(MAILLAGE=mesh, AFFE=(_F(MATER=betonRayleigh, TOUT="OUI"),))
+mateRayleighHalf = AFFE_MATERIAU(MAILLAGE=mesh, AFFE=(_F(MATER=betonRayleighHalf, TOUT="OUI"),))
+
+
+# ====================================================================
+# CFL LIMITL
+# ====================================================================
+
+ELEMENT_K = CALC_MATR_ELEM(OPTION="RIGI_MECA", MODELE=model, CHAM_MATER=mateRayleigh)
+ELEMENT_M = CALC_MATR_ELEM(OPTION="MASS_MECA_DIAG", MODELE=model, CHAM_MATER=mateRayleigh)
+DOF_NUMBERING = NUME_DDL(MATR_RIGI=ELEMENT_K)
+K_FREE = ASSE_MATRICE(MATR_ELEM=ELEMENT_K, NUME_DDL=DOF_NUMBERING)
+M_FREE = ASSE_MATRICE(MATR_ELEM=ELEMENT_M, NUME_DDL=DOF_NUMBERING)
+
+HIGH = CALC_MODES(
+    MATR_MASS=M_FREE,
+    MATR_RIGI=K_FREE,
+    OPTION="PLUS_GRANDE",
+    CALC_FREQ=_F(NMAX_FREQ=1),
+    SOLVEUR_MODAL=_F(METHODE="SORENSEN", DIM_SOUS_ESPACE=30),
+    VERI_MODE=_F(PREC_SHIFT=0.005, SEUIL=1.0e-6, STOP_ERREUR="NON", STURM="OUI"),
+)
+fmax = max(HIGH.getAccessParameters()["FREQ"])
+dt_critical = 1.0 / (math.pi * fmax)
+
+# Time list
+timeEnd = 1.0
+CFL = dt_critical * 0.2
+nbStep = int(timeEnd / CFL) + 100
+
+rampUnit = DEFI_FONCTION(NOM_PARA="INST", VALE=(0, 0, timeEnd, 1))
+listTimes = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=timeEnd, NOMBRE=nbStep))
+listARCH = DEFI_LIST_REEL(VALE=(0.0, 0.5, 1.0))
+
+
+# Calcul avec Rayleigh dans le matériau
+DYNA1 = DYNA_NON_LINE(
+    # AMOR_RAYL_RIGI="ELASTIQUE",
+    MODELE=model,
+    CHAM_MATER=mateRayleigh,
+    EXCIT=_F(CHARGE=COND_LIM, FONC_MULT=rampUnit),
+    COMPORTEMENT=_F(RELATION="ELAS", TOUT="OUI"),
+    CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-6),
+    NEWTON=_F(MATRICE="TANGENTE", REAC_INCR=0, REAC_ITER=0),
+    INCREMENT=_F(LIST_INST=listTimes),
+    MASS_DIAG="OUI",
+    SCHEMA_TEMPS=_F(SCHEMA="DIFF_CENT", FORMULATION="ACCELERATION"),
+    ARCHIVAGE=_F(LIST_INST=listARCH),
+)
+
+dyna1_deplDX_NodeB = RECU_FONCTION(
+    LIST_INST=listARCH,
+    PRECISION=1.0e-4,
+    RESULTAT=DYNA1,
+    GROUP_NO="NodeB",
+    NOM_CHAM="HHO_DEPL",
+    NOM_CMP="DX",
+)
+
+dyna1_deplDX_NodeC = RECU_FONCTION(
+    LIST_INST=listARCH,
+    PRECISION=1.0e-4,
+    RESULTAT=DYNA1,
+    GROUP_NO="NodeC",
+    NOM_CHAM="HHO_DEPL",
+    NOM_CMP="DX",
+)
+
+dyna1_viteDX_NodeB = RECU_FONCTION(
+    LIST_INST=listARCH,
+    PRECISION=1.0e-4,
+    RESULTAT=DYNA1,
+    GROUP_NO="NodeB",
+    NOM_CHAM="HHO_VITE",
+    NOM_CMP="DX",
+)
+
+dyna1_viteDX_NodeC = RECU_FONCTION(
+    LIST_INST=listARCH,
+    PRECISION=1.0e-4,
+    RESULTAT=DYNA1,
+    GROUP_NO="NodeC",
+    NOM_CHAM="HHO_VITE",
+    NOM_CMP="DX",
+)
+
+FIN()

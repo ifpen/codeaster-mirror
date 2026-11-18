@@ -90,6 +90,12 @@ contains
         colsMat = hhoBasisCell%BSSize(min_order_cell, max_order_cell)
         rowsMat = hhoBasisFace%BSSize(min_order_face, max_order_face)
 !
+        b_lda = to_blas_int(MSIZE_FACE_SCAL)
+        b_m = to_blas_int(rowsMat)
+        b_n = to_blas_int(colsMat)
+        b_incx = to_blas_int(1)
+        b_incy = to_blas_int(1)
+!
         traceMat = 0.d0
 !
 ! ----- get quadrature
@@ -104,11 +110,6 @@ contains
             call hhoBasisFace%BSEval(hhoQuad%points(1:3, ipg), min_order_face, max_order_face, &
                                      BSFaceEval)
 ! --------  Eval traceMat
-            b_lda = to_blas_int(MSIZE_FACE_SCAL)
-            b_m = to_blas_int(rowsMat)
-            b_n = to_blas_int(colsMat)
-            b_incx = to_blas_int(1)
-            b_incy = to_blas_int(1)
             call dger(b_m, b_n, hhoQuad%weights(ipg), BSFaceEval, b_incx, &
                       BSCellEval, b_incy, traceMat, b_lda)
         end do
