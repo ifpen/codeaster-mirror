@@ -19,7 +19,7 @@
 interface
     subroutine nminit(mesh, model, mater, mateco, cara_elem, &
                       list_load, &
-                      numedd, numfix, ds_algopara, ds_constitutive, maprec, &
+                      numedd, numfix, ds_algopara, ds_constitutive, &
                       solver, numins, sddisc, sdnume, sdcrit, &
                       ds_material, listFuncActi, sdpilo, ds_print, &
                       sddyna, nlDynaDamping, &
@@ -41,7 +41,6 @@ interface
         character(len=24) :: numfix
         type(NL_DS_AlgoPara), intent(inout) :: ds_algopara
         type(NL_DS_Constitutive), intent(inout) :: ds_constitutive
-        character(len=19) :: maprec
         character(len=19), intent(in) :: solver
         integer(kind=8) :: numins
         character(len=19) :: sddisc

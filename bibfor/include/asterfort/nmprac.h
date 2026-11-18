@@ -17,11 +17,11 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine nmprac(listFuncActi, listLoad, numeDof, solveu,&
-                      sddyna, nlDynaDamping,&
-                      ds_measure, ds_contact,&
-                      meelem, measse, maprec, matrAsse,&
-                      faccvg)
+    subroutine nmprac(listFuncActi, listLoad, numeDof, solver, &
+                      sddyna, nlDynaDamping, &
+                      ds_measure, ds_contact, &
+                      hat_meelem, hat_measse, &
+                      matrPrec, matrAsse, faccvg)
         use NonLin_Datastructure_type
         use NonLinearDyna_type
         integer(kind=8), intent(in) :: listFuncActi(*)
@@ -30,10 +30,10 @@ interface
         character(len=19), intent(in) :: sddyna
         type(NLDYNA_DAMPING), intent(in) :: nlDynaDamping
         type(NL_DS_Measure), intent(inout) :: ds_measure
-        character(len=19), intent(in) :: solveu
-        character(len=19), intent(in) :: meelem(*), measse(*)
+        character(len=19), intent(in) :: solver
+        character(len=19), intent(in) :: hat_meelem(*), hat_measse(*)
         type(NL_DS_Contact), intent(in) :: ds_contact
-        character(len=19), intent(in) :: maprec
+        character(len=19), intent(in) :: matrPrec
         character(len=19), intent(inout) :: matrAsse
         integer(kind=8), intent(out) :: faccvg
     end subroutine nmprac

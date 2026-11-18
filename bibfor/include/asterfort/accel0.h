@@ -17,16 +17,16 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine accel0(model, numeDof, listFuncActi, listLoad,&
-                      ds_contact, maprec, solveu, &
-                      sddyna, nlDynaDamping,&
-                      ds_measure, ds_system,&
-                      hval_meelem, hval_measse,&
-                      hval_veelem, hval_veasse,&
+    subroutine accel0(model, numeDof, listFuncActi, listLoad, &
+                      ds_contact, solver, &
+                      sddyna, nlDynaDamping, &
+                      ds_measure, ds_system, &
+                      hval_meelem, hval_measse, &
+                      hval_veelem, hval_veasse, &
                       hval_incr, hval_algo)
         use NonLin_Datastructure_type
         use NonLinearDyna_type
-        character(len=19), intent(in) :: solveu, maprec, listLoad
+        character(len=19), intent(in) :: solver, listLoad
         character(len=19), intent(in) :: sddyna
         type(NLDYNA_DAMPING), intent(in) :: nlDynaDamping
         type(NL_DS_Measure), intent(inout) :: ds_measure

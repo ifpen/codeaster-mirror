@@ -15,56 +15,65 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-
-subroutine asmama(memasz, medirz, numedd, lischa, &
-                  matmas)
 !
+subroutine asmama(elemMassZ, elemDiriZ, numeDof, listLoad, asseMassZ)
 !
     implicit none
-#include "jeveux.h"
+!
+#include "asterfort/assert.h"
 #include "asterfort/asmatr.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jemarq.h"
-    character(len=24) :: numedd
-    character(len=19) :: lischa
-    character(len=*) :: memasz, matmas, medirz
+#include "jeveux.h"
 !
-! ----------------------------------------------------------------------
+    character(len=*), intent(in) :: elemMassZ, elemDiriZ
+    character(len=24), intent(in) :: numeDof
+    character(len=19), intent(in) :: listLoad
+    character(len=*), intent(in) :: asseMassZ
 !
-! ROUTINE MECA_NON_LINE (CALCUL)
+! --------------------------------------------------------------------------------------------------
 !
-! ASSEMBLAGE DE LA MATRICE DE MASSE GLOBALE
+! DYNA_NON_LINE - Compute
 !
-! ----------------------------------------------------------------------
+! Assemble mass matrix with Dirichlet matrix (Lagrange multiplier)
 !
+! --------------------------------------------------------------------------------------------------
 !
-! IN  MEMASS : MATRICES ELEMENTAIRES DE MASSE
-! IN  MEDIRZ : MATRICES ELEMENTAIRES DE DIRICHLET
-! IN  NUMEDD : NOM DE LA NUMEROTATION MECANIQUE
-! IN  LISCHA : SD L_CHARGE
-! OUT MATMAS : MATRICE DE MASSE ASSEMBLEE
+! In  elemMass         : elementary matrices for mass
+! In  elemDiri         : elementary matrices for Dirichlet matrix
+! In  numeDof          : name of numbering object (NUME_DDL)
+! In  listLoad         : name of datastructure for list of loads
+! In  asseMass         : assembled matrix for mass
 !
+! --------------------------------------------------------------------------------------------------
 !
+    integer(kind=8), parameter :: nbMatrMaxi = 2
+    integer(kind=8) :: nbMatr
+    character(len=19) :: elemDiri, elemMass, listMatr(nbMatrMaxi)
 !
-!
-    character(len=19) :: mediri, memass, tlimat(2)
-!
-! ----------------------------------------------------------------------
+! --------------------------------------------------------------------------------------------------
 !
     call jemarq()
-!
-    mediri = medirz
-    memass = memasz
-!
-    if (mediri .eq. ' ') then
-        call asmatr(1, memass, ' ', numedd, &
-                    lischa, 'ZERO', 'V', 1, matmas)
-    else
-        tlimat(1) = memass
-        tlimat(2) = mediri
-        call asmatr(2, tlimat, ' ', numedd, &
-                    lischa, 'ZERO', 'V', 1, matmas)
+
+! - Initializations
+    elemDiri = elemDiriZ
+    elemMass = elemMassZ
+    listMatr = " "
+    nbMatr = 0
+
+! - Add mass matrix
+    nbMatr = nbMatr+1
+    listMatr(nbMatr) = elemMass
+    if (elemDiri .ne. ' ') then
+        nbMatr = nbMatr+1
+        ASSERT(nbMatr .le. 2)
+        listMatr(nbMatr) = elemDiri
     end if
+
+! - Assemble matrix
+    call asmatr(nbMatr, listMatr, ' ', numeDof, &
+                listLoad, 'ZERO', 'V', 1, asseMassZ)
 !
     call jedema()
+!
 end subroutine
