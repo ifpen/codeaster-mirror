@@ -127,7 +127,7 @@ domtrac = [
     0.9753784,
     0.9753784,
 ]
-domcomp = [0.0, 0.0, 0.0, 0.0, 0.0, 0.38963675, 0.84425, 0.84425, 0.8484054, 0.9239058]
+domcomp = [0.0, 0.0, 0.0, 0.0, 0.0, 0.3896520, 0.852986, 0.852986, 0.857246, 0.934455]
 sigma = NP.array(
     [
         3.0571785,
@@ -135,11 +135,11 @@ sigma = NP.array(
         0.9712322,
         2.6734539,
         0.9176946,
-        -40.94903,
-        -23.220435,
-        -11.610218,
-        -22.826938,
-        -14.180916,
+        -40.94800,
+        -21.918053,
+        -10.959026,
+        -21.495672,
+        -12.214994,
     ]
 )
 # Pour tester V1 = CRITELS = sigma/SIGM_ELS = sigma / 35.0
@@ -268,9 +268,9 @@ U2MAZAR = STAT_NON_LINE(
 
 # Sigma est en MPa, il faut multiplier par 1.0E+06 dans le TEST_RESU
 instant = [1.0, 2.0, 3.0, 4.0]
-sigma = NP.array([2.71945, -23.2204356, 0.917694, -14.180916])
+sigma = NP.array([2.71945, -21.918053, 0.917694, -12.214994])
 domtrac = [0.478841, 0.4788408, 0.9753784, 0.9753784]
-domcomp = [0.0, 0.84425, 0.84425, 0.9239058]
+domcomp = [0.0, 0.852986, 0.84425, 0.934455]
 # Pour tester V1 = CRITELS = sigma/SIGM_ELS = sigma / 35.0
 critels = sigma / 35.0
 # nom_vari       = ('CRITSIG','CRITEPS','ENDO','EPSEQT','EPSEQC','RSIGMA','TEMP_MAX','DISSIP',),

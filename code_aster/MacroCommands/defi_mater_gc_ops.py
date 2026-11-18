@@ -98,7 +98,6 @@ def Mazars_Unil(DMATER, args):
         EPSI_C         = Déformation au pic en compression
         FTJ    [Unite] = Contrainte au pic en traction
         NU             = Coefficient de poisson
-        EPSD0          = Déformation, seuil d'endommagement
         K              = Paramètre de décroissance post-pic en cisaillement
         AC             = Paramètre de décroissance post-pic en compression
         BC             = 1/(Déformation au pic en compression)
@@ -121,19 +120,7 @@ def Mazars_Unil(DMATER, args):
     Regle = MATER["CODIFICATION"]
     # Liste des paramètres matériaux facultatifs mais nécessaires pour calculer
     # les valeurs des paramètres de MAZARS
-    listepara = [
-        "NU",
-        "EPSD0",
-        "EPST0",
-        "EPSC0",
-        "BT",
-        "K",
-        "AT",
-        "BC",
-        "AC",
-        "SIGM_LIM",
-        "EPSI_LIM",
-    ]
+    listepara = ["NU", "EPST0", "EPSC0", "BT", "K", "AT", "BC", "AC", "SIGM_LIM", "EPSI_LIM"]
     #
     # Les paramètres
     #  Obligatoire   : FCJ , EIJ, FTJ, EPSI_C
@@ -196,10 +183,8 @@ def Mazars_Unil(DMATER, args):
 
     #
     NU = mater_value("NU", 0.2, NU)
-    NUB = NU * (2.0**0.5)
-    EPSD0 = mater_value("EPSD0", FTJ / EIJ)
     EPST0 = mater_value("EPST0", FTJ / EIJ)
-    EPSC0 = mater_value("EPSC0", EPST0 / NUB)
+    EPSC0 = mater_value("EPSC0", 0.4 * FCJ / EIJ)
     K = mater_value("K", 0.70)
     BT = mater_value("BT", 1.00 / EPST0)
     AT = mater_value("AT", 0.90)
@@ -230,7 +215,7 @@ def Mazars_Unil(DMATER, args):
     #
     message1 = FaitMessage(mclef["ELAS"])
     message2 = FaitMessage(mclef["MAZARS"])
-    Dico = {"FCJ": FCJ, "FTJ": FTJ, "EPSI_C": EPSI_C, "EPSD0": EPSD0}
+    Dico = {"FCJ": FCJ, "FTJ": FTJ, "EPSI_C": EPSI_C}
     message3 = FaitMessage(Dico)
     #
     UTMESS("I", "COMPOR1_75", valk=(message0, message1, message2, message3))
