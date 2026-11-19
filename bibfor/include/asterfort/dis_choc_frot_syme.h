@@ -16,17 +16,15 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-#include "asterf_types.h"
 !
 interface
     subroutine dis_choc_frot_syme(for_discret, icodma, ulp, xg, klv, kgv, &
-                                  dpe, Predic, force, varmo, varpl)
+                                  dpe, force, varpl)
         use te0047_type
         type(te0047_dscr), intent(in) :: for_discret
         integer(kind=8)         :: icodma
         real(kind=8)    :: ulp(*), xg(*)
         real(kind=8)    :: klv(*), kgv(*)
-        real(kind=8)    :: dpe(*), force(*), varmo(*), varpl(*)
-        aster_logical   :: Predic
+        real(kind=8)    :: dpe(*), force(*), varpl(*)
     end subroutine dis_choc_frot_syme
 end interface
