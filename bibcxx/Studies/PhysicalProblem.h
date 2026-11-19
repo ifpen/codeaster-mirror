@@ -52,6 +52,9 @@ class PhysicalProblem {
     /** @brief Material field */
     MaterialFieldPtr _materialField;
 
+    /** @brief Coded material */
+    CodedMaterialPtr _codedMaterial;
+
     /** @brief List of loads */
     ListOfLoadsPtr _listOfLoads;
 
@@ -110,7 +113,7 @@ class PhysicalProblem {
     ElementaryCharacteristicsPtr getElementaryCharacteristics() const { return _elemChara; };
 
     /** @brief Get material parameters*/
-    CodedMaterialPtr getCodedMaterial() const;
+    CodedMaterialPtr getCodedMaterial();
 
     /** @brief Get list of loads */
     ListOfLoadsPtr getListOfLoads() const { return _listOfLoads; };

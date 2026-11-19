@@ -35,6 +35,7 @@ PhysicalProblem::PhysicalProblem( const ModelPtr curModel, const MaterialFieldPt
     : _model( curModel ),
       _mesh( curModel->getMesh() ),
       _materialField( curMat ),
+      _codedMaterial( nullptr ),
       _elemChara( cara ),
       _virtualSlavCell( nullptr ),
       _virtualCell( nullptr ),
@@ -88,16 +89,23 @@ PhysicalProblem::PhysicalProblem( const py::tuple &tup )
     _listOfLoads = tup[6].cast< ListOfLoadsPtr >();
 }
 
-CodedMaterialPtr PhysicalProblem::getCodedMaterial() const {
+CodedMaterialPtr PhysicalProblem::getCodedMaterial() {
+    if ( _codedMaterial )
+        return _codedMaterial;
 
-    if ( _materialField ) {
-        auto codedMater = std::make_shared< CodedMaterial >( _materialField, _model );
-        codedMater->allocate( true );
-        return codedMater;
-    }
+    if ( !_materialField )
+        return nullptr;
 
-    return nullptr;
-};
+    auto codedMaterial = std::make_shared< CodedMaterial >( _materialField, _model );
+
+    codedMaterial->allocate( true );
+
+    // Only save if codedMaterial is constant, i.e., it does not depend on a function
+    if ( codedMaterial->constant() )
+        _codedMaterial = codedMaterial;
+
+    return codedMaterial;
+}
 
 void PhysicalProblem::setListOfLoads( const ListOfLoadsPtr loads ) {
     if ( loads ) {
