@@ -158,12 +158,12 @@ contains
         ! - Which cases damping is matrix or vector ?
         lElemDampToCompute = lDampRayleigh .or. lDampContact .or. lDampFEModel .or. lDampDiscret
         if (lElemDampToCompute) then
-            iElemDampToCompute=1
-        else 
-            iElemDampToCompute=0
-        endif 
+            iElemDampToCompute = 1
+        else
+            iElemDampToCompute = 0
+        end if
         call asmpi_comm_vect('MPI_SUM', 'I', sci=iElemDampToCompute)
-        lElemDampToCompute = (iElemDampToCompute.gt.0)
+        lElemDampToCompute = (iElemDampToCompute .gt. 0)
         hasMatrDamp = lElemDampToCompute .or. lElemDampFromUser
         hasVectDamp = lDampModal
         hasDamp = hasMatrDamp .or. hasVectDamp
