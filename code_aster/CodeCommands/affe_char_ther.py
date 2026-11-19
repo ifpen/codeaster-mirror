@@ -45,7 +45,6 @@ class ThermalLoadDefinition(ExecuteCommand):
         "ECHANGE",
         "SOURCE",
         "PRE_GRAD_TEMP",
-        "ECHANGE_PAROI",
         "CONVECTION",
         "FLUX_NL",
         "SOUR_NL",
@@ -118,6 +117,8 @@ class ThermalLoadDefinition(ExecuteCommand):
                         "LIAISON_MASSIF has to be the only \
                                             loading in the same parallel AFFE_CHAR_THER"
                     )
+            if "ECHANGE_PAROI" in keywords.keys():
+                raise TypeError("ECHANGE_PAROI not allowed in parallel AFFE_CHAR_THER")
 
     def exec_(self, keywords):
         """Override default _exec in case of parallel load"""
@@ -244,6 +245,9 @@ def _getGroups(cata, keywords):
                 _addGroup(mcf, nodeGroups, ("GROUP_NO",))
                 _addGroup(mcf, cellGroups, ("GROUP_MA",))
                 _excludeGroup(mcf, ("NOEUD", "MAILLE"))
+        elif key in ("ECHANGE_PAROI",):
+            for mcf in keywords[key]:
+                _addGroup(mcf, cellGroups, ("GROUP_MA_1", "GROUP_MA_2"))
         elif key in load_types:
             raise NotImplementedError(
                 "Type of load {0!r} not yet " "implemented in parallel".format(key)
