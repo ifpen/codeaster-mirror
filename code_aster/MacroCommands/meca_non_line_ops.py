@@ -66,11 +66,6 @@ def _keywords_check(keywords):
     if keywords["METHODE"] not in ["NEWTON", "SNES", "RASPEN"]:
         raise RuntimeError("unsupported value in METHODE")
 
-    # ASSE_CORN depends on the Newton iteration number (PITERAT, directed secant)
-    for behav in force_list(keywords.get("COMPORTEMENT") or []):
-        if behav["RELATION"] == "ASSE_CORN":
-            raise RuntimeError("unsupported value in COMPORTEMENT: ASSE_CORN")
-
     # contact damping (AMOR_MECA) not computed for nonlinear behaviours
     if keywords.get("SCHEMA_TEMPS"):
         relations = [behav["RELATION"] for behav in force_list(keywords.get("COMPORTEMENT") or [])]

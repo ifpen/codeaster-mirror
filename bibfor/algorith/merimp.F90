@@ -32,7 +32,6 @@ subroutine merimp(lXFEM, lDyna, &
 #include "asterfort/copisd.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/exisd.h"
-#include "asterfort/mecact.h"
 #include "asterfort/mecara.h"
 #include "asterfort/megeom.h"
 #include "asterfort/ndynkk.h"
@@ -83,7 +82,6 @@ subroutine merimp(lXFEM, lDyna, &
 !
 ! --------------------------------------------------------------------------------------------------
 !
-    character(len=24), parameter :: chiter = '&&MERIMO.CH_ITERAT'
     character(len=24), parameter :: variIter = '&&MERIMO.VARMOJ', strxIter = '&&MERIMO.STRMOJ'
     character(len=16), parameter :: option = 'FULL_MECA'
     integer(kind=8) :: iret
@@ -174,10 +172,6 @@ subroutine merimp(lXFEM, lDyna, &
 ! - Get geometry field
     call megeom(model, chgeom)
 
-! - Create field for iteration number (only used by ASSE_CORN: directed secant, see R5.03.32)
-    call mecact('V', chiter, 'MODELE', modelLigrel, 'NEUT_I', &
-                ncmp=1, nomcmp='X1', si=iterNewt)
-
 ! - Set input fields
     lpain(1) = 'PGEOMER'
     lchin(1) = chgeom(1:19)
@@ -199,37 +193,35 @@ subroutine merimp(lXFEM, lDyna, &
     lchin(9) = timeCurr(1:19)
     lpain(10) = 'PCARCRI'
     lchin(10) = ds_constitutive%carcri(1:19)
-    lpain(11) = 'PITERAT'
-    lchin(11) = chiter(1:19)
-    lpain(12) = 'PDDEPLA'
-    lchin(12) = dispIter(1:19)
-    lpain(13) = 'PDEPKM1'
-    lchin(13) = depkm1(1:19)
-    lpain(14) = 'PVITKM1'
-    lchin(14) = vitkm1(1:19)
-    lpain(15) = 'PACCKM1'
-    lchin(15) = acckm1(1:19)
-    lpain(16) = 'PROMKM1'
-    lchin(16) = romkm1(1:19)
-    lpain(17) = 'PROMK'
-    lchin(17) = romk(1:19)
-    lpain(18) = 'PVARIMP'
-    lchin(18) = variIter(1:19)
-    lpain(19) = 'PVARCMR'
-    lchin(19) = varcAllPrev(1:19)
-    lpain(20) = 'PVARCPR'
-    lchin(20) = varcAllCurr(1:19)
-    lpain(21) = 'PVARCRR'
-    lchin(21) = varcRefe(1:19)
-    lpain(22) = 'PCACO3D'
-    lchin(22) = caco3d(1:19)
-    lpain(23) = 'PSTRXMR'
-    lchin(23) = strxPrev(1:19)
-    lpain(24) = 'PSTRXMP'
-    lchin(24) = strxIter(1:19)
-    lpain(25) = 'PMULCOM'
-    lchin(25) = ds_constitutive%mult_comp(1:19)
-    nbFieldIn = 25
+    lpain(11) = 'PDDEPLA'
+    lchin(11) = dispIter(1:19)
+    lpain(12) = 'PDEPKM1'
+    lchin(12) = depkm1(1:19)
+    lpain(13) = 'PVITKM1'
+    lchin(13) = vitkm1(1:19)
+    lpain(14) = 'PACCKM1'
+    lchin(14) = acckm1(1:19)
+    lpain(15) = 'PROMKM1'
+    lchin(15) = romkm1(1:19)
+    lpain(16) = 'PROMK'
+    lchin(16) = romk(1:19)
+    lpain(17) = 'PVARIMP'
+    lchin(17) = variIter(1:19)
+    lpain(18) = 'PVARCMR'
+    lchin(18) = varcAllPrev(1:19)
+    lpain(19) = 'PVARCPR'
+    lchin(19) = varcAllCurr(1:19)
+    lpain(20) = 'PVARCRR'
+    lchin(20) = varcRefe(1:19)
+    lpain(21) = 'PCACO3D'
+    lchin(21) = caco3d(1:19)
+    lpain(22) = 'PSTRXMR'
+    lchin(22) = strxPrev(1:19)
+    lpain(23) = 'PSTRXMP'
+    lchin(23) = strxIter(1:19)
+    lpain(24) = 'PMULCOM'
+    lchin(24) = ds_constitutive%mult_comp(1:19)
+    nbFieldIn = 24
 
 ! - Add fields for structural elements
     call setStructFields(caraElem, nbFieldInMax, lchin, lpain, nbFieldIn)

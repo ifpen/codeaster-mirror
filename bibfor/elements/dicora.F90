@@ -28,6 +28,7 @@ subroutine dicora(for_discret, iret)
     use te0047_type
     implicit none
 !
+#include "asterf_types.h"
 #include "jeveux.h"
 #include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/dicorn.h"
@@ -35,6 +36,7 @@ subroutine dicora(for_discret, iret)
 #include "asterfort/pmavec.h"
 #include "asterfort/ut2vlg.h"
 #include "asterfort/utpslg.h"
+#include "asterfort/utpvgl.h"
 #include "asterfort/utpvlg.h"
 #include "asterfort/vecma.h"
 !
@@ -43,16 +45,18 @@ subroutine dicora(for_discret, iret)
 !
 ! --------------------------------------------------------------------------------------------------
 !
-    integer(kind=8) :: iiter, imat, ivarim, neq, iterat, ii, ifono, icontp, ivarip, icontm, irmetg
+!   V8, V9 : position de la dernière évaluation
+    integer(kind=8), parameter :: nbvari = 9
+    integer(kind=8) :: imat, ivarim, neq, ii, ifono, icontp, ivarip, icontm, irmetg, ivarmp
     real(kind=8) :: sigm(12)
-    real(kind=8) :: ulp(12), klv(78), klv2(78), varipc(7), klc(144), fl(12)
+    real(kind=8) :: ulp(12), klv(78), klv2(78), varipc(nbvari), klc(144), fl(12)
+    real(kind=8) :: ugpos(12), ulpos(12), posm(2), posp(2)
+    aster_logical :: lSecDir
 !
 ! --------------------------------------------------------------------------------------------------
 !
     iret = 0
 !   paramètres en entrée
-!   numéro d'itération de Newton : nécessaire à la méthode de la sécante dirigée (R5.03.32)
-    call jevech('PITERAT', 'L', iiter)
     call jevech('PMATERC', 'L', imat)
     call jevech('PVARIMR', 'L', ivarim)
     call jevech('PCONTMR', 'L', icontm)
@@ -64,10 +68,26 @@ subroutine dicora(for_discret, iret)
 !   relation de comportement de la cornière
     irmetg = 0
     if (for_discret%lMatrPred) irmetg = 1
-    iterat = zi(iiter)
-    call dicorn(irmetg, for_discret%nbt, neq, iterat, zi(imat), &
+!   Position (allongement, rotation DRY) : somme en global, comme le DEPMOI du pas suivant
+    posm(1) = for_discret%ulm(7)-for_discret%ulm(1)
+    posm(2) = for_discret%ulm(11)-for_discret%ulm(5)
+    ugpos(1:12) = for_discret%ugm(1:12)+for_discret%dug(1:12)
+    call utpvgl(for_discret%nno, for_discret%nc, for_discret%pgl, ugpos, ulpos)
+    posp(1) = ulpos(7)-ulpos(1)
+    posp(2) = ulpos(11)-ulpos(5)
+!   Sécante dirigée (R5.03.32) si l'évaluation précédente n'existe pas ou était en début de
+!   pas (comparaisons exactes)
+    lSecDir = ASTER_FALSE
+    if (.not. for_discret%lMatrPred) then
+        call jevech('PVARIMP', 'L', ivarmp)
+        lSecDir = ((zr(ivarmp+7) .eq. zr(ivarim+7)) .and. &
+                   (zr(ivarmp+8) .eq. zr(ivarim+8))) .or. &
+                  ((zr(ivarmp+7) .eq. posm(1)) .and. (zr(ivarmp+8) .eq. posm(2)))
+    end if
+    call dicorn(irmetg, for_discret%nbt, neq, lSecDir, zi(imat), &
                 for_discret%ulm, for_discret%dul, ulp, sigm, zr(ivarim), &
                 klv, klv2, varipc)
+    varipc(8:9) = posp(1:2)
 !   actualisation de la matrice tangente
     if (for_discret%lMatr) then
         call jevech('PMATUUR', 'E', imat)
@@ -122,9 +142,9 @@ subroutine dicora(for_discret, iret)
 !   mise à jour des variables internes
     if (for_discret%lVari) then
         call jevech('PVARIPR', 'E', ivarip)
-        do ii = 1, 7
+        do ii = 1, nbvari
             zr(ivarip+ii-1) = varipc(ii)
-            zr(ivarip+ii+6) = varipc(ii)
+            zr(ivarip+ii-1+nbvari) = varipc(ii)
         end do
     end if
 end subroutine

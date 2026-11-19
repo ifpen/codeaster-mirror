@@ -16,11 +16,12 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine dicorn(irmetg, nbt, neq, iterat, icodma, &
+subroutine dicorn(irmetg, nbt, neq, lSecDir, icodma, &
                   ul, dul, utl, sim, varim, &
                   klv, klv2, varip)
 ! ----------------------------------------------------------------------
     implicit none
+#include "asterf_types.h"
 #include "asterfort/dicor0.h"
 #include "asterfort/dicor2.h"
 #include "asterfort/dicor3.h"
@@ -33,7 +34,8 @@ subroutine dicorn(irmetg, nbt, neq, iterat, icodma, &
 #include "asterfort/rcvalb.h"
 #include "asterfort/utmess.h"
 #include "asterfort/vecma.h"
-    integer(kind=8) :: irmetg, nbt, neq, iterat, icodma
+    integer(kind=8) :: irmetg, nbt, neq, icodma
+    aster_logical :: lSecDir
     real(kind=8) :: ul(neq), dul(neq), utl(neq)
     real(kind=8) :: sim(neq), varim(7)
     real(kind=8) :: klv(nbt), klv2(nbt), varip(7)
@@ -45,7 +47,9 @@ subroutine dicorn(irmetg, nbt, neq, iterat, icodma, &
 ! IN  : IRMETG : VAUT 1 SI ON CALCULE L'OPTION "RIGI_MECA_TANG"
 !       NBT    : NOMBRE DE VALEURS POUR LA DEMI-MATRICE
 !       NEQ    : NOMBRE DE DDL DE L'ELEMENT
-!       ITERAT : NUMERO DE L'ITERATION DE NEWTON
+!       LSECDIR: VRAI SI L'EVALUATION PRECEDENTE ETAIT A LA POSITION DE DEBUT DE PAS : LA PHASE
+!                EST ALORS DETERMINEE PAR LA SECANTE DIRIGEE, A PARTIR DE L'EFFORT ESTIME
+!                (R5.03.32)
 !       ICODMA : ADRESSE DU MATERIAU CODE
 !       UL     : DEPLACEMENT PRECEDENT REPERE LOCAL (DIM NEQ)
 !       DUL    : INCREMENT DE DEPLACEMENT REPERE LOCAL (DIM NEQ)
@@ -177,11 +181,11 @@ subroutine dicorn(irmetg, nbt, neq, iterat, icodma, &
             call pmavec('ZERO', neq, klc, dul, si)
             pi = varim(1)
 !
-! ****** TEST SUR LE NUMERO D'ITERATION
+! ****** TEST SUR L'ORIGINE DE L'INCREMENT (SECANTE DIRIGEE)
 !
-            if (iterat .eq. 1) then
+            if (lSecDir) then
 !
-! ****** CAS DE LA PREMIERE ITERATION
+! ****** INCREMENT ISSU DE LA POSITION DE DEBUT DE PAS
 !
                 p1 = varim(1)
                 g1 = dbar1*p1
@@ -270,9 +274,9 @@ subroutine dicorn(irmetg, nbt, neq, iterat, icodma, &
 !
 !             ENDIF
 !
-            else if (iterat .ge. 2) then
+            else
 !
-! ****** CAS DES ITERATIONS 2 ET SUIVANTES
+! ****** INCREMENT ISSU D'UNE AUTRE POSITION
 !
                 u2 = uu-varim(4)
                 t2 = tt-varim(5)
@@ -359,7 +363,7 @@ subroutine dicorn(irmetg, nbt, neq, iterat, icodma, &
                         varip(i) = varim(i)
                     end do
                 else
-                    if (iterat .eq. 1) then
+                    if (lSecDir) then
                         if (feq2 .ge. c2) then
                             call utmess('I', 'ELEMENTS_26')
                         end if
@@ -429,7 +433,7 @@ subroutine dicorn(irmetg, nbt, neq, iterat, icodma, &
                     si(11) = sim(11)+k02(15)*dryr
                     test = varim(6)*si(7)/nu2**2+varim(7)*si(11)/mu2**2
                     if (test .lt. 0.d0) then
-                        if (iterat .eq. 1) then
+                        if (lSecDir) then
                             feq1 = sqrt((si(7)/nu1)**2+(si(11)/mu1)**2)
                             if (feq1 .ge. c1) then
                                 call utmess('I', 'ELEMENTS_28')
@@ -470,7 +474,7 @@ subroutine dicorn(irmetg, nbt, neq, iterat, icodma, &
 !
                         else
 !
-! ****** CAS DES ITERATIONS 2 ET SUIVANTES
+! ****** INCREMENT ISSU D'UNE AUTRE POSITION
 !
                             u2 = uu-varim(4)
                             t2 = tt-varim(5)
@@ -520,7 +524,7 @@ subroutine dicorn(irmetg, nbt, neq, iterat, icodma, &
 !
 ! **** ON REVIENT SUR LA SLU2
 !
-                    if (iterat .eq. 1) then
+                    if (lSecDir) then
                         si(7) = sim(7)+k02(1)*dur
                         si(11) = sim(11)+k02(15)*dryr
                         varip(2) = feq2**2/(1.d0-feq2)/dbar2
