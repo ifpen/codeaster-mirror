@@ -28,109 +28,109 @@ CODE_ASTER - 11.00.27 - VERSION DE DEVELOPPEMENT          - FRONTAL1         - L
  N23       0.00000000000000E+00  2.25000000000000E+00  0.00000000000000E+00
  FINSF
  %
- SEG3    
- M1       N23      N21      N22     
- M2       N21      N19      N20     
- M3       N19      N17      N18     
- M4       N17      N15      N16     
- M5       N15      N13      N14     
- M6       N13      N11      N12     
- M7       N11      N9       N10     
- M8       N9       N7       N8      
- M9       N2       N4       N1      
- M10      N4       N6       N3      
- M11      N6       N7       N5      
+ SEG3
+ M1       N23      N21      N22
+ M2       N21      N19      N20
+ M3       N19      N17      N18
+ M4       N17      N15      N16
+ M5       N15      N13      N14
+ M6       N13      N11      N12
+ M7       N11      N9       N10
+ M8       N9       N7       N8
+ M9       N2       N4       N1
+ M10      N4       N6       N3
+ M11      N6       N7       N5
  FINSF
  %
  GROUP_NO
- A                       
- N23     
+ A
+ N23
  FINSF
  %
  GROUP_NO
- B                       
- N17     
+ B
+ N17
  FINSF
  %
  GROUP_NO
- C                       
- N7      
+ C
+ N7
  FINSF
  %
  GROUP_NO
- D                       
- N2      
+ D
+ N2
  FINSF
  %
  GROUP_NO
- N13                     
- N13     
+ N13
+ N13
  FINSF
  %
  GROUP_MA
- AD                      
- M1       M2       M3       M4       M5       M6       M7      
- M8       M9       M10      M11     
+ AD
+ M1       M2       M3       M4       M5       M6       M7
+ M8       M9       M10      M11
  FINSF
  %
  GROUP_MA
- AB                      
- M1       M2       M3      
+ AB
+ M1       M2       M3
  FINSF
  %
  GROUP_MA
- BC                      
- M4       M5       M6       M7       M8      
+ BC
+ M4       M5       M6       M7       M8
  FINSF
  %
  GROUP_MA
- CD                      
- M9       M10      M11     
+ CD
+ M9       M10      M11
  FINSF
  %
  GROUP_MA
- M6                      
- M6      
+ M6
+ M6
  FINSF
  %
  GROUP_MA
- M4                      
- M4      
+ M4
+ M4
  FINSF
  %
  GROUP_MA
- M1                      
- M1      
+ M1
+ M1
  FINSF
  %
  GROUP_MA
- M8                      
- M8      
+ M8
+ M8
  FINSF
  %
  GROUP_MA
- M7                      
- M7      
+ M7
+ M7
  FINSF
  %
  GROUP_MA
- M9                      
- M9      
+ M9
+ M9
  FINSF
  %
  GROUP_MA
- M5                      
- M5      
+ M5
+ M5
  FINSF
  %
  GROUP_MA
- M3                      
- M3      
+ M3
+ M3
  FINSF
  %
  GROUP_MA
- M2                      
- M2      
+ M2
+ M2
  FINSF
  %
  FIN
