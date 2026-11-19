@@ -246,7 +246,8 @@ class ExternalCoupling:
         """Execute the coupling loop.
 
         Arguments:
-            solver (object): Solver contains at least a method run_iteration.
+            solver (object): Solver contains at least a method run_iteration
+            and possibly a postprocessing_step method.
             params (dict): Parameters of the coupling scheme.
         """
 
@@ -297,6 +298,9 @@ class ExternalCoupling:
                     break
 
                 self.log(f"end of iteration.")
+
+            if hasattr(solver, "postprocessing_step") and callable(solver.postprocessing_step):
+                solver.postprocessing_step(current_time, delta_time)
 
             stepper.completed()
 
@@ -413,7 +417,8 @@ class SaturneCoupling(ExternalCoupling):
         """Execute the coupling loop.
 
         Arguments:
-            solver (object): Solver contains at least a method run_iteration.
+            solver (object): Solver contains at least a method run_iteration
+                             and possibly a postprocessing_step method.
 
         Returns:
             (bool): True if the computation is a success else False.
@@ -456,6 +461,9 @@ class SaturneCoupling(ExternalCoupling):
 
                 if converged:
                     break
+
+            if hasattr(solver, "postprocessing_step") and callable(solver.postprocessing_step):
+                solver.postprocessing_step(current_time, delta_time)
 
             completed = current_time >= self._params.final_time
             if not self._params.adapt_step:
