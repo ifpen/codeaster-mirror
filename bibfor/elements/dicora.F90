@@ -51,6 +51,7 @@ subroutine dicora(for_discret, iret)
 !
     iret = 0
 !   paramètres en entrée
+!   numéro d'itération de Newton : nécessaire à la méthode de la sécante dirigée (R5.03.32)
     call jevech('PITERAT', 'L', iiter)
     call jevech('PMATERC', 'L', imat)
     call jevech('PVARIMR', 'L', ivarim)

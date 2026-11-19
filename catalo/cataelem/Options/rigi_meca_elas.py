@@ -69,7 +69,6 @@ RIGI_MECA_ELAS = Option(
         SP.PGEOMER,
         SP.PINSTMR,
         SP.PINSTPR,
-        SP.PITERAT,
         SP.PMATERC,
         PNBSP_I,
         SP.PVARCMR,

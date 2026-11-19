@@ -58,7 +58,7 @@ subroutine dichoc_endo_ldc(for_discret, iret)
 !
 ! --------------------------------------------------------------------------------------------------
 !
-    integer(kind=8) :: imatri, ivarim, irep, ifono, icontp, ivarip, iadzi, iazk24, iiter, iterat
+    integer(kind=8) :: imatri, ivarim, irep, ifono, icontp, ivarip, iadzi, iazk24
     integer(kind=8) :: icarcr, idf, ipi, imate, jmater, nbmater
     integer(kind=8) :: ii, kk
     character(len=24) :: messak(6)
@@ -72,7 +72,7 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     real(kind=8) :: r8bid
     character(len=16), pointer :: compor(:) => null()
     character(len=8) :: k8bid
-    aster_logical :: rigi, resi, Prediction, Dynamique
+    aster_logical :: rigi, resi
 ! --------------------------------------------------------------------------------------------------
 !   Pour le matériau
     integer(kind=8), parameter :: nbre1 = 3
@@ -101,7 +101,7 @@ subroutine dichoc_endo_ldc(for_discret, iret)
 ! --------------------------------------------------------------------------------------------------
     real(kind=8) :: xl(6), xd(3), rignor, evoljeu0, evoljeu1, xjeu
     real(kind=8) :: LongDist, Dist12, forceref, rigidref, deplaref
-    real(kind=8) :: utotm, utotp, tdeb, dtint, tau, seuil, sigm(12), utotm3(3)
+    real(kind=8) :: utotm, utotp, tdeb, dtint, tau, sigm(12), utotm3(3)
 ! --------------------------------------------------------------------------------------------------
 !   Paramètres associés au matériau codé
     integer(kind=8), parameter :: lmat = 9, lfct = 10
@@ -132,9 +132,6 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     call jevech('PGEOMER', 'L', igeom)
     call jevech('PCONTMR', 'L', icontm)
     call jevech('PCADISK', 'L', jdc)
-!   on recupere le no de l'iteration de newton
-    call jevech('PITERAT', 'L', iiter)
-    iterat = zi(iiter)
 !   Seulement en repère local : irep = 2
     call infdis('REPK', irep, r8bid, k8bid)
     if (irep .ne. 2) then
@@ -155,11 +152,9 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     call diraidklv(for_discret%nomte, raide, klv)
 ! --------------------------------------------------------------------------------------------------
 !   Champ de vitesse
-    Dynamique = ASTER_FALSE
     call tecach('ONO', 'PVITPLU', 'L', iretlc, iad=ivitp)
     if (iretlc .eq. 0) then
         call utpvgl(for_discret%nno, for_discret%nc, for_discret%pgl, zr(ivitp), dvl)
-        Dynamique = ASTER_TRUE
     else
         dvl(:) = 0.0d0
     end if
@@ -345,41 +340,10 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     rignor = valre1(1)
 !
     force(:) = 0.0
-!   Prédiction en dynamique, on retourne les efforts précédents
-    Prediction = ((iterat .eq. 1) .and. resi .and. Dynamique)
-!
 !   Soit on intègre le jeu soit on prend sa valeur
 !       ldcpai(8) = 1 : intégration du jeu
 !       ldcpai(8) = 0 : valeur finale
     xjeu = y0(6)*ldcpai(8)+ldcpar(ijeu)*(1.0-ldcpai(8))
-!
-    if (Prediction .and. (ldcpai(8) .eq. 0)) then
-        r8bid = y0(1)+dy0(1)*dtemps+xjeu-y0(5)
-        raide(1) = 0.0
-!       Effort normal élastique si contact en fin de pas (pour RAPH_MECA comme pour FULL_MECA :
-!       sinon l'effort serait nul à la première correction)
-        if (r8bid <= 0.0) then
-            raide(1) = rignor
-!           Effort d'essai "en raideur", limité par le seuil FXP(p) de la loi, diminué de
-!           l'amortissement si celui-ci est inclus dans le critère (CRIT_AMOR='INCLUS')
-            call rcvala(jmater, ' ', 'DIS_CHOC_ENDO', 1, 'PCUM', &
-                        [y0(4)], 2, ['FXP  ', 'AMORP'], valre1, codre1, &
-                        0, nan='NON')
-            seuil = abs(valre1(1))
-            if (ldcpai(9) .eq. 1) then
-                seuil = max(0.0, seuil-abs(valre1(2))* &
-                            abs(dvl(1+for_discret%nc)-dvl(1)+dve(1+for_discret%nc)-dve(1)))
-            end if
-            force(1) = max(raide(1)*r8bid, -seuil)
-        end if
-!       La position de fin de pas est stockée même en prédiction
-        do ii = 1, nbcorr
-            varpl(ii) = y0(Correspond(ii))
-        end do
-        varpl(ipos) = utotp
-        varpl(idebut) = 1.0
-        goto 888
-    end if
 !
 !   Norme pour le critère d'erreur
     ynorme(1) = deplaref
@@ -432,7 +396,6 @@ subroutine dichoc_endo_ldc(for_discret, iret)
         force(1) = min(0.0, resu(2))
     end if
 !
-888 continue
 ! --------------------------------------------------------------------------------------------------
 !   Actualisation de la matrice tangente : klv(i,i) = raide(i)
     call diklvraid(for_discret%nomte, klv, raide)

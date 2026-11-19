@@ -174,7 +174,7 @@ subroutine merimp(lXFEM, lDyna, &
 ! - Get geometry field
     call megeom(model, chgeom)
 
-! - Create field for iteration number
+! - Create field for iteration number (only used by ASSE_CORN: directed secant, see R5.03.32)
     call mecact('V', chiter, 'MODELE', modelLigrel, 'NEUT_I', &
                 ncmp=1, nomcmp='X1', si=iterNewt)
 
