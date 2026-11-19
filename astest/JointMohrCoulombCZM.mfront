@@ -1,0 +1,156 @@
+@DSL DefaultCZM {automatic_declaration_of_the_temperature_as_first_external_state_variable : false};
+@Behaviour JointMohrCoulombCZM;
+@Description {
+  "Mohr-Coulomb, non-associated if bet != alp"
+}
+@ModellingHypotheses {Tridimensional, PlaneStrain};
+
+// >>>>>>>>>>>>>>>>>>>
+// Material properties
+// <<<<<<<<<<<<<<<<<<<
+
+@MaterialProperty stress kn; // Normal rigidity [Pa/m]
+@MaterialProperty stress kt; // Tangential rigidity [Pa/m]
+@MaterialProperty stress c; // Cohesion [Pa]
+@MaterialProperty stress alp; // Friction coefficient [-]
+@MaterialProperty stress bet; // Dilatancy coefficient [-]
+
+// >>>>>>>>>
+// Variables
+// <<<<<<<<<
+
+@AuxiliaryStateVariable real deltaP_n; // Previous normal plastic jump [m]
+@AuxiliaryStateVariable real deltaP_t1; // Previous tangential plastic jump (component 1) [m]
+@AuxiliaryStateVariable real deltaP_t2; // Previous tangential plastic jump (component 2) [m]
+@LocalVariable real dlam; // Plastic multiplier [m]
+@LocalVariable real ddeltaP_n; // Plastic normal jump increment [m]
+@LocalVariable real ddeltaP_t1; // Plastic tangential jump increment (component 1) [m]
+@LocalVariable real ddeltaP_t2; // Plastic tangential jump increment (component 2) [m]
+@LocalVariable real iP; // Plastic index [-]
+
+// >>>>>>>>>>>
+// Integration
+// <<<<<<<<<<<
+
+@Integrator {
+
+    // Compute the elastic predictor
+    const stress Tn_el = kn * (u(0) + du(0) - deltaP_n);
+    const stress Tt1_el = kt * (u(1) + du(1) - deltaP_t1);
+    stress Tt2_el = 0.;
+    if constexpr (N == 3) {
+        Tt2_el = kt * (u(2) + du(2) - deltaP_t2);
+    }
+    const stress Tq_el = sqrt(pow(Tt1_el, 2.) + pow(Tt2_el, 2.));
+
+    iP = 0.;
+    ddeltaP_n = 0.;
+    ddeltaP_t1 = 0.;
+    ddeltaP_t2 = 0.;
+
+    // Test the plasticity criterion
+    const stress f_el = Tq_el + alp*Tn_el - c;
+    const auto dlam_sg = Tq_el / kt;
+    const stress f_sg = alp*(Tn_el-kn*bet*dlam_sg) - c;
+
+    // Make the correction if plasticity on a vertex
+    if (f_el>-1.0e-12*c and f_sg<=0.){
+        dlam = f_el / (kt + alp*bet*kn);
+        ddeltaP_n = dlam * bet;
+        ddeltaP_t1 = dlam * Tt1_el / Tq_el;
+        ddeltaP_t2 = dlam * Tt2_el / Tq_el;
+        iP = 1.;
+    }
+
+    // Make the correction if plasticity at the apex
+    if (f_el>-1.0e-12*c and f_sg>0.){
+        dlam = (alp*Tn_el-c) / (alp*bet*kn);
+        ddeltaP_n = bet * dlam;
+        ddeltaP_t1 = Tt1_el / kt;
+        ddeltaP_t2 = Tt2_el / kt;
+        iP = 2.;
+    }
+
+    // Compute the cohesive force
+    t(0) = kn * (u(0) + du(0) - deltaP_n - ddeltaP_n);
+    t(1) = kt * (u(1) + du(1) - deltaP_t1 - ddeltaP_t1);
+    if constexpr (N == 3) {
+        t(2) = kt * (u(2) + du(2) - deltaP_t2 - ddeltaP_t2);
+    }
+
+}
+
+// >>>>>>>>>>>>>>>>
+// Tangent operator
+// <<<<<<<<<<<<<<<<
+
+@TangentOperator {
+
+    // If elasticity
+    if (iP == 0.){
+        Dt(0,0) = kn;
+        Dt(1,1) = kt;
+        Dt(0,1) = 0.;
+        Dt(1,0) = 0.;
+        if constexpr (N == 3) {
+            Dt(0,2) = 0.;
+            Dt(1,2) = 0.;
+            Dt(2,0) = 0.;
+            Dt(2,1) = 0.;
+            Dt(2,2) = kt;
+        }
+    }
+
+    // If plasticity on a vertex
+    else if (iP == 1.){
+        const stress Tt1_el = kt * (u(1) + du(1) - deltaP_t1);
+        stress Tt2_el = 0.;
+        if constexpr (N == 3) {
+            Tt2_el = kt * (u(2) + du(2) - deltaP_t2);
+        }
+
+        const stress Tq_el = sqrt(pow(Tt1_el, 2.) + pow(Tt2_el, 2.));
+        const auto n_t1 = Tt1_el / Tq_el;
+        const auto n_t2 = Tt2_el / Tq_el;
+        const auto dlam_du_n = kn * alp / (kt + alp*bet*kn);
+        const auto dlam_du_t1 = kt * n_t1 / (kt + alp*bet*kn);
+        const auto dlam_du_t2 = kt * n_t2 / (kt + alp*bet*kn);
+        const auto dn_t1_du_t1 = kt * (1.-n_t1*n_t1) / Tq_el;
+        const auto dn_t1_du_t2 = -kt * n_t1*n_t2 / Tq_el;
+        const auto dn_t2_du_t1 = -kt * n_t2*n_t1 / Tq_el;
+        const auto dn_t2_du_t2 = kt * (1.-n_t2*n_t2) / Tq_el;
+
+        Dt(0,0) = kn - kn * bet * dlam_du_n;
+        Dt(1,1) = kt - kt * (n_t1 * dlam_du_t1 + dlam * dn_t1_du_t1);
+        Dt(0,1) = - kn * bet * dlam_du_t1;
+        Dt(1,0) = - kt * n_t1 * dlam_du_n;
+        if constexpr (N == 3) {
+            Dt(0,2) = - kn * bet * dlam_du_t2;
+            Dt(1,2) = - kt * (n_t1 * dlam_du_t2 + dlam * dn_t1_du_t2);
+            Dt(2,0) = - kt * n_t2 * dlam_du_n;
+            Dt(2,1) = - kt * (n_t2 * dlam_du_t1 + dlam * dn_t2_du_t1);
+            Dt(2,2) = kt - kt * (n_t2 * dlam_du_t2 + dlam * dn_t2_du_t2);
+        }
+    }
+
+    // If plasticity at the apex
+    else if (iP == 2.){
+        Dt(0,0) = 0.;
+        Dt(1,1) = 0.;
+        Dt(0,1) = 0.;
+        Dt(1,0) = 0.;
+        if constexpr (N == 3) {
+            Dt(0,2) = 0.;
+            Dt(1,2) = 0.;
+            Dt(2,0) = 0.;
+            Dt(2,1) = 0.;
+            Dt(2,2) = 0.;
+        }
+    }
+
+    // Update the plastic jump
+    deltaP_n += ddeltaP_n;
+    deltaP_t1 += ddeltaP_t1;
+    deltaP_t2 += ddeltaP_t2;
+
+}

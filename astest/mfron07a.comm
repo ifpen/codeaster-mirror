@@ -113,7 +113,11 @@ evol = STAT_NON_LINE(
         _F(GROUP_MA="ITF", RELATION="CZM_MFRONT", COMPOR_MFRONT=behaviour),
     ),
     NEWTON=_F(MATRICE="TANGENTE", REAC_ITER=1),
-    CONVERGENCE=_F(ITER_GLOB_MAXI=10, RESI_REFE_RELA=1e-4, SIGM_REFE=kn * uimp, DEPL_REFE=uimp),
+    CONVERGENCE=_F(RESI_REFE_RELA=1e-4),
+    CONVERGENCE_REFE=(
+        _F(GROUP_MA="SOLIDE", SIGM=kn * uimp),
+        _F(GROUP_MA="ITF", SIGM=kn * uimp, DEPL=uimp),
+    ),
 )
 
 ### >>>>>>>>

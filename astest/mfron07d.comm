@@ -58,9 +58,7 @@ kt = 40 * MPa / mm
 
 mat_vol = DEFI_MATERIAU(ELAS=_F(E=E, NU=nu))
 
-mat_itf = DEFI_MATERIAU(
-    ELAS=_F(E=E, NU=nu), MFRONT=_F(LISTE_COEF=(kn, kt), PENA_LAGR=10 * (kn + kt))
-)
+mat_itf = DEFI_MATERIAU(ELAS=_F(E=E, NU=nu), MFRONT=_F(LISTE_COEF=(kn, kt)))
 
 ### >>>>>>>>>>>>>>>>>>>>
 ### Material affectation
