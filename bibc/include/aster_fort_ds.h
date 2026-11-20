@@ -51,6 +51,17 @@ void DEFSSSSSPSSSP( CESCEL_WRAP, cescel_wrap, const char *, STRING_SIZE, const c
                     ASTERINTEGER *, const char *, STRING_SIZE, const char *, STRING_SIZE,
                     const char *, STRING_SIZE, ASTERINTEGER * );
 
+#define CALLO_RESUREADCREATEREFD( a, b, c, d )                                                     \
+    CALLOOOO( RESUREADCREATEREFD, resureadcreaterefd, a, b, c, d )
+void DEFSSSS( RESUREADCREATEREFD, resureadcreaterefd, const char *, STRING_SIZE, const char *,
+              STRING_SIZE, const char *, STRING_SIZE, const char *, STRING_SIZE );
+
+#define CALLO_SUBPOINTS_COORDINATES( a, b, c, d, e )                                               \
+    CALLOOOOO( SUBPOINTS_COORDINATES, subpoints_coordinates, a, b, c, d, e )
+void DEFSSSSS( SUBPOINTS_COORDINATES, subpoints_coordinates, const char *, STRING_SIZE,
+               const char *, STRING_SIZE, const char *, STRING_SIZE, const char *, STRING_SIZE,
+               const char *, STRING_SIZE );
+
 #define CALLO_CESCNS( a, b, c, d, e, f ) CALLOOOOOP( CESCNS, cescns, a, b, c, d, e, f )
 void DEFSSSSSP( CESCNS, cescns, const char *, STRING_SIZE, const char *, STRING_SIZE, const char *,
                 STRING_SIZE, const char *, STRING_SIZE, const char *, STRING_SIZE, ASTERINTEGER * );

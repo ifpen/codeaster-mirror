@@ -20,6 +20,28 @@
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "astercxx.h"
+
 #include <string>
 
 bool jeveuxExists( const std::string name );
+
+/**
+ * @brief Read the sizes of the first objects of a sparse collection at once
+ * @param collName Name of the collection
+ * @param nbObjects Number of objects (the first ones)
+ * @param attr "LONMAX" or "LONUTI"
+ * @return Size of each object
+ */
+VectorLong getCollectionObjectsSizes( const std::string &collName, ASTERINTEGER nbObjects,
+                                      const std::string &attr );
+
+/**
+ * @brief Copy all the objects of a sparse collection of integers at once
+ * @param collName Name of the collection
+ * @param nbObjects Number of objects (all must exist)
+ * @param total Sum of the sizes (LONUTI) of the objects
+ * @param values Array of size 'total' filled with the values of the objects
+ */
+void copyCollectionObjects( const std::string &collName, ASTERINTEGER nbObjects, ASTERINTEGER total,
+                            ASTERINTEGER *values );

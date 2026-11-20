@@ -1,0 +1,30 @@
+! --------------------------------------------------------------------
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+! This file is part of code_aster.
+!
+! code_aster is free software: you can redistribute it and/or modify
+! it under the terms of the GNU General Public License as published by
+! the Free Software Foundation, either version 3 of the License, or
+! (at your option) any later version.
+!
+! code_aster is distributed in the hope that it will be useful,
+! but WITHOUT ANY WARRANTY; without even the implied warranty of
+! MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+! GNU General Public License for more details.
+!
+! You should have received a copy of the GNU General Public License
+! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+! --------------------------------------------------------------------
+!
+interface
+    subroutine carcha_wrap(fieldType, resultType, fieldQuantity, fieldSupport, option, param, &
+                           iret)
+        character(len=16), intent(in) :: fieldType
+        character(len=16), intent(in) :: resultType
+        character(len=8), intent(out) :: fieldQuantity
+        character(len=4), intent(out) :: fieldSupport
+        character(len=24), intent(out) :: option
+        character(len=8), intent(out) :: param
+        integer(kind=8), intent(out) :: iret
+    end subroutine carcha_wrap
+end interface

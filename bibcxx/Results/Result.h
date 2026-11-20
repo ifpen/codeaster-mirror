@@ -30,6 +30,7 @@
 #include "DataFields/FieldOnCells.h"
 #include "DataFields/FieldOnNodes.h"
 #include "Discretization/ElementaryCharacteristics.h"
+#include "LinearAlgebra/BaseAssemblyMatrix.h"
 #include "LinearAlgebra/GeneralizedAssemblyVector.h"
 #include "Loads/ListOfLoads.h"
 #include "Materials/MaterialField.h"
@@ -257,6 +258,14 @@ class Result : public DataStructure, public ListOfTables {
      * @brief Add model
      * @param storageIndex
      */
+    /**
+     * @brief Set the stiffness and mass matrices of the result (object .REFD), as LIRE_RESU
+     * @param stiffness Stiffness matrix (may be null)
+     * @param mass Mass matrix (may be null)
+     */
+    virtual void setMatrices( const BaseAssemblyMatrixPtr &stiffness,
+                              const BaseAssemblyMatrixPtr &mass );
+
     void setModel( const ModelPtr &model, ASTERINTEGER storageIndex, bool exists_ok );
     void setModel( const ModelPtr &model, ASTERINTEGER storageIndex ) {
         return setModel( model, storageIndex, false );

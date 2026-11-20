@@ -418,7 +418,12 @@ class SimpleFieldOnNodes : public DataField {
 
         _buildComponentsName2Index();
 
-        AS_ASSERT( _values->size() == _nbNodes * _nbComp );
+        // cnscre allocates one component for an empty field of a parallel mesh
+        if ( _nbComp == 0 && this->getMesh()->isParallel() ) {
+            AS_ASSERT( _values->size() == _nbNodes );
+        } else {
+            AS_ASSERT( _values->size() == _nbNodes * _nbComp );
+        }
         if ( !this->getMesh()->isParallel() ) {
             AS_ASSERT( _values->size() > 0 );
         }

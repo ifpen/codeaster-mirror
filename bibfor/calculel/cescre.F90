@@ -105,7 +105,7 @@ subroutine cescre(basez, cesz, typcez, maz, nomgdz, &
     character(len=19) :: ces
     character(len=24) :: valk(2)
     integer(kind=8) :: gd, ncmpmx, nbma, jcmpgd, icmp, jcmp, jcesk, jcesd
-    integer(kind=8) :: jcesc, k, jcesl, jcesv, ncmpg, ima, jlconx, decal
+    integer(kind=8) :: jceso, jcesc, k, jcesl, jcesv, ncmpg, ima, jlconx, decal
     integer(kind=8) :: nptma, nsptma, ncmpma, ncmp2, jlicmp, jcesm, iret
     aster_logical :: undf0
 !
@@ -292,10 +292,16 @@ subroutine cescre(basez, cesz, typcez, maz, nomgdz, &
     call jeundf(ces//'.CESV', undf0)
 !
 !------------------------------------------------------------------
-!     7- CREATION DE CES.CESM:
+!     7- CREATION DE CES.CESM : TYPE D'ELEMENT DE CHAQUE MAILLE (REMPLI PAR CELCES)
 !     ------------------------
-    call wkvect(ces//'.CESM', base//' V I', 2*nbma, jcesm)
+    call wkvect(ces//'.CESM', base//' V I', nbma, jcesm)
     call jeundf(ces//'.CESM', ASTER_TRUE)
+!
+!------------------------------------------------------------------
+!     8- CREATION DE CES.CESO : OPTION ET PARAMETRE QUI ONT CONSTRUIT
+!        LE CHAMP (BLANCS : CHAMP CREE DIRECTEMENT, REMPLIS PAR CELCES)
+!     ------------------------
+    call wkvect(ces//'.CESO', base//' V K16', 2, jceso)
 !
 !
 !------------------------------------------------------------------

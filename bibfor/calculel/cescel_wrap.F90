@@ -17,7 +17,10 @@
 ! --------------------------------------------------------------------
 
 subroutine cescel_wrap(cesz, ligrez, optini, nompaz, prolz, &
-                       nncp, basez, celz, kstop, iret)
+                       nnpt, basez, celz, kstop, iret)
+!
+! NNPT : NOMBRE DE POINTS DU CHAMP SIMPLE PORTANT DES VALEURS DONT AUCUNE N'EST RECOPIEE
+!        (VOIR CESCEL)
 !
     implicit none
 !
@@ -28,12 +31,12 @@ subroutine cescel_wrap(cesz, ligrez, optini, nompaz, prolz, &
     character(len=*)    :: optini
     character(len=*)    :: nompaz
     character(len=*)    :: prolz
-    integer(kind=8)             :: nncp
+    integer(kind=8)             :: nnpt, nncp
     character(len=*)    :: basez
     character(len=*)    :: celz
     character(len=1)    :: kstop
     integer(kind=8)             :: iret
 !
     call cescel(cesz, ligrez, optini, nompaz, prolz, &
-                nncp, basez, celz, kstop, iret)
+                nncp, basez, celz, kstop, iret, nnpt=nnpt)
 end subroutine

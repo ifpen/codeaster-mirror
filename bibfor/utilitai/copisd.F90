@@ -217,6 +217,7 @@ subroutine copisd(typesd, base, sd1, sd2)
         call jedup1(k191//'.CESL', bas2, k192//'.CESL')
         call jedup1(k191//'.CESV', bas2, k192//'.CESV')
         call jedup1(k191//'.CESM', bas2, k192//'.CESM')
+        call jedup1(k191//'.CESO', bas2, k192//'.CESO')
 !
 ! ----------------------------------------------------------------------
     else if (typesd .eq. 'NUME_EQUA') then

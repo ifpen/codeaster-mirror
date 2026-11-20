@@ -321,6 +321,8 @@
      - 
    * - :py:class:`~code_aster.Objects.RitzBasis`
      - ``mode_meca``
+   * - :py:class:`~code_aster.Objects.SimpleFieldOnCellsComplex`
+     - 
    * - :py:class:`~code_aster.Objects.SimpleFieldOnCellsReal`
      - 
    * - :py:class:`~code_aster.Objects.SimpleFieldOnNodesComplex`

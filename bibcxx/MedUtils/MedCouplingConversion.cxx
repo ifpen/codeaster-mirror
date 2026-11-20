@@ -23,6 +23,8 @@
 
 #include "astercxx.h"
 
+#include "MedUtils/MedCouplingConversion.h"
+
 #include "aster_pybind.h"
 
 #include "DataFields/SimpleFieldOnCells.h"
@@ -45,7 +47,7 @@ struct CellQuadratureData {
     VectorReal gauss_weights;
 };
 
-using QuadratureMap = std::map< std::pair< ASTERINTEGER, ASTERINTEGER >, CellQuadratureData >;
+using QuadratureMap = std::map< ASTERINTEGER, CellQuadratureData >;
 
 CellQuadratureData fillQuadrature( ASTERINTEGER element_type_id, ASTERINTEGER local_mode_id,
                                    const std::string &field_name, VectorReal &ref_coords_buffer,
@@ -99,7 +101,9 @@ CellQuadratureData fillQuadrature( ASTERINTEGER element_type_id, ASTERINTEGER lo
     return data;
 }
 
-QuadratureMap getQuadratureMap( const SimpleFieldOnCellsRealPtr &aster_field ) {
+template < typename ValueType >
+QuadratureMap
+getQuadratureMap( const std::shared_ptr< SimpleFieldOnCells< ValueType > > &aster_field ) {
     aster_field->updateValuePointers();
 
     auto localization = aster_field->getLocalization();
@@ -116,21 +120,20 @@ QuadratureMap getQuadratureMap( const SimpleFieldOnCellsRealPtr &aster_field ) {
     QuadratureMap output;
     auto num_cells = aster_field->getMesh()->getNumberOfCells();
 
+    // une quadrature par type d'élément : le mode local s'en déduit (option du champ)
+    std::set< ASTERINTEGER > done;
     for ( ASTERINTEGER i = 0; i < num_cells; ++i ) {
         auto element_type_id = aster_field->getTypeId( i );
-        auto local_mode_id = aster_field->getLocatedComponentId( i );
-
-        if ( element_type_id == 0 || local_mode_id == 0 ) {
+        if ( element_type_id == 0 || !done.insert( element_type_id ).second ) {
             continue;
         }
-
-        auto key = std::make_pair( element_type_id, local_mode_id );
-
-        auto [it, inserted] = output.try_emplace( key );
-        if ( inserted ) {
-            it->second = fillQuadrature( element_type_id, local_mode_id, field_name,
-                                         ref_coords_buffer, gauss_coords_buffer, weights_buffer );
+        auto local_mode_id = aster_field->getLocatedComponentIdOfType( element_type_id );
+        if ( local_mode_id == 0 ) {
+            continue;
         }
+        output.emplace( element_type_id,
+                        fillQuadrature( element_type_id, local_mode_id, field_name,
+                                        ref_coords_buffer, gauss_coords_buffer, weights_buffer ) );
     }
 
     return output;
@@ -157,7 +160,26 @@ py::dict toPyDict( const QuadratureMap &cpp_map ) {
     return py_map;
 }
 
+SimpleFieldOnCellsRealPtr getSubPointsCoordinates( const ModelPtr &model,
+                                                   const FiniteElementDescriptorPtr &fed,
+                                                   const ElementaryCharacteristicsPtr &cara_elem,
+                                                   const std::string &localization ) {
+    // COOR_ELGA avec les sous-points des caractéristiques élémentaires, extrapolé aux noeuds
+    // pour ELNO
+    if ( localization != "ELGA" && localization != "ELNO" )
+        throw std::runtime_error( "Unexpected localization: " + localization );
+    auto field = std::make_shared< SimpleFieldOnCellsReal >( model->getMesh() );
+    CALLO_SUBPOINTS_COORDINATES( model->getName(), fed->getName(), cara_elem->getName(),
+                                 localization, field->getName() );
+    field->build();
+    return field;
+}
+
 py::dict getQuadratureDict( const SimpleFieldOnCellsRealPtr &aster_field ) {
+    return toPyDict( getQuadratureMap( aster_field ) );
+}
+
+py::dict getQuadratureDict( const SimpleFieldOnCellsComplexPtr &aster_field ) {
     return toPyDict( getQuadratureMap( aster_field ) );
 }
 

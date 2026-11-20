@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 
 subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
-                  nncp, basez, celz, kstop, iret, prolong)
+                  nncp, basez, celz, kstop, iret, prolong, nnpt)
 !
     use proj_champ_module
     implicit none
@@ -60,6 +60,7 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
     character(len=1) :: kstop
     integer(kind=8) :: nncp, iret
     type(prolongation), optional :: prolong
+    integer(kind=8), optional, intent(out) :: nnpt
 !
 ! ------------------------------------------------------------------
 ! BUT : TRANSFORMER UN CHAM_ELEM_S (CESZ) EN CHAM_ELEM (CELZ)
@@ -97,6 +98,10 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
 !             PAR DES VALEURS "NOT A NUMBER" LA OU CES N'EST PAS DEFINI.
 ! NNCP   OUT       I   : NOMBRE DE VALEURS DE CESZ NON RECOPIEES
 !                        DANS CELZ
+! NNPT   OUT       I   : (FACULTATIF) NOMBRE DE POINTS (MAILLE, POINT, SOUS-POINT)
+!                        DE CESZ PORTANT DES VALEURS DONT AUCUNE N'EST RECOPIEE.
+!                        UNE COMPOSANTE QUE L'ELEMENT NE PORTE PAS N'EST PAS
+!                        COMPTEE SI D'AUTRES COMPOSANTES DU POINT SONT RECOPIEES.
 ! BASEZ   IN       K1  : BASE DE CREATION POUR CELZ : G/V/L
 ! CELZ    IN/JXOUT K19 : SD CHAM_ELEM A CREER
 ! KSTOP   IN       K1  : COMPORTEMENT EN CAS DE PROBLEME :
@@ -141,6 +146,7 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
 #define numail(igr,iel) liel(zi(illiel+igr-1)+iel-1)
 !     ------------------------------------------------------------------
     call jemarq()
+    if (present(nnpt)) nnpt = 0
 !
     dbg = .true.
     dbg = .false.
@@ -304,7 +310,13 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
 !
 !   2.2 DETERMINATION DE NOMPAR SI NECESSAIRE
     if (nompar .eq. ' ') then
-        call nopar2(option, nomgd, 'INOUT', nompar)
+        if (kstop .eq. ' ') then
+!           grandeur inconnue de l'option : retour en erreur sans arrêt
+            call nopar2(option, nomgd, 'INOUT', nompar, 0, iret)
+            if (iret .ne. 0) goto 240
+        else
+            call nopar2(option, nomgd, 'INOUT', nompar)
+        end if
     end if
 !
 !   2.3 CREATION DE DCEL
@@ -672,6 +684,28 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
             messag = 'CALCULEL_59'
             goto 240
         end if
+    end if
+!
+!   CALCUL DU NOMBRE DE POINTS DONT AUCUNE VALEUR N'EST RECOPIEE (NNPT)
+!   ------------------------------------------------------------------
+    if (present(nnpt)) then
+        nnpt = 0
+        do ima = 1, nbma
+            do ipt = 1, zi(jcesd-1+5+4*(ima-1)+1)
+                do ispt = 1, zi(jcesd-1+5+4*(ima-1)+2)
+                    ico = 0
+                    nbvcop = 0
+                    do icmp = 1, zi(jcesd-1+5+4*(ima-1)+3)
+                        call cesexi('C', jcesd, jcesl, ima, ipt, ispt, icmp, iad)
+                        if (iad .gt. 0) then
+                            ico = ico+1
+                            if (copi(iad) .eq. 1) nbvcop = nbvcop+1
+                        end if
+                    end do
+                    if (ico .gt. 0 .and. nbvcop .eq. 0) nnpt = nnpt+1
+                end do
+            end do
+        end do
     end if
     iret = 0
     goto 250

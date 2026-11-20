@@ -25,10 +25,10 @@ subroutine cescre_wrap(basez, cesz, typcez, maz, nomgdz, &
 #include "asterfort/cescre.h"
     character(len=*) :: maz, nomgdz, cesz, basez, typcez
     integer(kind=8) :: npg(*)
-    integer(kind=8) :: nspt, ncmp, ncmpg
+    integer(kind=8) :: nspt(*), ncmp, ncmpg
     character(len=8) :: licmp(*)
     aster_logical, intent(in) :: undf0
 
     call cescre(basez, cesz, typcez, maz, nomgdz, &
-                ncmpg, licmp, npg, [-nspt], [-ncmp], undf0)
+                ncmpg, licmp, npg, nspt, [-ncmp], undf0)
 end subroutine

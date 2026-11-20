@@ -28,7 +28,8 @@ mesh.readMedFile("zzzz503a.mmed")
 
 mcmesh = mesh.createMedCouplingMesh()
 
-test.assertEqual(mcmesh.getName(), mesh.getName(), mesh.getName())
+# MED name: title of the mesh, or name of the mesh object if it has no title
+test.assertEqual(mcmesh.getName(), mesh.getTitle().strip() or mesh.getName())
 
 
 test.assertEqual(mcmesh.getNumberOfNodes(), mesh.getNumberOfNodes(), mesh.getNumberOfNodes())

@@ -25,8 +25,14 @@
 
 #include "aster_pybind.h"
 
+#include "DataFields/ConstantFieldOnCells.h"
 #include "DataFields/FieldConverter.h"
 #include "PythonBindings/DataStructureInterface.h"
+
+// appel Fortran local (une seule utilisation)
+#define CALLO_CESCAR( a, b, c ) CALLOOO( CESCAR, cescar, a, b, c )
+extern "C" void DEFSSS( CESCAR, cescar, const char *, STRING_SIZE, const char *, STRING_SIZE,
+                        const char *, STRING_SIZE );
 
 void exportSimpleFieldOnCellsToPython( py::module_ &mod ) {
     py::class_< SimpleFieldOnCellsReal, SimpleFieldOnCellsRealPtr, DataField >(
@@ -52,6 +58,12 @@ void exportSimpleFieldOnCellsToPython( py::module_ &mod ) {
         .def( py::init(
                   &initFactoryPtr< SimpleFieldOnCellsReal, BaseMeshPtr, std::string, std::string,
                                    VectorString, const VectorInt &, ASTERINTEGER, bool > ),
+              py::arg( "mesh" ), py::arg( "loc" ), py::arg( "quantity" ), py::arg( "cmps" ),
+              py::arg( "nbPoints" ), py::arg( "nbSubPoints" ), py::arg( "prol_zero" ) )
+        // nombre de points et de sous-points de chaque maille
+        .def( py::init(
+                  &initFactoryPtr< SimpleFieldOnCellsReal, BaseMeshPtr, std::string, std::string,
+                                   VectorString, const VectorInt &, const VectorInt &, bool > ),
               py::arg( "mesh" ), py::arg( "loc" ), py::arg( "quantity" ), py::arg( "cmps" ),
               py::arg( "nbPoints" ), py::arg( "nbSubPoints" ), py::arg( "prol_zero" ) )
         .def( py::init( &initFactoryPtr< SimpleFieldOnCellsReal, const py::tuple & > ) )
@@ -247,6 +259,18 @@ Returns:
         .def( "getPhysicalQuantity", &SimpleFieldOnCellsReal::getPhysicalQuantity )
         .def( "getComponentsName2Index", &SimpleFieldOnCellsReal::getComponentsName2Index )
         .def( "getLocalization", &SimpleFieldOnCellsReal::getLocalization )
+        .def( "getOption", &SimpleFieldOnCellsReal::getOption, R"(
+Return the option that built the field on cells this field comes from.
+
+Returns:
+    str: Name of the option, empty if unknown (field created directly).
+        )" )
+        .def( "getParameter", &SimpleFieldOnCellsReal::getParameter, R"(
+Return the parameter of the option that built the field on cells this field comes from.
+
+Returns:
+    str: Name of the parameter, empty if unknown.
+        )" )
         .def( "updateValuePointers", &SimpleFieldOnCellsReal::updateValuePointers )
         .def(
             "toFieldOnCells",
@@ -259,8 +283,11 @@ Returns:
 
             Arguments:
                 fed [FiniteElementDescriptor]: finite element descriptor
-                option [str]: name of option like TOUT_INI_ELGA (default: " ")
-                nompar [str]: name of parameter like DEPL_R (default: " ")
+                option [str]: name of option like TOU_INI_ELGA (default: the option that
+                    built the field on cells this field comes from if known, see getOption,
+                    otherwise TOU_INI_ELGA/ELNO/ELEM)
+                nompar [str]: name of parameter like PDEPL_R (default: the parameter of this
+                    option, see getParameter)
                 zeroExtension [bool]: true if field could be extended to zero (default: True)
 
             Returns:
@@ -268,6 +295,20 @@ Returns:
             )",
             py::arg( "fed" ), py::arg( "option" ) = std::string(),
             py::arg( "nompar" ) = std::string(), py::arg( "zeroExtension" ) = true )
+        .def(
+            "toConstantFieldOnCells",
+            []( const SimpleFieldOnCellsReal &f ) {
+                auto carte = std::make_shared< ConstantFieldOnCellsReal >( f.getMesh() );
+                CALLO_CESCAR( f.getName(), carte->getName(), std::string( "G" ) );
+                carte->build();
+                return carte;
+            },
+            R"(
+            Converts a field on cells (ELEM) to a constant field on cells (CARTE)
+
+            Returns:
+                ConstantFieldOnCellsReal: field converted.
+            )" )
         .def(
             "toFieldOnNodes", []( const SimpleFieldOnCellsReal &f ) { return toFieldOnNodes( f ); },
             R"(
@@ -321,4 +362,65 @@ Returns:
             Returns:
                 float: norm
             )" );
+
+    py::class_< SimpleFieldOnCellsComplex, SimpleFieldOnCellsComplexPtr, DataField >(
+        mod, "SimpleFieldOnCellsComplex" )
+        .def( py::init( &initFactoryPtr< SimpleFieldOnCellsComplex, BaseMeshPtr > ),
+              py::arg( "mesh" ) )
+        .def( py::init(
+                  &initFactoryPtr< SimpleFieldOnCellsComplex, BaseMeshPtr, std::string, std::string,
+                                   VectorString, const VectorInt &, ASTERINTEGER, bool > ),
+              py::arg( "mesh" ), py::arg( "loc" ), py::arg( "quantity" ), py::arg( "cmps" ),
+              py::arg( "nbPoints" ), py::arg( "nbSubPoints" ), py::arg( "prol_zero" ) )
+        // nombre de points et de sous-points de chaque maille
+        .def( py::init(
+                  &initFactoryPtr< SimpleFieldOnCellsComplex, BaseMeshPtr, std::string, std::string,
+                                   VectorString, const VectorInt &, const VectorInt &, bool > ),
+              py::arg( "mesh" ), py::arg( "loc" ), py::arg( "quantity" ), py::arg( "cmps" ),
+              py::arg( "nbPoints" ), py::arg( "nbSubPoints" ), py::arg( "prol_zero" ) )
+        .def( py::init( &initFactoryPtr< SimpleFieldOnCellsComplex, const py::tuple & > ) )
+        .def( define_pickling< SimpleFieldOnCellsComplex >() )
+        .def( "getMesh", &SimpleFieldOnCellsComplex::getMesh )
+        .def( "getNumberOfComponents", &SimpleFieldOnCellsComplex::getNumberOfComponents )
+        .def( "getComponents", &SimpleFieldOnCellsComplex::getComponents )
+        .def( "getMaxNumberOfPoints", &SimpleFieldOnCellsComplex::getMaxNumberOfPoints )
+        .def( "getMaxNumberOfSubPoints", &SimpleFieldOnCellsComplex::getMaxNumberOfSubPoints )
+        .def( "getPhysicalQuantity", &SimpleFieldOnCellsComplex::getPhysicalQuantity )
+        .def( "getLocalization", &SimpleFieldOnCellsComplex::getLocalization )
+        .def( "getOption", &SimpleFieldOnCellsComplex::getOption, R"(
+Return the option that built the field on cells this field comes from.
+
+Returns:
+    str: Name of the option, empty if unknown (field created directly).
+        )" )
+        .def( "getParameter", &SimpleFieldOnCellsComplex::getParameter, R"(
+Return the parameter of the option that built the field on cells this field comes from.
+
+Returns:
+    str: Name of the parameter, empty if unknown.
+        )" )
+        .def( "updateValuePointers", &SimpleFieldOnCellsComplex::updateValuePointers )
+        .def(
+            "toFieldOnCells",
+            []( const SimpleFieldOnCellsComplexPtr &f, const FiniteElementDescriptorPtr fed,
+                const std::string option, const std::string nompar, bool extensionToZero ) {
+                return toFieldOnCells( f, fed, option, nompar, extensionToZero );
+            },
+            R"(
+            Converts to FieldOnCells
+
+            Arguments:
+                fed [FiniteElementDescriptor]: finite element descriptor
+                option [str]: name of option like TOU_INI_ELGA (default: the option that
+                    built the field on cells this field comes from if known, see getOption,
+                    otherwise TOU_INI_ELGA/ELNO/ELEM)
+                nompar [str]: name of parameter like PDEPL_R (default: the parameter of this
+                    option, see getParameter)
+                zeroExtension [bool]: true if field could be extended to zero (default: True)
+
+            Returns:
+                FieldOnCellsComplex: field converted.
+            )",
+            py::arg( "fed" ), py::arg( "option" ) = std::string(),
+            py::arg( "nompar" ) = std::string(), py::arg( "zeroExtension" ) = true );
 };

@@ -50,8 +50,10 @@ class FieldCharacteristics {
     /**
      * @brief Constructor
      * @param fieldName field name
+     * @param resultType type of the result (empty if unknown)
      */
-    FieldCharacteristics( const std::string &fieldName );
+    FieldCharacteristics( const std::string &fieldName,
+                          const std::string &resultType = std::string() );
 
     const std::string &getQuantity() const { return _fieldQuantity; };
 

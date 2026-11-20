@@ -26,6 +26,7 @@
 
 #include "astercxx.h"
 
+#include "aster_fort_calcul.h"
 #include "aster_fort_ds.h"
 
 #include "DataFields/DataField.h"
@@ -53,8 +54,12 @@ class SimpleFieldOnCells : public DataField {
     JeveuxVector< ValueType > _values;
     /** @brief Vecteur Jeveux '.CESL' */
     JeveuxVectorLogical _allocated;
-    /** @brief Vecteur Jeveux '.CESM' */
-    JeveuxVectorLong _locatedcmpids;
+    /** @brief Vecteur Jeveux '.CESM' : type d'élément de chaque maille (0 si aucun) */
+    JeveuxVectorLong _elementTypes;
+    /** @brief Mode local de chaque type d'élément, calculé à la demande avec '.CESO' */
+    mutable std::map< ASTERINTEGER, ASTERINTEGER > _localModes;
+    /** @brief Vecteur Jeveux '.CESO' : option et paramètre d'origine */
+    JeveuxVectorChar16 _origin;
     /** @brief Mesh */
     BaseMeshPtr _mesh;
     /** @brief Nombre de éléments */
@@ -122,8 +127,8 @@ class SimpleFieldOnCells : public DataField {
                 AS_ASSERT( ncmp == ncmp_max );
             nbVal = nbVal + npt * nspt * ncmp;
         }
-        AS_ASSERT( nbVal > 0 );
-        return nbVal;
+        // an empty field has one value, not allocated (as created by cescre)
+        return std::max( nbVal, ASTERINTEGER( 1 ) );
     }
 
     /**
@@ -223,7 +228,8 @@ class SimpleFieldOnCells : public DataField {
           _component( JeveuxVectorChar8( getName() + ".CESC" ) ),
           _values( JeveuxVector< ValueType >( getName() + ".CESV" ) ),
           _allocated( JeveuxVectorLogical( getName() + ".CESL" ) ),
-          _locatedcmpids( JeveuxVectorLong( getName() + ".CESM" ) ),
+          _elementTypes( JeveuxVectorLong( getName() + ".CESM" ) ),
+          _origin( JeveuxVectorChar16( getName() + ".CESO" ) ),
           _nbCells( 0 ),
           _nbComp( 0 ),
           _nbPt( 0 ),
@@ -252,27 +258,17 @@ class SimpleFieldOnCells : public DataField {
                         const VectorString &comp, const VectorInt &nbPG, const ASTERINTEGER &nbSP,
                         bool zero = false )
         : SimpleFieldOnCells( mesh ) {
+        // nombre de sous-points négatif : le même pour toutes les mailles (voir cescre)
+        this->allocateByCell( loc, quantity, comp, nbPG, VectorLong( { -nbSP } ), zero );
+    }
 
-        VectorLong nbPgTmp;
-        nbPgTmp.reserve( nbPG.size() );
-        for ( const auto &val : nbPG ) {
-            nbPgTmp.push_back( val );
-        }
-
-        const std::string base = "G";
-        ASTERINTEGER nbComp = comp.size();
-        ASTERINTEGER _nsp = nbSP;
-        ASTERLOGICAL _zero = zero;
-
-        char *tabNames = vectorStringAsFStrArray( comp, 8 );
-
-        CALL_CESCRE_WRAP( base.c_str(), getName().c_str(), loc.c_str(), _mesh->getName().c_str(),
-                          quantity.c_str(), &nbComp, tabNames, nbPgTmp.data(), &_nsp, &nbComp,
-                          &_zero );
-
-        FreeStr( tabNames );
-
-        build();
+    SimpleFieldOnCells( const BaseMeshPtr mesh, const std::string &loc, const std::string &quantity,
+                        const VectorString &comp, const VectorInt &nbPG, const VectorInt &nbSP,
+                        bool zero = false )
+        : SimpleFieldOnCells( mesh ) {
+        AS_ASSERT( nbSP.size() == nbPG.size() );
+        this->allocateByCell( loc, quantity, comp, nbPG, VectorLong( nbSP.begin(), nbSP.end() ),
+                              zero );
     }
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
@@ -285,12 +281,49 @@ class SimpleFieldOnCells : public DataField {
 
     BaseMeshPtr getMesh() const { return _mesh; };
 
+    /**
+     * @brief Allocate the field with the number of points and sub-points of each cell
+     *        (a single negative number of sub-points: the same for all the cells)
+     */
+    void allocateByCell( const std::string &loc, const std::string &quantity,
+                         const VectorString &comp, const VectorInt &nbPG, VectorLong nbSP,
+                         bool zero = false ) {
+        const std::string base = "G";
+        VectorLong nbPgTmp( nbPG.begin(), nbPG.end() );
+        // une valeur par maille, ou une seule valeur négative (la même pour toutes les
+        // mailles, voir cescre) : sinon cescre lirait au-delà des listes
+        const auto nbCells = static_cast< std::size_t >( _mesh->getNumberOfCells() );
+        auto checkSize = [nbCells]( const VectorLong &list, const std::string &name ) {
+            const bool constant = list.size() == 1 && list[0] < 0;
+            if ( !constant && list.size() != nbCells ) {
+                raiseAsterError( "Invalid number of values for the " + name +
+                                 " by cell: " + std::to_string( list.size() ) + " instead of " +
+                                 std::to_string( nbCells ) );
+            }
+        };
+        checkSize( nbPgTmp, "points" );
+        checkSize( nbSP, "sub-points" );
+        ASTERINTEGER nbComp = comp.size();
+        ASTERLOGICAL _zero = zero;
+
+        char *tabNames = vectorStringAsFStrArray( comp, 8 );
+
+        CALL_CESCRE_WRAP( base.c_str(), getName().c_str(), loc.c_str(), _mesh->getName().c_str(),
+                          quantity.c_str(), &nbComp, tabNames, nbPgTmp.data(), nbSP.data(), &nbComp,
+                          &_zero );
+
+        FreeStr( tabNames );
+
+        this->clearCache();
+        build();
+    }
+
     void allocate( const std::string &loc, const std::string &quantity, const VectorString &comp,
                    const ASTERINTEGER &nbPG, ASTERINTEGER nbSP = 1, bool zero = false ) {
         const std::string base = "G";
         ASTERINTEGER nbComp = comp.size();
         ASTERINTEGER _npg = -nbPG;
-        ASTERINTEGER _nsp = nbSP;
+        ASTERINTEGER _nsp = -nbSP;
         ASTERLOGICAL _zero = zero;
 
         char *tabNames = vectorStringAsFStrArray( comp, 8 );
@@ -564,20 +597,56 @@ class SimpleFieldOnCells : public DataField {
      * @brief Get finite element type ID of cell i
      */
     const ASTERINTEGER getTypeId( const ASTERINTEGER icell ) const {
-        return ( *_locatedcmpids )[2 * icell];
+        return ( *_elementTypes )[icell];
     }
 
     /**
-     * @brief Get local mode ID of cell i
+     * @brief Get local mode ID of cell i (0 if unknown)
      */
     const ASTERINTEGER getLocatedComponentId( const ASTERINTEGER icell ) const {
-        return ( *_locatedcmpids )[2 * icell + 1];
+        return getLocatedComponentIdOfType( getTypeId( icell ) );
     }
 
     /**
-     * @brief Get CESM vector
+     * @brief Get local mode ID of a finite element type for the option and the parameter
+     *        that built the field (0 if unknown)
      */
-    const JeveuxVectorLong &getTypeAndLocatedComponentIds() const { return _locatedcmpids; }
+    ASTERINTEGER getLocatedComponentIdOfType( const ASTERINTEGER typeId ) const {
+        // type d'élément connu seulement pour un champ issu d'un CHAM_ELEM (option connue)
+        if ( typeId == 0 || getOption().empty() )
+            return 0;
+        // un appel au catalogue par type d'élément : quelques dizaines au plus par modèle
+        auto [it, inserted] = _localModes.try_emplace( typeId, 0 );
+        if ( inserted ) {
+            const std::string option = ljust( getOption(), 16, ' ' );
+            const std::string param = ljust( getParameter(), 8, ' ' );
+            CALL_GET_LOCAL_MODE( option, param, &typeId, &it->second );
+        }
+        return it->second;
+    }
+
+    /**
+     * @brief Get CESM vector: finite element type of each cell
+     */
+    const JeveuxVectorLong &getElementTypeIds() const { return _elementTypes; }
+
+    /**
+     * @brief Option that built the field on cells this field comes from (empty if unknown,
+     *        for example for a field created directly)
+     */
+    std::string getOption() const {
+        _origin->updateValuePointer();
+        return strip( ( *_origin )[0].toString() );
+    }
+
+    /**
+     * @brief Parameter of the option that built the field on cells this field comes from
+     *        (empty if unknown)
+     */
+    std::string getParameter() const {
+        _origin->updateValuePointer();
+        return strip( ( *_origin )[1].toString() );
+    }
 
     std::pair< std::vector< ValueType >,
                std::tuple< VectorLong, VectorString, VectorLong, VectorLong > >
@@ -664,11 +733,13 @@ class SimpleFieldOnCells : public DataField {
         _component->updateValuePointer();
         _values->updateValuePointer();
         _allocated->updateValuePointer();
-        _locatedcmpids->updateValuePointer();
+        _elementTypes->updateValuePointer();
+        _origin->updateValuePointer();
     }
 
     bool build() {
         updateValuePointers();
+        _localModes.clear();
 
         _nbCells = ( *_size )[0];
         _nbComp = ( *_size )[1];
@@ -875,6 +946,8 @@ class SimpleFieldOnCells : public DataField {
 
 using SimpleFieldOnCellsReal = SimpleFieldOnCells< ASTERDOUBLE >;
 using SimpleFieldOnCellsRealPtr = std::shared_ptr< SimpleFieldOnCellsReal >;
+using SimpleFieldOnCellsComplex = SimpleFieldOnCells< ASTERCOMPLEX >;
+using SimpleFieldOnCellsComplexPtr = std::shared_ptr< SimpleFieldOnCellsComplex >;
 using SimpleFieldOnCellsLong = SimpleFieldOnCells< ASTERINTEGER >;
 using SimpleFieldOnCellsLongPtr = std::shared_ptr< SimpleFieldOnCellsLong >;
 

@@ -46,6 +46,7 @@ Returns:
               py::arg( "grpName" ) )
         .def( "_setCellFamily", &IncompleteMesh::setCellFamily )
         .def( "_setCellRange", &IncompleteMesh::setCellRange )
+        .def( "_setLocalToGlobalNodeIds", &IncompleteMesh::setLocalToGlobalNodeIds )
         .def( "_setNodeFamily", &IncompleteMesh::setNodeFamily )
         .def( "_setNodeRange", &IncompleteMesh::setNodeRange );
 };

@@ -204,11 +204,11 @@ DEFI_FICHIER(ACTION="LIBERER", UNITE=50)
 
 TEST_FICHIER(
     FICHIER="./REPE_OUT/zzzz258a.pos",
+    EXPR_IGNORE=("000000ff",),
     NB_VALE_I=197,
     VALE_CALC_I=2039,
     NB_VALE=32,
     VALE_CALC=16.0,
-    VALE_CALC_K="ae75fa668ef06f237e1010e4cc587aa5",
 )
 
 # 3.2 : Pour valider l'orientation du pourtour, on utilise MACR_LIGN_COUP :

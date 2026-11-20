@@ -27,6 +27,7 @@
 
 #include "DataFields/FieldConverter.h"
 #include "DataFields/FieldOnCellsBuilder.h"
+#include "DataFields/NamedVariablesField.h"
 #include "Discretization/ElementaryCharacteristics.h"
 #include "PythonBindings/DataStructureInterface.h"
 
@@ -281,6 +282,15 @@ Returns:
         .def( py::init< const FieldOnCellsComplex & >() )
         .def( define_pickling< FieldOnCellsComplex >() )
         .def( "copy", &FieldOnCellsComplex::copy )
+        .def(
+            "toSimpleFieldOnCells",
+            []( const FieldOnCellsComplex &f ) { return toSimpleFieldOnCells( f ); },
+            R"(
+Convert to SimpleFieldOnCells
+
+Returns:
+    SimpleFieldOnCellsComplex: field converted
+        )" )
         .def( "setDescription", &FieldOnCellsComplex::setDescription )
         .def( "getDescription", &FieldOnCellsComplex::getDescription )
         .def( "getMesh", &FieldOnCellsComplex::getMesh, R"(
@@ -499,4 +509,21 @@ Returns:
             )" )
         .def( "build", &FieldOnCellsChar8::build,
               py::arg( "feds" ) = std::vector< FiniteElementDescriptorPtr >() );
+
+    mod.def( "getNamedVariablesField", &getNamedVariablesField, R"(
+Return the field of internal variables (VARI_ELGA) or of metallurgical variables
+(META_ELNO) with the components regrouped by name, as IMPR_RESU with IMPR_NOM_VARI='OUI'.
+
+Arguments:
+    result (Result): Result containing the field and the behaviour.
+    field_type (str): "VARI_ELGA" or "META_ELNO".
+    index (int): Storage index.
+
+Returns:
+    tuple: The field (FieldOnCellsReal, components V1, V2...) and the name of the variable
+    of each component (dict). The field is *None* if there is no variable to name: the
+    names are then an empty dict if the behaviour has no variable, *None* if its
+    variables have no name.
+        )",
+             py::arg( "result" ), py::arg( "field_type" ), py::arg( "index" ) );
 };

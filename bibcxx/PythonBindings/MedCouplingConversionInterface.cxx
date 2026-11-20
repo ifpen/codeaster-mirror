@@ -27,7 +27,11 @@
 
 void exportMedCouplingConversionToPython( py::module_ &mod ) {
 
-    mod.def( "getQuadratureDict", &getQuadratureDict, R"(
+    mod.def( "getQuadratureDict",
+             py::overload_cast< const SimpleFieldOnCellsComplexPtr & >( &getQuadratureDict ),
+             py::arg( "field" ) );
+    mod.def( "getQuadratureDict",
+             py::overload_cast< const SimpleFieldOnCellsRealPtr & >( &getQuadratureDict ), R"(
 Extracts quadrature integration data from a field.
 
 Iterates through cells to retrieve detailed information about their
@@ -38,8 +42,9 @@ Arguments:
     aster_field (SimpleFieldOnCellsRealPtr): field object containing cell information.
 
  Returns:
-    dict[dict]: A dictionary where each key represents a unique cell's ID and maps to
-    its quadrature data. Each quadrature data dictionary includes:
+    dict[dict]: A dictionary where each key is a finite element type ID and maps to
+    its quadrature data (local mode given by the option of the field). Each quadrature
+    data dictionary includes:
     - 'QUADRATURE_FAMILY' (str): Integration family (e.g., 'FPG27').
     - 'REF_ELEMENT' (str): Reference element identifier.
     - 'REF_DIM' (int): Reference element dimension.
@@ -53,6 +58,27 @@ Arguments:
     - 'GAUSS_WEIGHTS' (list of float): Gauss point weights.
         )",
              py::arg( "field" ) ),
+        mod.def( "getSubPointsCoordinates", &getSubPointsCoordinates, R"(
+Positions of the points and of the sub-points (components X, Y, Z and W), with the sub-points
+given by the elementary characteristics (thickness, offset and orientation of shells, fibers,
+layers and sectors).
+
+For "ELGA", the positions of the Gauss points and sub-points (option COOR_ELGA). For "ELNO",
+the positions of the sub-points at the nodes, extrapolated from the Gauss points sub-point by
+sub-point as the ELNO fields (W is meaningless).
+
+Arguments:
+    model (Model): The model.
+    fed (FiniteElementDescriptor): Finite elements of the model (all of them must compute
+        COOR_ELGA, see `FiniteElementDescriptor.restrict()`).
+    cara_elem (ElementaryCharacteristics): The elementary characteristics.
+    localization (str): "ELGA" or "ELNO".
+
+Returns:
+    SimpleFieldOnCellsReal: The positions.
+        )",
+                 py::arg( "model" ), py::arg( "fed" ), py::arg( "cara_elem" ),
+                 py::arg( "localization" ) ),
         mod.def( "getCellTypeName", &getCellTypeName, R"(
 Retrieves the name of a Code_Aster element type.
 

@@ -134,6 +134,7 @@ subroutine detrsd(typesd, nomsd)
         call jedetr(k19//'.CESL')
         call jedetr(k19//'.CESV')
         call jedetr(k19//'.CESM')
+        call jedetr(k19//'.CESO')
 !
 !     ------------------------------------------------------------------
     else if (typ2sd .eq. 'LISTE_RELA') then

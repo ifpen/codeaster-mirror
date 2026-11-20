@@ -16,12 +16,16 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
+#include "asterf_types.h"
+!
 interface
     subroutine calc_coor_elga(modelZ, ligrel, chgeom, chgaus, &
-                              caraElemZ_)
+                              caraElemZ_, jvBase_, l_subp_)
         character(len=*), intent(in) :: modelZ
         character(len=19), intent(in) :: ligrel
         character(len=19), intent(in) :: chgeom, chgaus
         character(len=*), optional, intent(in) :: caraElemZ_
+        character(len=1), optional, intent(in) :: jvBase_
+        aster_logical, optional, intent(in) :: l_subp_
     end subroutine calc_coor_elga
 end interface

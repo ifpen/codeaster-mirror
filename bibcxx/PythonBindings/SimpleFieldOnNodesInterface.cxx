@@ -264,5 +264,20 @@ Returns:
         .def( "getMesh", &SimpleFieldOnNodesComplex::getMesh, R"(Returns base mesh)" )
         .def( "getPhysicalQuantity", &SimpleFieldOnNodesComplex::getPhysicalQuantity )
         .def( "getLocalization", &SimpleFieldOnNodesComplex::getLocalization )
-        .def( "updateValuePointers", &SimpleFieldOnNodesComplex::updateValuePointers );
+        .def( "updateValuePointers", &SimpleFieldOnNodesComplex::updateValuePointers )
+        .def(
+            "toFieldOnNodes",
+            []( const SimpleFieldOnNodesComplexPtr &f, const BaseDOFNumberingPtr &dofNum,
+                bool zeroExtension ) { return toFieldOnNodes( f, dofNum, zeroExtension ); },
+            R"(
+Convert to FieldOnNodes
+
+Arguments:
+    dofNum (BaseDOFNumbering): DOF numbering used to build FieldOnNodes (default: None)
+    zeroExtension (bool): true if field can be extended to zero (when missing values)
+
+Returns:
+    FieldOnNodesComplex: field converted
+        )",
+            py::arg( "dofNum" ) = nullptr, py::arg( "zeroExtension" ) = false );
 };

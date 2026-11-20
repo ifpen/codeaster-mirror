@@ -65,7 +65,7 @@ VisBasR = mesh1.getCells("VisBasR")
 # On cell group VisBasR: 2 Gauss points
 gPList = [0] * mesh1.getNumberOfCells()
 for iCell in VisBasR:
-    gPList[iCell - 1] = 2
+    gPList[iCell] = 2
 
 # On 3D modeling, 5 or 8 Gauss points
 types = mesh1.getMedCellsTypes()
@@ -161,7 +161,7 @@ with SharedTmpdir("zzzz155j_") as tmpdir:
         cmpS = 0
         cmpE = 0
         # Only on VisBasR: 2 Gauss points
-        if nbPt == 2 and iCell + 1 in setVisBarR:
+        if nbPt == 2 and iCell in setVisBarR:
             cmpS = 6
             cmpE = 9
         elif nbPt == 5 or nbPt == 8:

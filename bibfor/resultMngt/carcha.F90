@@ -16,7 +16,8 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine carcha(fieldType, fieldQuantity, fieldSupport, option, param)
+subroutine carcha(fieldType, fieldQuantity, fieldSupport, option, param, iret, &
+                  resultType)
 !
     implicit none
 !
@@ -28,6 +29,8 @@ subroutine carcha(fieldType, fieldQuantity, fieldSupport, option, param)
     character(len=4), intent(out) :: fieldSupport
     character(len=24), intent(out) :: option
     character(len=8), intent(out) :: param
+    integer(kind=8), optional, intent(out) :: iret
+    character(len=*), optional, intent(in) :: resultType
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -42,11 +45,16 @@ subroutine carcha(fieldType, fieldQuantity, fieldSupport, option, param)
 ! Out fieldSupport     : cell support of field (NOEU, ELNO, ELEM, ...)
 ! Out option           : name of finite element option to manage ELGA fiels
 ! Out param            : name of finite element input parameter to manage ELGA fiels
+! In  resultType       : type of result (EVOL_CHAR, ACOU_HARMO...). The same name may have a
+!                        different meaning: PRES is the unknown of acoustics (on nodes) and
+!                        a load in EVOL_CHAR. Without result type, the support of a load is
+!                        the one read by LIRE_RESU (ELEM).
 !
 ! --------------------------------------------------------------------------------------------------
 !
     option = ' '
     param = ' '
+    if (present(iret)) iret = 0
     fieldQuantity = ' '
     fieldSupport = ' '
 
@@ -240,6 +248,36 @@ subroutine carcha(fieldType, fieldQuantity, fieldSupport, option, param)
     else if (fieldType .eq. 'FSUR_3D') then
         fieldQuantity = 'FORC_R'
         fieldSupport = 'ELEM'
+    else if (fieldType .eq. 'FSUR_2D') then
+        fieldQuantity = 'FORC_R'
+        fieldSupport = 'ELEM'
+    else if (fieldType .eq. 'FVOL_3D') then
+        fieldQuantity = 'FORC_R'
+        fieldSupport = 'ELEM'
+    else if (fieldType .eq. 'FVOL_2D') then
+        fieldQuantity = 'FORC_R'
+        fieldSupport = 'ELEM'
+    else if (fieldType .eq. 'FLUN') then
+        fieldQuantity = 'FLUN_R'
+        fieldSupport = 'ELEM'
+    else if (fieldType .eq. 'VITE_VENT') then
+        fieldQuantity = 'DEPL_R'
+        fieldSupport = 'NOEU'
+    else if (fieldType .eq. 'DEPL_ABSOLU' .or. fieldType .eq. 'VITE_ABSOLU' .or. &
+             fieldType .eq. 'ACCE_ABSOLU') then
+        fieldQuantity = 'DEPL_R'
+        fieldSupport = 'NOEU'
+    else if (fieldType .eq. 'DEPL_VIBR' .or. fieldType .eq. 'MODE_FLAMB' .or. &
+             fieldType .eq. 'MODE_STAB') then
+        fieldQuantity = 'DEPL_R'
+        fieldSupport = 'NOEU'
+    else if (fieldType .eq. 'FORC_EXTE' .or. fieldType .eq. 'FORC_AMOR' .or. &
+             fieldType .eq. 'FORC_LIAI') then
+        fieldQuantity = 'DEPL_R'
+        fieldSupport = 'NOEU'
+    else if (fieldType .eq. 'NEUT') then
+        fieldQuantity = 'NEUT_R'
+        fieldSupport = 'NOEU'
     else if (fieldType .eq. 'T_EXT') then
         fieldQuantity = 'TEMP_R'
         fieldSupport = 'ELEM'
@@ -263,6 +301,10 @@ subroutine carcha(fieldType, fieldQuantity, fieldSupport, option, param)
         fieldQuantity = 'EPSI_R'
         fieldSupport = 'NOEU'
     else
+        if (present(iret)) then
+            iret = 1
+            goto 99
+        end if
         call utmess('F', 'RESULT2_94', sk=fieldType)
     end if
 !
@@ -271,4 +313,30 @@ subroutine carcha(fieldType, fieldQuantity, fieldSupport, option, param)
         ASSERT(param .ne. ' ')
     end if
 !
+! - Meaning depending on the type of result
+!
+    if (present(resultType)) then
+        if (resultType .eq. 'ACOU_HARMO' .or. resultType .eq. 'MODE_ACOU') then
+            if (fieldType .eq. 'PRES') then
+                fieldSupport = 'NOEU'
+            end if
+        else if (resultType .eq. 'EVOL_CHAR') then
+! --------- chargements : entrées des calculs élémentaires, de nature libre (carte, champ aux
+!           noeuds ou aux éléments), donnée par le champ lui-même ; l'option et le paramètre
+!           (option du chargement) ne valent que pour un champ ELEM
+            if (fieldType .eq. 'PRES' .or. fieldType .eq. 'FSUR_2D' .or. &
+                fieldType .eq. 'FSUR_3D' .or. fieldType .eq. 'FVOL_2D' .or. &
+                fieldType .eq. 'FVOL_3D' .or. fieldType .eq. 'T_EXT' .or. &
+                fieldType .eq. 'COEF_H' .or. fieldType .eq. 'FLUN') then
+                fieldSupport = ' '
+            end if
+        else if (resultType .eq. 'EVOL_VARC') then
+! --------- variables de commande : NEUT de nature libre, donnée par le champ lui-même
+            if (fieldType .eq. 'NEUT') then
+                fieldSupport = ' '
+            end if
+        end if
+    end if
+!
+99  continue
 end subroutine

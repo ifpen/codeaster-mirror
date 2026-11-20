@@ -45,7 +45,7 @@ subroutine jjlide(nomap, nomlu, itype)
     integer(kind=8) :: jgenr, jhcod, jiadd, jiadm, jit, jlong, jlono
     integer(kind=8) :: jltyp, jluti, jmarq, jorig, jrnom, jtype, k
     integer(kind=8) :: kit, kk, ldynol, lonoi, marqi, n, nadm
-    integer(kind=8) :: nalloc, nldo, nmax, nnn
+    integer(kind=8) :: nalloc, nldo, nmax, nnn, ncand
 !-----------------------------------------------------------------------
     parameter(n=5)
     common/jiatje/jltyp(n), jlong(n), jdate(n), jiadd(n), jiadm(n),&
@@ -88,6 +88,7 @@ subroutine jjlide(nomap, nomlu, itype)
     character(len=32) :: noml32
     integer(kind=8) :: iadmi, iaddi(2), nld, it(nparm), kt(nparm)
     aster_logical :: lsauv, ldate, lmarq, llibp, ltout, lattr, lxu, lad
+    aster_logical :: lfilt, lobjx, lmem
 ! DEB ------------------------------------------------------------------
     do k = 1, nparm
         kt(k) = 0
@@ -127,6 +128,9 @@ subroutine jjlide(nomap, nomlu, itype)
     nldo = 1
     jit = 1
     kit = 1
+    lfilt = .false.
+    lobjx = .false.
+    lmem = .false.
 !
 ! --- CAS D'UN OBJET SIMPLE
 !
@@ -182,6 +186,33 @@ subroutine jjlide(nomap, nomlu, itype)
             if (ixiadd .ne. 0) then
                 nmax = iszon(jiszon+ibacol+ivnmax)
                 nalloc = nalloc+nmax
+!
+! ------- POUR 'LIBE', SEULS LES OBJETS DE COLLECTION U AVEC LA MARQUE COURANTE SONT
+! ------- MODIFIES ; LES AUTRES OBJETS EN MEMOIRE (SAUF X/X) EMPECHENT SEULEMENT LA
+! ------- LIBERATION DES ATTRIBUTS (LTOUT). ON NE LISTE QUE LES PREMIERS POUR EVITER
+! ------- UNE ALLOCATION ET UN TRAITEMENT PROPORTIONNELS AU NOMBRE D'OBJETS
+!
+                if (fonc .eq. 'LIBE') then
+                    lfilt = .true.
+                    ncand = 0
+                    ibiadm = iadm(jiadm(ic)+2*ixiadm-1)
+                    ibmarq = iadm(jiadm(ic)+2*ixmarq-1)
+                    do k = 1, nmax
+                        iadmi = iszon(jiszon+ibiadm-1+2*k-1)
+                        if (iadmi .eq. 0) cycle
+                        lmem = .true.
+                        ista1 = iszon(jiszon+iadmi-1)
+                        is = jiszon+iszon(jiszon+iadmi-4)
+                        ista2 = iszon(is-4)
+                        if (ista1 .eq. istat(1) .and. ista2 .eq. istat(1)) cycle
+                        lobjx = .true.
+                        marqi = iszon(jiszon+ibmarq-1+2*k-1)
+                        if (ista1 .eq. istat(2) .and. ipgcl .eq. marqi) then
+                            ncand = ncand+1
+                        end if
+                    end do
+                    nalloc = idnum+ncand+1
+                end if
             end if
 !
 ! ------- TOUTE FORME DE COLLECTION
@@ -218,6 +249,15 @@ subroutine jjlide(nomap, nomlu, itype)
                 do k = 1, nmax
                     nadm = jiszon+ibiadm-1+2*k-1
                     if (iszon(nadm) .ne. 0) then
+                        if (lfilt) then
+                            iadmi = iszon(nadm)
+                            ista1 = iszon(jiszon+iadmi-1)
+                            marqi = iszon(jiszon+ibmarq-1+2*k-1)
+                            if (ista1 .ne. istat(2) .or. ipgcl .ne. marqi) cycle
+                            is = jiszon+iszon(jiszon+iadmi-4)
+                            ista2 = iszon(is-4)
+                            if (ista1 .eq. istat(1) .and. ista2 .eq. istat(1)) cycle
+                        end if
                         ijit = jit+nld*nparm
                         ikit = kit+nld*nparm
                         nld = nld+1
@@ -351,9 +391,11 @@ subroutine jjlide(nomap, nomlu, itype)
         end if
     end if
 !
-    ltout = .true.
+    ltout = .not. lobjx
     do k = 1, nld
-        lattr = (k .gt. nldo .and. nldo .gt. 0)
+! ----- AVEC LE FILTRE, LA LISTE PEUT NE CONTENIR AUCUN OBJET ALORS QUE DES OBJETS DE LA
+! ----- COLLECTION SONT EN MEMOIRE : LES ENTREES SUIVANTES RESTENT DES ATTRIBUTS
+        lattr = (k .gt. nldo .and. (nldo .gt. 0 .or. lmem))
         llibp = .false.
         lsauv = .false.
         lmarq = .false.

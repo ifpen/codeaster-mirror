@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine irmeta(ifi        , field_med    , meta_elno, field_loca, model    ,&
+    subroutine irmeta(ifi        , field_med    , meta_elno, field_loca, ligrel   ,&
                       nb_cmp_sele, cmp_name_sele, partie   , numpt     , instan   ,&
                       nume_store , nbmaec       , limaec   , result    , cara_elem,&
                       lfichUniq  , codret)
@@ -25,7 +25,7 @@ interface
         character(len=64), intent(in) :: field_med
         character(len=19), intent(in) :: meta_elno
         character(len=8), intent(in) :: field_loca
-        character(len=8), intent(in) :: model
+        character(len=19), intent(in) :: ligrel
         integer(kind=8), intent(in) :: nb_cmp_sele
         character(len=*), intent(in) :: cmp_name_sele(*)
         character(len=*), intent(in) :: partie

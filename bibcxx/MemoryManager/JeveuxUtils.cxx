@@ -36,3 +36,22 @@ bool jeveuxExists( const std::string name ) {
     }
     return true;
 }
+
+// Un accès JEVEUX objet par objet dans une collection dispersée parcourt toute la
+// collection : ces fonctions délèguent la lecture en bloc à des utilitaires Fortran.
+
+VectorLong getCollectionObjectsSizes( const std::string &collName, ASTERINTEGER nbObjects,
+                                      const std::string &attr ) {
+    VectorLong sizes( nbObjects, 0 );
+    if ( nbObjects > 0 ) {
+        CALLO_JUCOLSIZE( collName, attr, &nbObjects, sizes.data() );
+    }
+    return sizes;
+}
+
+void copyCollectionObjects( const std::string &collName, ASTERINTEGER nbObjects, ASTERINTEGER total,
+                            ASTERINTEGER *values ) {
+    if ( nbObjects > 0 ) {
+        CALLO_JUCOLCOPY( collName, &nbObjects, &total, values );
+    }
+}
