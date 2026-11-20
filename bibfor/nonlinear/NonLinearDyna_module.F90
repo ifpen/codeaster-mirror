@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -38,6 +38,7 @@ module NonLinearDyna_module
 #include "asterf_types.h"
 #include "jeveux.h"
 #include "asterc/getfac.h"
+#include "asterfort/asmpi_comm_vect.h"
 #include "asterfort/asmatr.h"
 #include "asterfort/assert.h"
 #include "asterfort/detrsd.h"
@@ -77,7 +78,7 @@ contains
         ! - Local
         character(len=16), parameter :: factorKeyword = 'AMOR_MODAL'
         character(len=16) :: answer
-        integer(kind=8) :: iret, nbOcc
+        integer(kind=8) :: iret, nbOcc, iElemDampToCompute
         aster_logical :: hasMatrDamp, hasVectDamp, hasDamp
         aster_logical :: lDampRayleigh, lDampRayleighTang
         aster_logical :: lDampContact, lDampFEModel, lDampDiscret
@@ -156,6 +157,13 @@ contains
 
         ! - Which cases damping is matrix or vector ?
         lElemDampToCompute = lDampRayleigh .or. lDampContact .or. lDampFEModel .or. lDampDiscret
+        if (lElemDampToCompute) then
+            iElemDampToCompute = 1
+        else
+            iElemDampToCompute = 0
+        end if
+        call asmpi_comm_vect('MPI_SUM', 'I', sci=iElemDampToCompute)
+        lElemDampToCompute = (iElemDampToCompute .gt. 0)
         hasMatrDamp = lElemDampToCompute .or. lElemDampFromUser
         hasVectDamp = lDampModal
         hasDamp = hasMatrDamp .or. hasVectDamp

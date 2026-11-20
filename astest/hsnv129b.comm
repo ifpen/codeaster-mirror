@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -37,7 +37,8 @@ EIJ = DEFI_FONCTION(NOM_PARA="TEMP", VALE=(0.0, 3.28e10, 200.0, 1.64e10))
 
 BC = DEFI_FONCTION(NOM_PARA="TEMP", VALE=(0.0, 462.56, 200.0, 231.8))
 NU = DEFI_CONSTANTE(VALE=0.2)
-EPSD0 = DEFI_CONSTANTE(VALE=8.82086140e-05)
+EPST0 = DEFI_CONSTANTE(VALE=8.82086140e-05)
+EPSC0 = DEFI_CONSTANTE(VALE=3.11864546e-04)
 AT = DEFI_CONSTANTE(VALE=0.90)
 BT = DEFI_CONSTANTE(VALE=1.13367613e04)
 AC = DEFI_CONSTANTE(VALE=1.39303823e00)
@@ -50,7 +51,9 @@ ALPHA = DEFI_CONSTANTE(VALE=1.2e-05)
 MAT = DEFI_MATERIAU(
     ELAS_FO=_F(E=EIJ, NU=NU, ALPHA=ALPHA, TEMP_DEF_ALPHA=0.0),
     THER=_F(LAMBDA=2.2, RHO_CP=2.2e6),
-    MAZARS_FO=_F(K=K, EPSD0=EPSD0, AC=AC, AT=AT, BC=BC, BT=BT, SIGM_LIM=SIGL, EPSI_LIM=EPSL),
+    MAZARS_FO=_F(
+        K=K, EPST0=EPST0, EPSC0=EPSC0, AC=AC, AT=AT, BC=BC, BT=BT, SIGM_LIM=SIGL, EPSI_LIM=EPSL
+    ),
 )
 
 CHMAT = AFFE_MATERIAU(MAILLAGE=MAIL, AFFE=_F(TOUT="OUI", MATER=MAT))

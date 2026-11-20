@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -78,11 +78,11 @@ subroutine lc0008(fami, kpg, ksp, ndim, imate, &
         ! Loi de mazars unilatérale : Mu_Model
         if (iscplane) then
             model = 'C_PLAN'
-            call lcmazarsmu(fami, kpg, ksp, ndim, imate, model, epsm, &
+            call lcmazarsmu(fami, kpg, ksp, imate, model, epsm, &
                             deps, vim, option, sigp, vip, dsidep)
         else
             model = '3D'
-            call lcmazarsmu(fami, kpg, ksp, ndim, imate, model, epsm, &
+            call lcmazarsmu(fami, kpg, ksp, imate, model, epsm, &
                             deps, vim, option, sigp, vip, dsidep)
         end if
     else

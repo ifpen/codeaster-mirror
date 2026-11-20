@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -19,7 +19,6 @@
 subroutine dtmprep(sd_dtm_)
     implicit none
 !
-! person_in_charge: hassan.berro at edf.fr
 !
 ! dtmprep : Preparation of a DYNA_VIBRA//TRAN/GENE calculation, by reading
 !           and saving the all information regarding the transient calculation
@@ -245,6 +244,7 @@ subroutine dtmprep(sd_dtm_)
 !   --- Diagonal terms extraction and saving
     call dtminivec(sd_dtm, _MASS_DIA, nbmode, address=jmas1)
     call extdia(masgen, nume24, substruc, zr(jmas1))
+    mastem = masgen
     if (nbstor .gt. nbmode) then
 !       --- Full matrix extraction and saving
         call dtminivec(sd_dtm, _MASS_FUL, nbmode*nbmode, address=jmas2)
@@ -389,6 +389,7 @@ subroutine dtmprep(sd_dtm_)
         nomstr = nume24(1:14)//'.SMOS'
         call jeveuo(nomstr(1:19)//'.SMDE', 'L', vi=smde)
         nbstor = smde(2)
+        amotem = amogen
         if (nbstor .gt. nbmode) then
 !           --- Full matrix extraction and saving
             call dtminivec(sd_dtm, _AMOR_FUL, nbmode*nbmode, address=jamo2)

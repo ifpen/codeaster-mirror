@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -173,15 +173,15 @@ subroutine avcipr(nbvec, vectn, vectu, vectv, nbordr, &
     call jemarq()
 !
 ! Real
-    call wkvect('&&AVCIPR_VECTRA', 'V V R', 2*nbvec*nbordr, jvectr)
-    call wkvect('&&AVCIPR_RAXE', 'V V R', nbvec*nbordr, jraxe)
-    call wkvect('&&AVCIPR_VALPOI', 'V V R', nbvec*nbordr, jvalpo)
+    call wkvect('&&AVCIPR_VECTRA', 'V V R', 2*nbvec*nbordr+1, jvectr)
+    call wkvect('&&AVCIPR_RAXE', 'V V R', nbvec*nbordr+1, jraxe)
+    call wkvect('&&AVCIPR_VALPOI', 'V V R', nbvec*nbordr+1, jvalpo)
     call wkvect('&&AVCIPR_PIC', 'V V R', nbvec*(nbordr+2), jpic)
     call wkvect('&&AVCIPR_RTRV', 'V V R', (nbordr+2), jrtrv)
 !
 ! Integer
     call wkvect('&&AVCIPR_ITVR', 'V V I', 2*(nbordr+2), jitrv)
-    call wkvect('&&AVCIPR_VALORD', 'V V I', nbvec*nbordr, jvalor)
+    call wkvect('&&AVCIPR_VALORD', 'V V I', nbvec*nbordr+1, jvalor)
     call wkvect('&&AVCIPR_ORPIC', 'V V I', nbvec*(nbordr+2), jordpi)
 !
     call propla(nbvec, vectn, vectu, vectv, nbordr, &

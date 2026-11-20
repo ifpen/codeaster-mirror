@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -17,7 +17,6 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-# person_in_charge: jean-luc.flejou at edf.fr
 
 from math import pi
 
@@ -89,16 +88,6 @@ DEFI_MATER_GC = MACRO(
         ),
         b_ESSAI=BLOC(
             condition=""" equal_to("CODIFICATION", 'ESSAI')""",
-            regles=(PRESENT_ABSENT("EPSD0", "EPST0"),),
-            b_espi=BLOC(
-                condition="""exists('EPST0')""",
-                EPSC0=SIMP(
-                    statut="f",
-                    typ="R",
-                    val_min=0.0e0,
-                    fr=tr("Déformation, seuil d'endommagement en compression"),
-                ),
-            ),
             FCJ=SIMP(
                 statut="o",
                 typ="R",
@@ -115,11 +104,11 @@ DEFI_MATER_GC = MACRO(
             NU=SIMP(
                 statut="f", typ="R", val_min=0.0e0, val_max=0.5e0, fr=tr("Coefficient de poisson")
             ),
-            EPSD0=SIMP(
+            EPSC0=SIMP(
                 statut="f",
                 typ="R",
                 val_min=0.0e0,
-                fr=tr("Déformation, seuil d'endommagement en traction et compression"),
+                fr=tr("Déformation, seuil d'endommagement en compression"),
             ),
             EPST0=SIMP(
                 statut="f",

@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -44,6 +44,7 @@ subroutine te0342(option, nomte)
 #include "asterfort/r8inir.h"
 #include "asterfort/rcvalb.h"
 #include "asterfort/utpvgl.h"
+#include "asterfort/verifm.h"
 !
     character(len=*) :: option, nomte
 !
@@ -51,8 +52,9 @@ subroutine te0342(option, nomte)
 !
     integer(kind=8) :: i, igau, j, jdepl, jeffo, k, lmater, iret
     integer(kind=8) :: lorien, nbpar, nbres, nc, nno, npg
-    real(kind=8) :: a, alfay, alfaz, e, g, nu
+    real(kind=8) :: a, alfay, alfaz, e, g, nu, ey, ez
     real(kind=8) :: phiy, phiz, valpar, xiy, xiz, xjg, xjx, xl, xl2
+    real(kind=8) :: epsth
 ! --------------------------------------------------------------------------------------------------
     real(kind=8) :: b(7, 14)
     real(kind=8) :: pgl(14, 14), depl(14), depglo(14), epsgen(7), siggen(3, 7)
@@ -64,10 +66,10 @@ subroutine te0342(option, nomte)
     character(len=16) :: nomres(nbres)
     data nomres/'E', 'NU'/
 ! --------------------------------------------------------------------------------------------------
-    integer(kind=8), parameter :: nb_cara = 7
+    integer(kind=8), parameter :: nb_cara = 9
     real(kind=8) :: vale_cara(nb_cara)
     character(len=8) :: noms_cara(nb_cara)
-    data noms_cara/'A1', 'IY1', 'IZ1', 'AY1', 'AZ1', 'JX1', 'JG1'/
+    data noms_cara/'A1', 'IY1', 'IZ1', 'AY1', 'AZ1', 'EY1', 'EZ1', 'JX1', 'JG1'/
 ! --------------------------------------------------------------------------------------------------
 !
     call r8inir(7*14, 0.0d0, b, 1)
@@ -94,6 +96,9 @@ subroutine te0342(option, nomte)
     nu = valres(2)
     g = e/(2.0d0*(1.0d0+nu))
 !
+! Recuperation de la deformation thermique axiale (alpha * deltaT)
+    call verifm('RIGI', npg, 1, '+', zi(lmater), epsth, iret)
+!
 !   recuperation des caracteristiques generales des sections :
     call poutre_modloc('CAGNPO', noms_cara, nb_cara, lvaleur=vale_cara)
 !
@@ -102,8 +107,10 @@ subroutine te0342(option, nomte)
     xiz = vale_cara(3)
     alfay = vale_cara(4)
     alfaz = vale_cara(5)
-    xjx = vale_cara(6)
-    xjg = vale_cara(7)
+    ey = vale_cara(6)
+    ez = vale_cara(7)
+    xjx = vale_cara(8)
+    xjg = vale_cara(9)
 !
     nno = 2
     nc = 7
@@ -131,6 +138,13 @@ subroutine te0342(option, nomte)
 !   passage des deplacements du repere global au repere local
     call utpvgl(nno, nc, pgl, depglo, depl)
 !
+! Passage de G (centre de gravite) a C (centre de torsion / cisaillement)
+    do i = 1, nno
+        j = nc*(i-1)
+        depl(j+2) = depl(j+2)-ez*depl(j+4)
+        depl(j+3) = depl(j+3)+ey*depl(j+4)
+    end do
+!
 !   boucle sur les points de gauss
     do igau = 1, 3
         call r8inir(7, 0.0d0, epsgen, 1)
@@ -143,10 +157,14 @@ subroutine te0342(option, nomte)
                 epsgen(i) = epsgen(i)+b(i, j)*depl(j)
             end do
         end do
+! Soustraction de la deformation thermique sur la deformation axiale
+        if (iret .eq. 0) then
+            epsgen(1) = epsgen(1)-epsth
+        end if
 !       calcul des efforts generalises au point d'integration courant
         siggen(igau, 1) = e*a*epsgen(1)
-        siggen(igau, 2) = alfay*g*a*epsgen(2)
-        siggen(igau, 3) = alfaz*g*a*epsgen(3)
+        siggen(igau, 2) = (g*a/alfay)*epsgen(2)
+        siggen(igau, 3) = (g*a/alfaz)*epsgen(3)
         siggen(igau, 4) = xjx*g*epsgen(4)
         siggen(igau, 5) = e*xiy*epsgen(5)
         siggen(igau, 6) = e*xiz*epsgen(6)

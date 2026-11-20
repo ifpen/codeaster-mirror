@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -56,14 +56,17 @@ subroutine vp2tru(method, ty, alpha, beta, signes, &
     if (method .eq. 'TRI_DIAG') then
         a(:, 1:nbvect) = 0.d0
         a(1, 1) = signes(1)*alpha(1)
-        a(1, 2) = signes(1)*beta(2)
-        do i = 2, nbvect-1
-            a(i, i-1) = signes(i)*beta(i)
-            a(i, i) = signes(i)*alpha(i)
-            a(i, i+1) = signes(i)*beta(i+1)
-        end do
-        a(nbvect, nbvect-1) = signes(nbvect)*beta(nbvect)
-        a(nbvect, nbvect) = signes(nbvect)*alpha(nbvect)
+!       no extra-diagonal terms for a 1x1 matrix
+        if (nbvect .gt. 1) then
+            a(1, 2) = signes(1)*beta(2)
+            do i = 2, nbvect-1
+                a(i, i-1) = signes(i)*beta(i)
+                a(i, i) = signes(i)*alpha(i)
+                a(i, i+1) = signes(i)*beta(i+1)
+            end do
+            a(nbvect, nbvect-1) = signes(nbvect)*beta(nbvect)
+            a(nbvect, nbvect) = signes(nbvect)*alpha(nbvect)
+        end if
     end if
 !
     ival1 = 1

@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -21,7 +21,6 @@ subroutine avcrit(nbvec, nbordr, vectn, vwork, tdisp, &
                   coefpa, ncycl, jvmin, jvmax, jomin, &
                   jomax, nomcri, nomfor, jgdreq)
 !
-! person_in_charge: van-xuan.tran at edf.fr
     implicit none
 #include "asterf_types.h"
 #include "jeveux.h"
@@ -106,16 +105,16 @@ subroutine avcrit(nbvec, nbordr, vectn, vwork, tdisp, &
     call jemarq()
 !
 !
-    call wkvect('&&AVCRIT.VSIGN', 'V V R', nbvec*nbordr, jvsign)
-    call wkvect('&&AVCRIT.VPHYDR', 'V V R', nbordr, jvphyd)
-    call wkvect('&&AVCRIT.VSIPR', 'V V R', nbordr, jvsipr)
-    call wkvect('&&AVCRIT.VEPSN', 'V V R', nbordr, jvepsn)
-    call wkvect('&&AVCRIT.VETPR', 'V V R', nbordr, jvetpr)
-    call wkvect('&&AVCRIT.VSITN', 'V V R', nbordr, jvsitn)
-    call wkvect('&&AVCRIT.VEPPR', 'V V R', nbordr, jveppr)
-    call wkvect('&&AVCRIT.VSIPN', 'V V R', nbordr, jvsipn)
-    call wkvect('&&AVCRIT.VSIEQ', 'V V R', nbordr, jvsieq)
-    call wkvect('&&AVCRIT.VETEQ', 'V V R', nbordr, jveteq)
+    call wkvect('&&AVCRIT.VSIGN', 'V V R', nbvec*nbordr+1, jvsign)
+    call wkvect('&&AVCRIT.VPHYDR', 'V V R', nbordr+1, jvphyd)
+    call wkvect('&&AVCRIT.VSIPR', 'V V R', nbordr+1, jvsipr)
+    call wkvect('&&AVCRIT.VEPSN', 'V V R', nbordr+1, jvepsn)
+    call wkvect('&&AVCRIT.VETPR', 'V V R', nbordr+1, jvetpr)
+    call wkvect('&&AVCRIT.VSITN', 'V V R', nbordr+1, jvsitn)
+    call wkvect('&&AVCRIT.VEPPR', 'V V R', nbordr+1, jveppr)
+    call wkvect('&&AVCRIT.VSIPN', 'V V R', nbordr+1, jvsipn)
+    call wkvect('&&AVCRIT.VSIEQ', 'V V R', nbordr+1, jvsieq)
+    call wkvect('&&AVCRIT.VETEQ', 'V V R', nbordr+1, jveteq)
 !
 ! RECUPERER LA LISTE DE GRANDEURS ACTIVES
 !

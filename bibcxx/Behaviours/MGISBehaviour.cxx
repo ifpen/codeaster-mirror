@@ -1,5 +1,5 @@
 /* -------------------------------------------------------------------- */
-/* Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org             */
+/* Copyright (C) 1991 - 2026 - EDF - www.code-aster.org             */
 /* This file is part of code_aster.                                     */
 /*                                                                      */
 /* code_aster is free software: you can redistribute it and/or modify   */
@@ -96,7 +96,8 @@ void MGISBehaviour::_load_library(
         _behav = std::make_shared< MGB::Behaviour >( MGB::load( opts, _libpath, _bname, hyp ) );
     }
     std::cout << "<I> Library loaded from " << _libpath << ", behaviour '" << _bname
-              << "', based on TFEL version " << _behav->tfel_version << std::endl
+              << "' for hypothesis '" << MGB::toString( hyp ) << "', based on TFEL version "
+              << _behav->tfel_version << std::endl
               << std::flush;
     AS_ASSERT( _behav );
     _data = std::make_shared< MGB::BehaviourData >( MGB::BehaviourData( *_behav ) );

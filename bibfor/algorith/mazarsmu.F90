@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -267,6 +267,9 @@ subroutine mazarsmu(option, epsela, deps, dimloc, mazars, &
     end if
 !   Mise à jour des variables internes
     if (resi) then
+        ! Celles qui ne sont pas forcément mise à jour
+        varp(iepsqt) = varm(iepsqt)
+        varp(iepsqc) = varm(iepsqc)
         ! Correspond aux critères ELS, ELU dans le cas non-linéaire 1D
         epseq = sqrt(epspri(1)**2+epspri(2)**2+epspri(3)**2)
         sigeq = sqrt(sigpri(1)**2+sigpri(2)**2+sigpri(3)**2)

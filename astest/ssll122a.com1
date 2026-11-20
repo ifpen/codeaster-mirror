@@ -1,0 +1,81 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+from code_aster.Commands import *
+from code_aster import CA
+
+DEBUT(CODE="OUI", ERREUR=_F(ERREUR_F="EXCEPTION"))
+
+# ==============================================================================
+# TEST 1 : FLEXION TRANSVERSALE (EFFORT TRANCHANT + EXCENTRICITÉ EZ)
+# Console encastrée en START avec effort ponctuel FY = 1000 N en END.
+# Vérifie l'absence d'erreur liée au coefficient AY et au décalage G -> C.
+# ==============================================================================
+
+# Résolution Statique Linéaire
+RES_LI = MECA_STATIQUE(
+    MODELE=MOD,
+    CHAM_MATER=CMAT,
+    CARA_ELEM=CARAEL,
+    EXCIT=(_F(CHARGE=LOCK1), _F(CHARGE=LOAD, FONC_MULT=RAMPE)),
+    LIST_INST=INSTS,
+)
+RES_LI = CALC_CHAMP(reuse=RES_LI, RESULTAT=RES_LI, FORCE=("REAC_NODA",))
+
+FORC_LI = CREA_TABLE(
+    RESU=_F(RESULTAT=RES_LI, NOM_CHAM="REAC_NODA", TOUT_CMP="OUI", TOUT="OUI", INST=1)
+)
+
+# Résolution Statique Non-Linéaire (1 pas élastique)
+RES_NL = STAT_NON_LINE(
+    MODELE=MOD,
+    CHAM_MATER=CMAT,
+    CARA_ELEM=CARAEL,
+    EXCIT=(_F(CHARGE=LOCK1), _F(CHARGE=LOAD, FONC_MULT=RAMPE)),
+    INCREMENT=_F(LIST_INST=INSTS),
+)
+RES_NL = CALC_CHAMP(reuse=RES_NL, RESULTAT=RES_NL, FORCE=("REAC_NODA",))
+
+FORC_NL = CREA_TABLE(
+    RESU=_F(RESULTAT=RES_NL, NOM_CHAM="REAC_NODA", TOUT_CMP="OUI", TOUT="OUI", INST=1)
+)
+
+# Validation des réactions à l'encastrement (x = 0) :
+# - Réaction verticale : R_y = -FY = -1000 N
+# - Moment d'encastrement : M_z = -FY * L = -1000 * 1000 = -1.0e6 N.mm
+for TAB in (FORC_NL, FORC_LI):
+    TEST_TABLE(
+        FILTRE=_F(NOM_PARA="COOR_X", VALE=0.0),
+        NOM_PARA="DY",
+        TABLE=TAB,
+        VALE_CALC=-1.0e03,
+        VALE_REFE=-1.0e03,
+        REFERENCE="ANALYTIQUE",
+    )
+
+    TEST_TABLE(
+        FILTRE=_F(NOM_PARA="COOR_X", VALE=0.0),
+        NOM_PARA="DRZ",
+        TABLE=TAB,
+        VALE_CALC=-1.0e06,
+        VALE_REFE=-1.0e06,
+        REFERENCE="ANALYTIQUE",
+    )
+
+FIN()

@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -212,7 +212,7 @@ TEST_RESU(
             NOM_CHAM="SIEF_ELGA",
             RESULTAT=U1MAZAR,
             CRITERE=("RELATIF", "ABSOLU"),
-            VALE_CALC=420135996.23,
+            VALE_CALC=420090891.76,
             VALE_ABS="NON",
         ),
         _F(
@@ -224,7 +224,7 @@ TEST_RESU(
             NOM_CHAM="VARI_ELGA",
             RESULTAT=U1MAZAR,
             CRITERE=("RELATIF", "ABSOLU"),
-            VALE_CALC=0.00603834325985,
+            VALE_CALC=0.006024817421154468,
             VALE_ABS="NON",
         ),
         _F(
@@ -236,7 +236,7 @@ TEST_RESU(
             NOM_CHAM="EPSP_ELGA",
             RESULTAT=U1MAZAR,
             CRITERE=("RELATIF", "ABSOLU"),
-            VALE_CALC=0.00603834325985,
+            VALE_CALC=0.0060248174211544655,
             VALE_ABS="NON",
         ),
         _F(
@@ -248,7 +248,7 @@ TEST_RESU(
             NOM_CHAM="EPSI_ELGA",
             RESULTAT=U1MAZAR,
             CRITERE=("RELATIF", "ABSOLU"),
-            VALE_CALC=0.008139023241,
+            VALE_CALC=0.00812527187998624,
             VALE_ABS="NON",
         ),
     )

@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -128,13 +128,32 @@ subroutine dxefgi_fonc(nomte, pgl, epsinif, xyz, ni, sigt)
         call fointe('FM', epsinif(5), 4, nompar, valpar, kyy, ier)
         call fointe('FM', epsinif(6), 4, nompar, valpar, kxy, ier)
 
-        sigt(1+8*(igau-1)) = dm(1, 1)*epxx+dm(1, 2)*epyy+dm(1, 3)*epxy
-        sigt(2+8*(igau-1)) = dm(2, 1)*epxx+dm(2, 2)*epyy+dm(2, 3)*epxy
-        sigt(3+8*(igau-1)) = dm(3, 1)*epxx+dm(3, 2)*epyy+dm(3, 3)*2.d0*epxy
-!
-        sigt(4+8*(igau-1)) = df(1, 1)*kxx+df(1, 2)*kyy+df(1, 3)*kxy
-        sigt(5+8*(igau-1)) = df(2, 1)*kxx+df(2, 2)*kyy+df(2, 3)*kxy
-        sigt(6+8*(igau-1)) = df(3, 1)*kxx+df(3, 2)*kyy+df(3, 3)*2.d0*kxy
+        epxy = 2.d0*epxy
+        kxy = 2.d0*kxy
+
+        sigt(1+8*(igau-1)) = &
+            dm(1, 1)*epxx+dm(1, 2)*epyy+dm(1, 3)*epxy &
+            +dmf(1, 1)*kxx+dmf(1, 2)*kyy+dmf(1, 3)*kxy
+
+        sigt(2+8*(igau-1)) = &
+            dm(2, 1)*epxx+dm(2, 2)*epyy+dm(2, 3)*epxy &
+            +dmf(2, 1)*kxx+dmf(2, 2)*kyy+dmf(2, 3)*kxy
+
+        sigt(3+8*(igau-1)) = &
+            dm(3, 1)*epxx+dm(3, 2)*epyy+dm(3, 3)*epxy &
+            +dmf(3, 1)*kxx+dmf(3, 2)*kyy+dmf(3, 3)*kxy
+
+        sigt(4+8*(igau-1)) = &
+            dmf(1, 1)*epxx+dmf(1, 2)*epyy+dmf(1, 3)*epxy &
+            +df(1, 1)*kxx+df(1, 2)*kyy+df(1, 3)*kxy
+
+        sigt(5+8*(igau-1)) = &
+            dmf(2, 1)*epxx+dmf(2, 2)*epyy+dmf(2, 3)*epxy &
+            +df(2, 1)*kxx+df(2, 2)*kyy+df(2, 3)*kxy
+
+        sigt(6+8*(igau-1)) = &
+            dmf(3, 1)*epxx+dmf(3, 2)*epyy+dmf(3, 3)*epxy &
+            +df(3, 1)*kxx+df(3, 2)*kyy+df(3, 3)*kxy
 !
         sigt(7+8*(igau-1)) = zero
         sigt(8+8*(igau-1)) = zero

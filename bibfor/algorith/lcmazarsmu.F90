@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -16,7 +16,7 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-subroutine lcmazarsmu(fami, kpg, ksp, dimepb, imate, model, epsm, &
+subroutine lcmazarsmu(fami, kpg, ksp, imate, model, epsm, &
                       deps, varim, option, sigp, varip, dsidep)
     implicit none
 #include "asterf_types.h"
@@ -32,7 +32,7 @@ subroutine lcmazarsmu(fami, kpg, ksp, dimepb, imate, model, epsm, &
     character(len=6)    :: model
     character(len=16)   :: option
     character(len=*)    :: fami
-    integer(kind=8)             :: imate, kpg, ksp, dimepb
+    integer(kind=8)     :: imate, kpg, ksp
     real(kind=8)        :: epsm(*), deps(*), varim(*), sigp(*), varip(*), dsidep(6, 6)
 !
 ! --------------------------------------------------------------------------------------------------
@@ -86,7 +86,7 @@ subroutine lcmazarsmu(fami, kpg, ksp, dimepb, imate, model, epsm, &
 !           isigmlim =  7, iepsilim = 8, iepsc0 = 9, iepst0 = 10
 !           iyoung   = 11, inu      = 12
     integer(kind=8), parameter :: iepsd0 = 1
-    integer(kind=8), parameter :: isigmlim = 7, iepsilim = 8, iepsc0 = 9, iepst0 = 10
+    integer(kind=8), parameter :: isigmlim = 7, iepsilim = 8, iepst0 = 10
     integer(kind=8), parameter :: iyoung = 11, inu = 12
 !
     integer(kind=8), parameter   :: itemp = 7, nbvarint = 8
@@ -203,16 +203,17 @@ subroutine lcmazarsmu(fami, kpg, ksp, dimepb, imate, model, epsm, &
         valkm(3) = mazars(iepsilim)
         call utmess('F', 'COMPOR1_76', nk=3, valk=valkm)
     end if
-    ! C'est soit iepsd0 soit iepst0 et iepsc0
-    !     Dans le comportement iepsd0 ne sert plus
-    ASSERT(icodre(iepst0) .ne. icodre(iepsd0))
-    ASSERT(icodre(iepst0) .eq. icodre(iepsc0))
+    ! C'est iepst0 et iepsc0. Donc PAS de iepsd0
+    !     Dans le comportement iepsd0 ne sert plus, mais on garde pour vérification
+    !       Il est initialisé avec iepst0
+    ! C'est dans le catalogue donc pas besoin ASSERT
+    !   ASSERT( (icodre(iepst0) .eq. 0) .and. (icodre(iepsc0) .eq. 0) )
     if (icodre(iepsd0) .eq. 0) then
-        valres(iepst0) = valres(iepsd0)
-        valres(iepsc0) = valres(iepst0)/(nu*rac2)
-    else
-        valres(iepsd0) = valres(iepst0)
+        valkm(1) = 'MAZARS_UNIL'
+        valkm(2) = mazars(iepsd0)
+        call utmess('F', 'COMPOR1_77', nk=2, valk=valkm)
     end if
+    valres(iepsd0) = valres(iepst0)
     ! Ajout de Young et nu dans valres
     valres(iyoung) = ee
     valres(inu) = nu

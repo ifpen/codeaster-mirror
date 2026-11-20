@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -140,7 +140,7 @@ LINSTD = DEFI_LIST_REEL(
     INTERVALLE=(
         _F(JUSQU_A=0.10, NOMBRE=2),
         _F(JUSQU_A=1.40, NOMBRE=10),
-        _F(JUSQU_A=3.00, NOMBRE=10),
+        _F(JUSQU_A=2.68, NOMBRE=8),
     ),
 )
 
@@ -173,21 +173,21 @@ U1MAZAR = CALC_CHAMP(FORCE="REAC_NODA", reuse=U1MAZAR, RESULTAT=U1MAZAR)
 # Instants
 instant = [0.100, 1.400, 2.680]
 # reactions
-React = [1.75623383345e04, 1.10527e05, 1.212170321e05]
+React = [1.75623383345e04, 1.1041156e5, 1.20948302e5]
 # contraintes acier tendu
 Sp_At = 41
-Aciet = [1.99326e07, 4.00499e08, 4.35209528e08]
+Aciet = [1.99326e07, 4.00499e08, 4.35612112e08]
 # contraintes acier comprime
 Sp_Ac = 44
-Aciec = [-2.2139439e07, -1.773006175e08, -4.018150947e08]
+Aciec = [-2.2139439e07, -1.78360025e08, -4.02142538e08]
 # Deformations acier tendu
-Eacit = [9.9663063e-05, 2.15218631e-03, 0.012734612316189125]
+Eacit = [9.9663063e-05, 2.152093e-03, 0.01285735]
 # contraintes beton comprime
 Sp_Bc = 1
-Betoc = [-4.47657e06, -3.53105e07, -3.09230564e07]
+Betoc = [-4.47657e06, -3.4999450e07, -2.8996570e07]
 # contraintes beton tendu
 Sp_Bt = 40
-Betot = [2.92412e06, 8.52817e02, 5.001293e03]
+Betot = [2.92412e06, 8.528694e02, 5.05075e03]
 
 U1MAZAR = CALC_CHAMP(reuse=U1MAZAR, RESULTAT=U1MAZAR, DEFORMATION=("EPSI_ELGA", "EPSP_ELGA"))
 

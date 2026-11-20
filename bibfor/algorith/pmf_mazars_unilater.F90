@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -91,7 +91,7 @@ subroutine pmf_mazars_unilater(for_pmf, nf, nbvalc, &
 !   Index des coefficients de la loi de mazars
 !       iepsd0 = 1, ik = 2, iac = 3, ibc = 4, iat = 5, ibt = 6
     integer(kind=8), parameter :: iepsd0 = 1
-    integer(kind=8), parameter :: isigmlim = 7, iepsilim = 8, iepsc0 = 9, iepst0 = 10
+    integer(kind=8), parameter :: isigmlim = 7, iepsilim = 8, iepst0 = 10
     integer(kind=8), parameter :: iyoung = 11, inu = 12
     character(len=8), parameter :: mazars(nbval) = ['EPSD0   ', 'K       ', 'AC      ', &
                                                     'BC      ', 'AT      ', 'BT      ', &
@@ -189,15 +189,17 @@ subroutine pmf_mazars_unilater(for_pmf, nf, nbvalc, &
             valkm(3) = mazars(iepsilim)
             call utmess('F', 'COMPOR1_76', nk=3, valk=valkm)
         end if
-        ! C'est soit iepsd0 soit iepst0 et iepsc0
-        ASSERT(icodre(iepst0) .ne. icodre(iepsd0))
-        ASSERT(icodre(iepst0) .eq. icodre(iepsc0))
+        ! C'est iepst0 et iepsc0. Donc PAS de iepsd0
+        !     Dans le comportement iepsd0 ne sert plus, mais on garde pour vérification
+        !       Il est initialisé avec iepst0
+        ! C'est dans le catalogue donc pas besoin ASSERT
+        !   ASSERT( (icodre(iepst0) .eq. 0) .and. (icodre(iepsc0) .eq. 0) )
         if (icodre(iepsd0) .eq. 0) then
-            valmazars(iepst0) = valres(iepsd0)
-            valmazars(iepsc0) = valres(iepsd0)/(nu*sqrt(2.d0))
-        else
-            valmazars(iepsd0) = valres(iepst0)
+            valkm(1) = 'MAZARS_UNIL'
+            valkm(2) = mazars(iepsd0)
+            call utmess('F', 'COMPOR1_77', nk=2, valk=valkm)
         end if
+        valres(iepsd0) = valres(iepst0)
         ! Ajout de YOUNG, NU dans "valmazars"
         valmazars(iyoung) = ep
         valmazars(inu) = nu
@@ -230,13 +232,17 @@ subroutine pmf_mazars_unilater(for_pmf, nf, nbvalc, &
             call rcvalb(fami, kpg, ksp, '+', icdmat, materi, 'MAZARS', &
                         1, 'TEMP', [tempmax], nbval, mazars, valres, icodre, 0)
             valmazars(1:nbval) = valres(1:nbval)
-            ! C'est soit iepsd0 soit iepst0 et iepsc0
+            ! C'est iepst0 et iepsc0. Donc PAS de iepsd0
+            !     Dans le comportement iepsd0 ne sert plus, mais on garde pour vérification
+            !       Il est initialisé avec iepst0
+            ! C'est dans le catalogue donc pas besoin ASSERT
+            !   ASSERT( (icodre(iepst0) .eq. 0) .and. (icodre(iepsc0) .eq. 0) )
             if (icodre(iepsd0) .eq. 0) then
-                valmazars(iepst0) = valres(iepsd0)
-                valmazars(iepsc0) = valres(iepsd0)/(nu*sqrt(2.d0))
-            else
-                valmazars(iepsd0) = valres(iepst0)
+                valkm(1) = 'MAZARS_UNIL'
+                valkm(2) = mazars(iepsd0)
+                call utmess('F', 'COMPOR1_77', nk=2, valk=valkm)
             end if
+            valres(iepsd0) = valres(iepst0)
             ! Ajout de YOUNG, NU dans "valmazars"
             valmazars(iyoung) = ep
             valmazars(inu) = nu
