@@ -102,7 +102,6 @@ def make_include_files(UNITE_INCLUDE, calcul, parametres):
         pretxt = None
         if n != -1:
             pretxt = newtxt[:n]
-            pretxt = "# -*- coding: iso-8859-1 -*-\n" + pretxt
             # Ecriture du nouveau fichier
             fw = open(pre, "w")
             fw.write(pretxt)
@@ -116,9 +115,6 @@ def make_include_files(UNITE_INCLUDE, calcul, parametres):
 
         # Ajoute un global pour ramener les courbes dans l'espace Aster
         newtxt = "global %s\n" % ",".join(liste_reponses) + newtxt
-
-        # Ajoute un encodage pour eviter les erreurs dues aux accents (ssna110a par exemple)
-        newtxt = "# -*- coding: iso-8859-1 -*-\n" + newtxt
 
         # Ecriture du nouveau fichier
         fw = open(new, "w")

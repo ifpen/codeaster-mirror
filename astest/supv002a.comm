@@ -83,11 +83,6 @@ previous_errors = [
     "LIGREL",
     # Solveur PETSc
     "breakdown",
-    # Nom des fichiers de sortie d'Aster
-    "error",
-    "export",
-    # Pour paramètre mem_aster
-    "mem",
     # Pour PHYSICAL GMSH
     "PHYSICAL",
     # Pour LD_LIBRARY_PATH

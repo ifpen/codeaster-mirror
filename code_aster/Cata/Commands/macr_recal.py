@@ -21,18 +21,26 @@
 from ..Commons import *
 from ..Language.DataStructure import *
 from ..Language.Syntax import *
+from ..Language.SyntaxUtils import deprecate
+
+
+def compat_syntax(keywords):
+    """Update keywords for compatibility"""
+    if "CALCUL_ESCLAVE" in keywords:
+        deprecate("MACR_RECAL/CALCUL_ESCLAVE", case=2)
+        del keywords["CALCUL_ESCLAVE"]
 
 
 def macr_recal_prod(self, **args):
     if args.get("__all__"):
         return listr8_sdaster
-
     return listr8_sdaster
 
 
 MACR_RECAL = MACRO(
     nom="MACR_RECAL",
     op=OPS("code_aster.MacroCommands.macr_recal_ops.macr_recal_ops"),
+    compat_syntax=compat_syntax,
     sd_prod=macr_recal_prod,
     fr=tr(
         "Réalise le recalage des calculs Aster sur des résultats expérimentaux "
@@ -166,42 +174,6 @@ MACR_RECAL = MACRO(
     b_gradient_levenberg=BLOC(
         condition="""equal_to("METHODE", 'LEVENBERG')""",
         GRADIENT=SIMP(statut="f", typ="TXM", defaut="NORMAL", into=("NORMAL", "ADIMENSIONNE")),
-    ),
-    # Mode d'evaluation de l'esclave
-    # ------------------------------
-    CALCUL_ESCLAVE=FACT(
-        statut="d",
-        #            regles=(PRESENT_PRESENT('MPI_NBNOEUD','MPI_NBCPU'),),
-        LANCEMENT=SIMP(statut="f", typ="TXM", defaut="INCLUSION", into=("INCLUSION",)),
-        # b_eval_distrib=BLOC(
-        #     condition="""equal_to("LANCEMENT", 'DISTRIBUTION')""",
-        #     UNITE_SUIVI=SIMP(
-        #         statut="f",
-        #         typ=UnitType(),
-        #         defaut=29,
-        #         inout="out",
-        #         fr=tr("Affichage de l'output et/ou error des jobs esclaves dans ce fichier"),
-        #     ),
-        #     MODE=SIMP(statut="f", typ="TXM", into=("INTERACTIF", "BATCH")),
-        #     MEMOIRE=SIMP(
-        #         statut="f", typ="I", fr=tr("Memoire demandee pour les calculs esclaves (Mo)")
-        #     ),
-        #     TEMPS=SIMP(
-        #         statut="f", typ="I", fr=tr("Temps demandee pour les calculs esclaves (secondes)")
-        #     ),
-        #     MPI_NBCPU=SIMP(
-        #         statut="f", typ="I", val_min=1, fr=tr("Nombre de cpu pour les calculs MPI")
-        #     ),
-        #     MPI_NBNOEUD=SIMP(statut="f", typ="I", fr=tr("Nombre de noeuds pour les calculs MPI")),
-        #     CLASSE=SIMP(statut="f", typ="TXM", fr=tr("Classe demandee pour les calculs en batch")),
-        #     NMAX_SIMULT=SIMP(
-        #         statut="f",
-        #         typ="I",
-        #         fr=tr(
-        #             "Nombre de calculs esclaves lances en parallele en mode distribution (non precise = automatique)"
-        #         ),
-        #     ),
-        # ),
     ),
     DYNAMIQUE=FACT(
         statut="f",
