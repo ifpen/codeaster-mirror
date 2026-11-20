@@ -33,7 +33,6 @@ subroutine as_mfiodw_field(fid, cha, desc, cret)
     call utmess('F', 'FERMETUR_2')
 #else
 
-#ifndef ASTER_DISABLE_MED_DESCR
 #if !ASTER_MED_SAME_INT_IDT
     med_idt :: fidm
     aster_int :: maj, mini, rel
@@ -74,10 +73,6 @@ subroutine as_mfiodw_field(fid, cha, desc, cret)
     else
         cret = 0
     end if
-#endif
-#else
-    call utmess('A', 'DVP_97', sk="mfiodw: non supporté dans cette version de med", si=1)
-    cret = 0
 #endif
 
 #endif

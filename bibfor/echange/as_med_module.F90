@@ -19,21 +19,18 @@ module as_med_module
     implicit none
     private
 !
-! default version to be used for output for backward compatibility
-#ifdef ASTER_MED_SUPPORT_WRITE_V3
-    integer(kind=8), parameter :: bkwd_vers(3) = (/3, 3, 1/)
-#else
-    integer(kind=8), parameter :: bkwd_vers(3) = (/4, 0, 0/)
-#endif
+! default version of the files written: first version that stores the description of
+! the fields (physical quantity and symbolic name)
+    integer(kind=8), parameter :: dflt_vers(3) = (/4, 2, 0/)
 
 !
 #include "asterc/asmpi_comm.h"
 #include "asterc/getexm.h"
-#include "asterc/write33header.h"
 #include "asterfort/getvtx.h"
 #include "asterfort/as_mfiope.h"
 #include "asterfort/as_mpfope.h"
 #include "asterfort/as_mfivop.h"
+#include "asterfort/as_mlbnuv.h"
 #include "asterfort/utmess.h"
 
     public :: as_med_open
@@ -42,9 +39,9 @@ contains
 !
 !>  Open a med file in read, write or read+write mode.
 !>  In write mode (creation of a new file) the version of the med format may be
-!>  selected. The default version is "3.3.1".
-!>  Other possible value is "4.0.0" and "4.1.0".
-!>  The version value is ignored in other opening modes.
+!>  selected: "4.2.0" (default) or "5.x", not greater than the version of the med
+!>  library. The versions 6.0 are excluded: MEDfieldValueWithProfileWr fails on some
+!>  results. The version value is ignored in other opening modes.
 !
 !>  @param[out]     fid     file identifier
 !>  @param[in]      nom     filename
@@ -58,28 +55,23 @@ contains
         aster_int, intent(out) :: cret
         aster_logical, optional, intent(in) :: parallel
 !
-#if (ASTER_MED_VERSION_MAJOR == 4 && ASTER_MED_VERSION_MINOR == 0)
-        integer(kind=8), parameter :: med_acc_rdwr = 1
-#endif
         integer(kind=8), parameter :: med_acc_creat = 3
         character(len=8) :: tvers
-        integer(kind=8) :: mode, nbret, vers(3), comm_w
+        integer(kind=8) :: nbret, vers(3), vlib(3), comm_w
         aster_logical :: mpi
         mpi_int :: world
 !
-        mode = acces
-        vers = bkwd_vers
+        vers = dflt_vers
 !
         mpi = .false.
         if (present(parallel)) mpi = parallel
 !
-#if (ASTER_MED_VERSION_MAJOR >= 4)
         if (mpi) then
             call asmpi_comm('GET', world)
             comm_w = world
             call as_mpfope(fid, nom, acces, comm_w, cret)
         else
-            if (mode .eq. med_acc_creat) then
+            if (acces .eq. med_acc_creat) then
                 if (getexm(' ', 'VERSION_MED') .eq. 1) then
                     call getvtx(' ', 'VERSION_MED', nbval=1, scal=tvers, nbret=nbret)
                     if (nbret .eq. 1) then
@@ -89,42 +81,19 @@ contains
                         read (tvers(5:5), '(i1)') vers(3)
                     end if
                 end if
-
-#ifndef ASTER_MED_SUPPORT_WRITE_V3
-                if (vers(1) .eq. 3) then
-                    vers(1) = 4
-                    vers(2) = 0
-                    vers(3) = 0
-                end if
-#endif
-
-                if (vers(1) .eq. 4 .and. (0 .le. vers(2) .and. vers(2) .le. 2)) then
-!               pass
-                elseif (vers(1) .eq. 3 .and. vers(2) .eq. 3) then
-#if (ASTER_MED_VERSION_MAJOR == 4 && ASTER_MED_VERSION_MINOR == 0)
-                    call write33header(nom)
-                    mode = med_acc_rdwr
-#endif
-                else
+                call as_mlbnuv(vlib(1), vlib(2), vlib(3), cret)
+                if (.not. ((vers(1) .eq. 4 .and. vers(2) .eq. 2) .or. vers(1) .eq. 5) .or. &
+                    100*vers(1)+vers(2) .gt. 100*vlib(1)+vlib(2)) then
                     call utmess('F', 'MED_9', ni=3, vali=vers)
                 end if
                 call utmess('I', 'MED_8', ni=3, vali=vers)
-                call as_mfivop(fid, nom, mode, &
+                call as_mfivop(fid, nom, acces, &
                                vers(1), vers(2), vers(3), &
                                cret)
             else
                 call as_mfiope(fid, nom, acces, cret)
             end if
         end if
-#else
-        if (mpi) then
-            call asmpi_comm('GET', world)
-            comm_w = world
-            call as_mpfope(fid, nom, acces, comm_w, cret)
-        else
-            call as_mfiope(fid, nom, acces, cret)
-        end if
-#endif
 !
     end subroutine as_med_open
 !

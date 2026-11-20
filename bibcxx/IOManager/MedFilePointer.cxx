@@ -69,6 +69,10 @@ int MedFilePointer::open( const std::filesystem::path &filename, const MedFileAc
     } else {
         throw std::runtime_error( "Med file access type not allowed" );
     }
+    if ( openType == MedCreate && version == std::array< int, 3 >( { 0, 0, 0 } ) ) {
+        // version par défaut des fichiers écrits, comme IMPR_RESU (description des champs)
+        version = { 4, 2, 0 };
+    }
     if ( version == std::array< int, 3 >( { 0, 0, 0 } ) ) {
         _fileId = MEDfileOpen( filename.string().c_str(), medAccessMode );
     } else {

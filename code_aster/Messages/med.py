@@ -83,6 +83,8 @@ Création du fichier au format MED %(i1)d.%(i2)d.%(i3)d.
     9: _(
         """
 On ne peut pas écrire au format MED %(i1)d.%(i2)d.%(i3)d.
+
+Les versions écrites sont 4.2 et 5.x, dans la limite de la version de la bibliothèque MED.
 """
     ),
     10: _(
