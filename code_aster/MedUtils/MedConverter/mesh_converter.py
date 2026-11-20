@@ -22,42 +22,42 @@ import numpy as np
 from ...Utilities import MPI, medcoupling as medc
 
 
-def _get_cells_geometric_properties(cells_types):
-    """Query MEDCoupling to extract geometric metadata associated with each cell in the Aster mesh.
+def _cell_blocks(cells_types, aster_flat_conn, aster_to_med_types):
+    """Split the cells of a code_aster mesh into blocks of consecutive cells of the same type.
+
+    The cells of a code_aster mesh are sorted by type, so there are a few blocks.
 
     Arguments:
-        cells_types (np.ndarray): 1D array of Aster cell types (e.g., TRI3, TETRA4).
+        cells_types (np.ndarray): code_aster type of each cell.
+        aster_flat_conn (np.ndarray): Flat connectivity of all cells (1-based).
+        aster_to_med_types (dict): MED type of each code_aster cell type.
 
     Returns:
-        tuple[np.ndarray, np.ndarray, np.ndarray]:
-            - cell_mc_type (np.ndarray, int64): Integer identifier of the MEDCoupling geometric type.
-            - cell_topo_dim (np.ndarray, int64): Topological dimension of the cell (0, 1, 2, or 3).
-            - cell_nb_nodes (np.ndarray, int64): Number of nodes defining the cell.
+        list[tuple]: For each block: dimension, MED type, medcoupling type, number of
+        nodes per cell, first cell, last cell (excluded), connectivity of the block
+        (view of shape: number of cells x number of nodes).
     """
-    num_cells = len(cells_types)
-    aster_to_med_types = libaster.getAsterToMedTypes()
-
-    cell_topo_dim = np.empty(num_cells, dtype=np.int64)
-    cell_nb_nodes = np.empty(num_cells, dtype=np.int64)
-    cell_mc_type = np.empty(num_cells, dtype=np.int64)
-
-    # Itération uniquement sur les types géométriques distincts présents dans le maillage
-    for aster_type in np.unique(cells_types):
+    bounds = (np.flatnonzero(np.diff(cells_types)) + 1).tolist()
+    blocks = []
+    pos = 0
+    for first, last in zip([0] + bounds, bounds + [len(cells_types)]):
+        aster_type = int(cells_types[first])
         if aster_type not in aster_to_med_types:
             aster_type_name = libaster.getCellTypeName(aster_type)
             raise RuntimeError(f"Unknown Aster cell type: {aster_type_name}")
-
-        cell_med_type = aster_to_med_types[aster_type]
-        mc_type = medc.MEDFileUMesh.ConvertFromMEDFileGeoType(cell_med_type)
+        med_type = aster_to_med_types[aster_type]
+        mc_type = medc.MEDFileUMesh.ConvertFromMEDFileGeoType(med_type)
         nb_nodes = medc.MEDCouplingMesh.GetNumberOfNodesOfGeometricType(mc_type)
         dim = medc.MEDCouplingMesh.GetDimensionOfGeometricType(mc_type)
-
-        mask = cells_types == aster_type
-        cell_mc_type[mask] = mc_type
-        cell_nb_nodes[mask] = nb_nodes
-        cell_topo_dim[mask] = dim
-
-    return cell_mc_type, cell_topo_dim, cell_nb_nodes
+        size = (last - first) * nb_nodes
+        conn = aster_flat_conn[pos : pos + size].reshape(last - first, nb_nodes)
+        blocks.append((dim, med_type, mc_type, nb_nodes, first, last, conn))
+        pos += size
+    if pos != len(aster_flat_conn):
+        raise RuntimeError(
+            f"MED connectivity size mismatch: expected {pos}, got {len(aster_flat_conn)}"
+        )
+    return blocks
 
 
 def convertMesh2MedCoupling(as_mesh, spacedim_3d=False):
@@ -85,33 +85,7 @@ def convertMesh2MedCoupling(as_mesh, spacedim_3d=False):
         med_name = as_mesh.getName()
 
     # -------------------------------------------------------------------------
-    # 1. RÉCUPÉRATION DES DONNÉES BRUTES ET PROPRIÉTÉS GÉOMÉTRIQUES
-    # -------------------------------------------------------------------------
-    cells_types = libaster._typesToNumpy(as_mesh)
-    aster_flat_conn = libaster._connectivityToNumpy(as_mesh)
-    num_cells = len(cells_types)
-
-    if num_cells == 0:
-        raise RuntimeError("Cannot convert empty mesh.")
-
-    aster_to_med_types = libaster.getAsterToMedTypes()
-    aster_to_med_conn = libaster.getAsterToMedConnectivity()
-
-    # Métadonnées vectorielles pour chaque maille (mc_type, dimension, nb_noeuds)
-    cell_mc_type, cell_topo_dim, cell_nb_nodes = _get_cells_geometric_properties(cells_types)
-
-    # 'aster_cell_start' : Tableau d'offsets (indices cumulés) indiquant l'indice de début
-    # de chaque maille Aster dans le tableau plat 'aster_flat_conn'.
-    aster_cell_start = np.zeros(num_cells + 1, dtype=np.int64)
-    np.cumsum(cell_nb_nodes, out=aster_cell_start[1:])
-
-    if aster_cell_start[-1] != len(aster_flat_conn):
-        raise RuntimeError(
-            f"MED connectivity size mismatch: expected {aster_cell_start[-1]}, got {len(aster_flat_conn)}"
-        )
-
-    # -------------------------------------------------------------------------
-    # 2. COORDONNÉES NODALES ET GESTION DES NIVEAUX DE DIMENSION
+    # 1. COORDONNÉES NODALES ET TABLES DE CORRESPONDANCE
     # -------------------------------------------------------------------------
     space_dim = 3 if spacedim_3d else as_mesh.getDimension()
     mc_mesh = medc.MEDFileUMesh()
@@ -122,13 +96,30 @@ def convertMesh2MedCoupling(as_mesh, spacedim_3d=False):
     coords = medc.DataArrayDouble(coords_np)
     coords.setInfoOnComponents(["{} [INCONNU]".format(chr(ord("X") + i)) for i in range(space_dim)])
 
-    present_dims = np.unique(cell_topo_dim).tolist()
+    aster_to_med_types = libaster.getAsterToMedTypes()
+    aster_to_med_conn = libaster.getAsterToMedConnectivity()
+
+    # -------------------------------------------------------------------------
+    # 2. MAILLES : vues sans copie sur le maillage aster
+    # -------------------------------------------------------------------------
+    # JEVEUX peut déplacer ses objets : aucun appel à JEVEUX ne doit avoir lieu tant que
+    # ces vues sont utilisées (jusqu'à la fin de l'étape 3)
+    cells_types = libaster._typesToNumpy(as_mesh)
+    aster_flat_conn = libaster._connectivityToNumpy(as_mesh)
+    num_cells = len(cells_types)
+
+    if num_cells == 0:
+        raise RuntimeError("Cannot convert empty mesh.")
+
+    blocks = _cell_blocks(cells_types, aster_flat_conn, aster_to_med_types)
+
+    present_dims = sorted({blk[0] for blk in blocks})
     max_dim = max(present_dims)
     # MEDFile convention : le niveau le plus élevé (max_dim) est le niveau 0, puis -1, -2, etc.
     levels = {d: d - max_dim for d in range(max_dim, -1, -1)}
 
-    # 'original_to_new_cell_idx' : Table globale de correspondance permettant de retrouver
-    # le nouvel indice local (0-based) d'une maille dans sa dimension respective.
+    # Dimension et indice local (0-based) dans sa dimension de chaque maille aster
+    cell_topo_dim = np.empty(num_cells, dtype=np.int64)
     original_to_new_cell_idx = np.empty(num_cells, dtype=np.int64)
 
     # 'o2n_per_dim' : Stocke la permutation renvoyée par MEDCoupling après tri des cellules par type
@@ -141,66 +132,46 @@ def convertMesh2MedCoupling(as_mesh, spacedim_3d=False):
     # Il est important d'effectuer le tri selon la dimension max vers min
     for dim in sorted(present_dims, reverse=True):
         lvl = levels[dim]
-        cells_ids = np.flatnonzero(cell_topo_dim == dim)
-        nb_cells_at_dim = len(cells_ids)
+        # pour les types aster, l'ordre MED est celui des numéros de type MED croissants :
+        # les mailles sont créées directement dans l'ordre attendu (tri stable)
+        dim_blocks = sorted((blk for blk in blocks if blk[0] == dim), key=lambda blk: blk[1])
+        nb_cells_at_dim = sum(last - first for _, _, _, _, first, last, _ in dim_blocks)
+        conn_size = sum((last - first) * (nbno + 1) for _, _, _, nbno, first, last, _ in dim_blocks)
 
-        # Enregistrement du nouvel index local (0-based) et conservation de l'ID Aster (1-based)
-        original_to_new_cell_idx[cells_ids] = np.arange(nb_cells_at_dim, dtype=np.int64)
-        cells_renum = cells_ids + 1
+        # Tableaux medcoupling alloués une fois et remplis sur place :
+        # 'mc_flat_conn' = [mc_type, node_0, node_1, ..., mc_type, ...] et ses index de début
+        da_conn = medc.DataArrayInt(conn_size)
+        da_index = medc.DataArrayInt(nb_cells_at_dim + 1)
+        aster_ids_cur_dim = medc.DataArrayInt(nb_cells_at_dim)
+        mc_flat_conn = da_conn.toNumPyArray()
+        mc_conn_index = da_index.toNumPyArray()
+        aster_ids = aster_ids_cur_dim.toNumPyArray()
 
-        # Format MEDCoupling : chaque maille occupe (1 + nb_noeuds) emplacements entiers
-        nodes_per_cell = cell_nb_nodes[cells_ids]
-        conn_entry_sizes = nodes_per_cell + 1
-
-        # 'mc_conn_index' : Tableau d'indexation MEDCoupling (pointeurs de début de maille)
-        mc_conn_index = np.zeros(nb_cells_at_dim + 1, dtype=np.int64)
-        np.cumsum(conn_entry_sizes, out=mc_conn_index[1:])
-
-        # 'mc_flat_conn' : Tableau plat final [mc_type, node_0, node_1, ..., mc_type, ...]
-        mc_flat_conn = np.empty(mc_conn_index[-1], dtype=np.int64)
-        c_starts = mc_conn_index[:-1]  # Index de début de chaque maille dans 'mc_flat_conn'
-
-        # Renseignement vectorisé des types géométriques en début de chaque maille
-        mc_flat_conn[c_starts] = cell_mc_type[cells_ids]
-
-        # Remplissage par type géométrique pour permettre le broadcast vectoriel NumPy 2D
-        types_at_dim = cell_mc_type[cells_ids]
-        for mc_t in np.unique(types_at_dim):
-            t_mask = types_at_dim == mc_t
-            t_cell_ids = cells_ids[t_mask]
-            t_c_starts = c_starts[t_mask]
-            n_nodes = nodes_per_cell[t_mask][0]
-            aster_geo_type = cells_types[t_cell_ids[0]]
-
-            # Ordre de permutation nodale Aster -> MED (si applicable pour cet élément)
-            med_geo_type = aster_to_med_types[aster_geo_type]
-            identity_perm = np.arange(n_nodes)
-            nodal_perm = np.array(aster_to_med_conn[med_geo_type], dtype=np.int64)
-            needs_renum = not np.array_equal(nodal_perm, identity_perm)
-
-            # 'target_ids' (2D) : Positions cibles des nœuds dans le tableau 'mc_flat_conn'
-            # Format (N_mailles, N_noeuds) via broadcasting colonne [:, None] + ligne [0, 1, ..]
-            target_ids = t_c_starts[:, None] + 1 + identity_perm
-
-            # 'source_ids' (2D) : Positions sources dans le tableau Aster 'aster_flat_conn'
-            if needs_renum:
-                source_ids = aster_cell_start[t_cell_ids, None] + nodal_perm
-            else:
-                source_ids = aster_cell_start[t_cell_ids, None] + identity_perm
-
-            # Transfert mémoire groupé en C et décalage base 1 (Aster) -> base 0 (MED)
-            mc_flat_conn[target_ids] = aster_flat_conn[source_ids] - 1
+        icell = ipos = 0
+        for _, med_type, mc_type, nbno, first, last, conn in dim_blocks:
+            nbc = last - first
+            cells = slice(icell, icell + nbc)
+            view = mc_flat_conn[ipos : ipos + nbc * (nbno + 1)].reshape(nbc, nbno + 1)
+            view[:, 0] = mc_type
+            # permutation Aster -> MED colonne par colonne, sans tableau intermédiaire,
+            # et passage en base 0
+            for col, src in enumerate(aster_to_med_conn[med_type]):
+                np.subtract(conn[:, src], 1, out=view[:, col + 1])
+            mc_conn_index[cells] = ipos + np.arange(nbc, dtype=np.int64) * (nbno + 1)
+            # identifiants aster (1-based) et correspondance aster -> indice local
+            aster_ids[cells] = np.arange(first + 1, last + 1, dtype=np.int64)
+            original_to_new_cell_idx[first:last] = np.arange(icell, icell + nbc, dtype=np.int64)
+            cell_topo_dim[first:last] = dim
+            icell += nbc
+            ipos += nbc * (nbno + 1)
+        mc_conn_index[nb_cells_at_dim] = ipos
 
         # Instanciation et assemblage du maillage non structuré MEDCoupling
         mc_mesh_level = medc.MEDCouplingUMesh(med_name, dim)
         mc_mesh_level.setCoords(coords)
-        mc_mesh_level.setConnectivity(
-            medc.DataArrayInt(mc_flat_conn), medc.DataArrayInt(mc_conn_index)
-        )
+        mc_mesh_level.setConnectivity(da_conn, da_index)
 
-        aster_ids_cur_dim = medc.DataArrayInt(cells_renum)
-
-        # Tri MED des mailles par type et mise à jour des identifiants Aster
+        # Tri MED des mailles par type (identité en principe) et mise à jour des identifiants
         o2n = mc_mesh_level.sortCellsInMEDFileFrmt()
         o2n_per_dim[dim] = o2n
         aster_ids_cur_dim.renumberInPlace(o2n)
@@ -213,8 +184,9 @@ def convertMesh2MedCoupling(as_mesh, spacedim_3d=False):
     # 4. TRAITEMENT DES GROUPES DE MAILLES
     # -------------------------------------------------------------------------
     groups_cells_per_dim = {dim: [] for dim in present_dims}
-    for group_name in as_mesh.getGroupsOfCells():
-        raw_cells = libaster._groupOfCellsToNumpy(as_mesh, group_name)
+    # tous les groupes en un seul appel : l'accès groupe par groupe dans une collection
+    # dispersée JEVEUX coûte un parcours de toute la collection
+    for group_name, raw_cells in libaster._groupsOfCellsToNumpy(as_mesh).items():
         valid_mask = raw_cells > 0
         if not np.any(valid_mask):
             continue
@@ -241,8 +213,7 @@ def convertMesh2MedCoupling(as_mesh, spacedim_3d=False):
     # 5. TRAITEMENT DES GROUPES DE NŒUDS (Toujours rattachés au niveau 1)
     # -------------------------------------------------------------------------
     groups_nodes = []
-    for group_name in as_mesh.getGroupsOfNodes():
-        raw_nodes = libaster._groupOfNodesToNumpy(as_mesh, group_name)
+    for group_name, raw_nodes in libaster._groupsOfNodesToNumpy(as_mesh).items():
         valid_mask = raw_nodes > 0
         if np.any(valid_mask):
             # Décalage 1-based (Aster) vers 0-based (MEDCoupling)

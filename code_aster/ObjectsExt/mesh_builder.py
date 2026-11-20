@@ -76,7 +76,7 @@ def buildFromMedFile(mesh, filename, meshname=None, verbose=0):
     """Build mesh from a MED file.
 
     Arguments:
-        mesh (Mesh|ParallelMesh): The Mesh object to be filled.
+        mesh (Mesh|ParallelMesh|IncompleteMesh): The Mesh object to be filled.
         filename (Path|str): Path of the MED file.
         meshname (str): Name of the mesh to be read from file.
         verbose (int): Verbosity between 0 (a few details) to 2 (more verbosy).
@@ -92,8 +92,39 @@ def buildFromMedFile(mesh, filename, meshname=None, verbose=0):
         raise ValueError(f"Mesh '{meshname}' does not exist in file.")
 
     mreader = MEDCouplingMeshHelper()
-    mreader.readMedFile(fpath, meshname)
+    # un IncompleteMesh est lu par morceaux : chaque processus n'en charge qu'une partie
+    mreader.readMedFile(fpath, meshname, partial=mesh.isIncomplete())
     mreader.buildMesh(mesh, verbose)
+
+
+def _skin(mesh, surfaces):
+    """Build the skin of a mesh whose boundary is made of the given surfaces.
+
+    Only the cells that touch the boundary can carry a face of the skin: the faces are
+    built for these cells only (about n² cells instead of the n³ cells of the mesh for a
+    3D mesh). The skin is the same as the faces that belong to only one cell of the whole
+    mesh, in the same order and with the same orientation.
+
+    Arguments:
+        mesh (*MEDCouplingUMesh*): The mesh.
+        surfaces (list[*DataArrayInt*]): Nodes of each surface of the boundary (planes,
+            cylinders...). A face of the skin lies on one of them.
+
+    Returns:
+        *MEDCouplingUMesh*: The skin, on the nodes of the mesh.
+    """
+    bnd_nodes = medc.DataArrayInt.BuildUnion(surfaces)
+    bnd_cells = mesh.getCellIdsLyingOnNodes(bnd_nodes, False)
+    faces, _, _, _, revDescIdx = mesh[bnd_cells].buildDescendingConnectivity()
+    # faces qui n'appartiennent qu'à une maille : la peau, plus la frontière intérieure des
+    # mailles du bord. Une face de peau a tous ses noeuds sur une même surface du bord ; une
+    # face de la frontière intérieure appartient aussi à une maille qui ne touche pas le bord,
+    # elle n'a donc aucun noeud sur le bord. Le critère « tous les noeuds sur le bord » ne
+    # suffirait pas : une face intérieure peut relier deux surfaces (anneau à une couche).
+    single = faces[revDescIdx.deltaShiftIndex().findIdsEqual(1)]
+    on_surface = [single.getCellIdsLyingOnNodes(nodes, True) for nodes in surfaces]
+    # union triée : les faces gardent leur ordre
+    return single[medc.DataArrayInt.BuildUnion(on_surface)]
 
 
 def rectangle(xmin, xmax, ymin, ymax, nx=1, ny=1, verbose=1):
@@ -138,30 +169,27 @@ def rectangle(xmin, xmax, ymin, ymax, nx=1, ny=1, verbose=1):
         coords_y = meshU.getCoords()[:, 1]
 
     with timer("cells 1D"):
-        # Mesh 1D
-        faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
-        # Contour faces belong only to 1 3D cell
-        contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
-        skinU = faces[contour_faces]
+        # Mesh 1D : peau, à partir des 4 côtés du rectangle
+        bottom_nodes = coords_y.findIdsInRange(ymin - MEDCTOL, ymin + MEDCTOL)
+        top_nodes = coords_y.findIdsInRange(ymax - MEDCTOL, ymax + MEDCTOL)
+        left_nodes = coords_x.findIdsInRange(xmin - MEDCTOL, xmin + MEDCTOL)
+        right_nodes = coords_x.findIdsInRange(xmax - MEDCTOL, xmax + MEDCTOL)
+        skinU = _skin(meshU, [bottom_nodes, top_nodes, left_nodes, right_nodes])
 
     with timer("groups"):
         # Groups 2D
         surface = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
         surface.setName("SURFACE")
 
-        bottom_nodes = coords_y.findIdsInRange(ymin - MEDCTOL, ymin + MEDCTOL)
         bottom = skinU.getCellIdsLyingOnNodes(bottom_nodes, True)
         bottom.setName("BOTTOM")
 
-        top_nodes = coords_y.findIdsInRange(ymax - MEDCTOL, ymax + MEDCTOL)
         top = skinU.getCellIdsLyingOnNodes(top_nodes, True)
         top.setName("TOP")
 
-        left_nodes = coords_x.findIdsInRange(xmin - MEDCTOL, xmin + MEDCTOL)
         left = skinU.getCellIdsLyingOnNodes(left_nodes, True)
         left.setName("LEFT")
 
-        right_nodes = coords_x.findIdsInRange(xmax - MEDCTOL, xmax + MEDCTOL)
         right = skinU.getCellIdsLyingOnNodes(right_nodes, True)
         right.setName("RIGHT")
 
@@ -287,11 +315,12 @@ def ring(rmin, rmax, no, nr, verbose=1):
         meshU.sortCellsInMEDFileFrmt()
 
     with timer("cells 1D"):
-        # Mesh 1D
-        faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
-        # Contour faces belong only to 1 3D cell
-        contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
-        skinU = faces[contour_faces]
+        # Mesh 1D : peau, à partir des cercles extérieur et intérieur (si rmin = 0, le
+        # centre n'est pas un bord)
+        coords_r = (meshU.getCoords()[:, 0] ** 2 + meshU.getCoords()[:, 1] ** 2) ** 0.5
+        rmax_nodes = coords_r.findIdsInRange(rmax - MEDCTOL, rmax + MEDCTOL)
+        rmin_nodes = coords_r.findIdsInRange(rmin - MEDCTOL, rmin + MEDCTOL)
+        skinU = _skin(meshU, [rmax_nodes, rmin_nodes] if rmin > 0.0 else [rmax_nodes])
 
     with timer("groups"):
         # Groups 2D
@@ -299,12 +328,9 @@ def ring(rmin, rmax, no, nr, verbose=1):
         surface.setName("SURFACE")
 
         # Groups 1D
-        coords_r = (skinU.getCoords()[:, 0] ** 2 + skinU.getCoords()[:, 1] ** 2) ** 0.5
-        rmax_nodes = coords_r.findIdsInRange(rmax - MEDCTOL, rmax + MEDCTOL)
         rmax = skinU.getCellIdsLyingOnNodes(rmax_nodes, True)
         rmax.setName("REXT")
 
-        rmin_nodes = coords_r.findIdsInRange(rmin - MEDCTOL, rmin + MEDCTOL)
         rmin = skinU.getCellIdsLyingOnNodes(rmin_nodes, True)
         rmin.setName("RINT")
 
@@ -372,50 +398,55 @@ def parallelepiped(xmin, xmax, ymin, ymax, zmin, zmax, nx=1, ny=1, nz=1, verbose
         meshU.sortCellsInMEDFileFrmt()
 
     with timer("cells 2D"):
-        # Mesh 2D
-        faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
-        # Contour faces belong only to 1 3D cell
-        contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
-        skinU = faces[contour_faces]
-
-    with timer("cells 1D"):
-        # Mesh 1D
-        edges, desc_1d, descIdx_1d, revDesc_1d, revDescIdx_1d = faces.buildDescendingConnectivity()
-        # Contour edges belong only to 2 faces
-        contour_edges = revDescIdx_1d.deltaShiftIndex().findIdsEqual(2)
-        edgeU = edges[contour_edges]
-
-    with timer("groups"):
+        # Mesh 2D : peau, à partir des 6 faces du parallélépipède
         coords_x = meshU.getCoords()[:, 0]
         coords_y = meshU.getCoords()[:, 1]
         coords_z = meshU.getCoords()[:, 2]
+        bottom_nodes = coords_z.findIdsInRange(zmin - MEDCTOL, zmin + MEDCTOL)
+        top_nodes = coords_z.findIdsInRange(zmax - MEDCTOL, zmax + MEDCTOL)
+        left_nodes = coords_y.findIdsInRange(ymin - MEDCTOL, ymin + MEDCTOL)
+        right_nodes = coords_y.findIdsInRange(ymax - MEDCTOL, ymax + MEDCTOL)
+        front_nodes = coords_x.findIdsInRange(xmax - MEDCTOL, xmax + MEDCTOL)
+        back_nodes = coords_x.findIdsInRange(xmin - MEDCTOL, xmin + MEDCTOL)
+        skinU = _skin(
+            meshU, [bottom_nodes, top_nodes, left_nodes, right_nodes, front_nodes, back_nodes]
+        )
 
+    with timer("cells 1D"):
+        # Mesh 1D : segments des 12 arêtes du parallélépipède.
+        # Ils sont cherchés parmi les arêtes de la peau seulement : construire les arêtes de
+        # toutes les faces, intérieures comprises, coûte bien plus cher pour le même résultat
+        # (mêmes segments, dans le même ordre et avec la même orientation).
+        edges, _, _, revDesc_1d, revDescIdx_1d = skinU.buildDescendingConnectivity()
+        # la peau est fermée : chaque arête est partagée par exactement 2 faces de peau
+        assert revDescIdx_1d.deltaShiftIndex().isUniform(2), "open skin"
+        # un segment d'une arête du parallélépipède sépare 2 faces perpendiculaires (cosinus
+        # des normales égal à 0), les autres segments séparent 2 faces coplanaires (cosinus 1)
+        normals = skinU.buildOrthogonalField().getArray()
+        cosine = medc.DataArrayDouble.Dot(normals[revDesc_1d[0::2]], normals[revDesc_1d[1::2]])
+        edgeU = edges[cosine.findIdsInRange(-0.5, 0.5)]
+
+    with timer("groups"):
         # Groups 3D
         volume = medc.DataArrayInt.Range(0, meshU.getNumberOfCells(), 1)
         volume.setName("VOLUME")
 
         # Groups 2D
-        bottom_nodes = coords_z.findIdsInRange(zmin - MEDCTOL, zmin + MEDCTOL)
         bottom = skinU.getCellIdsLyingOnNodes(bottom_nodes, True)
         bottom.setName("BOTTOM")
 
-        top_nodes = coords_z.findIdsInRange(zmax - MEDCTOL, zmax + MEDCTOL)
         top = skinU.getCellIdsLyingOnNodes(top_nodes, True)
         top.setName("TOP")
 
-        left_nodes = coords_y.findIdsInRange(ymin - MEDCTOL, ymin + MEDCTOL)
         left = skinU.getCellIdsLyingOnNodes(left_nodes, True)
         left.setName("LEFT")
 
-        right_nodes = coords_y.findIdsInRange(ymax - MEDCTOL, ymax + MEDCTOL)
         right = skinU.getCellIdsLyingOnNodes(right_nodes, True)
         right.setName("RIGHT")
 
-        front_nodes = coords_x.findIdsInRange(xmax - MEDCTOL, xmax + MEDCTOL)
         front = skinU.getCellIdsLyingOnNodes(front_nodes, True)
         front.setName("FRONT")
 
-        back_nodes = coords_x.findIdsInRange(xmin - MEDCTOL, xmin + MEDCTOL)
         back = skinU.getCellIdsLyingOnNodes(back_nodes, True)
         back.setName("BACK")
 
@@ -567,15 +598,20 @@ def tube(rmin, rmax, zmin, zmax, no, nr, nz, verbose=1):
         meshU.sortCellsInMEDFileFrmt()
 
     with timer("cells 2D"):
-
-        # Mesh 2D
-        faces, desc_2d, descIdx_2d, revDesc_2d, revDescIdx_2d = meshU.buildDescendingConnectivity()
-        # Contour faces belong only to 1 3D cell
-        contour_faces = revDescIdx_2d.deltaShiftIndex().findIdsEqual(1)
-        skinU = faces[contour_faces]
-
+        # Mesh 2D : peau, à partir des fonds et des cylindres extérieur et intérieur (si
+        # rmin = 0, l'axe n'est pas un bord)
         coords_z = meshU.getCoords()[:, 2]
-        coords_r = (skinU.getCoords()[:, 0] ** 2 + skinU.getCoords()[:, 1] ** 2) ** 0.5
+        coords_r = (meshU.getCoords()[:, 0] ** 2 + meshU.getCoords()[:, 1] ** 2) ** 0.5
+        bottom_nodes = coords_z.findIdsInRange(zmin - MEDCTOL, zmin + MEDCTOL)
+        top_nodes = coords_z.findIdsInRange(zmax - MEDCTOL, zmax + MEDCTOL)
+        surfext_nodes = coords_r.findIdsInRange(rmax - MEDCTOL, rmax + MEDCTOL)
+        surfint_nodes = coords_r.findIdsInRange(rmin - MEDCTOL, rmin + MEDCTOL)
+        surfaces = [bottom_nodes, top_nodes, surfext_nodes]
+        if rmin > 0.0:
+            surfaces.append(surfint_nodes)
+        skinU = _skin(meshU, surfaces)
+        # tube plein : la peau mêle triangles (fonds des prismes de l'axe) et quadrangles
+        skinU.sortCellsInMEDFileFrmt()
 
     with timer("groups"):
         # Groups 3D
@@ -583,19 +619,15 @@ def tube(rmin, rmax, zmin, zmax, no, nr, nz, verbose=1):
         volume.setName("VOLUME")
 
         # Groups 2D
-        bottom_nodes = coords_z.findIdsInRange(zmin - MEDCTOL, zmin + MEDCTOL)
         bottom = skinU.getCellIdsLyingOnNodes(bottom_nodes, True)
         bottom.setName("BOTTOM")
 
-        top_nodes = coords_z.findIdsInRange(zmax - MEDCTOL, zmax + MEDCTOL)
         top = skinU.getCellIdsLyingOnNodes(top_nodes, True)
         top.setName("TOP")
 
-        surfext_nodes = coords_r.findIdsInRange(rmax - MEDCTOL, rmax + MEDCTOL)
         surfext = skinU.getCellIdsLyingOnNodes(surfext_nodes, True)
         surfext.setName("SURFEXT")
 
-        surfint_nodes = coords_r.findIdsInRange(rmin - MEDCTOL, rmin + MEDCTOL)
         surfint = skinU.getCellIdsLyingOnNodes(surfint_nodes, True)
         surfint.setName("SURFINT")
 
