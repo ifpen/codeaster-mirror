@@ -100,8 +100,8 @@ CodedMaterialPtr PhysicalProblem::getCodedMaterial() {
 
     codedMaterial->allocate( true );
 
-    // Only save if codedMaterial is constant, i.e., it does not depend on a function
-    if ( codedMaterial->constant() )
+    // Save codedMaterial only for thermal materials
+    if ( _model->isThermal() )
         _codedMaterial = codedMaterial;
 
     return codedMaterial;
