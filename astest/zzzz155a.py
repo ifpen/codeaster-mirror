@@ -18,6 +18,8 @@
 # --------------------------------------------------------------------
 
 
+import libaster
+
 from code_aster.CA import MPI
 from code_aster.Commands import *
 from code_aster import CA
@@ -160,6 +162,11 @@ elif rank == 3:
     outMesh2 = bMesh2.applyBalancingStrategy([1, 2, 9, 11, 17, 19, 25, 31])
     outMesh3 = bMesh2.applyBalancingStrategy([5, 6, 13, 15, 18, 20, 26, 32])
     outMesh4 = bMesh2.applyBalancingStrategy([3, 4, 10, 12, 21, 23, 27, 29])
+
+# connectivité allouée à la taille de ses mailles
+for mesh in (outMesh, outMesh2, outMesh3, outMesh4):
+    size = sum(len(cell) for cell in mesh.getConnectivity())
+    test.assertEqual(len(libaster._connectivityToNumpy(mesh)), size)
 
 checkMesh = CA.Mesh()
 checkMesh.readMedFile("fort.20")

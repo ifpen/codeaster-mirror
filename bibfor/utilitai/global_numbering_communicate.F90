@@ -121,10 +121,10 @@ subroutine global_numbering_communicate(nume_equa)
     call jeveuo(nume_equa//'.REFN', 'L', jrefn)
     mesh = zk24(jrefn)
     nomgdr = zk24(jrefn+1)
-    call parallel_ligrel_list(nume_equa, 'G')
 !
 !   SI LE MAILLAGE N'EST PAS PARALLELE, ON SORT
     if (.not. isParallelMesh(mesh)) goto 999
+    call parallel_ligrel_list(nume_equa, 'G')
     call jeveuo(mesh//'.NOEX', 'L', vi=v_noex)
 !
     call dismoi('NB_EQUA', nume_equa, 'NUME_EQUA', repi=neql)

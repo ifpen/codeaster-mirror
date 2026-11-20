@@ -46,7 +46,10 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
 #include "asterfort/jexnom.h"
 #include "asterfort/jexnum.h"
 #include "asterfort/nbelem.h"
+#include "asterfort/nbgrel.h"
 #include "asterfort/nopar2.h"
+#include "asterfort/nucalc.h"
+#include "asterfort/typele.h"
 #include "asterfort/utmess.h"
 #include "asterfort/wkvect.h"
 #include "asterfort/as_deallocate.h"
@@ -69,6 +72,8 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
 !         SI OPTINI=' ' : ON PREND OPTINI='TOU_INI_ELNO'
 !                         OU OPTINI='TOU_INI_ELGA'
 !                         SELON LE TYPE DE CESZ
+!         DE MEME SI UN TYPE_ELEM DU LIGREL DECLARE NE PAS SAVOIR
+!         CALCULER OPTINI : ERREUR SI UNE VALEUR NON NULLE N'EST PAS RECOPIEE
 ! NOMPAZ  IN       K8  : NOM DU PARAMETRE "IN" OU "OUT" DANS OPTINI
 !         SI NOMPAZ=' ' : ON CHERCHE LE BON CANDIDAT DANS LES
 !                         PARAMETRES "IN" ET "OUT" DE OPTINI
@@ -115,7 +120,7 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
     integer(kind=8) :: jdceld, jdcell, ima, nbma, nbspt, ispt, icmpmx
     integer(kind=8) :: adiel, jlpt, lgcata, ncdyn, cumu, nbel, nptmx
     integer(kind=8) :: nbsp, nbcmp, isp, nbpt2, vali(2), inan
-    aster_logical :: diff, prol, prol2
+    aster_logical :: diff, prol, prol2, repli
     character(len=1) :: base
     character(len=8) :: ma, nomgd, nomcmp, nompar, nomma, licmp(2)
     character(len=3) :: tsca, knan
@@ -143,6 +148,8 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
     base = basez
     ces = cesz
     cel = celz
+!   nom affecté avant toute sortie en erreur (détruit en fin de routine)
+    dcel = '&&CESCEL.DCEL'
     option = optini
     nompar = nompaz
     ligrel = ligrez
@@ -259,6 +266,20 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
 !   ======================================
 !
 !   2.1 DETERMINATION DE OPTION SI NECESSAIRE
+    repli = .false.
+    if (option .ne. ' ') then
+        call jenonu(jexnom('&CATA.OP.NOMOPT', option), iopt)
+        if (iopt .gt. 0) then
+            do igr = 1, nbgrel(ligrel)
+                if (nucalc(iopt, typele(ligrel, igr), 1_8) .eq. -1) then
+                    option = ' '
+                    nompar = ' '
+                    repli = .true.
+                    exit
+                end if
+            end do
+        end if
+    end if
     if (option .eq. ' ') then
         if (typces .eq. 'ELNO') then
             option = 'TOU_INI_ELNO'
@@ -289,7 +310,6 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
 !   2.3 CREATION DE DCEL
     licmp(1) = 'NPG_DYN'
     licmp(2) = 'NCMP_DYN'
-    dcel = '&&CESCEL.DCEL'
     call cescre('V', dcel, 'ELEM', ma, 'DCEL_I', 2, licmp, [-1], [-1], [-2])
     call jeveuo(dcel//'.CESD', 'L', jdceld)
     call jeveuo(dcel//'.CESV', 'E', vi=dcelv)
@@ -631,6 +651,28 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
         if (copi(iad) .eq. 1) nbvcop = nbvcop+1
     end do
     nncp = nbvaco-nbvcop
+!
+!   REPLI SUR TOU_INI_* : AUCUNE VALEUR NON NULLE NE DOIT ETRE PERDUE
+    if (repli) then
+        vali(1) = 0
+        do iad = 1, nbvces
+            if (.not. zl(jcesl-1+iad) .or. copi(iad) .eq. 1) cycle
+            if (tsca .eq. 'R') then
+                if (zr(jcesv-1+iad) .eq. 0.d0) cycle
+            else if (tsca .eq. 'C') then
+                if (zc(jcesv-1+iad) .eq. (0.d0, 0.d0)) cycle
+            else if (tsca .eq. 'I') then
+                if (zi(jcesv-1+iad) .eq. 0) cycle
+            end if
+            vali(1) = vali(1)+1
+        end do
+        if (vali(1) .gt. 0) then
+            valk(1) = optini
+            valk(2) = option
+            messag = 'CALCULEL_59'
+            goto 240
+        end if
+    end if
     iret = 0
     goto 250
 !
@@ -657,6 +699,8 @@ subroutine cescel(cesz, ligrez, optini, nompaz, prolz, &
         call utmess(kstop, 'CALCULEL_57', nk=5, valk=valk, ni=2, vali=vali)
     else if (messag .eq. 'CALCULEL_58') then
         call utmess(kstop, 'CALCULEL_58', nk=4, valk=valk)
+    else if (messag .eq. 'CALCULEL_59') then
+        call utmess(kstop, 'CALCULEL_59', nk=4, valk=valk, si=vali(1))
     else
         ASSERT(.false.)
     end if

@@ -126,6 +126,7 @@ class RestSousStrucOper(ExecuteCommand):
 
         elif squelette is not None:
             dofNum = DOFNumbering(self._result.getName() + ".PROFC")
+            dofNum.getEquationNumbering().setMesh(squelette)
             self._result.setDOFNumbering(dofNum)
             if modeMeca is not None:
                 dofNum = modeMeca.getDOFNumbering()

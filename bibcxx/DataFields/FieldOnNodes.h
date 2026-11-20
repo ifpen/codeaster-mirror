@@ -792,6 +792,10 @@ class FieldOnNodes : public DataField, private AllowedFieldType< ValueType > {
             }
             CALL_JEDEMA();
         }
+        // description déjà construite (par un autre opérateur) : le maillage donné est rattaché
+        if ( mesh && !this->getMesh() ) {
+            this->setMesh( mesh );
+        }
         if ( this->exists() ) {
             this->updateValuePointers();
         }

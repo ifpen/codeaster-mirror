@@ -410,6 +410,12 @@ Risques et conseils :
  il est possible de poursuivre le calcul en choisissant PROL_ZERO='OUI'
 """
     ),
+    59: _(
+        """
+ Un élément ne sait pas calculer l'option %(k1)s : le champ %(k4)s est rangé avec
+ l'option %(k2)s, qui ne reçoit pas %(i1)d valeurs non nulles du champ simple.
+"""
+    ),
     67: _(
         """
  grandeur:  %(k1)s  inconnue au catalogue.

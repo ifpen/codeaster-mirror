@@ -79,7 +79,7 @@ Returns:
         .def(
             "toFieldOnNodes",
             []( const SimpleFieldOnNodesRealPtr &f, const BaseDOFNumberingPtr &dofNum,
-                bool zeroExtension ) { return toFieldOnNodes( f, dofNum ); },
+                bool zeroExtension ) { return toFieldOnNodes( f, dofNum, zeroExtension ); },
             R"(
 Convert to FieldOnNodes
 
@@ -90,7 +90,7 @@ Arguments:
 Returns:
     FieldOnNodesReal: field converted
         )",
-            py::arg( "dofNum" ), py::arg( "zeroExtension" ) = PythonBool::False )
+            py::arg( "dofNum" ), py::arg( "zeroExtension" ) = false )
         .def( "_restrict", &SimpleFieldOnNodesReal::restrict,
               R"(
             Return a new field restricted to the list of components and groups of nodes given

@@ -296,19 +296,21 @@ subroutine ddr_crid(ds_para, nb_node_rid, v_node_rid)
 ! - Create group for nodes of interface
 !
     call jecroc(jexnom(mesh//'.GROUPENO', grnode_int))
-    call jeecra(jexnom(mesh//'.GROUPENO', grnode_int), 'LONMAX', max(1, nb_int_node))
+! - Longueur allouée = longueur utilisée : un groupe vide n'a aucune case
+    call jeecra(jexnom(mesh//'.GROUPENO', grnode_int), 'LONMAX', nb_int_node)
     call jeecra(jexnom(mesh//'.GROUPENO', grnode_int), 'LONUTI', nb_int_node)
-    call jeveuo(jexnom(mesh//'.GROUPENO', grnode_int), 'E', vi=v_group)
     if (nb_int_node .eq. 0) then
         call utmess('A', 'ROM4_27')
+    else
+        call jeveuo(jexnom(mesh//'.GROUPENO', grnode_int), 'E', vi=v_group)
+        indx = 0
+        do i_node = 1, nb_node
+            if (v_list_in(i_node)) then
+                indx = indx+1
+                v_group(indx) = i_node
+            end if
+        end do
     end if
-    indx = 0
-    do i_node = 1, nb_node
-        if (v_list_in(i_node)) then
-            indx = indx+1
-            v_group(indx) = i_node
-        end if
-    end do
 !
 ! - Create list of nodes for EF correctors
 !

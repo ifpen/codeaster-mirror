@@ -200,6 +200,25 @@ full_nodes0 = fnodes0.toFieldOnNodes()
 test.assertAlmostEqual(
     full_nodes0.norm("NORM_2"), 18.706148721743872, places=6, msg="Conversion SimpleFieldOnNodes"
 )
+# numérotation créée sur un maillage séquentiel : sans la liste des ligrels des maillages
+# parallèles (.LILT), que EquationNumbering ne détruirait pas avec le champ
+lilt = full_nodes0.getDescription().getName().ljust(19) + ".LILT"
+test.assertFalse(libaster.debugJeveuxExists(lilt))
+
+# conversion avec la numérotation d'un NUME_DDL : elle est partagée, la destruction du champ
+# converti ne la détruit pas
+full_nodes2 = resu2.toFieldOnNodes(numeDDL)
+test.assertEqual(full_nodes2.getDescription().getName(), numeDDL.getEquationNumbering().getName())
+del full_nodes2
+test.assertEqual(resu2.toFieldOnNodes(numeDDL).size(), numeDDL.getNumberOfDOFs())
+
+# prolongement par zéro des composantes absentes (DY, DZ)
+fnodes1 = CA.SimpleFieldOnNodesReal(monMaillage, "DEPL_R", ["DX"], True)
+nval, nma = fnodes1.toNumpy()
+nma[:, :] = True
+nval[:, 0] = 1.0
+full_nodes3 = fnodes1.toFieldOnNodes(numeDDL, zeroExtension=True)
+test.assertSequenceEqual(sorted(set(full_nodes3.getValues())), [0.0, 1.0])
 
 fcells0 = CA.SimpleFieldOnCellsReal(monMaillage, "ELEM", "DEPL_R", ["DX", "DY", "DZ"], 1, 1, True)
 cval, cma, _, _ = fcells0.toNumpy()

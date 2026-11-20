@@ -87,6 +87,9 @@ toFieldOnNodes( const SimpleFieldOnNodes< ValueType > &field, const BaseDOFNumbe
 
     AS_ASSERT( iret == 0 );
 
+    // numérotation du NUME_DDL partagée : recréée par build() sur son nom, elle serait
+    // détruite avec le champ
+    cham_no->setDescription( dofNum.getEquationNumbering() );
     cham_no->build( field.getMesh() );
     return cham_no;
 };

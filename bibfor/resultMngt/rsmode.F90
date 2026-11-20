@@ -47,6 +47,7 @@ subroutine rsmode(resultZ)
     integer(kind=8) :: iret, neq, numeStore, isymb, k, iStore
     integer(kind=8) :: nbnosy, nbStore, iexi, nbval, jliprf, nbval2
     character(len=1) :: kbid, typ1
+    character(len=4) :: tych
     character(len=8) :: result8, nomgd, ma1, fieldMesh
     character(len=19) :: result19
     character(len=14) :: numeDof
@@ -84,6 +85,8 @@ subroutine rsmode(resultZ)
             call rsexch(' ', resultZ, fieldType, numeStore, fieldName, iret)
             if (iret .ne. 0) cycle
 !
+            call dismoi('TYPE_CHAMP', fieldName, 'CHAMP', repk=tych)
+            if (tych .ne. 'NOEU') cycle
             call dismoi('NOM_GD', fieldName, 'CHAM_NO', repk=nomgd)
             if (nomgd(1:5) .ne. 'DEPL_') cycle
 !

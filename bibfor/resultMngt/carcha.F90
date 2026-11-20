@@ -100,11 +100,6 @@ subroutine carcha(fieldType, fieldQuantity, fieldSupport, option, param)
         fieldSupport = 'ELGA'
         option = 'RAPH_MECA'
         param = 'PCONTPR'
-    else if (fieldType .eq. 'SIEF_ELGA') then
-        fieldQuantity = 'SIEF_R'
-        fieldSupport = 'ELGA'
-        option = 'SIEF_ELGA'
-        param = 'PCONTPR'
     else if (fieldType .eq. 'SIEQ_ELGA') then
         fieldQuantity = 'SIEF_R'
         fieldSupport = 'ELGA'
@@ -232,6 +227,16 @@ subroutine carcha(fieldType, fieldQuantity, fieldSupport, option, param)
     else if (fieldType .eq. 'ERME_ELEM') then
         fieldQuantity = 'ERRE_R'
         fieldSupport = 'ELEM'
+    else if (fieldType .eq. 'ERZ1_ELEM' .or. fieldType .eq. 'ERZ2_ELEM') then
+        fieldQuantity = 'ERRE_R'
+        fieldSupport = 'ELEM'
+        option = 'CALC_ESTI_ERRE'
+        param = 'PERREUR'
+    else if (fieldType .eq. 'QIZ1_ELEM' .or. fieldType .eq. 'QIZ2_ELEM') then
+        fieldQuantity = 'ERRE_R'
+        fieldSupport = 'ELEM'
+        option = 'ERRE_QIZZ'
+        param = 'PERREUR'
     else if (fieldType .eq. 'FSUR_3D') then
         fieldQuantity = 'FORC_R'
         fieldSupport = 'ELEM'

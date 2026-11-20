@@ -44,6 +44,11 @@ class CalcChamFlui(ExecuteCommand):
         mesh = keywords["RIGI_THER"].getMesh()
         if mesh:
             self._result.setMesh(mesh)
+        # modèle thermique de la matrice, rangé par l'opérateur à chaque numéro d'ordre
+        dofNume = keywords["RIGI_THER"].getDOFNumbering()
+        model = dofNume.getModel() if dofNume else None
+        if model:
+            self._result.setModel(model, exists_ok=True)
 
 
 CALC_CHAM_FLUI = CalcChamFlui.run
