@@ -227,15 +227,6 @@ subroutine dismcm(questi, nomobz, repi, repkz, ierd)
         end do
 !
 !
-!     -- CETTE QUESTION N'EXISTE PLUS. IL NE FAUT PAS L'UTILISER.
-!        JE LA CONSERVE JUSTE LE TEMPS DE FAIRE MA RESTIT LA MEME
-!        SEMAINE QUE SEBASTIEN MEUNIER QUI MODIFIE VECTME.F
-    else if (questi .eq. 'ELAS_F_TEMP') then
-!     --------------------------------------
-        repk = '???'
-        repi = -99999
-!
-!
     else if (questi == 'ELAS_FO' .or. questi == 'NU_FO') then
 !     --------------------------------------
         repk = 'NON'
