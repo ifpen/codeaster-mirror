@@ -26,6 +26,7 @@ Need only mpi4py package.
 
 import warnings
 from functools import wraps
+from math import fsum, prod
 
 from .base_utils import config, force_list
 from .ExecutionParameter import ExecutionParameter
@@ -155,8 +156,8 @@ except ImportError:
 
         MAX = max
         MIN = min
-        SUM = sum
-        PROD = sum
+        SUM = fsum
+        PROD = prod
 
         Intracomm = FAKE_COMM_WORLD
         ASTER_COMM_WORLD = COMM_WORLD = FAKE_COMM_WORLD()
