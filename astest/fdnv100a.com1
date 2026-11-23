@@ -30,7 +30,7 @@ values, mask = sief_elga.getValues()
 test.assertEqual(mask[3, 0], True)
 test.assertEqual(mask[0, 8], False)
 test.assertEqual(values.shape, mask.shape)
-test.assertEqual(values.shape, (35329, 9))
+test.assertEqual(values.shape, (133633, 9))
 
 acce_noeu = RESU.getField("ACCE", 8).toSimpleFieldOnNodes()
 values, mask = acce_noeu.getValues()
