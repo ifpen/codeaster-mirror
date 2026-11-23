@@ -57,7 +57,7 @@ from .base_utils import Singleton, no_new_attributes, config
 from .compatibility import deprecate
 from .logger import DEBUG, INFO, logger
 from .options import Options
-from .strfunc import convert
+from .strfunc import convert, textbox
 from .version import get_version_desc
 
 # aster_pkginfo will only be available after installation
@@ -194,6 +194,16 @@ class ExecutionParameter(metaclass=Singleton):
             if value:
                 if option == "HPCMode" and not ExecutionParameter().option & Options.HPCMode:
                     print("""<INFO> Activation du mode parallélisme distribué.""")
+                    # warn if there is a 'base' in export
+                    savedb = self.option & Options.SaveBase
+                    if savedb:
+                        msg = textbox(
+                            "<A> La sauvegarde de la base ne fonctionne pas en mode HPC.\n"
+                            "Il suffit de lancer le calcul et la poursuite en précisant le même répertoire\n"
+                            "de travail avec 'run_aster --workdir=xxx' sans 'base' dans le fichier '.export'.\n"
+                        )
+                        logger.warning(msg)
+                        self.disable(Options.SaveBase)
                 self.enable(Options.by_name(option))
             else:
                 self.disable(Options.by_name(option))

@@ -25,7 +25,6 @@ import traceback
 
 import aster_core
 import libaster
-from libaster import onFatalError
 
 from ..Utilities import (
     ExecutionParameter,
