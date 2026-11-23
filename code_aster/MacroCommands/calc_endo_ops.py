@@ -17,38 +17,36 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-from ..Utilities import no_new_attributes, logger
+from libaster import Formula, Function, Function2D, MechanicalDirichletBC, MechanicalLoadFunction
+from numpy import array, isclose, where
+
+from ..CodeCommands import (
+    AFFE_MATERIAU,
+    CREA_CHAMP,
+    CREA_RESU,
+    DEFI_FONCTION,
+    DEFI_LIST_REEL,
+    RECU_TABLE,
+    STAT_NON_LINE,
+)
 from ..Messages import UTMESS, MasquerAlarme, RetablirAlarme
 from ..Objects import (
     EntityType,
     ExternalVariableTraits,
     ListOfFloats,
-    TimesList,
     NonLinearResultDict,
+    TimesList,
 )
-from libaster import MechanicalLoadFunction, MechanicalDirichletBC, Function, Formula, Function2D
-
-from ..CodeCommands import (
-    DEFI_FONCTION,
-    STAT_NON_LINE,
-    RECU_TABLE,
-    CREA_CHAMP,
-    CREA_RESU,
-    AFFE_MATERIAU,
-    DEFI_LIST_REEL,
-)
+from ..Utilities import no_new_attributes
 from .Utils.calc_endo_utils import (
-    get_obs_values,
-    set_default_observation,
     concatenate_table,
+    get_obs_values,
     set_default_listinst,
+    set_default_observation,
 )
-
-from numpy import isclose, where, array
 
 
 class CalcEndoLoad:
-
     charge = type_charge = fonc_mult = None
     has_time_dep = None
     __setattr__ = no_new_attributes(object.__setattr__)
@@ -157,7 +155,6 @@ class CalcEndoLoad:
 
 
 class CalcEndoVarc:
-
     varc_on_mesh = None
     name = has_time_dep = None
     __setattr__ = no_new_attributes(object.__setattr__)

@@ -17,6 +17,8 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
+from math import fsum
+
 import numpy as np
 
 from ..Cata.Syntax import _F
@@ -549,7 +551,7 @@ class CalcModaleUnitaire(object):
                 self.mod_spect._fact_part(direction), self.val_mod, self.mod_spect.getPulsation()
             )
         ]
-        return v_stat - sum(l_m)
+        return v_stat - fsum(l_m)
 
     def _cqc(self, direction):
         """Compute the CQC of the contributions of each mode with static correction

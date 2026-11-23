@@ -1922,7 +1922,6 @@ class Surf_Circ_Solver(LEM_Solver):
         # 2. Calcul des alpha et propriété materiaux (maillage originel)
         # ============================================================
         for ntran in range(self.nb_tran):
-
             coor_c = [x_centre, y_centre]
             centre_base[ntran, 0] = (ntran + 1 / 2) * width_tran + np.min([x_e, x_s])
             centre_base[ntran, 1] = self.calc_y(centre_base[ntran, 0], coor_c, Rayon)
@@ -2816,7 +2815,7 @@ class Efwa_Optimizer:
         self.get_pnt_aigu(lem_solver.pente)
 
         # Evaluer A_init et A_fina pour contrôler amplitude minimale d'explosion
-        width = np.abs(sum(self.bbas) / 2 - sum(self.bhaut) / 2) / self.nb_tran
+        width = np.abs(np.sum(self.bbas) / 2 - np.sum(self.bhaut) / 2) / self.nb_tran
         self.A_init = width if kw_efwa.get("A_INIT") is None else kw_efwa["A_INIT"]
         self.A_fina = width * 0.1 if kw_efwa.get("A_FINAL") is None else kw_efwa["A_FINAL"]
 
