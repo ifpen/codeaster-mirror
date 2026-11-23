@@ -19,6 +19,7 @@
 
 from abc import ABC, abstractmethod
 from functools import wraps
+from math import fsum
 from typing import Any
 
 from ...Objects import DiscreteComputation, FieldOnCellsReal, FieldOnNodesReal
@@ -277,14 +278,14 @@ class PhysicalState(Observer):
             """Print a representation of the object."""
             print(f"*** {label}Physical State at", self.time_curr, flush=True)
             values = self.U_t.getValues()
-            print("* U_t ", sum(values) / len(values), flush=True)
+            print("* U_t ", fsum(values) / len(values), flush=True)
             if self.deltaU:
                 values = self.deltaU.getValues()
-                print("* deltaU", sum(values) / len(values), flush=True)
+                print("* deltaU", fsum(values) / len(values), flush=True)
             for key, field in self._data.items():
                 if field:
                     values = field.getValues()
-                    print(f"* {key:10s} ", sum(values) / len(values), flush=True)
+                    print(f"* {key:10s} ", fsum(values) / len(values), flush=True)
 
     class StateMecaStat(State):
         pb_type = PBT.MecaStat

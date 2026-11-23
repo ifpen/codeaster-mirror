@@ -32,27 +32,6 @@ cata_msg = {
 On désactive l'affichage des courbes par Gnuplot.
 """
     ),
-    4: _(
-        """Il n'y a pas de fichier .export dans le répertoire de travail !
-"""
-    ),
-    5: _(
-        """Il y a plus d'un fichier .export dans le répertoire de travail !
-"""
-    ),
-    6: _(
-        """Pour les calculs DISTRIBUES en mode INTERACTIF, il faut spécifier une valeur pour mem_aster
-(menu Option de ASTK) pour limiter la mémoire allouée au calcul maître.
-"""
-    ),
-    7: _(
-        """Pour pouvoir lancer les calculs esclaves en MPI, le calcul maître doit être lancé
-en MPI sur un processeur."""
-    ),
-    8: _(
-        """Vérifier les valeurs des paramètres mem_aster et memjeveux.
-"""
-    ),
     # 9 : _(u""" """),
     10: _(
         """Pour l'algorithme %(k1)s, on ne peut tracer qu'à la dernière itération.
@@ -119,12 +98,6 @@ Calcul de F et G avec les paramètres :
         """
 Calcul de G avec les paramètres :
    %(k1)s
-"""
-    ),
-    28: _(
-        """
---> Mode de lancement BATCH impossible sur : %(k1)s, on bascule en INTERACTIF <--
-
 """
     ),
     29: _(
@@ -325,16 +298,6 @@ Calcul avec les paramètres suivants (perturbation du paramètre %(k2)s pour le 
      %(k1)s
 """
     ),
-    69: _(
-        """
-Information : les calculs esclaves seront lancés en BATCH avec les paramètres suivants :
-     Temps          : %(k1)s sec
-     Mémoire totale : %(k2)s Mo
-     dont Aster     : %(k3)s Mo
-     Classe         : %(k4)s
-
-"""
-    ),
     72: _(
         """
 Fonctionnelle au point X0:
@@ -396,48 +359,9 @@ Vérifier qu'il est suffisamment petit pour un calcul de gradient par différenc
 
 """
     ),
-    81: _(
-        """
-
-Répertoire contenant les exécutions Aster :
-   %(k1)s
-
-"""
-    ),
-    82: _(
-        """Impossible de créer le répertoire temporaire : %(k1)s
-"""
-    ),
-    83: _(
-        """
-======================================================================
-
-Erreur! Le calcul esclave '%(k1)s' ne s'est pas arrêté correctement!
-Les fichiers output et error du job sont recopiés dans l'output du
-maître juste au dessus de ce message.
-
-L'output du job est également dans : %(k2)s
-
-======================================================================
-"""
-    ),
-    84: _(
-        """
-Erreur! Au moins un calcul esclave ne s'est pas arrêté correctement! Vérifier le répertoire : %(k1)s
-"""
-    ),
     85: _(
         """ Erreur dans le calcul esclave:
    %(k1)s
-"""
-    ),
-    86: _(
-        """
-Erreur! Le calcul esclave '%(k1)s' n'a pas pu démarrer !
-   Diagnostic : %(k2)s
-
-Il s'agit vraisemblablement d'un problème de configuration du serveur de calcul ou de ressources disponibles.
-Mettre UNITE_SUIVI et INFO=2 permettra d'avoir des messages supplémentaires dans l'output du maître.
 """
     ),
 }

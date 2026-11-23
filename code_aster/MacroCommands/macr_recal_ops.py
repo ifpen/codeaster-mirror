@@ -19,14 +19,8 @@
 
 
 import copy
-import glob
-import os
-import sys
 
 import numpy as NP
-from asrun.common.sysutils import on_64bits
-from asrun.profil import AsterProfil
-from run_aster.config import CFG
 
 from libaster import onFatalError
 
@@ -184,75 +178,12 @@ def macr_recal(
     INFO,
     **args,
 ):
-    ASTER_ROOT = os.environ["ASTER_ROOT"]
-
-    try:
-        sys.path.append(os.path.join(ASTER_ROOT, "ASTK", "ASTK_SERV", "lib"))
-        sys.path.append(
-            os.path.join(
-                ASTER_ROOT,
-                "lib",
-                "python%s.%s" % (sys.version_info[0], sys.version_info[1]),
-                "site-packages",
-            )
-        )
-    except:
-        pass
-
-    # _____________________________________________
-    #
-    # RECUPERATION DU PROFIL DU CALCUL MAITRE
-    # _____________________________________________
-    # Lecture du fichier .export dans le repertoire temporaire d'execution
-    list_export = glob.glob("*.export")
-    if len(list_export) == 0:
-        UTMESS("F", "RECAL0_4")
-    elif len(list_export) > 1:
-        UTMESS("F", "RECAL0_5")
-    prof = AsterProfil(list_export[0])
-
     # _____________________________________________
     #
     # PARAMETRES
     # _____________________________________________
     TOLE_PARA = args["TOLE_PARA"]
     TOLE_FONC = args["TOLE_FONC"]
-
-    # Pour les calculs esclaves
-    CALCUL_ESCLAVE = {}.fromkeys(
-        [
-            "LANCEMENT",
-            "MODE",
-            "UNITE_SUIVI",
-            "CLASSE",
-            "ACTUALISATION",
-            "memjeveux",
-            "memjob",
-            "mem_aster",
-            "tpmax",
-            "tpsjob",
-            "mpi_nbnoeud",
-            "mpi_nbcpu",
-            "NMAX_SIMULT",
-        ]
-    )
-
-    dESCLAVE = args["CALCUL_ESCLAVE"][0]
-    for i in list(dESCLAVE.keys()):
-        if dESCLAVE[i] is None:
-            del dESCLAVE[i]
-
-    CALCUL_ESCLAVE["LANCEMENT"] = dESCLAVE["LANCEMENT"]
-    if "UNITE_SUIVI" in dESCLAVE:
-        CALCUL_ESCLAVE["UNITE_SUIVI"] = dESCLAVE["UNITE_SUIVI"]
-    else:
-        CALCUL_ESCLAVE["UNITE_SUIVI"] = None
-    if "MODE" in dESCLAVE:
-        CALCUL_ESCLAVE["MODE"] = dESCLAVE["MODE"]
-    else:
-        CALCUL_ESCLAVE["MODE"] = prof["mode"][0].upper()
-
-    LANCEMENT = CALCUL_ESCLAVE["LANCEMENT"]
 
     # Parametres de l'algorithme genetique
     if "NB_PARENTS" in args:
@@ -272,12 +203,6 @@ def macr_recal(
     else:
         GRAINE = None
 
-    # Parametres concernant le recalage d'un modele dynamique
-    if "DYNAMIQUE" in args:
-        DYNAMIQUE = args["DYNAMIQUE"]
-    else:
-        DYNAMIQUE = None
-
     # _____________________________________________
     #
     # VERIFICATION PREALABLE SUR GNUPLOT
@@ -290,102 +215,6 @@ def macr_recal(
             if not HAS_GNUPLOT:
                 GRAPHIQUE = None
                 UTMESS("A", "RECAL0_3")
-
-    # _____________________________________________
-    #
-    # PARAMETRES DU MODE DISTRIBUTION
-    # _____________________________________________
-    if LANCEMENT == "DISTRIBUTION":
-        addmem = CFG.get("addmem", 0)
-        if debug:
-            print("tpsjob:", prof.param["tpsjob"][0])
-            print("tpmax:", prof.args["tpmax"])
-            print("mem_aster:", prof.param.get("mem_aster", [100])[0])
-            print("memjeveux:", prof.args["memjeveux"])
-            print("memjob:", prof.param["memjob"][0])
-            print("addmem:", addmem)
-            print("dESCLAVE:", dESCLAVE)
-
-        # Pour la conversion mega-mots / mega-octets
-        if on_64bits():
-            facw = 8
-        else:
-            facw = 4
-
-        # Recuperation du parametre mem_aster
-        try:
-            mem_aster = int(prof["mem_aster"][0])
-        except ValueError:
-            mem_aster = 100
-        if mem_aster in (0, 100):
-            if CALCUL_ESCLAVE["MODE"] == "INTERACTIF":
-                UTMESS("A", "RECAL0_6")
-            mem_aster = 100
-        CALCUL_ESCLAVE["mem_aster"] = mem_aster
-
-        # Utilisation du mot-cle TEMPS
-        if "TEMPS" in dESCLAVE:
-            CALCUL_ESCLAVE["tpsjob"] = int(dESCLAVE["TEMPS"] / 60)
-            CALCUL_ESCLAVE["tpmax"] = int(dESCLAVE["TEMPS"])
-        else:
-            # Recuperation depuis le calcul maitre
-            CALCUL_ESCLAVE["tpsjob"] = prof.param["tpsjob"][0]
-            CALCUL_ESCLAVE["tpmax"] = prof.args["tpmax"]
-
-        # Utilisation du mot-cle MEMOIRE
-        if "MEMOIRE" in dESCLAVE:
-            mem = int(dESCLAVE["MEMOIRE"]) + addmem
-            CALCUL_ESCLAVE["memjob"] = int(mem * 1024)
-            # Calcul du parametre memjeveux esclave
-            memjeveux = int(mem / facw)
-            try:
-                if mem_aster == 100:
-                    CALCUL_ESCLAVE["memjeveux"] = memjeveux
-                else:
-                    CALCUL_ESCLAVE["memjeveux"] = float(
-                        int((float(mem_aster) / 100.0) * float(memjeveux))
-                    )
-            except:
-                UTMESS("F", "RECAL0_8")
-        else:
-            # Recuperation depuis le calcul maitre
-            CALCUL_ESCLAVE["memjob"] = int(prof.param["memjob"][0]) + addmem * 1024
-            CALCUL_ESCLAVE["memjeveux"] = prof.args["memjeveux"] + int(addmem / facw)
-
-        # Utilisation du mot-cle MPI_NBCPU
-        if "MPI_NBCPU" in dESCLAVE:
-            # Verifie que le calcul maitre est bien en MPI sur 1 cpu
-            mpi_nbcpu = str(prof["mpi_nbcpu"][0])
-            if mpi_nbcpu != "1":
-                UTMESS("A", "RECAL0_7")
-
-            CALCUL_ESCLAVE["mpi_nbcpu"] = int(dESCLAVE["MPI_NBCPU"])
-
-        # Utilisation du mot-cle MPI_NBNOEUD
-        if "MPI_NBNOEUD" in dESCLAVE:
-            CALCUL_ESCLAVE["mpi_nbnoeud"] = int(dESCLAVE["MPI_NBNOEUD"])
-
-        # Parametres batch
-        if CALCUL_ESCLAVE["MODE"] == "BATCH":
-            if "CLASSE" in dESCLAVE:
-                CALCUL_ESCLAVE["CLASSE"] = dESCLAVE["CLASSE"]
-            if "ACTUALISATION" in dESCLAVE:
-                CALCUL_ESCLAVE["ACTUALISATION"] = dESCLAVE["ACTUALISATION"]
-
-            # Affichage parametres batch
-            if CALCUL_ESCLAVE["CLASSE"]:
-                classe = CALCUL_ESCLAVE["CLASSE"]
-            else:
-                classe = " -auto- "
-            valk = (
-                str(CALCUL_ESCLAVE["tpmax"]),
-                str(int(CALCUL_ESCLAVE["memjob"]) / 1024),
-                str(int(float(CALCUL_ESCLAVE["memjeveux"]) * facw)),
-                classe,
-            )
-            UTMESS("I", "RECAL0_69", valk=valk)
-        if debug:
-            print("CALCUL_ESCLAVE:", CALCUL_ESCLAVE)
 
     # _____________________________________________
     #
@@ -462,18 +291,12 @@ def macr_recal(
         reponses=RESU_CALC,
         PARA_DIFF_FINI=PARA_DIFF_FINI,
         vector_output=vector_output,
-        DYNAMIQUE=DYNAMIQUE,
-        # LANCEMENT       = LANCEMENT,
-        CALCUL_ESCLAVE=CALCUL_ESCLAVE,
         INFO=INFO,
     )
 
     CALCUL_ASTER.RESU_EXP = RESU_EXP
     CALCUL_ASTER.RESU_CALC = RESU_CALC
     CALCUL_ASTER.LIST_PARA = LIST_PARA
-
-    if CALCUL_ESCLAVE["UNITE_SUIVI"]:
-        CALCUL_ASTER.unity_follow = CALCUL_ESCLAVE["UNITE_SUIVI"]
 
     # Instances des classes pour le calcul de l'erreur et le
     # dimensionnemnt/adim
@@ -484,16 +307,6 @@ def macr_recal(
 
     if GRAPHIQUE:
         CALCUL_ASTER.UNITE_GRAPHIQUE = GRAPHIQUE["UNITE"]
-
-    # Dans le cas de la dynamique avec appariement manual des MAC, on passe la
-    # flag correspondant a True
-    if METHODE in [
-        "HYBRIDE",
-        "LEVENBERG",
-        "GENETIQUE",
-    ]:  # AAC --> j'ai modifie et donne la possibilite d'afficher la fenetre mac pour levenb et gene
-        if DYNAMIQUE is not None and DYNAMIQUE["APPARIEMENT_MANUEL"] == "OUI":
-            CALCUL_ASTER.graph_mac = True
 
     # Instance de la classe gérant l'affichage des resultats du calcul de
     # l'optimisation
@@ -507,11 +320,7 @@ def macr_recal(
     #    sys.exit()
 
     # Mode INCLUDE : on doit executer les commandes PRE ici
-    if LANCEMENT == "INCLUSION":
-        UNITE_INCLUDE = UNITE_ESCL
-        recal.make_include_files(
-            UNITE_INCLUDE=UNITE_INCLUDE, calcul=RESU_CALC, parametres=LIST_PARA
-        )
+    recal.make_include_files(UNITE_INCLUDE=UNITE_ESCL, calcul=RESU_CALC, parametres=LIST_PARA)
 
     # -------------------------------------------------------------------------------
     # Pas d'optimisation (juste une evaluation de la fonctionnelle pour le point courant)
@@ -730,7 +539,7 @@ def macr_recal(
                     break
 
                 # Calculs au point courant val et toutes les perturbations par
-                # differences finies (N+1 calculs distribues ou inclus)
+                # differences finies (N+1 calculs inclus)
                 CALCUL_ASTER.calcul_FG(new_val)
 
                 # Calcul de l'erreur et de la matrice des sensibilites

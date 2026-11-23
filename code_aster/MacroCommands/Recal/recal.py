@@ -19,87 +19,26 @@
 
 # ___________________________________________________________________________
 #
-#           MODULE DE CALCUL DISTRIBUE POUR MACR_RECAL
+#           MODULE DE CALCUL POUR MACR_RECAL
 # ___________________________________________________________________________
 
 # MACR_RECAL is on the next deprecations list!
 # aslint: disable=C4007
 
 import copy
-import getpass
-import glob
 import os
-import platform
 import pprint
 import re
-import shutil
-import sys
-import tempfile
-from math import log10, sqrt
-from pathlib import Path
+from math import sqrt
 
-import asrun
 import numpy as NP
 from asrun.common.utils import find_command
-from asrun.distrib import DistribParametricTask
-from asrun.parametric import is_list_of_dict
-from asrun.profil import AsterProfil
-from asrun.repart import get_hostrc
-from asrun.run import AsRunFactory
-from asrun.thread import Dispatcher
-from asrun.utils import search_enclosed
 
 from ...Messages import UTMESS
-from ...Utilities import config
-from ...Utilities.ExecutionParameter import ExecutionParameter
-from ...Utilities.misc import get_shared_tmpdir
-from ..Utils.TableReader import TableReaderFactory
 from . import reca_algo, reca_interp
-
-# asrun needs this variables
-ASRUN_ROOT = Path(asrun.__file__).parent.parent.parent.parent.parent
-os.environ["ASTER_ETC"] = str(ASRUN_ROOT / "etc")
 
 include_pattern = "# -->INCLUDE<--"
 debug = False
-
-
-# -------------------------------------------------------------------------------
-def affiche(unity, filename, label="", filetype="stderr"):
-    """Affiche un fichier dans l'output courant (methode utilisee pour l'affichage
-    du stdout et/ou du stderr
-    """
-    try:
-        f = open(filename, "r")
-        txt = f.read()
-        txt = """
-
-============================ %s (%s) =============================
-
-
-%s
-
-
-======================================================================
-======================================================================
-
-""" % (
-            label,
-            filetype,
-            txt,
-        )
-
-        f.close()
-
-        if unity:
-            fw = open("fort.%s" % str(unity), "a")
-            fw.write(txt)
-            fw.close()
-        else:
-            print(txt)
-    except Exception as e:
-        print(e)
-    return
 
 
 # -------------------------------------------------------------------------------
@@ -128,19 +67,6 @@ def Affiche_Param(para, val):
 # -------------------------------------------------------------------------------
 def make_include_files(UNITE_INCLUDE, calcul, parametres):
     """Module permettant de generer les fichiers a inclure (mode INCLUSION)"""
-    ASTER_ROOT = os.environ["ASTER_ROOT"]
-    try:
-        sys.path.append(
-            os.path.join(
-                ASTER_ROOT,
-                "lib",
-                "python%s.%s" % (sys.version_info[0], sys.version_info[1]),
-                "site-packages",
-            )
-        )
-    except:
-        pass
-
     # ----------------------------------------------------------------------------
     # Preparation des fichiers
     # ----------------------------------------------------------------------------
@@ -176,7 +102,6 @@ def make_include_files(UNITE_INCLUDE, calcul, parametres):
         pretxt = None
         if n != -1:
             pretxt = newtxt[:n]
-            pretxt = "# -*- coding: iso-8859-1 -*-\n" + pretxt
             # Ecriture du nouveau fichier
             fw = open(pre, "w")
             fw.write(pretxt)
@@ -191,9 +116,6 @@ def make_include_files(UNITE_INCLUDE, calcul, parametres):
         # Ajoute un global pour ramener les courbes dans l'espace Aster
         newtxt = "global %s\n" % ",".join(liste_reponses) + newtxt
 
-        # Ajoute un encodage pour eviter les erreurs dues aux accents (ssna110a par exemple)
-        newtxt = "# -*- coding: iso-8859-1 -*-\n" + newtxt
-
         # Ecriture du nouveau fichier
         fw = open(new, "w")
         fw.write(newtxt)
@@ -202,52 +124,6 @@ def make_include_files(UNITE_INCLUDE, calcul, parametres):
         raise e
 
     return
-
-
-# -------------------------------------------------------------------------------
-def get_tables(tables_calc, tmp_repe_table, prof):
-    """Recupere les resultats Aster (Table Aster -> numpy)"""
-    assert tables_calc is not None
-    assert tmp_repe_table is not None
-
-    # Import du module lire_table
-    if "ASTER_ROOT" in os.environ:
-        version = prof["version"][0]
-        bibpyt = os.path.join(os.environ["ASTER_ROOT"], version, "bibpyt")
-        sys.path.append(bibpyt)
-        for mdl in glob.glob(os.path.join(bibpyt, "*")):
-            sys.path.append(os.path.join(os.environ["ASTER_ROOT"], version, "bibpyt", mdl))
-
-    reponses = tables_calc
-    Lrep = []
-    for i in range(len(reponses)):
-        _fic_table = tmp_repe_table + os.sep + "fort." + str(int(100 + i))
-
-        try:
-            f = open(_fic_table, "r")
-            texte = f.read()
-            f.close()
-        except Exception as err:
-            ier = 1
-            UTMESS("F", "RECAL0_24", valk=str(err))
-
-        try:
-            reader = TableReaderFactory(texte, "ASTER", " ")
-            table_lue = reader.read(1)
-            list_para = table_lue.para
-            tab_lue = table_lue.values()
-        except Exception:
-            ier = 1
-        else:
-            ier = 0
-
-        if ier != 0:
-            UTMESS("F", "RECAL0_24", valk=str(err))
-
-        F = table2numpy(tab_lue, list_para, reponses, i)
-        Lrep.append(F)
-
-    return Lrep
 
 
 # --------------------------------------------------------------------------------------------------
@@ -268,7 +144,7 @@ def table2numpy(tab_lue, list_para, reponses, i):
 # --------------------------------------------------------------------------------------------------
 class CALCULS_ASTER:
     """
-    Classe gérant les calculs Aster (distribues ou include)
+    Classe gérant les calculs Aster (par include)
     """
 
     # ---------------------------------------------------------------------------
@@ -278,22 +154,15 @@ class CALCULS_ASTER:
         parametres=None,
         calcul=None,
         experience=None,
-        LANCEMENT="DISTRIBUTION",
         jdc=None,
     ):
         self.parametres = parametres
         self.calcul = calcul
         self.experience = experience
-        # self.eval_esclave       = mode_esclave
-        self.LANCEMENT = LANCEMENT
         self.UNITE_ESCL = None
         self.UNITE_INCLUDE = None
-        self.ASTER_ROOT = None
 
         self.jdc = jdc
-
-        self.follow_output = False
-        self.unity_follow = None
 
         self.list_params = [x[0] for x in parametres]
         self.list_params.sort()
@@ -304,14 +173,6 @@ class CALCULS_ASTER:
         self.new = None
         self.newtxt = None
 
-        # Mode dynamique desactive par defaut
-        self.SetDynamiqueMode(None, None)
-
-    # ---------------------------------------------------------------------------------------------------------
-    def SetDynamiqueMode(self, DYNAMIQUE, graph_mac):
-        self.DYNAMIQUE = DYNAMIQUE
-        self.graph_mac = graph_mac
-
     # ---------------------------------------------------------------------------------------------------------
     # ---------------------------------------------------------------------------------------------------------
     def run(
@@ -319,16 +180,8 @@ class CALCULS_ASTER:
         # Current estimation
         X0,
         dX=None,
-        # Code_Aster installation
-        ASTER_ROOT=None,
-        as_run=None,
         # General
-        resudir=None,
-        clean=True,
         info=None,
-        NMAX_SIMULT=None,
-        # Study
-        export=None,
         # MACR_RECAL inputs
         parametres=None,
         calcul=None,
@@ -338,20 +191,8 @@ class CALCULS_ASTER:
         self.X0 = X0
         self.dX = dX
 
-        # Code_Aster installation
-        self.ASTER_ROOT = ASTER_ROOT
-        self.as_run = as_run
-
         # General
-        self.resudir = resudir
-        self.clean = clean
         self.info = info
-        if not NMAX_SIMULT:
-            NMAX_SIMULT = 0
-        self.NMAX_SIMULT = NMAX_SIMULT
-
-        # Study
-        self.export = export
 
         # MACR_RECAL inputs
         if parametres:
@@ -414,26 +255,11 @@ class CALCULS_ASTER:
                 list_val.append(dic)
 
         # ----------------------------------------------------------------------------
-        # Aiguillage vers INCLUDE
+        # Lancement par INCLUDE
         # ----------------------------------------------------------------------------
-        if self.LANCEMENT == "INCLUSION":
-            UTMESS("I", "RECAL0_29", valk=self.LANCEMENT)
-            fonctionnelle, gradient = self.run_include(list_val)
+        UTMESS("I", "RECAL0_29", valk="INCLUSION")
+        fonctionnelle, gradient = self.run_include(list_val)
 
-        # ----------------------------------------------------------------------------
-        # Aiguillage vers ASRUN distribue
-        # ----------------------------------------------------------------------------
-        elif self.LANCEMENT == "DISTRIBUTION":
-            UTMESS("I", "RECAL0_29", valk=self.LANCEMENT)
-            fonctionnelle, gradient = self.run_distrib(list_val)
-
-        # ----------------------------------------------------------------------------
-        # Erreur d'aiguillage
-        # ----------------------------------------------------------------------------
-        else:
-            raise Exception("Erreur : mode %s inconnu!" % self.LANCEMENT)
-
-        # sys.exit()
         # ----------------------------------------------------------------------------
         # Sortie
         # ----------------------------------------------------------------------------
@@ -525,320 +351,6 @@ class CALCULS_ASTER:
         return fonctionnelle, gradient
 
     # ---------------------------------------------------------------------------------------------------------
-    # ---------------------------------------------------------------------------------------------------------
-    def run_distrib(self, list_val):
-        """Module permettant de lancer N+1 calculs avec le module de calculs distribues d'asrun"""
-
-        # ----------------------------------------------------------------------------
-        # Parametres
-        # ----------------------------------------------------------------------------
-
-        # Code_Aster installation
-        ASTER_ROOT = self.ASTER_ROOT
-        as_run = self.as_run
-
-        # General
-        resudir = self.resudir
-        clean = self.clean
-        info = self.info
-
-        # Study
-        export = self.export
-
-        # MACR_RECAL inputs
-        parametres = self.parametres
-        calcul = self.calcul
-        experience = self.experience
-
-        parametres = self.parametres
-        calcul = self.calcul
-        experience = self.experience
-
-        CalcGradient = self.CalcGradient
-        NMAX_SIMULT = self.NMAX_SIMULT
-
-        # ----------------------------------------------------------------------------
-        # Import des modules python d'ASTK
-        # ----------------------------------------------------------------------------
-        if not ASTER_ROOT:
-            try:
-                ASTER_ROOT = os.environ["ASTER_ROOT"]
-            except:
-                pass
-        try:
-            sys.path.append(os.path.join(ASTER_ROOT, "ASTK", "ASTK_SERV", "lib"))
-            sys.path.append(
-                os.path.join(
-                    ASTER_ROOT,
-                    "lib",
-                    "python%s.%s" % (sys.version_info[0], sys.version_info[1]),
-                    "site-packages",
-                )
-            )
-        except:
-            pass
-
-        assert is_list_of_dict(list_val)
-        nbval = len(list_val)
-
-        # ----------------------------------------------------------------------------
-        # Generation des etudes esclaves
-        # ----------------------------------------------------------------------------
-        sys.argv = [""]
-        run = AsRunFactory(debug_stderr=False, log_progress="asrun.log")
-        # if info<=2: run.options['debug_stderr'] = False  # pas d'output d'executions des esclaves dans l'output maitre
-        if self.unity_follow and info == 2:
-            run.options["debug_stderr"] = True
-        else:
-            run.options["debug_stderr"] = (
-                False  # pas d'output d'executions des esclaves dans l'output maitre
-            )
-
-        # Master profile
-        prof = AsterProfil(run=run, filename=export)
-        tmp_param = tempfile.mkdtemp()
-        try:
-            username = prof.param["username"][0]
-        except:
-            username = getpass.getuser()
-        try:
-            noeud = prof.param["noeud"][0]
-        except:
-            noeud = platform.uname()[1]
-        # not available under windows
-        if config["ASTER_PLATFORM_POSIX"]:
-            tmp_param = "%s@%s:%s" % (username, noeud, tmp_param)
-        prof.Set("R", {"type": "repe", "isrep": True, "ul": 0, "compr": False, "path": tmp_param})
-        if info >= 2:
-            print(prof)
-
-        # Si batch n'est pas possible, on bascule en interactif
-        if not prof["mode"][0] or (prof["mode"][0] == "batch" and run.get("batch") == "non"):
-            UTMESS("I", "RECAL0_28", valk=noeud)
-            prof["mode"] = "interactif"
-        prof["version"] = ExecutionParameter().get_option("rcdir")
-
-        # result directories
-        if resudir:
-            if not os.path.isdir(resudir):
-                try:
-                    os.mkdir(resudir)
-                except:
-                    if info >= 1:
-                        UTMESS("A", "RECAL0_82", valk=resudir)
-                    resudir = None
-        if not resudir:
-            # On cherche s'il y a un fichier hostfile pour placer les fichiers dans un repertoire partage
-            l_fr = getattr(prof, "data")
-            l_tmp = l_fr[:]
-            for dico in l_tmp:
-                if dico["type"] == "hostfile":
-                    resudir = get_shared_tmpdir("tmp_macr_recal_")
-                    break
-            # Si batch alors on place les fichiers dans un repertoire partage
-            if prof["mode"][0] == "batch":
-                resudir = get_shared_tmpdir("tmp_macr_recal1_")
-
-            # Par defaut, dans un sous-repertoire du repertoire d'execution
-            if not resudir:
-                resudir = tempfile.mkdtemp(prefix="tmp_macr_recal_")
-        flashdir = os.path.join(resudir, "flash")
-        if info >= 1:
-            UTMESS("I", "RECAL0_81", valk=resudir)
-
-        prof.WriteExportTo(os.path.join(resudir, "master.export"), dbg=True)
-
-        # get hostrc object
-        hostrc = get_hostrc(run, prof)
-
-        # timeout before rejected a job
-        timeout = prof.get_timeout()
-
-        # Ajout des impressions de tables a la fin du .comm
-        t = []
-        reponses = calcul
-        for i in range(len(reponses)):
-            _ul = str(int(100 + i))
-            num_ul = "99"
-
-            # Pour la dynamique la table avec la matrice MAC a un traitement different
-            if self.DYNAMIQUE:
-                if "MAC" in reponses[i][2]:
-                    t.append(self.ajout_post_mac(reponses[i]))
-
-            try:
-                os.remove("tmp_macr_recal" + os.sep + "REPE_TABLE" + os.sep + "fort." + _ul)
-            except:
-                pass
-
-            t.append("\n# Recuperation de la table : " + str(reponses[i][0]) + "\n")
-            t.append(
-                "DEFI_FICHIER(UNITE="
-                + num_ul
-                + ", FICHIER='"
-                + os.path.join(".", "REPE_OUT", "fort." + _ul)
-                + "',);\n"
-            )
-            t.append(
-                "IMPR_TABLE(TABLE="
-                + str(reponses[i][0])
-                + ", FORMAT='ASTER', UNITE="
-                + num_ul
-                + ", INFO=1, FORMAT_R='E30.20',);\n"
-            )
-            t.append("DEFI_FICHIER(ACTION='LIBERER', UNITE=" + num_ul + ",);\n")
-
-        # Pour la dynamique uniquement
-        if self.DYNAMIQUE:
-            if (
-                self.DYNAMIQUE["APPARIEMENT_MANUEL"] == "OUI"
-                and self.graph_mac
-                and (True in ["MAC" in reponses[ii][2] for ii in range(len(reponses))])
-            ):  ## on cherche a inverser la liste de frequences potentiellement changee par la fenetre MAC
-                for ind_rep in range(len(reponses)):
-                    if reponses[ind_rep][2] == "FREQ":
-                        t.append(
-                            "data1 = "
-                            + reponses[ind_rep][0]
-                            + ".EXTR_TABLE().Array('"
-                            + reponses[ind_rep][1]
-                            + "','FREQ')\n"
-                        )  ## on recupere la table des frequences
-                        t.append("nume_freq=data1[:,0].tolist()\n")
-                        t.append("val_freq=data1[:,1].tolist()\n")
-                        t.append(
-                            "val_freq_permute=[]\n"
-                        )  ## val_freq_permute contient la liste de frequences permutee
-
-                        t.append("for ii in range(len(list_num_pour_freq)):\n")
-                        t.append("   if list_num_pour_freq[ii]==list_exp_pour_freq[ii]:\n")
-                        t.append("     val_freq_permute.append(val_freq[ii])\n")
-                        t.append("   else:\n")
-                        t.append("     ii_p= list_exp_pour_freq.index(list_num_pour_freq[ii])\n")
-                        t.append("     val_freq_permute.append(val_freq[ii_p])\n")
-
-                        t.append(
-                            reponses[ind_rep][0]
-                            + "=CREA_TABLE(LISTE=(_F(PARA='"
-                            + reponses[ind_rep][1]
-                            + "',LISTE_I=nume_freq,),_F(PARA='FREQ',LISTE_R=val_freq_permute,),),)\n"
-                        )
-
-        # number of threads to follow execution
-        numthread = 1
-
-        # ----------------------------------------------------------------------------
-        # Executions des etudes esclaves
-        # ----------------------------------------------------------------------------
-        # ----- Execute calcutions in parallel using a Dispatcher object
-        # elementary task...
-        task = DistribParametricTask(
-            run=run,
-            prof=prof,  # IN
-            hostrc=hostrc,
-            nbmaxitem=self.NMAX_SIMULT,
-            timeout=timeout,
-            resudir=resudir,
-            flashdir=flashdir,
-            keywords={"POST_CALCUL": "\n".join(t)},
-            info=info,
-            nbnook=[0] * numthread,
-            exec_result=[],
-        )  # OUT
-        # ... and dispatch task on 'list_tests'
-        etiq = "calc_%%0%dd" % (int(log10(nbval)) + 1)
-        labels = [etiq % (i + 1) for i in range(nbval)]
-        couples = list(zip(labels, list_val))
-
-        if info >= 2:
-            print(couples)
-        execution = Dispatcher(couples, task, numthread=numthread)
-
-        # ----------------------------------------------------------------------------
-        # Liste des diagnostics
-        # ----------------------------------------------------------------------------
-        d_diag = {}
-
-        for result in task.exec_result:
-            label = result[0]
-            diag = result[2]
-            if len(result) >= 8:
-                output_filename = os.path.join("~", "flasheur", str(result[7]))
-            else:
-                output_filename = ""
-            d_diag[label] = diag
-
-            # Affichage de l'output de l'esclave dans l'output du maitre
-            if self.unity_follow:
-                affiche(
-                    unity=self.unity_follow,
-                    filename=output_filename,
-                    label=label,
-                    filetype="stdout",
-                )
-
-            # Calcul esclave NOOK
-            if diag[0:2] not in ["OK", "<A"]:
-                # Affichage de l'output et/ou de l'error de l'esclave dans l'output du maitre
-                try:
-                    affiche(unity=None, filename=output_filename, label=label, filetype="stdout")
-                    error_filename = (
-                        ".".join(output_filename.split(".")[0:-1])
-                        + ".e"
-                        + output_filename.split(".")[-1][1:]
-                    )
-                    affiche(unity=None, filename=error_filename, label=label, filetype="stderr")
-                except Exception as e:
-                    print(e)
-
-                if diag in ["<F>_NOT_RUN", "<A>_NOT_SUBMITTED"]:
-                    UTMESS("F", "RECAL0_86", valk=(label, diag))
-                else:
-                    UTMESS("A", "RECAL0_83", valk=(label, output_filename))
-
-        if not d_diag:
-            UTMESS("F", "RECAL0_84", valk=resudir)
-        self.list_diag = [d_diag[label] for label in labels]
-
-        # ----------------------------------------------------------------------------
-        # Arret si tous les jobs ne se sont pas deroules correctement
-        # ----------------------------------------------------------------------------
-        if sum(task.nbnook) > 0:
-            UTMESS("F", "RECAL0_84", valk=resudir)
-
-        # ----------------------------------------------------------------------------
-        # Recuperation des tables calculees
-        # ----------------------------------------------------------------------------
-        Lcalc = []
-        i = 0
-        for c in labels:
-            tbl = get_tables(
-                tables_calc=calcul, tmp_repe_table=os.path.join(resudir, c, "REPE_OUT"), prof=prof
-            )
-            Lcalc.append(tbl)  # On stocke sous la forme d'une liste de numpy
-            i += 1
-
-        # ----------------------------------------------------------------------------
-        # Calcul de la fonctionnelle et du gradient
-        # ----------------------------------------------------------------------------
-        if debug:
-            print("AA4/Lcalc=", Lcalc)
-        fonctionnelle, gradient = self.calc2fonc_gradient(Lcalc)
-
-        # ----------------------------------------------------------------------------
-        # Clean result directories
-        # ----------------------------------------------------------------------------
-        if clean:
-            shutil.rmtree(resudir, ignore_errors=True)
-
-        # ----------------------------------------------------------------------------
-        # Save all calculated responses
-        # ----------------------------------------------------------------------------
-        self.Lcalc = Lcalc
-
-        return fonctionnelle, gradient
-
-    # ---------------------------------------------------------------------------------------------------------
     # ---------------------------------------------------------------------------
     def calc2fonc_gradient(self, Lcalc):
         """Calculs de la fonctionnelle et du gradient a partir des tables calculees"""
@@ -902,73 +414,6 @@ class CALCULS_ASTER:
                 pprint.pprint(gradient)
 
         return fonctionnelle, gradient
-
-    # ---------------------------------------------------------------------------------------------------------
-    # ---------------------------------------------------------------------------
-    def find_parameter0(self, content, param):
-        """
-        Return the lowest index in content where param is found and
-        the index of the end of the command.
-        """
-        if not self.ASTER_ROOT:
-            try:
-                ASTER_ROOT = os.environ["ASTER_ROOT"]
-            except:
-                pass
-        try:
-            sys.path.append(
-                os.path.join(
-                    ASTER_ROOT,
-                    "lib",
-                    "python%s.%s" % (sys.version_info[0], sys.version_info[1]),
-                    "site-packages",
-                )
-            )
-        except:
-            pass
-
-        pos, endpos = -1, -1
-        re_start = re.compile("^ *%s *=" % re.escape(param), re.M)
-        mat_start = re_start.search(content)
-        if mat_start is not None:
-            pos = mat_start.start()
-            endpos = search_enclosed(content, pos)
-        return pos, endpos
-
-    # ---------------------------------------------------------------------------------------------------------
-    # ---------------------------------------------------------------------------
-    def find_parameter(self, content, param):
-        """
-        Supprime les parametres du fichier de commande
-        """
-        re_start = re.compile("^ *%s *=" % re.escape(param), re.M)
-        l = []
-        for line in content.split("\n"):
-            mat_start = re_start.search(line)
-            if mat_start is None:
-                l.append(line)
-        return "\n".join(l)
-
-    # ---------------------------------------------------------------------------------------------------------
-    # ---------------------------------------------------------------------------
-    def ajout_post_mac(self, reponse):
-        """
-        Ajoute un bloc a la fin de l'esclave pour l'affichage des MAC pour l'appariement manuel
-        """
-        txt = []
-        txt.append("import code_aster")
-        txt.append(
-            "from code_aster.MacroCommands.CalcEssai.ce_calcul_expansion import extract_mac_array"
-        )
-        txt.append("_mac = extract_mac_array(" + str(reponse[0]) + ")")
-        txt.append("l_mac=[]")
-        txt.append("nb_freq=_mac.shape[1]")
-        txt.append("for i in range(nb_freq): l_mac.append(_mac[i,i])")
-        txt.append(
-            str(reponse[0])
-            + "=CREA_TABLE(LISTE=(_F(PARA='NUME_ORDRE',LISTE_I=list(range(1,nb_freq+1)),),_F(PARA='MAC',LISTE_R=l_mac,),),)"
-        )
-        return "\n".join(txt)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -1060,7 +505,6 @@ class CALC_ERROR:
         """
         Calcul de F(X0) et de tous les F(X0+h)
         Formation de la matrice des sensibilites A
-        N+1 calculs distribues
         """
 
         if not dX and not pas:
