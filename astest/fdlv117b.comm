@@ -1,0 +1,195 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+import numpy as np
+
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
+
+# ====================================================================
+# Matériaux (Unités SI)
+# ====================================================================
+scaling = 1.0e10
+
+# Eau
+celer_eau = 970.0
+rho_eau = 732.0
+
+water = DEFI_MATERIAU(FLUIDE=_F(CELE_R=celer_eau, RHO=rho_eau / scaling))
+
+# ====================================================================
+# Chargements
+# ====================================================================
+# Dépression: durée d'ouverture (s)
+delta_t = 20e-3
+
+# Différentiel de pression (Pa)
+# P_nominal = 157,20 bar
+# P_saturation = 69,97 bar
+# delta_P = - (P_nominal - P_saturation) = 87,23 bar
+delta_P = -87.23e5
+
+
+# Fonction sinus tronquée pour chargement en pression
+def f_temp(t):
+    T = delta_t
+    if t < 0:
+        return 0
+    elif t < T:
+        return 1 - np.cos(np.pi / 2 * t / T)
+    else:
+        return 1
+
+
+# Read mesh
+mesh = LIRE_MAILLAGE(FORMAT="MED", UNITE=22)
+
+# Orientation de la surface en IFS
+mesh = MODI_MAILLAGE(
+    reuse=mesh,
+    MAILLAGE=mesh,
+    ORIE_NORM_COQUE=_F(GROUP_MA=("IFS_2D",), GROUP_NO=("nNormDZ",), VECT_NORM=(0.0, 0.0, 1.0)),
+)
+
+
+model = AFFE_MODELE(
+    AFFE=(
+        _F(
+            FORMULATION="U_P",
+            GROUP_MA=("s2Eau", "Eau"),
+            MODELISATION="3D_FLUIDE",
+            PHENOMENE="MECANIQUE",
+        ),
+        _F(GROUP_MA="s1Eau", MODELISATION="3D_FLUI_ABSO", FORMULATION="U_P", PHENOMENE="MECANIQUE"),
+    ),
+    MAILLAGE=mesh,
+)
+
+materField = AFFE_MATERIAU(AFFE=(_F(GROUP_MA=("Eau", "s1Eau"), MATER=(water)),), MODELE=model)
+
+boundCond = AFFE_CHAR_CINE(
+    MODELE=model, MECA_IMPO=(_F(GROUP_MA=("s2Eau",), PRES=delta_P / scaling),)
+)
+
+ASSEMBLAGE(
+    MODELE=model,
+    NUME_DDL=CO("NUME"),
+    CHAM_MATER=materField,
+    CHAR_CINE=boundCond,
+    MATR_ASSE=(
+        _F(MATRICE=CO("matrMass"), OPTION="MASS_MECA"),
+        _F(MATRICE=CO("matrRigi"), OPTION="RIGI_MECA"),
+        _F(MATRICE=CO("matrDamp"), OPTION="AMOR_MECA"),
+    ),
+)
+
+modes = CALC_MODES(
+    CALC_FREQ=_F(FREQ=3.0, NMAX_FREQ=3),
+    MATR_MASS=matrMass,
+    MATR_RIGI=matrRigi,
+    OPTION="CENTRE",
+    TYPE_RESU="DYNAMIQUE",
+    SOLVEUR=_F(METHODE="MUMPS"),
+    VERI_MODE=_F(STOP_ERREUR="NON"),
+)
+
+
+TEST_RESU(
+    RESU=_F(
+        CRITERE="RELATIF",
+        NUME_ORDRE=1,
+        PARA="FREQ",
+        RESULTAT=modes,
+        REFERENCE="AUTRE_ASTER",
+        VALE_CALC=31.776760512861888,
+        VALE_REFE=31.77665469767599,
+        PRECISION=1e-4,
+    )
+)
+
+# Time list
+timeInit = -10e-3
+timeEnd = 30e-3
+timeStep = 1e-3
+
+# Function: sinus
+fmult = FORMULE(NOM_PARA="INST", VALE="f_temp(INST)", f_temp=f_temp)
+
+# Calcul transitoire
+dynaResuLine = DYNA_VIBRA(
+    BASE_CALCUL="PHYS",
+    TYPE_CALCUL="TRAN",
+    MODELE=model,
+    CHAM_MATER=materField,
+    MATR_MASS=matrMass,
+    MATR_RIGI=matrRigi,
+    MATR_AMOR=matrDamp,
+    EXCIT=_F(CHARGE=boundCond, FONC_MULT=fmult),
+    # Instants de calcul
+    INCREMENT=_F(INST_INIT=timeInit, PAS=timeStep, INST_FIN=timeEnd),
+    # Paramètres d'intégration
+    SCHEMA_TEMPS=_F(SCHEMA="NEWMARK"),
+)
+
+TEST_RESU(
+    RESU=(
+        _F(
+            GROUP_NO="nNormDZ",
+            INST=timeEnd,
+            RESULTAT=dynaResuLine,
+            NOM_CHAM="DEPL",
+            NOM_CMP="PRES",
+            REFERENCE="AUTRE_ASTER",
+            VALE_CALC=-0.0008933078902519871,
+            VALE_REFE=-0.0008933152240768347,
+            PRECISION=0.005,
+        ),
+    )
+)
+
+
+tCalcul = np.arange(timeInit, timeEnd, timeStep)
+timeList = DEFI_LIST_REEL(VALE=tCalcul)
+
+# Calcul transitoire (non-linéaire)
+dynaResuNLine = DYNA_NON_LINE(
+    MODELE=model,
+    CHAM_MATER=materField,
+    EXCIT=_F(CHARGE=boundCond, FONC_MULT=fmult),
+    INCREMENT=_F(LIST_INST=timeList),
+    CONVERGENCE=_F(RESI_GLOB_MAXI=1),
+    SCHEMA_TEMPS=_F(SCHEMA="NEWMARK", FORMULATION="DEPLACEMENT"),
+)
+
+TEST_RESU(
+    RESU=(
+        _F(
+            GROUP_NO="nNormDZ",
+            INST=timeEnd - timeStep,
+            RESULTAT=dynaResuNLine,
+            NOM_CHAM="DEPL",
+            NOM_CMP="PRES",
+            REFERENCE="AUTRE_ASTER",
+            VALE_CALC=-0.0008890869913061741,
+            VALE_REFE=-0.0008933078902519871,
+            PRECISION=0.005,
+        ),
+    )
+)
+
+FIN()
