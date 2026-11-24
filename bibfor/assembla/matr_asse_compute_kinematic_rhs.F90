@@ -27,6 +27,7 @@ subroutine matr_asse_compute_kinematic_rhs(matasz, vcinez, vrhsz)
 #include "asterfort/jeveuo.h"
 #include "asterfort/jelira.h"
 #include "asterfort/mtdscr.h"
+#include "asterfort/mtmchc.h"
 
     character(len=*), intent(in) :: matasz, vcinez, vrhsz
 !-----------------------------------------------------------------------
@@ -46,6 +47,7 @@ subroutine matr_asse_compute_kinematic_rhs(matasz, vcinez, vrhsz)
     integer(kind=8) :: lmat, neq0, neq1, neq2
     real(kind=8), pointer :: cine(:) => null()
     real(kind=8), pointer :: rhs(:) => null()
+    character(len=24), pointer :: refa(:) => null()
     complex(kind=8) :: cbid
 !-------------------------------------------------------------------
     cbid = dcmplx(0.d0, 0.d0)
@@ -59,6 +61,9 @@ subroutine matr_asse_compute_kinematic_rhs(matasz, vcinez, vrhsz)
     call dismoi('NB_EQUA', vrhs, 'CHAM_NO', repi=neq2)
     ASSERT(neq0 .eq. neq1)
     ASSERT(neq2 .eq. neq1)
+
+    call jeveuo(matas//'.REFA', 'L', vk24=refa)
+    if (refa(3) .eq. 'ELIML') call mtmchc(matas, 'ELIMF')
 
     call mtdscr(matas)
     call jeveuo(matas//'.&INT', 'L', lmat)

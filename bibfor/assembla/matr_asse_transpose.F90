@@ -26,6 +26,7 @@ subroutine matr_asse_transpose(matas)
 #include "asterfort/jeveuo.h"
 #include "asterfort/jelira.h"
 #include "asterfort/jexnum.h"
+#include "asterfort/utmess.h"
 #include "asterfort/wkvect.h"
 #include "blas/dcopy.h"
 #include "blas/zcopy.h"
@@ -51,8 +52,11 @@ subroutine matr_asse_transpose(matas)
 !   -- si la matrice est deja symetrique, il n'y a rien a faire :
     if (n1 .eq. 1) goto 999
 !
-    call jeveuo(matas1//'.REFA', 'E', vk24=refa)
+    call jeveuo(matas1//'.REFA', 'L', vk24=refa)
     ASSERT(refa(9) .eq. 'MR')
+! les conditions de Dirichlet ont-elles deja ete appliquees
+    if (refa(3) .eq. 'ELIMF') call utmess('F', 'ALGELINE_11')
+!
     call jelira(matas1//'.VALM', 'TYPE', cval=tysca)
 !
     call jelira(jexnum(matas1//'.VALM', 1), 'LONMAX', neq)

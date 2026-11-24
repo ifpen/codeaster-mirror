@@ -96,6 +96,11 @@ Contactez le support technique.
  Vous utilisez DOUBLE_LAGRANGE="NON", on force donc ELIM_LAGR à "NON".
 """
     ),
+    11: _(
+        """
+ On ne peut pas transposer une matrice où les conditions de Dirichlet ont déjà été appliquées.
+"""
+    ),
     14: _(
         """
  les mailles doivent être de type QUAD4 ou TRI3 et non de type  %(k1)s
