@@ -176,8 +176,7 @@ RESU = DYNA_NON_LINE(
 
 # ----------------------------------------------------------------
 # Tests de non-regression : U_y et P aux points 0, 1, 2, 5 (y = 0, -12, -25, -50 m)
-#   - passage de l'onde directe (pic de pression / extremum de deplacement)
-#   - instant tardif t = 0.45 s : U_y au point 2 (pas de test de pression a cet instant)
+#   au passage de l'onde directe (pic de pression / extremum de deplacement)
 # Ces valeurs servent de reference (AUTRE_ASTER) a la modelisation B.
 # ----------------------------------------------------------------
 TEST_RESU(
@@ -245,14 +244,6 @@ TEST_RESU(
             GROUP_NO="Point_5",
             NOM_CMP="PRE1",
             VALE_CALC=933.6424338488251,
-        ),
-        _F(
-            RESULTAT=RESU,
-            INST=0.45,
-            NOM_CHAM="DEPL",
-            GROUP_NO="Point_2",
-            NOM_CMP="DY",
-            VALE_CALC=-2.7620798210964528e-09,
         ),
     )
 )

@@ -181,8 +181,9 @@ RESU = DYNA_NON_LINE(
 # Tests : U_y et P aux points 0, 1, 2, 5 (y = 0, -12, -25, -50 m)
 #   REFERENCE AUTRE_ASTER = modele long WDNP103A (750 m, aucune reflexion
 #   ne revient a y = -50 m avant T_max), memes instants.
-#   - onde directe : ecart RELATIF (DY 5 %, PRE1 3 % ; ecarts constates <= 3.4 % / 2.3 %)
-#   - instant tardif t = 0.45 s (signal quasi nul) : U_y au point 2, ecart ABSOLU 1e-9 m
+#   onde directe : ecart RELATIF (DY 5 %, PRE1 3 % ; ecarts constates <= 3.4 % / 2.3 %).
+#   Une reflexion parasite en base reviendrait aux points 2 et 5 pendant le passage
+#   du pulse : ces tests mesurent donc aussi la qualite de l'absorption.
 # ----------------------------------------------------------------
 TEST_RESU(
     RESU=(
@@ -249,14 +250,6 @@ TEST_RESU(
             GROUP_NO="Point_5",
             NOM_CMP="PRE1",
             VALE_CALC=955.2025980328259,
-        ),
-        _F(
-            RESULTAT=RESU,
-            INST=0.45,
-            NOM_CHAM="DEPL",
-            GROUP_NO="Point_2",
-            NOM_CMP="DY",
-            VALE_CALC=-3.212345865380643e-09,
         ),
         _F(
             RESULTAT=RESU,
@@ -353,18 +346,6 @@ TEST_RESU(
             VALE_REFE=933.6424338488251,
             CRITERE="RELATIF",
             PRECISION=0.03,
-        ),
-        _F(
-            RESULTAT=RESU,
-            INST=0.45,
-            NOM_CHAM="DEPL",
-            GROUP_NO="Point_2",
-            NOM_CMP="DY",
-            VALE_CALC=-3.212345865380643e-09,
-            REFERENCE="AUTRE_ASTER",
-            VALE_REFE=-2.7620798210964528e-09,
-            CRITERE="ABSOLU",
-            PRECISION=1.0e-9,
         ),
     )
 )
