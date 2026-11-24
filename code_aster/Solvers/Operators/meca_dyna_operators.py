@@ -51,7 +51,9 @@ class MecaDynaOperators(BaseOperators):
         """Computes the functional."""
         temp_phys_state = self.getTmpPhysicalState(t, dt, U, dU, d2U)
         temp_phys_state.swap(self.state)
-        resi_state, internVar, stress = super().getResidual(scaling=scaling)
+        resi_state, internVar, stress = super().getResidual(
+            scaling=scaling, tmp_internVar=self._tmp_internVar
+        )
         self.state.swap(temp_phys_state)
         self._tmp_stress = stress
         self._tmp_internVar = internVar
@@ -66,7 +68,7 @@ class MecaDynaOperators(BaseOperators):
 
         # Compute elementary matrix
         codret, matr_elem_rigi, matr_elem_dual = disc_comp.getInternalTangentMatrix(
-            self.state, matrix_type=matrix_type, assemble=False
+            self.state, matrix_type=matrix_type, assemble=False, tmp_internVar=self._tmp_internVar
         )
 
         if codret > 0:

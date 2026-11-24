@@ -135,7 +135,6 @@ RIGI_MECA = Option(
         PPMILTO,
         PSTANO,
         SP.PINSTR,
-        SP.PITERAT,
         SP.PINSTMR,
         SP.PINSTPR,
         SP.PVARCMR,

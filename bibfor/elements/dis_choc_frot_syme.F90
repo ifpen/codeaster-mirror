@@ -17,12 +17,13 @@
 ! --------------------------------------------------------------------
 !
 subroutine dis_choc_frot_syme(DD, icodma, ulp, xg, klv, &
-                              kgv, dpe, Predic, &
-                              force, varmo, varpl)
+                              kgv, dpe, &
+                              force, varpl)
 !
     use te0047_type
     implicit none
 !
+#include "asterf_types.h"
 #include "jeveux.h"
 #include "asterc/r8prem.h"
 #include "asterc/r8sign.h"
@@ -43,8 +44,7 @@ subroutine dis_choc_frot_syme(DD, icodma, ulp, xg, klv, &
     real(kind=8) :: ulp(*)
     real(kind=8) :: dpe(*)
     real(kind=8) :: klv(*), xg(*), kgv(*)
-    real(kind=8) :: varmo(*), varpl(*), force(*)
-    aster_logical :: Predic
+    real(kind=8) :: varpl(*), force(*)
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -56,7 +56,6 @@ subroutine dis_choc_frot_syme(DD, icodma, ulp, xg, klv, &
 !       ulp     : deplacement
 !       xg      : coordonnees des noeuds repere global
 !       dpe     : déplacement d'entrainement
-!       varmo   : variables internes (temps moins)
 !       kgv     : matrice de raideur repère global          (triangulaire supérieure)
 ! in/out :
 !       klv     : matrice de raideur symétrique initiale    (triangulaire supérieure)
@@ -75,7 +74,7 @@ subroutine dis_choc_frot_syme(DD, icodma, ulp, xg, klv, &
     integer(kind=8), parameter :: ifx = 7, ify = 8, ifz = 9, icalc = 10
 !   État du discret : adhérent, glissant, décollé
     integer(kind=8), parameter :: EtatAdher = 0, EtatDecol = 2
-    integer(kind=8), parameter :: EnVitesse = 1, EnPlasticite = 2
+    integer(kind=8), parameter :: EnVitesse = 1
 !
     integer(kind=8) :: ii
     real(kind=8) :: xl(6), xd(3), raide(6), rignor, rigtan, depxyz(3)
@@ -360,21 +359,5 @@ subroutine dis_choc_frot_syme(DD, icodma, ulp, xg, klv, &
     varpl(idepx) = depxyz(1)
     varpl(idepy) = depxyz(2)
     varpl(idepz) = depxyz(3)
-    !
-    ! Prédiction en dynamique, on retourne les efforts précédents
-    !   Si on passe d'une formulation 'plastique' à une en 'vitesse'
-    !   On le fait à la fin, la raideur doit être mise comme il faut
-    if (Predic) then
-        if (nint(varmo(icalc)) .eq. EnPlasticite) then
-            ! Les efforts précédents
-            force(1) = varmo(ifx)
-            force(2) = varmo(ify)
-            force(3) = varmo(ifz)
-            ! On remet les varpl comme il faut. Elles ont peut-être été modifiées
-            varpl(ifx) = varmo(ifx)
-            varpl(ify) = varmo(ify)
-            varpl(ifz) = varmo(ifz)
-        end if
-    end if
 !
 end subroutine

@@ -86,7 +86,6 @@ subroutine te0039(option, nomte)
     character(len=16) :: kmess(5)
     character(len=16), pointer :: compor(:) => null()
 !
-    aster_logical, parameter :: Predic = ASTER_FALSE
     aster_logical :: lMatrTangSyme, IsSymetrique
     blas_int :: b_incx, b_incy, b_n
     type(RESI_REFE):: refe
@@ -237,8 +236,8 @@ subroutine te0039(option, nomte)
                 !   Calcul des efforts
                 if (lMatrTangSyme) then
                     call dis_choc_frot_syme(for_discret, zi(lmater), ulp, zr(igeom), klv, &
-                                            kgv, dpe, Predic, &
-                                            force, varmo, varpl)
+                                            kgv, dpe, &
+                                            force, varpl)
                 else
                     call dis_choc_frot_nosyme(for_discret, zi(lmater), ulp, zr(igeom), klv, &
                                               dpe, varmo, force, varpl)

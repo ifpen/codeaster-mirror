@@ -76,7 +76,6 @@ subroutine nonlinDSConstitutiveInit(modelZ, caraElemZ, ds_constitutive, verbose_
 ! - Some functionnalities
 !
     call nmcpqu(ds_constitutive%compor, 'C_PLAN', 'DEBORST', ds_constitutive%l_deborst)
-    call nmcpqu(ds_constitutive%compor, 'RELCOM', 'DIS_CHOC', ds_constitutive%l_dis_choc)
     call nmcpqu(ds_constitutive%compor, 'POSTINCR', 'REST_ECRO', ds_constitutive%lAnnealing)
     call nmcpqu(ds_constitutive%compor, 'RELCOM', 'JOINT_MECA_FROT', ds_constitutive%lJoiFrot)
     call nmcpqu(ds_constitutive%compor, 'RELCOM', 'JOINT_MECA_RUPT', ds_constitutive%lJoiRupt)
@@ -122,6 +121,8 @@ subroutine nonlinDSConstitutiveInit(modelZ, caraElemZ, ds_constitutive, verbose_
         end if
     end do
     ds_constitutive%lDisCtc = lDisCtc
+!   Amortissement de choc dans la matrice d'amortissement : réactualisation à chaque itération
+    ds_constitutive%l_dis_choc = lDisCtc
 !
 ! - Print informations about COMPORTEMENT keyword
 !

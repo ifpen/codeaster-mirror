@@ -128,7 +128,6 @@ RIGI_MECA_TANG = Option(
         PHEA_NO,
         SP.PINSTMR,
         SP.PINSTPR,
-        SP.PITERAT,
         PLONCHA,
         PLSN,
         PLST,

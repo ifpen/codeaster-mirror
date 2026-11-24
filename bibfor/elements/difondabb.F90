@@ -32,6 +32,7 @@ subroutine difondabb(for_discret, iret)
 !
 #include "jeveux.h"
 #include "asterc/r8prem.h"
+#include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/diraidklv.h"
 #include "asterfort/diklvraid.h"
 #include "asterfort/infdis.h"
@@ -61,6 +62,7 @@ subroutine difondabb(for_discret, iret)
     parameter(nbrePara=18, nbVarloc=21)
     integer(kind=8) :: codre1(nbrePara)
 !
+    real(kind=8) :: sigm(12)
     real(kind=8) :: r8bid, klv(78), fl(12), valre1(nbrePara), dulMat(4)
     real(kind=8) :: valpar, valvarloc(nbVarloc), fzzz, mxxx, myyy, rNLx, rNLy
     real(kind=8) :: exxx, eyyy, tirela(6), raidTang(6), lxxx, lyyy, errmax, error, HCP
@@ -165,6 +167,8 @@ subroutine difondabb(for_discret, iret)
     !
 ! récupération de la force à l'instant précédent avec pointeur icontm dans le repère local
     call jevech('PCONTMR', 'L', icontm)
+!   Efforts du comportement au début du pas, sans ceux de l'élément élastique parallèle
+    call dis_elas_para_sigm(for_discret, 'FONDA_SUPERFI', sigm)
 ! récupération des paramètres d'intégration
     call jevech('PCARCRI', 'L', icarcr)
 ! nombre d'itérations maxi (ITER_INTE_MAXI) qui doit être renseigné avec la commande de
@@ -179,9 +183,9 @@ subroutine difondabb(for_discret, iret)
 ! les facteur multi sont égaux à 1
 ! si = 1 alors décollement  =2 sinon
     if (valre1(18) .lt. 1.50) then
-        fzzz = zr(icontm-1+3)
-        mxxx = zr(icontm-1+4)
-        myyy = zr(icontm-1+5)
+        fzzz = sigm(3)
+        mxxx = sigm(4)
+        myyy = sigm(5)
 ! on calcule la modification de raideur élastique due au décollement/excentrement
 ! si fzzz <=0.0 alors on a un problème, on suppose le cas Fz=0.0 M=0.0
 ! pas de modification de la raideur,
@@ -230,8 +234,8 @@ subroutine difondabb(for_discret, iret)
 ! calcul de l'incrément élastique
         fl(ii) = raidTang(ii)*for_discret%dul(ii)
 ! calcul de la force élastique
-        tirela(ii) = fl(ii)+zr(icontm-1+ii)
-! increment  = increment .OR. (tirela(ii) .NE. zr(icontm-1+ii))
+        tirela(ii) = fl(ii)+sigm(ii)
+! increment  = increment .OR. (tirela(ii) .NE. sigm(ii))
         increment = increment .OR. (abs(fl(ii)) .ge. r8prem())
     end do
 ! force verticale trop petite on linéarise le critère ce qui force un traitement particulier

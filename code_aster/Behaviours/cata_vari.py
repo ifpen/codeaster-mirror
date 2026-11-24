@@ -69,6 +69,8 @@ DICT_NOM_VARI = {
     "ASSCORN5": _("assemblage cornière, variable interne 5"),
     "ASSCORN6": _("assemblage cornière, variable interne 6"),
     "ASSCORN7": _("assemblage cornière, variable interne 7"),
+    "ASSCORN8": _("assemblage cornière, allongement à la dernière évaluation"),
+    "ASSCORN9": _("assemblage cornière, rotation relative à la dernière évaluation"),
     "ATIL": _("FLUA_ENDO_PORO sulfo aluminates pour la def"),
     "AUSTENITE": _("phase métallurgique acier - Austenite"),
     "BAINITE": _("phase métallurgique acier standard - Bainite"),

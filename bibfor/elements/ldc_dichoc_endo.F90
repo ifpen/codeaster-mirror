@@ -110,6 +110,9 @@ subroutine ldc_dichoc_endo(ppr, ppi, ppc, yy0, dy0, dyy, decoup)
         call val_fct_dfct(ppi(3), yy0(ip), Raide, DRaide)
 !       La fonction amortissement et sa dérivée
         call val_fct_dfct(ppi(5), yy0(ip), Amort, DAmort)
+!       L'effort intégré est la partie "en raideur" : l'amortissement est pris en compte par la
+!       matrice d'amortissement (te0041), comme pour DIS_CHOC et CHOC_ENDO_PENA. Avec
+!       CRIT_AMOR='INCLUS', il intervient en plus dans le critère de seuil.
         if (ppi(9) .eq. 1) then
             Amort_in = Amort; DAmort_in = DAmort
         else
@@ -122,27 +125,22 @@ subroutine ldc_dichoc_endo(ppr, ppi, ppc, yy0, dy0, dyy, decoup)
         if (yy0(ivx) < 0.0) then
             ksiv = -1.0
         end if
-        dyy(ifx) = Raide*(dyy(iux)-dyy(iuanx))-Amort*ksiv*dyy(ivx)
+        dyy(ifx) = Raide*(dyy(iux)-dyy(iuanx))
 !       Sous le seuil ou Pas
         if (leseuil >= 0.0) then
             ksif = 1.0
             if (Ftilde < 0.0) then
                 ksif = -1.0
             end if
-!             nume= ksif*(Raide*dyy(iux) - Amort_in*ksiv*dyy(ivx))
-!             deno= DSeuil + Raide - ksif*DRaide*(yy0(iux)+xjeu-yy0(iuanx)) + &
-!                   ksif*DAmort_in*abs(yy0(ivx))
-
-            nume = ksif*(Raide*dyy(iux)-Amort*ksiv*dyy(ivx))
+!           Condition de cohérence sur le critère (amortissement inclus ou non)
+            nume = ksif*(Raide*dyy(iux)-Amort_in*ksiv*dyy(ivx))
             deno = DSeuil+Raide-ksif*DRaide*(yy0(iux)+xjeu-yy0(iuanx))+ &
-                   ksif*DAmort*abs(yy0(ivx))
+                   ksif*DAmort_in*abs(yy0(ivx))
             if (nume*deno > 0.0) then
                 dyy(ip) = nume/deno
                 dyy(iuanx) = ksif*dyy(ip)
                 dyy(ifx) = Raide*(dyy(iux)-dyy(iuanx))+ &
-                           DRaide*(yy0(iux)+xjeu-yy0(iuanx))*dyy(ip)- &
-                           Amort*ksiv*dyy(ivx)- &
-                           DAmort*abs(yy0(ivx))*dyy(ip)
+                           DRaide*(yy0(iux)+xjeu-yy0(iuanx))*dyy(ip)
             end if
         else
 !           Fx doit rester négatif ou nul, lorsque dyy(ifx) > 0.0

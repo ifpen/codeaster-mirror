@@ -56,7 +56,7 @@ A cause des erreurs précédentes, le code s'arrête.
     ),
     5: _(
         """
- Vous utilisez une méthode de contact (contact discret ou unilatéral avec pénalisation ou élément DIS_CHOC)
+ Vous utilisez une méthode de contact (contact discret ou unilatéral avec pénalisation ou élément discret de choc)
   qui apporte une contribution à la matrice tangente à chaque itération. La réactualisation est donc forcée (REAC_ITER=1) et ce même si vous utilisez la matrice
  'ELASTIQUE'.
 

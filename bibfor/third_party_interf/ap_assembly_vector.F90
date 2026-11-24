@@ -170,6 +170,10 @@ subroutine ap_assembly_vector(chno)
         if (pddl(iloc) .eq. rang) then
             numglo = zi(jnulg-1+iloc)
             zr(jvale-1+iloc) = xx(numglo-low+1)
+        else
+! --------- La contribution locale est déjà sommée chez le propriétaire : on l'annule pour
+!           qu'elle ne soit pas ajoutée une seconde fois (filter_rhs dans les solveurs)
+            zr(jvale-1+iloc) = 0.d0
         end if
         if (dbg) then
             nuno = v_deeg(2*(iloc-1)+1)

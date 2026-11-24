@@ -33,9 +33,9 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     implicit none
 !
 #include "jeveux.h"
-#include "asterc/r8prem.h"
 #include "asterfort/assert.h"
 #include "asterfort/diraidklv.h"
+#include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/diklvraid.h"
 #include "asterfort/infdis.h"
 #include "asterfort/jevech.h"
@@ -58,7 +58,7 @@ subroutine dichoc_endo_ldc(for_discret, iret)
 !
 ! --------------------------------------------------------------------------------------------------
 !
-    integer(kind=8) :: imatri, ivarim, irep, ifono, icontp, ivarip, iadzi, iazk24, iiter, iterat
+    integer(kind=8) :: imatri, ivarim, irep, ifono, icontp, ivarip, iadzi, iazk24
     integer(kind=8) :: icarcr, idf, ipi, imate, jmater, nbmater
     integer(kind=8) :: ii, kk
     character(len=24) :: messak(6)
@@ -72,7 +72,7 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     real(kind=8) :: r8bid
     character(len=16), pointer :: compor(:) => null()
     character(len=8) :: k8bid
-    aster_logical :: rigi, resi, Prediction, Dynamique
+    aster_logical :: rigi, resi
 ! --------------------------------------------------------------------------------------------------
 !   Pour le matériau
     integer(kind=8), parameter :: nbre1 = 3
@@ -93,12 +93,15 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     real(kind=8) :: y0(nbequa), dy0(nbequa), resu(nbequa*2), errmax, ynorme(nbequa)
     integer(kind=8) :: nbdecp
 !   Variables internes
-    integer(kind=8), parameter :: nbvari = 5, nbcorr = 4, idebut = nbvari
+    integer(kind=8), parameter :: nbvari = 6, nbcorr = 4, idebut = 5
+!   Position relative totale (déplacement d'entraînement inclus) en fin de pas
+    integer(kind=8), parameter :: ipos = 6
     integer(kind=8) :: Correspond(nbcorr)
     real(kind=8) :: varmo(nbvari), varpl(nbvari)
 ! --------------------------------------------------------------------------------------------------
-    real(kind=8) :: xl(6), xd(3), rignor, deplac, evoljeu0, evoljeu1, xjeu
+    real(kind=8) :: xl(6), xd(3), rignor, evoljeu0, evoljeu1, xjeu
     real(kind=8) :: LongDist, Dist12, forceref, rigidref, deplaref
+    real(kind=8) :: utotm, utotp, tdeb, dtint, tau, sigm(12), utotm3(3)
 ! --------------------------------------------------------------------------------------------------
 !   Paramètres associés au matériau codé
     integer(kind=8), parameter :: lmat = 9, lfct = 10
@@ -129,9 +132,6 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     call jevech('PGEOMER', 'L', igeom)
     call jevech('PCONTMR', 'L', icontm)
     call jevech('PCADISK', 'L', jdc)
-!   on recupere le no de l'iteration de newton
-    call jevech('PITERAT', 'L', iiter)
-    iterat = zi(iiter)
 !   Seulement en repère local : irep = 2
     call infdis('REPK', irep, r8bid, k8bid)
     if (irep .ne. 2) then
@@ -152,11 +152,9 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     call diraidklv(for_discret%nomte, raide, klv)
 ! --------------------------------------------------------------------------------------------------
 !   Champ de vitesse
-    Dynamique = ASTER_FALSE
     call tecach('ONO', 'PVITPLU', 'L', iretlc, iad=ivitp)
     if (iretlc .eq. 0) then
         call utpvgl(for_discret%nno, for_discret%nc, for_discret%pgl, zr(ivitp), dvl)
-        Dynamique = ASTER_TRUE
     else
         dvl(:) = 0.0d0
     end if
@@ -300,9 +298,32 @@ subroutine dichoc_endo_ldc(for_discret, iret)
         y0(Correspond(ii)) = varmo(ii)
     end do
 !   Les grandeurs et leurs dérivées
-    y0(1) = (for_discret%ulm(1+for_discret%nc)-for_discret%ulm(1)+dpe(1+for_discret%nc)-dpe(1))
-    y0(2) = zr(icontm)
-    dy0(1) = (for_discret%dul(1+for_discret%nc)-for_discret%dul(1))/dtemps
+!   Position relative totale (déplacement d'entraînement inclus) en fin de pas
+    utotp = for_discret%ulm(1+for_discret%nc)+for_discret%dul(1+for_discret%nc)- &
+            for_discret%ulm(1)-for_discret%dul(1)+dpe(1+for_discret%nc)-dpe(1)
+!   En début de pas : stockée, sinon calculée
+    if (nint(varmo(idebut)) .eq. 2) then
+        utotm = varmo(ipos)
+    else
+        utotm = for_discret%ulm(1+for_discret%nc)-for_discret%ulm(1)+dpe(1+for_discret%nc)-dpe(1)
+    end if
+!   L'avancement inclut la variation de l'entraînement
+    y0(1) = utotm
+!   Effort du comportement au début du pas, sans celui de l'élément élastique parallèle
+!   (calculé avec la position totale stockée selon x ; selon y et z, avec le déplacement au
+!   début du pas et le déplacement d'entraînement courant)
+    if (nint(varmo(idebut)) .eq. 2) then
+        utotm3(1) = utotm
+        do ii = 2, 3
+            utotm3(ii) = for_discret%ulm(ii+for_discret%nc)-for_discret%ulm(ii)+ &
+                         dpe(ii+for_discret%nc)-dpe(ii)
+        end do
+        call dis_elas_para_sigm(for_discret, 'DIS_CHOC_ENDO', sigm, utotm3)
+    else
+        call dis_elas_para_sigm(for_discret, 'DIS_CHOC_ENDO', sigm)
+    end if
+    y0(2) = sigm(1)
+    dy0(1) = (utotp-utotm)/dtemps
     dy0(3) = (dvl(1+for_discret%nc)-dvl(1)+dve(1+for_discret%nc)-dve(1)-y0(3))/dtemps
 !   calcul de la vitesse d'évolution du jeu
     if (nint(varmo(idebut)) .eq. 0) then
@@ -319,25 +340,10 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     rignor = valre1(1)
 !
     force(:) = 0.0
-!   Prédiction en dynamique, on retourne les efforts précédents
-    Prediction = ((iterat .eq. 1) .and. resi .and. Dynamique)
-!
 !   Soit on intègre le jeu soit on prend sa valeur
 !       ldcpai(8) = 1 : intégration du jeu
 !       ldcpai(8) = 0 : valeur finale
     xjeu = y0(6)*ldcpai(8)+ldcpar(ijeu)*(1.0-ldcpai(8))
-!
-    if (Prediction .and. (ldcpai(8) .eq. 0)) then
-        r8bid = y0(1)+dy0(1)*dtemps+xjeu-y0(5)
-        raide(1) = 0.0
-        if (r8bid <= 0.0) then
-            raide(1) = rignor
-            if (for_discret%option .eq. 'RAPH_MECA') then
-                force(1) = raide(1)*r8bid
-            end if
-        end if
-        goto 888
-    end if
 !
 !   Norme pour le critère d'erreur
     ynorme(1) = deplaref
@@ -347,8 +353,23 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     ynorme(5) = deplaref
     ynorme(6) = deplaref
 !
-    call rk5adp(nbequa, ldcpar, ldcpai, ldccar, temps0, &
-                dtemps, nbdecp, errmax, y0, dy0, &
+!   Entrée en contact au cours du pas (jeu constant) : la position évolue linéairement, on
+!   avance l'état sans contact jusqu'à l'instant d'entrée, puis on intègre la loi sur le reste
+!   du pas. Sinon l'intégration ne détecte pas le début du contact.
+    tdeb = temps0
+    dtint = dtemps
+    if (ldcpai(8) .eq. 0) then
+        if ((y0(1)+xjeu-y0(5) > 0.0) .and. (y0(1)+dy0(1)*dtemps+xjeu-y0(5) < 0.0)) then
+            tau = -(y0(1)+xjeu-y0(5))/dy0(1)
+!           Hors contact : seules évoluent la position et la vitesse
+            y0(1) = y0(1)+dy0(1)*tau
+            y0(3) = y0(3)+dy0(3)*tau
+            tdeb = temps0+tau
+            dtint = dtemps-tau
+        end if
+    end if
+    call rk5adp(nbequa, ldcpar, ldcpai, ldccar, tdeb, &
+                dtint, nbdecp, errmax, y0, dy0, &
                 ldc_dichoc_endo, resu, iret, ynorme)
 !   resu(1:nbeq)            : variables intégrées
 !   resu(nbeq+1:2*nbeq)     : d(resu)/d(t) a t+dt
@@ -358,20 +379,23 @@ subroutine dichoc_endo_ldc(for_discret, iret)
     do ii = 1, nbcorr
         varpl(ii) = resu(Correspond(ii))
     end do
-    varpl(idebut) = 1.0
+!   2 : position stockée (1 : ancien résultat)
+    varpl(idebut) = 2.0
+    varpl(ipos) = resu(1)
 !
     call rcvala(jmater, ' ', 'DIS_CHOC_ENDO', 1, 'PCUM', &
                 [resu(4)], 1, ['RIGIP'], valre1, codre1, &
                 0, nan='NON')
-    raide(1) = valre1(1)
-!
-    deplac = resu(1)-y0(1)
-    force(1) = min(0.0, resu(2))
-    if (abs(deplac) > r8prem()) then
-        raide(1) = min(raide(1), abs((force(1)-y0(2))/deplac))
+!   Si le jeu est ouvert en fin de pas : décollement, effort et raideur nuls. Sinon raideur
+!   de contact (cohérente avec l'indicateur de choc de la matrice d'amortissement, te0041).
+    if (resu(1)+xjeu-resu(5) > 0.0) then
+        raide(1) = 0.0
+        force(1) = 0.0
+    else
+        raide(1) = valre1(1)
+        force(1) = min(0.0, resu(2))
     end if
 !
-888 continue
 ! --------------------------------------------------------------------------------------------------
 !   Actualisation de la matrice tangente : klv(i,i) = raide(i)
     call diklvraid(for_discret%nomte, klv, raide)
@@ -393,11 +417,10 @@ subroutine dichoc_endo_ldc(for_discret, iret)
 !       efforts généralisés aux noeuds 1 et 2 (repère local)
 !       on change le signe des efforts sur le premier noeud pour les MECA_DIS_TR_L et MECA_DIS_T_L
         do ii = 1, for_discret%nc
-            zr(icontp-1+ii) = -fl(ii)+zr(icontm-1+ii)
-            zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc&
-                                             &)
-            fl(ii) = fl(ii)-zr(icontm-1+ii)
-            fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc)
+            zr(icontp-1+ii) = -fl(ii)+sigm(ii)
+            zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
+            fl(ii) = fl(ii)-sigm(ii)
+            fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
         end do
         zr(icontp-1+1) = force(1)
         zr(icontp-1+1+for_discret%nc) = force(1)

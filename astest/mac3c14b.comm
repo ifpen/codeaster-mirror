@@ -54,7 +54,6 @@ MAT = DEFI_MATERIAU(ELAS=_F(E=2.0e11, NU=0.3, RHO=7800))
 
 R_ADH = DEFI_MATERIAU(
     DIS_CONTACT=_F(
-        INST_COMP_INIT=(-1.0, 0.0),
         RIGI_NOR=knor_ress,
         RIGI_TAN=ktan_ress,
         COULOMB=coulomb_adh,
@@ -64,7 +63,6 @@ R_ADH = DEFI_MATERIAU(
 
 B_ADH = DEFI_MATERIAU(
     DIS_CONTACT=_F(
-        INST_COMP_INIT=(-1.0, 0.0),
         RIGI_NOR=knor_boss,
         RIGI_TAN=ktan_boss,
         COULOMB=coulomb_adh,
@@ -74,7 +72,6 @@ B_ADH = DEFI_MATERIAU(
 
 R_GLIS = DEFI_MATERIAU(
     DIS_CONTACT=_F(
-        INST_COMP_INIT=(-1.0, 0.0),
         RIGI_NOR=knor_ress,
         RIGI_TAN=ktan_ress,
         COULOMB=coulomb_glis,
@@ -84,7 +81,6 @@ R_GLIS = DEFI_MATERIAU(
 
 B_GLIS = DEFI_MATERIAU(
     DIS_CONTACT=_F(
-        INST_COMP_INIT=(-1.0, 0.0),
         RIGI_NOR=knor_boss,
         RIGI_TAN=ktan_boss,
         COULOMB=coulomb_glis,
@@ -138,18 +134,8 @@ CAREL = AFFE_CARA_ELEM(
             VALE=1,
         ),
         _F(CARA="M_TR_D_L", GROUP_MA="GR_TG", REPERE="GLOBAL", VALE=(0.0, 0.0, 0.0, 0.0)),
-        _F(
-            CARA="K_T_D_L",
-            GROUP_MA="GR_CR_R",
-            REPERE="LOCAL",
-            VALE=(knor_ress, ktan_ress, ktan_ress),
-        ),
-        _F(
-            CARA="K_T_D_L",
-            GROUP_MA="GR_CR_B",
-            REPERE="LOCAL",
-            VALE=(knor_boss, ktan_boss, ktan_boss),
-        ),
+        _F(CARA="K_T_D_L", GROUP_MA="GR_CR_R", REPERE="LOCAL", VALE=(0.0, 0.0, 0.0)),
+        _F(CARA="K_T_D_L", GROUP_MA="GR_CR_B", REPERE="LOCAL", VALE=(0.0, 0.0, 0.0)),
         _F(
             CARA="K_TR_D_N",
             GROUP_MA="BAS_CR",
@@ -183,9 +169,9 @@ ENCAST = AFFE_CHAR_MECA(
 # Flexion avec deplacement cyclique imposé
 FLEX = AFFE_CHAR_MECA(MODELE=MODELE, DDL_IMPO=_F(GROUP_NO="FLGR4", DY=5.0e-3))
 
-LINE = DEFI_FONCTION(NOM_PARA="INST", VALE=(-1.0, 0.0, 0.0, 0.0, 1.0, 1.0))
+LINE = DEFI_FONCTION(NOM_PARA="INST", VALE=(0.0, 0.0, 1.0, 1.0))
 
-LINST0 = DEFI_LIST_REEL(VALE=(-1.0, 0.0, 1.0))
+LINST0 = DEFI_LIST_REEL(VALE=(0.0, 1.0))
 
 LINST = DEFI_LIST_INST(
     METHODE="MANUEL",
@@ -245,7 +231,7 @@ U_GLIS = STAT_NON_LINE(
             EFFORT=1.0e-3,
         ),
     ),
-    SOLVEUR=_F(METHODE="MUMPS"),
+    SOLVEUR=_F(METHODE="MUMPS", NPREC=10),
 )
 
 U_GLIS = CALC_CHAMP(
@@ -257,14 +243,16 @@ U_GLIS = CALC_CHAMP(
     FORCE=("FORC_NODA", "REAC_NODA"),
 )
 
-depl_glis = U_GLIS.getField("DEPL", 2).toSimpleFieldOnNodes()
-depl_adh = U_ADH.getField("DEPL", 2).toSimpleFieldOnNodes()
+depl_glis = U_GLIS.getField("DEPL", 1).toSimpleFieldOnNodes()
+depl_adh = U_ADH.getField("DEPL", 1).toSimpleFieldOnNodes()
 
 depl_glis_v, m = depl_glis.getValues(True)
 depl_adh_v, m = depl_adh.getValues(True)
 
-test.assertAlmostEqual(depl_adh_v.T[1].sum(), 0.8560222817052456, places=6)
-test.assertAlmostEqual(depl_glis_v.T[1].sum(), 0.8660419942596835, places=6)
+test.assertAlmostEqual(depl_adh_v.T[1].sum(), 0.8659260401497046, places=6)
+# same data as mac3c14a (DIS_CHOC): sliding result equal within 1e-6 (friction integrated
+# with Runge-Kutta in DIS_CONTACT)
+test.assertAlmostEqual(depl_glis_v.T[1].sum(), 0.9114722665945629, places=6)
 
 test.printSummary()
 

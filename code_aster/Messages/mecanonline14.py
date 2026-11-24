@@ -53,7 +53,7 @@ cata_msg = {
     29: _("""  Activation du frottement continu."""),
     31: _("""  Activation d'éléments de contact."""),
     32: _("""  Activation des éléments HHO."""),
-    33: _("""  Activation d'éléments de type DIS_CHOC."""),
+    33: _("""  Activation d'éléments discrets de choc."""),
     34: _("""  Activation d'éléments de structure en grandes rotations."""),
     35: _("""  Activation d'éléments de type XFEM."""),
     36: _("""  Activation d'éléments de structure de type PMF."""),

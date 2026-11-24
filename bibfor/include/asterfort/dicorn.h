@@ -17,15 +17,16 @@
 ! --------------------------------------------------------------------
 
 !
+#include "asterf_types.h"
 !
 interface
-    subroutine dicorn(irmetg, nbt, neq, iterat, icodma,&
+    subroutine dicorn(irmetg, nbt, neq, lSecDir, icodma,&
                       ul, dul, utl, sim, varim,&
                       klv, klv2, varip)
         integer(kind=8) :: neq
         integer(kind=8) :: nbt
         integer(kind=8) :: irmetg
-        integer(kind=8) :: iterat
+        aster_logical :: lSecDir
         integer(kind=8) :: icodma
         real(kind=8) :: ul(neq)
         real(kind=8) :: dul(neq)

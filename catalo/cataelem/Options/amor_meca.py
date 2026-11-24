@@ -40,6 +40,7 @@ PCAORIE = InputParameter(
 AMOR_MECA = Option(
     para_in=(
         SP.PCADISA,
+        SP.PCADISK,
         PCAORIE,
         SP.PCINFDI,
         PCOMPOR,

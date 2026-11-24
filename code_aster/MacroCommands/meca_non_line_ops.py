@@ -66,6 +66,42 @@ def _keywords_check(keywords):
     if keywords["METHODE"] not in ["NEWTON", "SNES", "RASPEN"]:
         raise RuntimeError("unsupported value in METHODE")
 
+    # contact damping (AMOR_MECA) not computed for nonlinear behaviours
+    if keywords.get("SCHEMA_TEMPS"):
+        relations = [behav["RELATION"] for behav in force_list(keywords.get("COMPORTEMENT") or [])]
+        for relation in ("CHOC_ENDO", "CHOC_ENDO_PENA"):
+            if relation in relations:
+                raise RuntimeError("unsupported value in COMPORTEMENT in dynamics: %s" % relation)
+        # DIS_CONTACT: tangential damping integrated by the behaviour
+        damping = {"DIS_CHOC": ("AMOR_NOR", "AMOR_TAN"), "DIS_CONTACT": ("AMOR_NOR",)}
+        for relation, properties in damping.items():
+            if relation in relations and _has_contact_damping(keywords["CHAM_MATER"], properties):
+                raise RuntimeError(
+                    "unsupported %s of %s in dynamics" % (" or ".join(properties), relation)
+                )
+
+
+def _has_contact_damping(mater_field, properties):
+    """Tell if a material of the field defines a contact damping (DIS_CONTACT keyword).
+
+    Arguments:
+        mater_field (MaterialField): material field.
+        properties (tuple(str)): names of the damping properties.
+
+    Returns:
+        bool: *True* if one of the properties is not zero.
+    """
+    for mater in mater_field.getVectorOfMaterial():
+        if "DIS_CONTACT" not in mater.getMaterialNames():
+            continue
+        for prop in properties:
+            try:
+                if mater.getValueReal("DIS_CONTACT", prop) != 0.0:
+                    return True
+            except RuntimeError:
+                pass
+    return False
+
 
 def meca_non_line_ops(self, **args):
     """Execute the command.

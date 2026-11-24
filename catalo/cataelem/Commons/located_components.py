@@ -599,7 +599,6 @@ CIMPEDC = LocatedComponents(phys=PHY.IMPE_C, type="ELEM", components=("IMPE",))
 
 CINSTPR = LocatedComponents(phys=PHY.INST_R, type="ELEM", components=("INST",))
 
-CITERAT = LocatedComponents(phys=PHY.NEUT_I, type="ELEM", components=("X1",))
 
 CLISTMA = LocatedComponents(phys=PHY.NEUT_K16, type="ELEM", components=("Z[2]",))
 

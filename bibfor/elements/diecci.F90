@@ -30,6 +30,7 @@ subroutine diecci(for_discret, iret)
 !
 #include "asterf_types.h"
 #include "jeveux.h"
+#include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/dinon3.h"
 #include "asterfort/diklvraid.h"
 #include "asterfort/dinonc.h"
@@ -53,6 +54,7 @@ subroutine diecci(for_discret, iret)
 !
     integer(kind=8) :: imat, ivarim, jdc, irep, iadzi, iazk24, neq, ivarip, ii, ifono, icontp
     integer(kind=8) :: icontm
+    real(kind=8) :: sigm(12)
     real(kind=8) :: r8bid, klv(78), raide(6), ulp(12), klc(144), fl(12)
     character(len=8) :: k8bid
     character(len=24) :: messak(5)
@@ -90,6 +92,8 @@ subroutine diecci(for_discret, iret)
 ! variables a t-
     call jevech('PVARIMR', 'L', ivarim)
     call jevech('PCONTMR', 'L', icontm)
+!   Efforts du comportement au début du pas, sans ceux de l'élément élastique parallèle
+    call dis_elas_para_sigm(for_discret, 'DIS_ECRO_CINE', sigm)
 ! récupération des caractéristiques
     call jevech('PCADISK', 'L', jdc)
     !
@@ -153,13 +157,12 @@ subroutine diecci(for_discret, iret)
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, neq
-                zr(icontp-1+ii) = fl(ii)+zr(icontm-1+ii)
+                zr(icontp-1+ii) = fl(ii)+sigm(ii)
             end do
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                zr(icontp-1+ii) = -fl(ii)+zr(icontm-1+ii)
-                zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discre&
-                                                 &t%nc)
+                zr(icontp-1+ii) = -fl(ii)+sigm(ii)
+                zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
             end do
         end if
     end if
@@ -169,12 +172,12 @@ subroutine diecci(for_discret, iret)
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, neq
-                fl(ii) = fl(ii)+zr(icontm-1+ii)
+                fl(ii) = fl(ii)+sigm(ii)
             end do
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                fl(ii) = fl(ii)-zr(icontm-1+ii)
-                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc)
+                fl(ii) = fl(ii)-sigm(ii)
+                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
             end do
         end if
 ! forces nodales aux noeuds 1 et 2 (repère global)

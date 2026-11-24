@@ -20,8 +20,11 @@ subroutine dis_contact_frot(for_discret, iret)
 !
 ! --------------------------------------------------------------------------------------------------
 !
-!     RELATION DE COMPORTEMENT "DIS_CHOC" : DYNAMIQUE AVEC OU SANS FROTTEMENT
-!                                         : STATIQUE SANS FROTTEMENT
+!     RELATION DE COMPORTEMENT "DIS_CONTACT" : DYNAMIQUE AVEC OU SANS FROTTEMENT
+!                                            : STATIQUE SANS FROTTEMENT
+!
+!     L'effort de contact normal est élastique (intégré en vitesse). L'amortissement normal
+!     (AMOR_NOR) est pris en compte par la matrice d'amortissement (te0041), comme pour DIS_CHOC.
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -38,6 +41,7 @@ subroutine dis_contact_frot(for_discret, iret)
 #include "asterc/r8prem.h"
 #include "asterfort/assert.h"
 #include "asterfort/diraidklv.h"
+#include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/diklvraid.h"
 #include "asterfort/ldc_dis_contact_frot.h"
 #include "asterfort/infdis.h"
@@ -65,7 +69,7 @@ subroutine dis_contact_frot(for_discret, iret)
 ! --------------------------------------------------------------------------------------------------
 !
     integer(kind=8) :: jdc, irep, imat, ivarim, ii, ivitp, idepen, iviten, igeom, ivarip
-    integer(kind=8) :: iretlc, ifono, imatsym, icarcr, iiter, iterat
+    integer(kind=8) :: iretlc, ifono, imatsym, icarcr
     integer(kind=8) :: icontm, icontp
 !
     real(kind=8) :: klc(for_discret%nfull), klv(for_discret%nbt)
@@ -74,7 +78,6 @@ subroutine dis_contact_frot(for_discret, iret)
     real(kind=8) :: force(3), raide(6)
     real(kind=8) :: r8bid
     character(len=8) :: k8bid
-    aster_logical :: Prediction, Dynamique
 ! --------------------------------------------------------------------------------------------------
     integer(kind=8), parameter :: nbre1 = 9
     real(kind=8) :: valre1(nbre1)
@@ -103,7 +106,9 @@ subroutine dis_contact_frot(for_discret, iret)
     real(kind=8) :: y0(nbequa), dy0(nbequa), resu(nbequa*2), errmax
     integer(kind=8) :: nbdecp
 !   Variables internes
-    integer(kind=8), parameter :: nbvari = 9, nbcorr = 8, idebut = 9
+    integer(kind=8), parameter :: nbvari = 12, nbcorr = 8, idebut = 9
+!   Position relative totale (déplacement d'entraînement inclus) en fin de pas
+    integer(kind=8), parameter :: iposx = 10, iposz = 12
     integer(kind=8) :: Correspond(nbcorr)
     real(kind=8) :: varmo(nbvari), varpl(nbvari)
 !
@@ -111,7 +116,8 @@ subroutine dis_contact_frot(for_discret, iret)
 ! --------------------------------------------------------------------------------------------------
     integer(kind=8) :: nbout
     real(kind=8) :: xl(6), xd(3), rignor, rigtan, coulom, deplac, evoljeu0, evoljeu1, xjeu
-    real(kind=8) :: LgDiscret, Dist12, inst0, inst1
+    real(kind=8) :: LgDiscret, Dist12, inst0, inst1, ktcont(2), sigm(12)
+    real(kind=8) :: ulp(for_discret%neq), utotm(3), utotp(3), tdeb, dtint, tau
     blas_int :: b_incx, b_incy, b_n
 ! --------------------------------------------------------------------------------------------------
 !
@@ -121,9 +127,6 @@ subroutine dis_contact_frot(for_discret, iret)
     call jevech('PGEOMER', 'L', igeom)
     call jevech('PCONTMR', 'L', icontm)
     call jevech('PMATERC', 'L', imat)
-!   on recupere le no de l'iteration de newton
-    call jevech('PITERAT', 'L', iiter)
-    iterat = zi(iiter)
 !
     call infdis('REPK', irep, r8bid, k8bid)
 !   irep = 1 = matrice en repère global ==> passer en local
@@ -143,7 +146,6 @@ subroutine dis_contact_frot(for_discret, iret)
     call diraidklv(for_discret%nomte, raide, klv)
 !
 !   Champ de vitesse
-    Dynamique = ASTER_FALSE
     call tecach('ONO', 'PVITPLU', 'L', iretlc, iad=ivitp)
     if (iretlc .eq. 0) then
         if (for_discret%ndim .eq. 3) then
@@ -151,7 +153,6 @@ subroutine dis_contact_frot(for_discret, iret)
         else if (for_discret%ndim .eq. 2) then
             call ut2vgl(for_discret%nno, for_discret%nc, for_discret%pgl, zr(ivitp), dvl)
         end if
-        Dynamique = ASTER_TRUE
     else
         dvl(:) = 0.0d0
     end if
@@ -212,10 +213,13 @@ subroutine dis_contact_frot(for_discret, iret)
 !   'RIGI_NOR','RIGI_TAN','AMOR_NOR','AMOR_TAN','COULOMB','DIST_1','DIST_2','JEU','CONTACT'
     valre1(:) = 0.0
     nbpar = 0; nompar = ' '; valpar = 0.0
-!   Si mot_cle RIGI_NOR ==> rignor = valre1(1) sinon rignor = raide(1)
-!   Si mot_cle RIGI_TAN ==> rigtan = valre1(2) sinon rigtan = 0.0
+!   Les raideurs de AFFE_CARA_ELEM sont les valeurs par défaut des raideurs de contact (comme
+!   pour DIS_CHOC) :
+!       Si mot_cle RIGI_NOR ==> rignor = valre1(1) sinon rignor = raide(1)
+!       Si mot_cle RIGI_TAN ==> rigtan = valre1(2) sinon rigtan = raide(2)
+!   Un ressort élastique en parallèle se définit avec KP, KT (dis_elas_para)
     rignor = raide(1)
-    rigtan = 0.0
+    rigtan = raide(2)
     call rcvala(zi(imat), ' ', 'DIS_CONTACT', nbpar, nompar, &
                 [valpar], nbre1, nomre1, valre1, codre1, &
                 0, nan='NON')
@@ -237,8 +241,6 @@ subroutine dis_contact_frot(for_discret, iret)
     ldcpar(imu) = coulom
     if (codre1(3) .eq. 0) ldcpar(icn) = valre1(3)
     if (codre1(4) .eq. 0) ldcpar(ict) = valre1(4)
-    ldcpar(iky) = raide(2)
-    ldcpar(ikz) = raide(3)
 !   calcul du jeu final
     LgDiscret = 0.0
     if (for_discret%nno .eq. 2) then
@@ -279,6 +281,14 @@ subroutine dis_contact_frot(for_discret, iret)
         evoljeu0 = 1.0
         evoljeu1 = 1.0
     end if
+!   Raideurs tangentielles en contact : RIGI_TAN avec frottement, sinon AFFE_CARA_ELEM
+    if (ldcpai(1) .eq. 2) then
+        ktcont(1:2) = rigtan
+    else
+        ldcpar(iky) = raide(2)
+        ldcpar(ikz) = raide(3)
+        ktcont(1:2) = raide(2:3)
+    end if
 !
 !   Équations du système :
 !              1   2   3   4   5   6   7   8   9   10    11    12   13   14
@@ -290,46 +300,53 @@ subroutine dis_contact_frot(for_discret, iret)
     do ii = 1, nbcorr
         y0(Correspond(ii)) = varmo(ii)
     end do
-!   Les dérivées
-    if (for_discret%nno .eq. 1) then
-        y0(1) = for_discret%ulm(1)+dpe(1)
-        y0(2) = for_discret%ulm(2)+dpe(2)
-        y0(4) = zr(icontm)
-        y0(5) = zr(icontm+1)
-        dy0(1) = for_discret%dul(1)/dtemps
-        dy0(2) = for_discret%dul(2)/dtemps
-        dy0(7) = (dvl(1)+dve(1)-y0(7))/dtemps
-        dy0(8) = (dvl(2)+dve(2)-y0(8))/dtemps
-        if (for_discret%ndim .eq. 3) then
-            y0(3) = for_discret%ulm(3)+dpe(3)
-            y0(6) = zr(icontm+2)
-            dy0(3) = for_discret%dul(3)/dtemps
-            dy0(9) = (dvl(3)+dve(3)-y0(9))/dtemps
+!   Position relative totale (déplacement d'entraînement inclus) en fin de pas
+    ulp(:) = for_discret%ulm(1:for_discret%neq)+for_discret%dul(1:for_discret%neq)
+    utotp(:) = 0.0
+    do ii = 1, for_discret%ndim
+        if (for_discret%nno .eq. 1) then
+            utotp(ii) = ulp(ii)+dpe(ii)
+        else
+            utotp(ii) = ulp(ii+for_discret%nc)-ulp(ii)+dpe(ii+for_discret%nc)-dpe(ii)
         end if
+    end do
+!   Position relative totale en début de pas : stockée, sinon calculée
+    if (nint(varmo(idebut)) .eq. 2) then
+        utotm(:) = varmo(iposx:iposz)
     else
-        y0(1) = ( &
-                for_discret%ulm(1+for_discret%nc)-for_discret%ulm(1)+dpe(1+for_discret%nc)-dpe(1&
-                &) &
-                )
-        y0(2) = ( &
-                for_discret%ulm(2+for_discret%nc)-for_discret%ulm(2)+dpe(2+for_discret%nc)-dpe(2&
-                &) &
-                )
-        y0(4) = zr(icontm)
-        y0(5) = zr(icontm+1)
-        dy0(1) = (for_discret%dul(1+for_discret%nc)-for_discret%dul(1))/dtemps
-        dy0(2) = (for_discret%dul(2+for_discret%nc)-for_discret%dul(2))/dtemps
-        dy0(7) = (dvl(1+for_discret%nc)-dvl(1)+dve(1+for_discret%nc)-dve(1)-y0(7))/dtemps
-        dy0(8) = (dvl(2+for_discret%nc)-dvl(2)+dve(2+for_discret%nc)-dve(2)-y0(8))/dtemps
-        if (for_discret%ndim .eq. 3) then
-            y0(3) = ( &
-                    for_discret%ulm(3+for_discret%nc)-for_discret%ulm(3)+dpe(3+for_discret%nc)-d&
-                    &pe(3) &
-                    )
-            y0(6) = zr(icontm+2)
-            dy0(3) = (for_discret%dul(3+for_discret%nc)-for_discret%dul(3))/dtemps
-            dy0(9) = (dvl(3+for_discret%nc)-dvl(3)+dve(3+for_discret%nc)-dve(3)-y0(9))/dtemps
-        end if
+        utotm(:) = 0.0
+        do ii = 1, for_discret%ndim
+            if (for_discret%nno .eq. 1) then
+                utotm(ii) = for_discret%ulm(ii)+dpe(ii)
+            else
+                utotm(ii) = for_discret%ulm(ii+for_discret%nc)-for_discret%ulm(ii)+ &
+                            dpe(ii+for_discret%nc)-dpe(ii)
+            end if
+        end do
+    end if
+!   Les positions et leurs dérivées : l'avancement inclut la variation de l'entraînement
+    do ii = 1, for_discret%ndim
+        y0(ii) = utotm(ii)
+        dy0(ii) = (utotp(ii)-utotm(ii))/dtemps
+    end do
+!   Efforts du comportement au début du pas, sans ceux de l'élément élastique parallèle
+!   (calculés avec la position totale stockée)
+    if (nint(varmo(idebut)) .eq. 2) then
+        call dis_elas_para_sigm(for_discret, 'DIS_CONTACT', sigm, utotm)
+    else
+        call dis_elas_para_sigm(for_discret, 'DIS_CONTACT', sigm)
+    end if
+    y0(4:3+for_discret%ndim) = sigm(1:for_discret%ndim)
+!   Les vitesses relatives totales et leurs dérivées
+    if (for_discret%nno .eq. 1) then
+        do ii = 1, for_discret%ndim
+            dy0(6+ii) = (dvl(ii)+dve(ii)-y0(6+ii))/dtemps
+        end do
+    else
+        do ii = 1, for_discret%ndim
+            dy0(6+ii) = (dvl(ii+for_discret%nc)-dvl(ii)+dve(ii+for_discret%nc)-dve(ii)- &
+                         y0(6+ii))/dtemps
+        end do
     end if
 !
 !    dy0(14) = lejeu*(evoljeu1-evoljeu0)/dtemps
@@ -340,27 +357,11 @@ subroutine dis_contact_frot(for_discret, iret)
     dy0(14) = Dist12*(evoljeu1-evoljeu0)/dtemps
 !
     force(:) = 0.0
-!   Prédiction en dynamique, on retourne les efforts précédents
-    Prediction = ((iterat .eq. 1) .and. (for_discret%option .eq. 'FULL_MECA'))
-    Prediction = Prediction .or. ((iterat .eq. 1) .and. (for_discret%option .eq. 'RAPH_MECA'))
 !
 !   Soit on intègre le jeu soit on prend sa valeur
 !       ldcpai(2) = 1 : intégration du jeu
 !       ldcpai(2) = 0 : valeur finale
     xjeu = y0(14)*float(ldcpai(2))+ldcpar(ijeu)*(1.0-float(ldcpai(2)))
-!
-    if (Prediction .and. Dynamique .and. (ldcpai(2) .eq. 0)) then
-        r8bid = y0(1)+dy0(1)*dtemps+xjeu
-        raide(1) = 0.0
-        if (r8bid <= 0.0) then
-            raide(1) = rignor
-            if (for_discret%option .eq. 'RAPH_MECA') then
-                force(1:3) = y0(4:6)
-                force(1) = raide(1)*r8bid
-            end if
-        end if
-        goto 888
-    end if
 !
 !   Si le discret est en contact        ==> raideur de contact
 !                 n'est pas en contact  ==> raideur nulle
@@ -374,11 +375,28 @@ subroutine dis_contact_frot(for_discret, iret)
     if ((xjeu <= 0.0) .and. (nint(varmo(idebut)) .eq. 0)) then
         y0(4) = raide(1)*xjeu
     end if
+!   Entrée en contact au cours du pas (jeu constant) : la position évolue linéairement, on
+!   avance l'état sans contact jusqu'à l'instant d'entrée, puis on intègre la loi sur le reste
+!   du pas. Sinon l'intégration ne détecte pas le début du contact et l'effort a un pas de retard.
+    tdeb = temps0
+    dtint = dtemps
+    if (ldcpai(2) .eq. 0) then
+        if ((y0(1)+xjeu > 0.0) .and. (y0(1)+dy0(1)*dtemps+xjeu < 0.0)) then
+            tau = -(y0(1)+xjeu)/dy0(1)
+!           Hors contact : seuls évoluent les positions et les vitesses (efforts nuls)
+            y0(1:3) = y0(1:3)+dy0(1:3)*tau
+            y0(4:6) = 0.0
+            y0(12:13) = 0.0
+            y0(7:9) = y0(7:9)+dy0(7:9)*tau
+            tdeb = temps0+tau
+            dtint = dtemps-tau
+        end if
+    end if
 !   Pas de normalisation des équations : on laisse l'algo faire, c'est prévu :)
 !   On intègre
     iret = 0
-    call rk5adp(nbequa, ldcpar, ldcpai, ldcpac, temps0, &
-                dtemps, nbdecp, errmax, y0, dy0, &
+    call rk5adp(nbequa, ldcpar, ldcpai, ldcpac, tdeb, &
+                dtint, nbdecp, errmax, y0, dy0, &
                 ldc_dis_contact_frot, resu, iret)
 !   resu(1:nbequa)              : variables intégrées
 !   resu(nbequa+1:2*nbequa)     : d(resu)/d(t) a t+dt
@@ -389,31 +407,39 @@ subroutine dis_contact_frot(for_discret, iret)
     do ii = 1, nbcorr
         varpl(ii) = resu(Correspond(ii))
     end do
-    varpl(idebut) = 1.0
+    !   2 : position stockée (1 : ancien résultat)
+    varpl(idebut) = 2.0
+    varpl(iposx:iposz) = resu(1:3)
 !   Les raideurs
     xjeu = resu(14)*float(ldcpai(2))+ldcpar(ijeu)*(1.0-float(ldcpai(2)))
     if (resu(1)+xjeu <= 0.0) then
+!       Raideur normale : celle du contact (cohérente avec l'effort élastique et avec
+!       l'indicateur de choc utilisé pour la matrice d'amortissement, te0041)
         raide(1) = rignor
         if (for_discret%option .ne. 'RAPH_MECA') then
-            deplac = resu(1)-y0(1)
-            if (abs(deplac) > r8prem()) then
-                raide(1) = abs((resu(4)-y0(4))/deplac)
-            end if
+!           Raideurs tangentielles : sécante sur le pas, ou raideur d'adhérence (comme DIS_CHOC)
+!           si l'incrément est nul (prédiction), sinon la structure peut ne tenir que par le
+!           frottement avec une raideur nulle
             deplac = resu(2)-y0(2)
             if (abs(deplac) > r8prem()) then
                 raide(2) = abs((resu(5)-y0(5))/deplac)
+            else
+                raide(2) = ktcont(1)
             end if
             deplac = resu(3)-y0(3)
             if (abs(deplac) > r8prem()) then
                 raide(3) = abs((resu(6)-y0(6))/deplac)
+            else
+                raide(3) = ktcont(2)
             end if
         end if
     else
-        raide(1) = 0.0
-        force(1) = 0.0
+!       Décollement : efforts et raideurs nuls, efforts de frottement remis à zéro
+        raide(1:3) = 0.0
+        force(1:3) = 0.0
+        varpl(1:2) = 0.0
     end if
 !
-888 continue
 ! --------------------------------------------------------------------------------------------------
 !   Actualisation de la matrice tangente : klv(i,i) = raide(i)
     call diklvraid(for_discret%nomte, klv, raide)
@@ -439,13 +465,12 @@ subroutine dis_contact_frot(for_discret, iret)
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, for_discret%neq
-                zr(icontp-1+ii) = fl(ii)+zr(icontm-1+ii)
+                zr(icontp-1+ii) = fl(ii)+sigm(ii)
             end do
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                zr(icontp-1+ii) = -fl(ii)+zr(icontm-1+ii)
-                zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discre&
-                                                 &t%nc)
+                zr(icontp-1+ii) = -fl(ii)+sigm(ii)
+                zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
             end do
         end if
         if (for_discret%nno .eq. 1) then
@@ -471,12 +496,12 @@ subroutine dis_contact_frot(for_discret, iret)
 ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, for_discret%neq
-                fl(ii) = fl(ii)+zr(icontm-1+ii)
+                fl(ii) = fl(ii)+sigm(ii)
             end do
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                fl(ii) = fl(ii)-zr(icontm-1+ii)
-                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc)
+                fl(ii) = fl(ii)-sigm(ii)
+                fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
             end do
         end if
         if (for_discret%nno .eq. 1) then

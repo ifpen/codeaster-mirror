@@ -68,7 +68,9 @@ DEFLIST = DEFI_LIST_INST(
 # --------------------------------------------------------------------------------------------------
 Tfin = 5.0 * MonPi
 #
-MATCH1 = DEFI_MATERIAU(DIS_CONTACT=_F(RIGI_NOR=Raidx, RIGI_TAN=Raidpena, COULOMB=Coulomb))
+MATCH1 = DEFI_MATERIAU(
+    DIS_CONTACT=_F(RIGI_NOR=Raidx, RIGI_TAN=Raidpena, COULOMB=Coulomb, KT=Raidxyz)
+)
 #
 CHMAT1 = AFFE_MATERIAU(MAILLAGE=POUTRE, AFFE=_F(GROUP_MA="EL1", MATER=MATCH1))
 #
@@ -127,7 +129,7 @@ DYNL1 = DYNA_NON_LINE(
 Tfin = 5.0 * MonPi
 #
 MATCH2 = DEFI_MATERIAU(
-    DIS_CONTACT=_F(RIGI_NOR=Raidx, RIGI_TAN=Raidpena, COULOMB=Coulomb, DIST_1=dist1)
+    DIS_CONTACT=_F(RIGI_NOR=Raidx, RIGI_TAN=Raidpena, COULOMB=Coulomb, DIST_1=dist1, KT=Raidxyz)
 )
 #
 CHMAT2 = AFFE_MATERIAU(MAILLAGE=POUTRE, AFFE=_F(GROUP_MA="EL1", MATER=MATCH2))
