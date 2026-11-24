@@ -21,6 +21,7 @@ subroutine detlsp(matasz, solvez)
     implicit none
 #include "jeveux.h"
 #include "asterfort/amumph.h"
+#include "asterfort/ldsp_reac.h"
 #include "asterfort/crsvfm.h"
 #include "asterfort/detrsd.h"
 #include "asterfort/jedema.h"
@@ -46,6 +47,7 @@ subroutine detlsp(matasz, solvez)
     integer(kind=8) ::  iret, pcpivbd, ibid
     real(kind=8) :: r8bid, blrepsbd
     complex(kind=8) :: c16bid
+    aster_logical :: lbid
     character(len=24), pointer :: slvk(:) => null()
     character :: precbd, rankbd
 !
@@ -72,6 +74,9 @@ subroutine detlsp(matasz, solvez)
             rankbd = 'F'
             renumbd = 'XXXXX'
             call crsvfm(solvbd, matass, precbd, rankbd, pcpivbd, usersmbd, blrepsbd, renumbd, ibid)
+!           L'instance appartient a solvbd : on la rattache a matass
+!           (elle peut avoir ete creee avec une autre matrice)
+            call ldsp_reac(solvbd, matass, lbid)
             call amumph('DETR_MAT', solvbd, matass, [r8bid], [c16bid], &
                         ' ', 0, iret, .true._1)
             call detrsd('SOLVEUR', solvbd)

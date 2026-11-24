@@ -54,6 +54,13 @@ class LinearSolver : public DataStructure {
     void _solve( const std::string &rhsName, const std::string &diriName,
                  const std::string &resultName ) const;
 
+    /**
+     * @brief Delete the factorized matrix
+     * @param keepPreconditioner Keep the MUMPS instance of a LDLT_SP/LDLT_DP
+     *        preconditioner that may be reused with another matrix
+     */
+    bool _deleteFactorizedMatrix( const bool keepPreconditioner );
+
   public:
     /**
      * @typedef LinearSolverPtr
@@ -131,7 +138,7 @@ class LinearSolver : public DataStructure {
     bool factorize( const BaseAssemblyMatrixPtr currentMatrix, bool raiseException = false );
 
     /**
-     * @brief Factorisation d'une matrice
+     * @brief Delete the factorized matrix (and the preconditioner if any)
      */
     bool deleteFactorizedMatrix();
 

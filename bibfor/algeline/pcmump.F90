@@ -21,6 +21,7 @@ subroutine pcmump(matasz, solvez, iretz, new_facto)
 #include "jeveux.h"
 #include "asterc/r8prem.h"
 #include "asterfort/amumph.h"
+#include "asterfort/ldsp_reac.h"
 #include "asterfort/assert.h"
 #include "asterfort/crsvfm.h"
 #include "asterfort/detrsd.h"
@@ -46,7 +47,7 @@ subroutine pcmump(matasz, solvez, iretz, new_facto)
 !     VARIABLES LOCALES
 !----------------------------------------------------------------------
     integer(kind=8) ::   iterpr, reacpr, pcpiv, iret, redmpi
-    aster_logical :: new_facto_loc
+    aster_logical :: new_facto_loc, l_reuse
     complex(kind=8) :: cbid
     character(len=19) :: solveu, matass
     character(len=24) :: precon, solvbd, renum
@@ -109,7 +110,12 @@ subroutine pcmump(matasz, solvez, iretz, new_facto)
 !
 ! --  APPEL AU PRECONDITIONNEUR
     iret = 0
-    if (iterpr .gt. reacpr .or. iterpr .eq. 0) then
+!   -- L'OCCURRENCE MUMPS DU PRECONDITIONNEUR APPARTIENT A SOLVBD : ON LA
+!      RATTACHE A LA MATRICE COURANTE (SON NOM PEUT AVOIR CHANGE DEPUIS LA
+!      DERNIERE FACTORISATION, CF. MECA_NON_LINE). SI ELLE N'EXISTE PAS OU
+!      SI LE NUME_DDL A CHANGE, IL FAUT REFACTORISER.
+    call ldsp_reac(solvbd, matass, l_reuse)
+    if (iterpr .gt. reacpr .or. iterpr .eq. 0 .or. .not. l_reuse) then
         call amumph('DETR_MAT', solvbd, matass, [0.d0], [cbid], &
                     ' ', 0, iret, .true._1)
         call amumph('PRERES', solvbd, matass, [0.d0], [cbid], &
