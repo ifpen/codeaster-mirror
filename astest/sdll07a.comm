@@ -468,21 +468,54 @@ for cell in cells:
 
 MAXABS_EFGE = MAXABS_EFGE.toFieldOnCells(MODEL.getFiniteElementDescriptor(), "EFGE_ELNO", "PEFFORR")
 
+
+MAXABS_DEPL = CREA_CHAMP(
+    OPERATION="EXTR",
+    TYPE_CHAM="NOEU_DEPL_R",
+    INFO=1,
+    NOM_CHAM="DEPL",
+    RESULTAT=RESULT,
+    TYPE_MAXI="MAXI_ABS",
+    TYPE_RESU="VALE_ABS",
+    TOUT_ORDRE="OUI",
+)
+
 ###########################################################
 # Résultat avec enveloppe
 ###########################################################
-RESULT = REST_GENE_PHYS(RESU_GENE=RESUGEN, ENVELOPPE="NORME_MOMENT")
+RESULT_NM = REST_GENE_PHYS(RESU_GENE=RESUGEN, ENVELOPPE="NORME_MOMENT")
+RESULT_VA = REST_GENE_PHYS(RESU_GENE=RESUGEN, ENVELOPPE="VALE_ABS")
 
-MAXABS_EFGE_1 = RESULT.getField("EFGE_ELNO", 1)
+MAXABS_EFGE_1 = RESULT_NM.getField("EFGE_ELNO", 1)
+
+MAXABS_DEPL_1 = CREA_CHAMP(
+    OPERATION="EXTR",
+    TYPE_CHAM="NOEU_DEPL_R",
+    INFO=1,
+    NOM_CHAM="DEPL",
+    RESULTAT=RESULT_VA,
+    NUME_ORDRE=1,
+)
 
 ###########################################################
 # Vérification des résultats : comparaison flottante
 ###########################################################
+# NORME_MOMENT
 vals1 = MAXABS_EFGE_1.getValues()
 vals2 = MAXABS_EFGE.getValues()
 
 for a, b in zip(vals1, vals2):
     test.assertAlmostEqual(a, b, places=8)
+
+# VALE_ABS
+
+MAXABS_DEPL_1_res = MAXABS_DEPL_1.restrict(["DX", "DY", "DZ", "DRX", "DRY", "DRZ"])
+vals1 = MAXABS_DEPL_1_res.getValues()
+vals2 = MAXABS_DEPL.getValues()
+
+for a, b in zip(vals1, vals2):
+    test.assertAlmostEqual(a, b, places=6)
+
 
 ##########################################################
 #        TEST EGRU_ELNO FIELD ET POST_GENE_PHYS
