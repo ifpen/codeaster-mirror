@@ -231,7 +231,6 @@ subroutine copisd(typesd, base, sd1, sd2)
         call jedup1(k191//'.DELG', bas2, k192//'.DELG')
         call jedup1(k191//'.NULG', bas2, k192//'.NULG')
         call jedup1(k191//'.PDDL', bas2, k192//'.PDDL')
-        !call copis2('DOMJOINTS', bas2, k191//'.JOIN', k192//'.JOIN')
 
 ! ----------------------------------------------------------------------
     else if (typesd .eq. 'DOMJOINTS') then
@@ -243,6 +242,8 @@ subroutine copisd(typesd, base, sd1, sd2)
         call jedup1(k191//'.RECV', bas2, k192//'.RECV')
         call jedup1(k191//'.GCOM', bas2, k192//'.GCOM')
         call jedup1(k191//'.PGID', bas2, k192//'.PGID')
+        call jedup1(k191//'.NBLG', bas2, k192//'.NBLG')
+        call jedup1(k191//'.HASH', bas2, k192//'.HASH')
 !
 ! ----------------------------------------------------------------------
     else if (typesd .eq. 'STOCKAGE') then

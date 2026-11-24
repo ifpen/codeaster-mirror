@@ -455,6 +455,8 @@ subroutine detrsd(typesd, nomsd)
         call jedetr(k19//'.RECV')
         call jedetr(k19//'.PGID')
         call jedetr(k19//'.GCOM')
+        call jedetr(k19//'.NBLG')
+        call jedetr(k19//'.HASH')
         !
 !     ------------------------------------------------------------------
 !
