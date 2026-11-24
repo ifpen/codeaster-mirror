@@ -20,6 +20,7 @@ import libAsterGC
 from ..CodeCommands import CREA_TABLE
 from ..Messages import UTMESS
 from .PostVeriFerraillage.calculetatsect import sectionELU, sectionELS
+eps = 1e-6
 
 
 def trouver_marges_seuil(data, seuil):
@@ -206,26 +207,37 @@ def post_veri_ferraillage_ops(self, CHAM_VFER, **args):
                 Nrd_crit[i],
                 Mrd_crit[i],
             )
-            # The starting point for NR iterations at ELU is the solution at ELS
-            my_section_ELS = sectionELS(
-                marge_crit[i],
-                ht[i],
-                enrobs[i],
-                enrobi[i],
-                sigs[i],
-                sigcs[i],
-                sigci[i],
-                eys[i],
-                15.0,
-                dnsinf_crit[i],
-                dnssup_crit[i],
-                effn_crit[i],
-                effm_crit[i],
-                Nrd_crit[i],
-                Mrd_crit[i],
-            )
-            etat0 = my_section_ELS.compute_x_and_curv_ELS()
-            etat = my_section.compute_etat_section_ELU(etat0)
+            # On empeche le calcul de l'état de section à l'ELU lorsque la classe de béton dépasse 50 MPa
+            if my_section.code == 2 and my_section.fck * my_section.unite_pa > 50:
+                UTMESS("A", "VERIFERRAILLAGE_16")
+                etat = [-1,[-1, -1, -1],[-1, -1, -1]]
+            elif my_section.marge == 2.0:
+                UTMESS("A", "VERIFERRAILLAGE_11")
+                etat = [-1,[-1, -1, -1],[-1, -1, -1]]
+            elif my_section.marge < 0.0 and abs(my_section.marge) > eps:
+                UTMESS("A", "VERIFERRAILLAGE_17")
+                etat = [-1,[-1, -1, -1],[-1, -1, -1]]
+            else:
+                # The starting point for NR iterations at ELU is the solution at ELS
+                my_section_ELS = sectionELS(
+                    marge_crit[i],
+                    ht[i],
+                    enrobs[i],
+                    enrobi[i],
+                    sigs[i],
+                    sigcs[i],
+                    sigci[i],
+                    eys[i],
+                    15.0,
+                    dnsinf_crit[i],
+                    dnssup_crit[i],
+                    effn_crit[i],
+                    effm_crit[i],
+                    Nrd_crit[i],
+                    Mrd_crit[i],
+                )
+                etat0 = my_section_ELS.compute_x_and_curv_ELS()
+                etat = my_section.compute_etat_section_ELU(etat0)
         elif typcmb[i] == 1:
             uc[i] = int(uc[i])
             nrd, mrd = libAsterGC.dintels(
@@ -258,7 +270,14 @@ def post_veri_ferraillage_ops(self, CHAM_VFER, **args):
                 Nrd_crit[i],
                 Mrd_crit[i],
             )
-            etat = my_section.compute_etat_section_ELS()
+            if my_section.marge == 2.0:
+                UTMESS("A", "VERIFERRAILLAGE_11")
+                etat = [-1,[-1, -1, -1],[-1, -1, -1]]
+            elif my_section.marge < 0.0 and abs(my_section.marge) > eps:
+                UTMESS("A", "VERIFERRAILLAGE_17")
+                etat = [-1,[-1, -1, -1],[-1, -1, -1]]
+            else:
+                etat = my_section.compute_etat_section_ELS()
         # on ajoute 1 au numero de maille pour correspondre a la numerotation de salome
         nom_results.extend([list_ma[i] + 1] * (len(nrd) + 2))
         nrd_results.extend(nrd)
@@ -269,20 +288,12 @@ def post_veri_ferraillage_ops(self, CHAM_VFER, **args):
         mrd_results.append(effm_crit[i])
         hc_results.extend([etat[0]] * (len(nrd) + 2))
 
-        if typcmb[i] == 1:
-            epsilon_beton_results.extend([max(etat[1][0], etat[1][1])] * (len(nrd) + 2))
-            epsilon_acierinf_results.extend([etat[1][2]] * (len(nrd) + 2))
-            epsilon_aciersup_results.extend([etat[1][3]] * (len(nrd) + 2))
-            sigma_beton_results.extend([max(etat[2][0], etat[2][1])] * (len(nrd) + 2))
-            sigma_acierinf_results.extend([etat[2][2]] * (len(nrd) + 2))
-            sigma_aciersup_results.extend([etat[2][3]] * (len(nrd) + 2))
-        else:
-            epsilon_beton_results.extend([etat[1][0]] * (len(nrd) + 2))
-            epsilon_acierinf_results.extend([etat[1][1]] * (len(nrd) + 2))
-            epsilon_aciersup_results.extend([etat[1][2]] * (len(nrd) + 2))
-            sigma_beton_results.extend([etat[2][0]] * (len(nrd) + 2))
-            sigma_acierinf_results.extend([etat[2][1]] * (len(nrd) + 2))
-            sigma_aciersup_results.extend([etat[2][2]] * (len(nrd) + 2))
+        epsilon_beton_results.extend([etat[1][0]] * (len(nrd) + 2))
+        epsilon_acierinf_results.extend([etat[1][1]] * (len(nrd) + 2))
+        epsilon_aciersup_results.extend([etat[1][2]] * (len(nrd) + 2))
+        sigma_beton_results.extend([etat[2][0]] * (len(nrd) + 2))
+        sigma_acierinf_results.extend([etat[2][1]] * (len(nrd) + 2))
+        sigma_aciersup_results.extend([etat[2][2]] * (len(nrd) + 2))
 
     tabout = CREA_TABLE(
         LISTE=(
