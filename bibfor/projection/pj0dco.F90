@@ -82,7 +82,7 @@ subroutine pj0dco(typeSelect, &
     integer(kind=8) :: nbPoi, iase2, ndim, INode1, iPoi
     integer(kind=8) :: iCell1, iNode2
     integer(kind=8) :: iacoo1, iacoo2
-    integer(kind=8) :: jxxk1, iaconu, iacocf, iacom1
+    integer(kind=8) :: jxxk1, iaconu, iacocf, iacom1, iacoma
     integer(kind=8) :: ilcnx1
     integer(kind=8) :: iaconb, cellTypeNume, idecal, cellLink1, nodeLink1
     real(kind=8) :: d2, dp, coor2(3), coor1(3), v12(3)
@@ -182,6 +182,11 @@ subroutine pj0dco(typeSelect, &
     call wkvect(corrMesh//'.PJEF_NU', 'V V I', nbNode2, iaconu)
     call wkvect(corrMesh//'.PJEF_CF', 'V V R', nbNode2, iacocf)
     call wkvect(corrMesh//'.PJEF_M1', 'V V I', nbNode2, iacom1)
+!   -- mailles de m1 utilisees pour la recherche
+    call wkvect(corrMesh//'.PJEF_MA', 'V V I', nbCell1, iacoma)
+    do iPoi = 1, nbPoi
+        zi(iacoma-1+zi(iase2+(iPoi-1)*2+2)) = 1
+    end do
 
 ! - Look for cell cellLink1 in entity1 for each node from entity 2
     idecal = 0

@@ -30,7 +30,9 @@ sz = CA.MPI.ASTER_COMM_WORLD.Get_size()
 
 # This test compare parallel and sequential results for
 # - AFFE_CHAR_MECA LIAISON_MASSIF
-# - and AFFE_CHAR_MECA LIAISON_GROUP
+# - AFFE_CHAR_MECA LIAISON_GROUP
+# - AFFE_CHAR_MECA LIAISON_MAIL
+# - and AFFE_CHAR_MECA LIAISON_PROJ (PROJ_CHAMP with DISTRIBUTION='OUI' in parallel)
 
 CA.init("--test", ERREUR=_F(ALARME="EXCEPTION"))
 
@@ -128,6 +130,26 @@ RACCORD_GROUP = AFFE_CHAR_MECA(
     ),
 )
 
+RACCORD_MAIL = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_MAIL=_F(
+        GROUP_MA_ESCL="TUBE_VAV", GROUP_MA_MAIT="PLAQUE", TYPE_RACCORD="MASSIF", ELIM_MULT="NON"
+    ),
+)
+
+MATR_PROJ = PROJ_CHAMP(
+    PROJECTION="NON",
+    METHODE="COLLOCATION",
+    MAILLAGE_1=MASeq,
+    MAILLAGE_2=MASeq,
+    VIS_A_VIS=_F(GROUP_MA_1="TUBE_VAV", GROUP_MA_2="PLAQUE_VAV"),
+    DISTANCE_MAX=1.0e-2,
+)
+
+RACCORD_PROJ = AFFE_CHAR_MECA(
+    MODELE=MO, LIAISON_PROJ=_F(MATR_PROJECTION=MATR_PROJ, DDL=("DX", "DY", "DZ"))
+)
+
 RESU_MASSIF = MECA_STATIQUE(
     MODELE=MO,
     CHAM_MATER=MAT,
@@ -135,12 +157,34 @@ RESU_MASSIF = MECA_STATIQUE(
     INST=INSTS[1],
 )
 
+RESU_MASSIF = CALC_CHAMP(reuse=RESU_MASSIF, RESULTAT=RESU_MASSIF, CONTRAINTE="SIEF_NOEU")
+
 RESU_GROUP = MECA_STATIQUE(
     MODELE=MO,
     CHAM_MATER=MAT,
     EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_GROUP)),
     INST=INSTS[1],
 )
+
+RESU_GROUP = CALC_CHAMP(reuse=RESU_GROUP, RESULTAT=RESU_GROUP, CONTRAINTE="SIEF_NOEU")
+
+RESU_MAIL = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_MAIL)),
+    INST=INSTS[1],
+)
+
+RESU_MAIL = CALC_CHAMP(reuse=RESU_MAIL, RESULTAT=RESU_MAIL, CONTRAINTE="SIEF_NOEU")
+
+RESU_PROJ = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_PROJ)),
+    INST=INSTS[1],
+)
+
+RESU_PROJ = CALC_CHAMP(reuse=RESU_PROJ, RESULTAT=RESU_PROJ, CONTRAINTE="SIEF_NOEU")
 
 MAPar = CA.ParallelMesh()
 MAPar.readMedFile(filename)
@@ -217,11 +261,36 @@ RACCORD_GROUP = AFFE_CHAR_MECA(
     ),
 )
 
+RACCORD_MAIL = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_MAIL=_F(
+        GROUP_MA_ESCL="TUBE_VAV", GROUP_MA_MAIT="PLAQUE", TYPE_RACCORD="MASSIF", ELIM_MULT="NON"
+    ),
+)
+
+MATR_PROJ = PROJ_CHAMP(
+    PROJECTION="NON",
+    DISTRIBUTION="OUI",
+    METHODE="COLLOCATION",
+    MAILLAGE_1=MAPar,
+    MAILLAGE_2=MAPar,
+    VIS_A_VIS=_F(GROUP_MA_1="TUBE_VAV", GROUP_MA_2="PLAQUE_VAV"),
+    DISTANCE_MAX=1.0e-2,
+)
+
+RACCORD_PROJ = AFFE_CHAR_MECA(
+    MODELE=MO, LIAISON_PROJ=_F(MATR_PROJECTION=MATR_PROJ, DDL=("DX", "DY", "DZ"))
+)
+
 RESU_MASSIF_PAR = MECA_STATIQUE(
     MODELE=MO,
     CHAM_MATER=MAT,
     EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_MASSIF)),
     INST=INSTS[1],
+)
+
+RESU_MASSIF_PAR = CALC_CHAMP(
+    reuse=RESU_MASSIF_PAR, RESULTAT=RESU_MASSIF_PAR, CONTRAINTE="SIEF_NOEU"
 )
 
 RESU_GROUP_PAR = MECA_STATIQUE(
@@ -231,36 +300,61 @@ RESU_GROUP_PAR = MECA_STATIQUE(
     INST=INSTS[1],
 )
 
+RESU_GROUP_PAR = CALC_CHAMP(reuse=RESU_GROUP_PAR, RESULTAT=RESU_GROUP_PAR, CONTRAINTE="SIEF_NOEU")
+
+RESU_MAIL_PAR = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_MAIL)),
+    INST=INSTS[1],
+)
+
+RESU_MAIL_PAR = CALC_CHAMP(reuse=RESU_MAIL_PAR, RESULTAT=RESU_MAIL_PAR, CONTRAINTE="SIEF_NOEU")
+
+RESU_PROJ_PAR = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_PROJ)),
+    INST=INSTS[1],
+)
+
+RESU_PROJ_PAR = CALC_CHAMP(reuse=RESU_PROJ_PAR, RESULTAT=RESU_PROJ_PAR, CONTRAINTE="SIEF_NOEU")
+
+
+def testField(resuSeq, resuPar, fieldName, atol, ownedOnly=False):
+    fieldPar = resuPar.getField(fieldName, 1).toSimpleFieldOnNodes()
+    fieldSeq = resuSeq.getField(fieldName, 1).toSimpleFieldOnNodes()
+
+    valPar = fieldPar.getValues()[0]
+    valSeq = fieldSeq.getValues()[0]
+
+    assert fieldSeq.getNumberOfComponents() == fieldPar.getNumberOfComponents()
+
+    # values of the sequential field on the nodes of the local subdomain
+    locGlob = MAPar.getLocalToGlobalNodeIds()
+    valSeqExtr = np.array([valSeq[gId] for gId in locGlob])
+    valPar = np.array(valPar)
+
+    if ownedOnly:
+        # nodal values smoothed from cells (SIEF_NOEU) are only complete on the owned nodes,
+        # ghost nodes do not have all their neighbouring cells
+        owned = np.array(MAPar.getNodesOwner()) == rank
+        valSeqExtr = valSeqExtr[owned]
+        valPar = valPar[owned]
+
+    np.testing.assert_allclose(valSeqExtr, valPar, atol=atol)
+
 
 def testResu(resuSeq, resuPar):
-    deplPar = resuPar.getField("DEPL", 1).toSimpleFieldOnNodes()
-    deplSeq = resuSeq.getField("DEPL", 1).toSimpleFieldOnNodes()
-
-    valDeplPar = deplPar.getValues()[0]
-    valDeplSeq = deplSeq.getValues()[0]
-
-    nbCmpSeq = deplSeq.getNumberOfComponents()
-    nbCmpPar = deplPar.getNumberOfComponents()
-    assert nbCmpSeq == nbCmpPar
-
-    nodeNb = deplPar.getNumberOfNodes()
-
-    locGlob = MAPar.getLocalToGlobalNodeIds()
-
-    valDeplSeqExtr = [[]] * nodeNb
-    lId = 0
-    for gId in locGlob:
-        for iCmp in range(nbCmpSeq):
-            valDeplSeqExtr[lId] = list(valDeplSeq[gId])
-        lId += 1
-    valDeplSeqExtr = np.array(valDeplSeqExtr)
-
-    np.testing.assert_allclose(valDeplSeqExtr, valDeplPar, atol=1e-13)
+    testField(resuSeq, resuPar, "DEPL", atol=1e-13)
+    testField(resuSeq, resuPar, "SIEF_NOEU", atol=1e-8, ownedOnly=True)
 
     test.assertTrue(True)
 
 
 testResu(RESU_MASSIF, RESU_MASSIF_PAR)
 testResu(RESU_GROUP, RESU_GROUP_PAR)
+testResu(RESU_MAIL, RESU_MAIL_PAR)
+testResu(RESU_PROJ, RESU_PROJ_PAR)
 
 FIN()

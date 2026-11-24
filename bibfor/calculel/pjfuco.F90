@@ -52,6 +52,7 @@ subroutine pjfuco(c1, c2, base, c3)
     integer(kind=8) :: ino2, deca1, deca2, deca3, nbno, lont, nbno2
     integer(kind=8) :: i1nb, i2nb, i3nb, i1nu, i2nu, i3nu, i1cf, i2cf, i3cf, i1ou2
     integer(kind=8), pointer :: tmp1(:) => null()
+    integer(kind=8), pointer :: vma1(:) => null(), vma2(:) => null(), vma3(:) => null()
 !
 !
 !
@@ -64,8 +65,8 @@ subroutine pjfuco(c1, c2, base, c3)
     call jeveuo(c1//'.PJXX_K1', 'L', i1)
     call jeveuo(c2//'.PJXX_K1', 'L', i2)
     do k = 1, 2
-        ma1 = zk24(i1-1+k)
-        ma2 = zk24(i2-1+k)
+        ma1 = zk24(i1-1+k) (1:8)
+        ma2 = zk24(i2-1+k) (1:8)
         if (ma1 .ne. ma2) then
             valk(1) = ma1
             valk(2) = ma2
@@ -84,6 +85,12 @@ subroutine pjfuco(c1, c2, base, c3)
     call jeveuo(c2//'.PJEF_M1', 'L', j2)
     call wkvect(c3//'.PJEF_NB', base//' V I', nbno2, i3)
     call wkvect(c3//'.PJEF_M1', base//' V I', nbno2, j3)
+!
+!     -- '.PJEF_MA' : UNION DES MAILLES DE M1 UTILISEES
+    call jeveuo(c1//'.PJEF_MA', 'L', vi=vma1)
+    call jeveuo(c2//'.PJEF_MA', 'L', vi=vma2)
+    call wkvect(c3//'.PJEF_MA', base//' V I', size(vma1), vi=vma3)
+    vma3(:) = max(vma1(:), vma2(:))
 !
 !     2.1 CREATION D'UN OBJET DE TRAVAIL '&&PJFUCO.TMP1'
 !        QUI DIRA DANS QUEL CORRESP_2_MAILLA A ETE PRIS LE NOEUD INO2

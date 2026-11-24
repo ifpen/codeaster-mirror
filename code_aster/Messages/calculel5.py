@@ -379,4 +379,20 @@ améliorer très significativement les performances de PROJ_CHAMP.
   condition limite. Rajouter ce champ au préalable à travers un CALC_CHAMP.
 """
     ),
+    87: _(
+        """
+PROJ_CHAMP (méthode COLLOCATION) d'un champ par éléments (ELNO ou ELEM) :
+  %(i1)d noeud(s) du maillage 2 se trouvent sur une frontière commune à plusieurs mailles
+  du maillage 1 (noeud, arête ou face commune) sur laquelle le champ est discontinu.
+  En ces noeuds, la valeur projetée est prise dans l'une de ces mailles, choisie de façon
+  arbitraire : le résultat dépend du maillage.
+  Écart relatif maximal entre les valeurs possibles : %(r1).2f %%
+
+Conseils :
+  * Pour conserver une discontinuité entre deux zones, projetez chaque zone séparément
+    (VIS_A_VIS) puis assemblez les champs avec CREA_CHAMP / OPERATION='ASSE'
+  * Sinon, projetez plutôt le champ aux noeuds correspondant (par exemple SIGM_NOEU
+    au lieu de SIGM_ELNO).
+"""
+    ),
 }

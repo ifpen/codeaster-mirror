@@ -48,7 +48,8 @@ subroutine pj5dco(mo1, mo2, corres)
 
 ! ----------------------------------------------------------------------
 
-    integer(kind=8) :: nbmail, nbdim, nno1, nno2, nbno
+    integer(kind=8) :: nbmail, nbdim, nno1, nno2, nbno, nbma1
+    integer(kind=8), pointer :: pjef_ma(:) => null()
     integer(kind=8) :: llin1, llin2, inode, nbtr, lno1, lno2, lco1, lco2, idecal
     integer(kind=8) :: out1, out2, jcoo1, jcoo2, ilcnx1, numnoe
     integer(kind=8) :: i, nbmano, ima, imail, ino, j2xxk1, i2conb, i2conu, i2cocf
@@ -208,6 +209,9 @@ subroutine pj5dco(mo1, mo2, corres)
     call wkvect(corres//'.PJEF_NB', 'V V I', nno2, i2conb)
     call wkvect(corres//'.PJEF_NU', 'V V I', nno2*2, i2conu)
     call wkvect(corres//'.PJEF_CF', 'V V R', nno2*2, i2cocf)
+    call dismoi('NB_MA_MAILLA', m1, 'MAILLAGE', repi=nbma1)
+    call wkvect(corres//'.PJEF_MA', 'V V I', nbma1, vi=pjef_ma)
+    pjef_ma(:) = 1
 
     zk24(j2xxk1-1+1) = m1
     zk24(j2xxk1-1+2) = m2

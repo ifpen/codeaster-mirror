@@ -85,7 +85,7 @@ subroutine pj2dtr(corrMeshTemp, corrMesh, &
     real(kind=8) :: xg(2)
     integer(kind=8) :: nbCell1, nbCell2, nbNode1, nbNode2
     integer(kind=8) :: i2cocf, i2coco
-    integer(kind=8) :: i2com1, i2conb, j2xxk1, i2conu
+    integer(kind=8) :: i2com1, i2conb, j2xxk1, i2conu, i2coma
     integer(kind=8) :: ideca1, ideca2, ilcnx1
     integer(kind=8) :: ima1, ino, iNode2, kk, itypm, nbno, nno, itr
     integer(kind=8) :: iret, kdim, ndim
@@ -160,6 +160,12 @@ subroutine pj2dtr(corrMeshTemp, corrMesh, &
     if (ideca2 .eq. 0) then
         call utmess('F', 'CALCULEL3_97')
     end if
+
+! - Create .pjef_ma : mailles de m1 utilisees pour la recherche
+    call wkvect(corrMesh//'.PJEF_MA', 'V V I', nbCell1, i2coma)
+    do itr = 1, tria3(1)
+        zi(i2coma-1+tria3(1+4*(itr-1)+4)) = 1
+    end do
 
     loin2 = .false.
     nbnod = 0

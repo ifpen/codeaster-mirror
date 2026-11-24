@@ -58,7 +58,8 @@ subroutine mpjeft(corres)
     integer(kind=8) ::  idecal, ino, irep
     integer(kind=8) :: llin1, llin2, llou2, nbncal, nbnlis
     integer(kind=8) :: kk, nbnmes, nbno1, jxxk1, iaconb, iaconu, iacocf, i
-    integer(kind=8) :: nbold
+    integer(kind=8) :: nbold, nbma1
+    integer(kind=8), pointer :: pjef_ma(:) => null()
     integer(kind=8) :: ndecal, it1, it2, it3, ifres
     real(kind=8) :: coef, rbid
     integer(kind=8), pointer :: linonu1(:) => null()
@@ -178,6 +179,9 @@ subroutine mpjeft(corres)
         call wkvect(corres//'.PJEF_NB', 'V V I', nbnmes, iaconb)
         call wkvect(corres//'.PJEF_NU', 'V V I', nbnmes, iaconu)
         call wkvect(corres//'.PJEF_CF', 'V V R', nbnmes, iacocf)
+        call dismoi('NB_MA_MAILLA', noma1, 'MAILLAGE', repi=nbma1)
+        call wkvect(corres//'.PJEF_MA', 'V V I', nbma1, vi=pjef_ma)
+        pjef_ma(:) = 1
 !
         zk24(jxxk1-1+1) = noma1
         zk24(jxxk1-1+2) = noma2

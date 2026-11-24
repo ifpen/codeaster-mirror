@@ -25,6 +25,7 @@ subroutine pj6dap(ino2, geom2, geom1, seg2, cobary, &
 #include "jeveux.h"
 #include "asterc/r8maem.h"
 #include "asterfort/pj3dgb.h"
+#include "asterfort/pjtieb.h"
 #include "asterfort/pj6da2.h"
 !
     real(kind=8) :: cobary(2), geom1(*), geom2(*), btvr(*)
@@ -63,6 +64,8 @@ subroutine pj6dap(ino2, geom2, geom1, seg2, cobary, &
 !
 !
     real(kind=8) :: cobar2(2), dmin, d2, long, rtr3
+    real(kind=8) :: dist, tole
+    aster_logical :: lbest
     integer(kind=8) :: p, q, r, p1, q1, p2, q2, r1, r2, ino2, i, k, iposi, nx, ny, ntrbt
 !
     aster_logical :: l_dmax, loin
@@ -98,10 +101,21 @@ subroutine pj6dap(ino2, geom2, geom1, seg2, cobary, &
                     i = btco(iposi+k)
                     call pj6da2(ino2, geom2, i, geom1, seg2, &
                                 cobar2, d2, long)
-                    if (sqrt(d2) .lt. dmin) then
+                    dist = sqrt(d2)
+                    ! Element le plus proche. En cas d'egalite (aux arrondis pres),
+                    ! le choix ne doit pas dependre de l'ordre des mailles
+                    ! (maillage sequentiel ou ConnectionMesh en HPC)
+                    lbest = dist .lt. dmin
+                    if (nbtrou .eq. 1) then
+                        tole = 1.d-10*max(long, rtr3)
+                        if (abs(dist-dmin) .le. tole) then
+                            call pjtieb(i, itr3, 2_8, 3_8, seg2, geom1, lbest)
+                        end if
+                    end if
+                    if (lbest) then
                         rtr3 = long
                         itr3 = i
-                        dmin = sqrt(d2)
+                        dmin = dist
                         nbtrou = 1
                         cobary(1) = cobar2(1)
                         cobary(2) = cobar2(2)
@@ -117,7 +131,7 @@ subroutine pj6dap(ino2, geom2, geom1, seg2, cobary, &
         if (dala .ge. 0.d0) then
             if (dmin .lt. dala) loin = .false.
         else
-            if (rtr3 .eq. 0) then
+            if (rtr3 .le. 0.d0) then
                 loin = .true.
             else
                 if (dmin/rtr3 .gt. 1.d-1) loin = .true.
