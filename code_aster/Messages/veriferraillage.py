@@ -121,13 +121,13 @@ cata_msg = {
     16: _(
         """
  Commande POST_VERI_FERRAILLAGE :
-  Le calcul des valeurs liées à l'état de la section n'est possible que pour les classes de béton inférieures ou égales à 50 MPa.
+  Le calcul des valeurs liées à l'état de la section n'est possible que pour les classes de béton inférieures ou égales à 50 MPa. Les valeurs relatives à l'état de la section sont fixées à -1.
 """
     ),
     17: _(
         """
  Commande POST_VERI_FERRAILLAGE :
-  La marge est négative pour le torseur d'efforts de calcul. les valeurs de l'état de la section correspondant à l'état limite seront fournies.
+  La marge est strictement négative sur au moins une maille. Dans ces cas, les valeurs relatives à l'état de la section sont fixées à -1.
 """
     ),
     18: _(
@@ -140,7 +140,9 @@ cata_msg = {
     19: _(
         """
  Commande POST_VERI_FERRAILLAGE :
-  On ne retrouve aucune solution d'équilibre pour la section et le torseur d'effort donnés aux ELS.
+  On ne retrouve aucune solution d'équilibre pour la section et le torseur d'effort donnés. Les valeurs relatives à l'état de la section sont fixées à -1.
 """
     ),
+    
+
 }
