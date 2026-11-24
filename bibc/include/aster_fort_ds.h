@@ -96,9 +96,9 @@ void DEF0( CLEANJEVEUXMEMORY, cleanjeveuxmemory );
 #define CALL_DETMAT() CALL0( DETMAT, detmat )
 extern void DEF0( DETMAT, detmat );
 
-#define CALL_DETMATRIX( a ) CALLS( DETMATRIX, detmatrix, a )
-#define CALLO_DETMATRIX( a ) CALLO( DETMATRIX, detmatrix, a )
-extern void DEFS( DETMATRIX, detmatrix, const char *, STRING_SIZE );
+#define CALL_DETMATRIX( a, b ) CALLSP( DETMATRIX, detmatrix, a, b )
+#define CALLO_DETMATRIX( a, b ) CALLOP( DETMATRIX, detmatrix, a, b )
+extern void DEFSP( DETMATRIX, detmatrix, const char *, STRING_SIZE, ASTERLOGICAL * );
 
 #define CALLO_DELETE_MATRIX( a, b ) CALLOO( DELETE_MATRIX, delete_matrix, a, b )
 void DEFSS( DELETE_MATRIX, delete_matrix, const char *, STRING_SIZE, const char *, STRING_SIZE );
