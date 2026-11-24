@@ -27,7 +27,7 @@ module raco3d_module
 
 ! Global variables (may evolve with time)
 
-    integer(kind=8) :: NB_GAUSS_MAX = 20
+    integer(kind=8) :: NB_GAUSS_MAX = 100
     integer(kind=8) :: NB_GREL_MAX = 9
     integer(kind=8) :: NB_NO_CO_MAX = 3
     integer(kind=8) :: NB_NO_3D_MAX = 8
