@@ -128,12 +128,8 @@ subroutine rco3d_infos(typmaco, typma3d, epai, j_geom, nb_gauss, gauss_coor, &
     elrefa_3d = typma3d(1:3)
     call elrfno(elrefa_3d, nno_3d)
 
-    if (elrefa_co(1:3) .eq. 'SE2') then
-        call elraga(elrefa_co, 'FPG2', ndim, nbg, gscoo2, gpt_wei)
-    end if
-
-    if (elrefa_co(1:3) .eq. 'SE3') then
-        call elraga(elrefa_co, 'FPG4', ndim, nbg, gscoo2, gpt_wei)
+    if (elrefa_co(1:3) .eq. 'SE2' .or. elrefa_co(1:3) .eq. 'SE3') then
+        call elraga(elrefa_co, 'FPG8', ndim, nbg, gscoo2, gpt_wei)
     end if
 
     ! coordinates of the points of the shell/3d interface element
