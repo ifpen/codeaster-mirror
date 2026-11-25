@@ -19,7 +19,7 @@
 interface
     subroutine lc7047(BEHinteg, &
                       fami, kpg, ksp, ndim, imate, &
-                      instam, instap, epsm, &
+                      carcri, instam, instap, epsm, &
                       deps, nvi, vim, option, &
                       sigp, vip, typmod, &
                       dsidep, codret)
@@ -30,6 +30,7 @@ interface
         integer(kind=8), intent(in) :: ksp
         integer(kind=8), intent(in) :: ndim
         integer(kind=8), intent(in) :: imate, nvi
+        real(kind=8), intent(in) :: carcri(CARCRI_SIZE)
         real(kind=8), intent(in) :: instam, instap
         real(kind=8), intent(in) :: epsm(6)
         real(kind=8), intent(in) :: deps(6)

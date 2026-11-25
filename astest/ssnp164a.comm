@@ -185,7 +185,7 @@ SN = RECU_FONCTION(TABLE=TSIGMA_N, PARA_X="INST", PARA_Y="V11")
 TEST_FONCTION(
     VALEUR=(
         _F(
-            VALE_CALC=7334.217311155,
+            VALE_CALC=7334.217370603,
             VALE_REFE=7333.481527163,
             VALE_PARA=linst[1],
             REFERENCE="ANALYTIQUE",
@@ -200,7 +200,7 @@ TEST_FONCTION(
 TEST_FONCTION(
     VALEUR=(
         _F(
-            VALE_CALC=2971.24028048,
+            VALE_CALC=2971.240288353,
             VALE_REFE=2969.57717064,
             VALE_PARA=linst[2],
             REFERENCE="ANALYTIQUE",
@@ -215,7 +215,7 @@ TEST_FONCTION(
 TEST_FONCTION(
     VALEUR=(
         _F(
-            VALE_CALC=1403.89230536,
+            VALE_CALC=1403.892342438,
             VALE_REFE=1404.71701949,
             VALE_PARA=43,
             REFERENCE="ANALYTIQUE",
@@ -230,7 +230,7 @@ TEST_FONCTION(
 TEST_FONCTION(
     VALEUR=(
         _F(
-            VALE_CALC=172.4764139974,
+            VALE_CALC=172.4766510169,
             VALE_REFE=172.0723055535,
             VALE_PARA=linst[3],
             REFERENCE="ANALYTIQUE",
