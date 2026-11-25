@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine alfint(chmatz, imate, mate_namz, tdef, para_namz, &
-                  mate_nume, prec, func_name, l_ther)
+                  mate_nume, prec, func_name, l_ther, base_)
 !
     implicit none
 !
@@ -42,6 +42,7 @@ subroutine alfint(chmatz, imate, mate_namz, tdef, para_namz, &
     real(kind=8), intent(in) :: prec
     character(len=19), intent(inout) :: func_name
     aster_logical, intent(in) :: l_ther
+    character(len=1), intent(in), optional :: base_
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -74,9 +75,16 @@ subroutine alfint(chmatz, imate, mate_namz, tdef, para_namz, &
     character(len=24), pointer :: v_prol(:) => null()
     real(kind=8), pointer :: v_func_vale(:) => null()
     real(kind=8), pointer :: v_work_vale(:) => null()
+    character(len=1) :: base
 !
 ! --------------------------------------------------------------------------------------------------
 !
+    if (present(base_)) then
+        base = base_
+    else
+        base = 'V'
+    end if
+
     chmate = chmatz
     mate_name = mate_namz
     para_name = para_namz
@@ -123,7 +131,7 @@ subroutine alfint(chmatz, imate, mate_namz, tdef, para_namz, &
 !
 ! - Copy function
 !
-    call copisd('FONCTION', 'V', func_name, chwork)
+    call copisd('FONCTION', base, func_name, chwork)
 !
 ! - Get number of points
 !
