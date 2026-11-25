@@ -100,11 +100,9 @@ CodedMaterialPtr PhysicalProblem::getCodedMaterial() {
 
     codedMaterial->allocate( true );
 
-    // Save codedMaterial only for thermal materials
-    if ( _model->isThermal() )
-        _codedMaterial = codedMaterial;
+    _codedMaterial = codedMaterial;
 
-    return codedMaterial;
+    return _codedMaterial;
 }
 
 void PhysicalProblem::setListOfLoads( const ListOfLoadsPtr loads ) {
