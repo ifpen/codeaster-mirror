@@ -26,6 +26,7 @@ subroutine matr_asse_transpose_conjugate(matas)
 #include "asterfort/jeveuo.h"
 #include "asterfort/jelira.h"
 #include "asterfort/jexnum.h"
+#include "asterfort/utmess.h"
 #include "asterfort/wkvect.h"
 #include "blas/dcopy.h"
 #include "blas/zcopy.h"
@@ -40,6 +41,7 @@ subroutine matr_asse_transpose_conjugate(matas)
     character(len=19) :: matas1
     character(len=3) :: tysca
     integer(kind=8) :: n1, neq, jvalm1, jvalm2, jvaltmp, i
+    character(len=24), pointer :: refa(:) => null()
     blas_int :: b_incx, b_incy, b_n
 !-------------------------------------------------------------------
     call jemarq()
@@ -49,6 +51,9 @@ subroutine matr_asse_transpose_conjugate(matas)
     ASSERT(n1 .eq. 1 .or. n1 .eq. 2)
 ! reelle ou complexe
     call jelira(matas1//'.VALM', 'TYPE', cval=tysca)
+! les conditions de Dirichlet ont-elles deja ete appliquees
+    call jeveuo(matas1//'.REFA', 'L', vk24=refa)
+    if (refa(3) .eq. 'ELIMF') call utmess('F', 'ALGELINE_11')
 ! taille des vecteurs
     call jelira(jexnum(matas1//'.VALM', 1), 'LONMAX', neq)
 ! matrice symetrique

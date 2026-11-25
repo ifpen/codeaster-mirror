@@ -26,6 +26,7 @@ subroutine detmat()
 !
 ! ----------------------------------------------------------------------
 !
+#include "asterf_types.h"
 #include "asterfort/assert.h"
 #include "asterfort/detmatrix.h"
 #include "asterfort/detrsd.h"
@@ -45,7 +46,7 @@ subroutine detmat()
         matass = lirefa(i) (1:19)
 !
 ! -- Detruire matrice
-        call detmatrix(matass)
+        call detmatrix(matass, ASTER_FALSE)
 !  --  on detruit les matr_asse ainsi que les
 !           eventuelles instances mumps et petsc
         call detrsd('MATR_ASSE', matass)

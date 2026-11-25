@@ -16,15 +16,24 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-subroutine detmatrix(matass)
+#include "asterf_types.h"
+!
+subroutine detmatrix(matass, l_keep_ldlt_xp)
     use elg_data_module
     implicit none
 !
     character(len=19), intent(in) :: matass
+    aster_logical, intent(in) :: l_keep_ldlt_xp
 ! ----------------------------------------------------------------------
 !
 ! BUT : DETRUIRE UNE MATR_ASSE
 !       DETRUIT AUSSI LES EVENTUELLES INSTANCES MUMPS OU PETSC
+!
+! IN  MATASS         : NOM DE LA MATR_ASSE
+! IN  L_KEEP_LDLT_XP : SI VRAI, ON CONSERVE L'INSTANCE MUMPS DU
+!                      PRECONDITIONNEUR LDLT_SP/LDLT_DP : ELLE APPARTIENT
+!                      A LA SD_SOLVEUR ET POURRA ETRE REUTILISEE AVEC UNE
+!                      AUTRE MATRICE (CF. PCMUMP)
 !
 ! ----------------------------------------------------------------------
 !
@@ -38,7 +47,8 @@ subroutine detmatrix(matass)
 !
 !   -- on detruit l'eventuelle instance mumps associee a ldlt_sp
     call dismoi('SOLVEUR', matass, 'MATR_ASSE', repk=solveu, arret='C', ier=ier)
-    if (ier .eq. 0 .and. solveu(1:4) .ne. 'XXXX' .and. solveu(1:4) .ne. ' ') then
+    if (ier .eq. 0 .and. solveu(1:4) .ne. 'XXXX' .and. solveu(1:4) .ne. ' ' .and. &
+        .not. l_keep_ldlt_xp) then
         call detlsp(matass, solveu)
     end if
 !

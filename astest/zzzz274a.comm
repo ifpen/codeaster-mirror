@@ -19,7 +19,10 @@
 
 #
 
-DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
+from code_aster.Commands import *
+from code_aster import CA
+
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"), ERREUR=_F(ALARME="ALARME", ERREUR_F="EXCEPTION"))
 
 from math import *
 
@@ -74,7 +77,7 @@ MAT = DEFI_MATERIAU(ELAS=_F(E=1, NU=0.3, RHO=1))
 AFMA = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(TOUT="OUI", MATER=MAT))
 
 
-DEPL = AFFE_CHAR_MECA(MODELE=MO, DDL_IMPO=(_F(GROUP_NO="P1", DX=2.0, DY=1.0),))
+DEPL = AFFE_CHAR_CINE(MODELE=MO, MECA_IMPO=(_F(GROUP_NO="P1", DX=2.0, DY=1.0),))
 
 FORC = AFFE_CHAR_MECA(MODELE=MO, FORCE_NODALE=(_F(GROUP_NO="P1", FY=1.0),))
 
@@ -202,6 +205,7 @@ test = CA.TestCase()
 ASSEMBLAGE(
     CHAM_MATER=AFMA,
     CARA_ELEM=CARNS_L,
+    CHAR_CINE=DEPL,
     MATR_ASSE=(_F(MATRICE=CO("RIGIDITE"), OPTION="RIGI_MECA"),),
     MODELE=MO,
     NUME_DDL=CO("NUME"),
@@ -225,5 +229,20 @@ RIGIDITC.transposeConjugate()
 KCh = RIGIDITC.toNumpy()
 test.assertEqual(np.linalg.norm(KC.transpose().conj() - KCh), 0)
 
+# Forbidden to transpose a matrix with Dirichlet conditions applied
+diri = CALC_CHAR_CINE(NUME_DDL=NUME, CHAR_CINE=DEPL)
+
+# Compute reference solution
+solver = CA.MumpsSolver()
+solver.factorize(RIGIDITE)
+rhs = CA.FieldOnNodesReal(NUME)
+sol_ref = solver.solve(rhs, diri)
+is_OK = False
+try:
+    RIGIDITE.transpose()
+except CA.AsterError as err:
+    test.assertTrue("ALGELINE_11" in str(err))
+    is_OK = True
+test.assertTrue(is_OK)
 
 FIN()

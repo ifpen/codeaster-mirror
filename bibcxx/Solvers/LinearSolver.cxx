@@ -87,11 +87,14 @@ bool LinearSolver::build() {
     return true;
 };
 
-bool LinearSolver::deleteFactorizedMatrix() {
+bool LinearSolver::deleteFactorizedMatrix() { return _deleteFactorizedMatrix( false ); };
+
+bool LinearSolver::_deleteFactorizedMatrix( const bool keepPreconditioner ) {
 
     if ( _matrix && _matrix->isFactorized() && get_sh_jeveux_status() == 1 ) {
         _matrix->deleteFactorizedMatrix();
-        CALLO_DETMATRIX( _matrix->getName() );
+        ASTERLOGICAL keep = keepPreconditioner;
+        CALLO_DETMATRIX( _matrix->getName(), &keep );
     }
 
     return true;
@@ -99,7 +102,11 @@ bool LinearSolver::deleteFactorizedMatrix() {
 
 bool LinearSolver::factorize( const BaseAssemblyMatrixPtr currentMatrix, bool raiseException ) {
 
-    deleteFactorizedMatrix();
+    // The MUMPS instance of a LDLT_SP/LDLT_DP preconditioner belongs to the
+    // solver: keep it to be reused with the new matrix according to
+    // REAC_PRECOND (see pcmump). If the solver has to be rebuilt, its
+    // datastructure changes and the instance would be lost: destroy it.
+    _deleteFactorizedMatrix( _isBuilt );
     _matrix = currentMatrix;
 
     if ( _matrix->getMesh()->isParallel() ) {
