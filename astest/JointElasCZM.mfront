@@ -12,7 +12,9 @@ kt.setEntryName("TangentStiffness");
   auto Ke = tmatrix<N,N,real>{0.};
   Ke(0,0) = kn;
   Ke(1,1) = kt;
-  Ke(2,2) = kt;
+  if constexpr (N == 3) {
+    Ke(2,2) = kt;
+  }
   t = Ke * (u+du);
 }
 
@@ -21,6 +23,8 @@ kt.setEntryName("TangentStiffness");
   auto Kt = tmatrix<N,N,real>{0.};
   Kt(0,0) = kn;
   Kt(1,1) = kt;
-  Kt(2,2) = kt;
+  if constexpr (N == 3) {
+    Kt(2,2) = kt;
+  }
   Dt = Kt;
 }

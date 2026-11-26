@@ -113,7 +113,7 @@ contains
         elseif (lCZM) then
             nforc = ndim
         elseif (lGradVari) then
-            nstran = 2*ndim+1
+            nforc = 2*ndim+1
         else
             nforc = 2*ndim
         end if
