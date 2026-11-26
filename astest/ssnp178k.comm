@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -75,7 +75,7 @@ resnonl = STAT_NON_LINE(
     INCREMENT=_F(LIST_INST=times, INST_FIN=0.3),
     MODELE=model,
     NEWTON=_F(MATRICE="TANGENTE", PREDICTION="TANGENTE", REAC_ITER=1),
-    SOLVEUR=_F(METHODE="MUMPS", POSTTRAITEMENTS="FORCE"),
+    SOLVEUR=_F(METHODE="MUMPS", POSTTRAITEMENTS="FORCE", NPREC=9),
     INFO=1,
 )
 
@@ -93,7 +93,7 @@ resnonl = STAT_NON_LINE(
     INCREMENT=_F(LIST_INST=times),
     MODELE=model,
     NEWTON=_F(MATRICE="TANGENTE", PREDICTION="TANGENTE", REAC_ITER=1),
-    SOLVEUR=_F(METHODE="MUMPS", POSTTRAITEMENTS="FORCE"),
+    SOLVEUR=_F(METHODE="MUMPS", POSTTRAITEMENTS="FORCE", NPREC=9),
     INFO=1,
 )
 
