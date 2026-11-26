@@ -66,7 +66,7 @@ resuNoli = STAT_NON_LINE(
         _F(CHARGE=load, FONC_MULT=rampUnit, TYPE_CHARGE="FIXE_CSTE"),
     ),
     INCREMENT=_F(LIST_INST=times),
-    SOLVEUR=_F(METHODE="MUMPS", NPREC=9),
+    SOLVEUR=_F(METHODE="MUMPS", NPREC=10),
 )
 
 # Post-traitement
