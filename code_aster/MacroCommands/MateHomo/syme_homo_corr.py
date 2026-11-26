@@ -50,3 +50,33 @@ def BuildFullSymmetryMassif(resuin):
     projZ = pmanager_z.build_symmetry(projY)
 
     return projZ
+
+
+def BuildFullSymmetryPlaque(resuin):
+    """
+    Returns a new result containing the symmetric projection merged with the
+    current one, for the correctors of a plate.
+
+    This function performs the same symmetric projections as `BuildFullSymmetryMassif`, the
+    projection along the `Z` axis taking into account the parity of the plate correctors with
+    respect to the mid-plane (see `SymmetryManager`).
+
+    Args:
+        resuin (MEDFileData): The input corrector fields to be symmetrically
+            projected.
+
+    Returns:
+        MEDFileData: The output corrector fields containing the symmetric
+            projections merged with the original data.
+    """
+
+    point = [0, 0, 0]
+    pmanager_x = SymmetryManager(point, "X")
+    pmanager_y = SymmetryManager(point, "Y")
+    pmanager_z = SymmetryManager(point, "Z", plate=True)
+
+    projX = pmanager_x.build_symmetry(resuin)
+    projY = pmanager_y.build_symmetry(projX)
+    projZ = pmanager_z.build_symmetry(projY)
+
+    return projZ

@@ -29,6 +29,7 @@ class HomoType:
 
     Bulk = 0
     Plate = 1
+    PlateCT = 2
 
     @staticmethod
     def value2str(value):
@@ -48,6 +49,8 @@ class HomoType:
             return "MASSIF"
         elif value in (HomoType.Plate,):
             return "PLAQUE"
+        elif value in (HomoType.PlateCT,):
+            return "PLAQUE_CT"
         raise KeyError("Unsupported value {}".format(value))
 
     @classmethod
@@ -56,10 +59,11 @@ class HomoType:
         Get value representation of given text.
 
         Args:
-            text (str): Homogeneisation type (MASSIF | PLAQUE).
+            text (str): Homogeneisation type (MASSIF | PLAQUE | PLAQUE_CT).
 
         Returns:
-            int: Value of the homogeneisation type (HomoType.Bulk | HomoType.Plate).
+            int: Value of the homogeneisation type (HomoType.Bulk | HomoType.Plate |
+                HomoType.PlateCT).
 
         Raises:
             KeyError: If wrong text is specified.
@@ -68,6 +72,8 @@ class HomoType:
             return cls.Bulk
         elif text in ("PLAQUE",):
             return cls.Plate
+        elif text in ("PLAQUE_CT",):
+            return cls.PlateCT
         raise KeyError("Unsupported text {}".format(text))
 
 

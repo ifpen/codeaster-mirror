@@ -30,10 +30,14 @@ class SymmetryManager:
     processes. The input data and mesh are outputs from the CALC_MATE_HOMO function. The mesh
     provided is either 1/8 or 1/4 of the entire structure, defined with positive coordinates.
 
+    For a plate, the symmetry with respect to the mid-plane z=0 depends on the type of corrector:
+    the membrane correctors are even (u_z odd), the flexion and transverse shear correctors are
+    odd (u_x and u_y odd, u_z even).
+
     """
 
     _axis = {"X": [-1, 0, 0], "Y": [0, -1, 0], "Z": [0, 0, -1]}
-    _dir = _x0 = _y0 = _z0 = None
+    _dir = _x0 = _y0 = _z0 = _plate = None
     __setattr__ = no_new_attributes(object.__setattr__)
 
     @property
@@ -67,7 +71,7 @@ class SymmetryManager:
 
         return (self._x0, self._y0, self._z0)
 
-    def __init__(self, point, axis):
+    def __init__(self, point, axis, plate=False):
         """
         Initializes the symmetry manager.
 
@@ -77,12 +81,14 @@ class SymmetryManager:
         Args:
             point (list[float]): Symmetry point (x0, y0, z0).
             axis (str): Symmetry axis (X, Y, or Z).
+            plate (bool): True for the correctors of a plate (default: False).
 
         """
 
         assert axis in self._axis
         self._dir = axis
         self._x0, self._y0, self._z0 = point
+        self._plate = plate
 
     def sign(self, fieldname, nbcmp=3):
         """
@@ -110,6 +116,9 @@ class SymmetryManager:
         if nbcmp == 1:
             odd = {"X": "11", "Y": "22", "Z": "33"}[self._dir]
             ret = [-1] if odd in fieldname else [0]
+
+        elif self._plate and self._dir == "Z":
+            ret = self._axis["Z"]
 
         elif any(x in fieldname for x in ["11", "22", "33", "DI", "PI"]):
             ret = self._axis[self._dir]
@@ -146,6 +155,29 @@ class SymmetryManager:
 
         else:
             assert False
+
+        return ret
+
+    def parity(self, fieldname):
+        """
+        Returns the parity factor of the symmetric part.
+
+        The symmetric part is the reflection with respect to the plane normal to the sign vector,
+        multiplied by this factor. It is -1 for the flexion and transverse shear correctors of a
+        plate with respect to the mid-plane z=0, and +1 otherwise.
+
+        Args:
+            fieldname (str): The corrector field name as produced by CALC_MATE_HOMO.
+
+        Returns:
+            int: Parity factor (+1 or -1).
+        """
+
+        assert self._dir is not None
+        ret = +1
+        if self._plate and self._dir == "Z":
+            if any(x in fieldname for x in ["FLEX", "_CT"]):
+                ret = -1
 
         return ret
 
@@ -288,9 +320,10 @@ class SymmetryManager:
                         values_sym_part = values_field[point_ids_to_keep_sym]
                         if nbcmp in (1, 3):
                             vect_proj = self.sign(curr_field.getName(), nbcmp)
+                            parity = self.parity(curr_field.getName())
                             normvec1 = medc.DataArrayDouble(len(values_sym_part), nbcmp)
                             normvec1[:, :] = vect_proj
-                            values_sym_part = +1 * (
+                            values_sym_part = parity * (
                                 values_sym_part
                                 - 2 * medc.DataArrayDouble.Dot(values_sym_part, normvec1) * normvec1
                             )
@@ -299,6 +332,8 @@ class SymmetryManager:
                             normvec2 = medc.DataArrayDouble(len(values_common), nbcmp)
                             normvec2[:, :] = vect_proj
                             vtest = medc.DataArrayDouble.Dot(values_common, normvec2)
+                            if parity < 0:
+                                vtest = (values_common - vtest * normvec2).magnitude()
                             vtest.abs()
                             check = vtest.findIdsGreaterThan(MESH_TOL).empty()
                             if not check:

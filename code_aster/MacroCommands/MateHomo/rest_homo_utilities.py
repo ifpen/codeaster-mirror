@@ -33,10 +33,10 @@ from ...CodeCommands import DEFI_CONSTANTE
 from ...Messages import ASSERT, UTMESS
 from ...Utilities import SearchList, no_new_attributes
 from .rest_homo_proj import MOCK_PROJ_CHAMP
-from .syme_homo_corr import BuildFullSymmetryMassif
+from .syme_homo_corr import BuildFullSymmetryMassif, BuildFullSymmetryPlaque
 from .mate_homo_utilities import get_temp_def_alpha_material as get_tda
 from .mate_homo_mesh import check_meshpara
-from . import HomoType
+from . import HomoType, MESH_TOL
 
 
 class RelocManager:
@@ -136,8 +136,10 @@ class RelocManager:
 
         htype = HomoType.Bulk
         if any("FLEX" in name for name in self.corr_meca.keys()):
-            ASSERT(self.corr_ther is None)
+            ASSERT(not self.corr_ther)
             htype = HomoType.Plate
+            if "CORR_MECA31_CT" in self.corr_meca.keys():
+                htype = HomoType.PlateCT
 
         return htype
 
@@ -252,12 +254,17 @@ class RelocManager:
 
         CALC_MATE_HOMO computes the corrector fields on 1/8 of the VER, using its symmetries. The
         full corrector fields are obtained by symmetry with respect to the planes x=0, y=0 and z=0
-        (see `BuildFullSymmetryMassif`).
+        (see `BuildFullSymmetryMassif` and, for a plate, `BuildFullSymmetryPlaque`).
         """
         assert not self._full
         astermesh = None
         mod_ther = None
         mod_elas = None
+
+        if self.type_homo == HomoType.Bulk:
+            build_full_symmetry = BuildFullSymmetryMassif
+        else:
+            build_full_symmetry = BuildFullSymmetryPlaque
 
         elas = self._elas_dict
         if elas is not None:
@@ -265,7 +272,7 @@ class RelocManager:
             for name in elas.keys():
                 corr_sym = elas[name]
                 medcresu = corr_sym.createMedCouplingResult(prefix=f"{name}")
-                resuout = BuildFullSymmetryMassif(medcresu)
+                resuout = build_full_symmetry(medcresu)
                 if astermesh is None:
                     astermesh = Mesh()
                     astermesh.buildFromMedCouplingMesh(resuout.getMeshes()[0])
@@ -497,6 +504,52 @@ class RelocManager:
 
         return arrays
 
+    def getElasticPlateArrays(self, value):
+        """
+        Return the elastic plate corrector field values as list of ndarrays.
+
+        The correctors are interpolated at the specified value of temperature, which is used as
+        pseudo-time.
+
+        Args:
+            value (float): Value of temperature for interpolation.
+
+        Returns:
+            tuple[np.ndarray]: Values of CORR_MECA11_MEMB, CORR_MECA22_MEMB, CORR_MECA12_MEMB,
+                CORR_MECA11_FLEX, CORR_MECA22_FLEX, CORR_MECA12_FLEX, CORR_MECA31_CT and
+                CORR_MECA23_CT (zero for PLAQUE).
+        """
+
+        ASSERT(self.type_homo in (HomoType.Plate, HomoType.PlateCT))
+        ASSERT(self.corr_meca is not None)
+
+        chi_11_mm = self.getOneArrayCorrector("CORR_MECA11_MEMB", value)
+        chi_22_mm = self.getOneArrayCorrector("CORR_MECA22_MEMB", value)
+        chi_12_mm = self.getOneArrayCorrector("CORR_MECA12_MEMB", value)
+        chi_11_ff = self.getOneArrayCorrector("CORR_MECA11_FLEX", value)
+        chi_22_ff = self.getOneArrayCorrector("CORR_MECA22_FLEX", value)
+        chi_12_ff = self.getOneArrayCorrector("CORR_MECA12_FLEX", value)
+
+        if self.type_homo == HomoType.PlateCT:
+            chi_31_ct = self.getOneArrayCorrector("CORR_MECA31_CT", value)
+            chi_23_ct = self.getOneArrayCorrector("CORR_MECA23_CT", value)
+        else:
+            chi_31_ct = np.zeros(shape=chi_11_mm.shape)
+            chi_23_ct = np.zeros(shape=chi_11_mm.shape)
+
+        arrays = (
+            chi_11_mm,
+            chi_22_mm,
+            chi_12_mm,
+            chi_11_ff,
+            chi_22_ff,
+            chi_12_ff,
+            chi_31_ct,
+            chi_23_ct,
+        )
+
+        return arrays
+
     def getP0ElasGlobalEvol(self, resu):
         """
         Extract the evolution of the elastic global solution at point P0.
@@ -540,6 +593,68 @@ class RelocManager:
             )
 
         return dp0, epsip0
+
+    def getP0PlateGlobalEvol(self, resu):
+        """
+        Extract the evolution of the plate global solution at point P0.
+
+        The global solution is the result of a computation with plate elements using homogeneous
+        parameters. The plate is parallel to the plane (x, y) and the generalized strains and
+        forces are given in the axes x and y.
+
+        Args:
+            resu (ElasticResult): The global solution.
+
+        Returns:
+            dict: Displacement and rotation of point P0 (DEPL) for each storage index.
+            dict: Generalized strains of point P0 (DEGE_NOEU) for each storage index.
+            dict: Generalized forces of point P0 (EFGE_NOEU) for each storage index, zero for
+                PLAQUE.
+        """
+
+        ASSERT(isinstance(resu, ElasticResult))
+        ASSERT(self.type_homo in (HomoType.Plate, HomoType.PlateCT))
+
+        mesh = resu.getMesh()
+        if mesh.isParallel():
+            UTMESS("F", "HOMO1_19", valk=mesh.getName())
+
+        coor_z = mesh.getCoordinates().toNumpy()[:, 2]
+        if abs(coor_z.max() - coor_z.min()) > MESH_TOL * max(1.0, abs(coor_z).max()):
+            UTMESS("F", "HOMO1_27", valk=HomoType.value2str(self.type_homo))
+
+        names = ["DEPL", "DEGE_NOEU"]
+        if self.type_homo == HomoType.PlateCT:
+            names.append("EFGE_NOEU")
+
+        for name in names:
+            if name not in resu.getFieldsNames():
+                UTMESS("F", "HOMO1_6", valk=(name, resu.getName()))
+
+        resu_p0 = MOCK_PROJ_CHAMP(
+            RESULTAT=resu,
+            METHODE="COLLOCATION",
+            MAILLAGE_1=mesh,
+            MAILLAGE_2=self.mesh_p0,
+            NOM_CHAM=names,
+            TYPE_CHAM="NOEU",
+        )
+
+        dp0 = {}
+        degep0 = {}
+        efgep0 = {}
+        nordre = resu.getAccessParameters()["NUME_ORDRE"]
+
+        for n in nordre:
+            dp0[n] = np.array(resu_p0.getField("DEPL", n).getValues())
+            degep0[n] = np.array(resu_p0.getField("DEGE_NOEU", n).getValues())
+
+            if self.type_homo == HomoType.PlateCT:
+                efgep0[n] = np.array(resu_p0.getField("EFGE_NOEU", n).getValues())
+            else:
+                efgep0[n] = np.zeros(8)
+
+        return dp0, degep0, efgep0
 
     def getP0TherGlobalEvol(self, resu):
         """

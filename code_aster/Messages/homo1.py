@@ -156,4 +156,10 @@ renseigner le mot-clé ECHANGE de CALC_MATE_HOMO.
 La température du fluide TEMP_EXT n'est pas une fonction du temps.
 """
     ),
+    27: _(
+        """
+Pour TYPE_HOMO='%(k1)s', le maillage du résultat global doit être une plaque plane parallèle au
+plan (X, Y) : les déformations et les efforts généralisés sont lus dans les axes X et Y.
+"""
+    ),
 }
