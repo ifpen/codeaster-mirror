@@ -137,12 +137,4 @@ cata_msg = {
   et la distance entre le point correspondant au torseur de référence et celui correspondant au torseur résistant de rupture sont fixés à -1.
 """
     ),
-    19: _(
-        """
- Commande POST_VERI_FERRAILLAGE :
-  On ne retrouve aucune solution d'équilibre pour la section et le torseur d'effort donnés. Les valeurs relatives à l'état de la section sont fixées à -1.
-"""
-    ),
-    
-
 }
