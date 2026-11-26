@@ -46,6 +46,14 @@ test.assertEqual(SIYY(0, 0, 0), 2.0e6)
 test.assertEqual(two(0), 2.0)
 test.assertEqual(form_two(0), 2.0)
 
+# check for invalid definition
+try:
+    fz213 = FORMULE(VALE="0.5 + X-X + EP - 0.125 + RHO - 3.14", NOM_PARA=("X", "EP", "RHO$"))
+except CA.AsterError as exc:
+    test.assertEqual(exc.id_message, "FONCT0_79")
+else:
+    test.fail("FONCT0_79 expected")
+
 CA.saveObjects()
 
 test.printSummary()

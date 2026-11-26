@@ -513,6 +513,13 @@ La fréquence fournie %(k1)s n'appartient pas à la liste des fréquences initia
 Le déplacement maximal %(r1)f souhaité est trop élevé ou trop petit. Le déplacement spectral à la fréquence %(r2)f vaut %(r3)f. On ne peut pas prolonger.
 """
     ),
+    79: _(
+        """
+Le nom de paramètre '%(k1)s' de la formule n'est pas valide.
+Il doit être un nom de variable Python valide (lettres, chiffres et '_')
+et comporter au plus 24 caractères.
+"""
+    ),
     80: _(
         """
 La fonction %(k1)s n'a pas les bons paramètres d'accès. C'est soit :
