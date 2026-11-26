@@ -40,8 +40,7 @@ from . import HomoType, MESH_TOL
 
 
 class RelocManager:
-    """
-    Main class to manage relocalisation tasks.
+    """Main class to manage relocalisation tasks.
 
     It holds the user's settings, the corrector fields and the VER mesh, and extracts the
     global solution at point P0.
@@ -169,11 +168,10 @@ class RelocManager:
         return self._subinsts
 
     def __init__(self, kwargs):
-        """
-        Init function.
+        """Init function.
 
-        Args:
-            kwargs (dict) : Arguments dict from aster catalogue.
+        Arguments:
+            kwargs (dict): Keywords of the command.
         """
 
         self._x0, self._y0, self._z0 = kwargs.get("POSITION")
@@ -196,8 +194,7 @@ class RelocManager:
             self._make_full_correctors()
 
     def _setup_pression(self, p):
-        """
-        Sets the internal pressure function.
+        """Sets the internal pressure function.
 
         If `p` is None, a default constant pressure of 0.0 is used.
         """
@@ -210,8 +207,7 @@ class RelocManager:
             self._pres_int = p
 
     def _setup_temp_ext(self, t):
-        """
-        Sets the fluid temperature function.
+        """Sets the fluid temperature function.
 
         If `t` is None, a default constant temperature of 0.0 is used and the exchange with the
         fluid is not taken into account. Otherwise, the exchange corrector CORR_ECHA is required.
@@ -227,12 +223,11 @@ class RelocManager:
             self._temp_ext = t
 
     def _setup_temp_ref(self, affe):
-        """
-        Sets the reference temperature (TEMP_DEF_ALPHA) from given materials.
+        """Sets the reference temperature (TEMP_DEF_ALPHA) from given materials.
 
         All materials must have the same TEMP_DEF_ALPHA (HOMO1_14).
 
-        Args:
+        Arguments:
             affe (list[dict]): Material prescriptions (AFFE keyword).
         """
 
@@ -249,8 +244,7 @@ class RelocManager:
         self._temp_ref = ltda[0]
 
     def _make_full_correctors(self):
-        """
-        Build the full field of correctors (COMPLET='OUI').
+        """Build the full field of correctors (COMPLET='OUI').
 
         CALC_MATE_HOMO computes the corrector fields on 1/8 of the VER, using its symmetries. The
         full corrector fields are obtained by symmetry with respect to the planes x=0, y=0 and z=0
@@ -311,8 +305,7 @@ class RelocManager:
         self._full = True
 
     def getCorrectorMesh(self):
-        """
-        Get the VER mesh from the correctors and assert that it is unique.
+        """Get the VER mesh from the correctors and assert that it is unique.
 
         Returns:
             Mesh: The VER mesh.
@@ -337,8 +330,7 @@ class RelocManager:
         return check_meshpara(mesh)
 
     def _createVerMesh(self):
-        """
-        Internal function. Creates the VER mesh used for field localisation.
+        """Internal function. Creates the VER mesh used for field localisation.
 
         The mesh of the correctors is translated by `shift` (to P0 if TRANSLATION='OUI').
 
@@ -360,13 +352,12 @@ class RelocManager:
         self.setEvolTP0Function([1.0], [self.temp_ref], ext=True)
 
     def getReducedIndexes(self, resu):
-        """
-        Get the reduced list of storage indexes from a result.
+        """Get the reduced list of storage indexes from a result.
 
         If a list of times is given by the user (INST), returns the associated storage indexes,
         otherwise returns the full list of storage indexes.
 
-        Args:
+        Arguments:
             resu (ElasticResult | ThermalResult): Result datastructure.
 
         Returns:
@@ -389,7 +380,7 @@ class RelocManager:
         Temperature values are given as function of time.
         They are then used as access variable (pseudo-time) to interpolate the corrector fields.
 
-        Args:
+        Arguments:
             x (list[float]): Time values.
             y (list[float]): Temperature values.
             ext (bool): True to set linear extrapolation out of time bounds (default : False)
@@ -409,13 +400,12 @@ class RelocManager:
         self._fevol_tp0 = evol
 
     def getOneArrayCorrector(self, name, value):
-        """
-        Return the corrector field values as numpy ndarray.
+        """Return the corrector field values as numpy ndarray.
 
         The corrector is interpolated at the specified value of temperature, which is used as
         pseudo-time.
 
-        Args:
+        Arguments:
             name (str): The corrector field name (e.g. CORR_MECA11).
             value (float): Temperature value for field interpolation.
 
@@ -441,13 +431,12 @@ class RelocManager:
         return array
 
     def getElasticBulkArrays(self, value):
-        """
-        Return the elastic bulk corrector field values as list of ndarrays.
+        """Return the elastic bulk corrector field values as list of ndarrays.
 
         The correctors are interpolated at the specified value of temperature, which is used as
         pseudo-time.
 
-        Args:
+        Arguments:
             value (float): Value of temperature for interpolation.
 
         Returns:
@@ -476,13 +465,12 @@ class RelocManager:
         return arrays
 
     def getThermalBulkArrays(self, value):
-        """
-        Return the thermal bulk corrector field values as list of ndarrays.
+        """Return the thermal bulk corrector field values as list of ndarrays.
 
         The correctors are interpolated at the specified value of temperature, which is used as
         pseudo-time.
 
-        Args:
+        Arguments:
             value (float): Value of temperature for interpolation.
 
         Returns:
@@ -505,13 +493,12 @@ class RelocManager:
         return arrays
 
     def getElasticPlateArrays(self, value):
-        """
-        Return the elastic plate corrector field values as list of ndarrays.
+        """Return the elastic plate corrector field values as list of ndarrays.
 
         The correctors are interpolated at the specified value of temperature, which is used as
         pseudo-time.
 
-        Args:
+        Arguments:
             value (float): Value of temperature for interpolation.
 
         Returns:
@@ -551,12 +538,11 @@ class RelocManager:
         return arrays
 
     def getP0ElasGlobalEvol(self, resu):
-        """
-        Extract the evolution of the elastic global solution at point P0.
+        """Extract the evolution of the elastic global solution at point P0.
 
         The global solution is the result of a computation using homogeneous parameters.
 
-        Args:
+        Arguments:
             resu (ElasticResult): The global solution.
 
         Returns:
@@ -595,14 +581,13 @@ class RelocManager:
         return dp0, epsip0
 
     def getP0PlateGlobalEvol(self, resu):
-        """
-        Extract the evolution of the plate global solution at point P0.
+        """Extract the evolution of the plate global solution at point P0.
 
         The global solution is the result of a computation with plate elements using homogeneous
         parameters. The plate is parallel to the plane (x, y) and the generalized strains and
         forces are given in the axes x and y.
 
-        Args:
+        Arguments:
             resu (ElasticResult): The global solution.
 
         Returns:
@@ -657,12 +642,11 @@ class RelocManager:
         return dp0, degep0, efgep0
 
     def getP0TherGlobalEvol(self, resu):
-        """
-        Extract the evolution of the thermal global solution at point P0.
+        """Extract the evolution of the thermal global solution at point P0.
 
         The global solution is the result of a computation using homogeneous parameters.
 
-        Args:
+        Arguments:
             resu (ThermalResult): The global solution.
 
         Returns:

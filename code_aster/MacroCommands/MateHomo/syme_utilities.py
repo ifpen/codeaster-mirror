@@ -23,8 +23,7 @@ from . import MESH_TOL
 
 
 class SymmetryManager:
-    """
-    Handles the symmetric projection of homogenization corrector fields.
+    """Handles the symmetric projection of homogenization corrector fields.
 
     This class is designed to manage the symmetric projection of fields used in homogenization
     processes. The input data and mesh are outputs from the CALC_MATE_HOMO function. The mesh
@@ -42,8 +41,7 @@ class SymmetryManager:
 
     @property
     def axis(self):
-        """
-        Returns the projection axis.
+        """Returns the projection axis.
 
         The projection axis is determined based on the symmetry direction provided during
         initialization. This axis is used to mirror the corrector fields.
@@ -58,8 +56,7 @@ class SymmetryManager:
 
     @property
     def point(self):
-        """
-        Returns the symmetry point.
+        """Returns the symmetry point.
 
         The symmetry point is the reference point around which the symmetric projection is
         performed. It is defined by the coordinates (x0, y0, z0).
@@ -72,13 +69,12 @@ class SymmetryManager:
         return (self._x0, self._y0, self._z0)
 
     def __init__(self, point, axis, plate=False):
-        """
-        Initializes the symmetry manager.
+        """Initializes the symmetry manager.
 
         This constructor sets up the symmetry manager with a specific symmetry point and axis.
         The axis must be one of the predefined axes (X, Y, or Z).
 
-        Args:
+        Arguments:
             point (list[float]): Symmetry point (x0, y0, z0).
             axis (str): Symmetry axis (X, Y, or Z).
             plate (bool): True for the correctors of a plate (default: False).
@@ -91,8 +87,7 @@ class SymmetryManager:
         self._plate = plate
 
     def sign(self, fieldname, nbcmp=3):
-        """
-        Returns the sign vector.
+        """Returns the sign vector.
 
         The symmetric part of a field is obtained by the reflection v - 2 (v.n) n, where n is the
         sign vector: the components for which n is non-zero change sign. For a vector field
@@ -103,7 +98,7 @@ class SymmetryManager:
         CORR_THER33 for Z) is odd with respect to the plane normal to this axis (T=0 is prescribed
         on this plane), and even with respect to the others.
 
-        Args:
+        Arguments:
             fieldname (str): The corrector field name as produced by CALC_MATE_HOMO.
             nbcmp (int): Number of components of the field (1 or 3).
 
@@ -159,14 +154,13 @@ class SymmetryManager:
         return ret
 
     def parity(self, fieldname):
-        """
-        Returns the parity factor of the symmetric part.
+        """Returns the parity factor of the symmetric part.
 
         The symmetric part is the reflection with respect to the plane normal to the sign vector,
         multiplied by this factor. It is -1 for the flexion and transverse shear correctors of a
         plate with respect to the mid-plane z=0, and +1 otherwise.
 
-        Args:
+        Arguments:
             fieldname (str): The corrector field name as produced by CALC_MATE_HOMO.
 
         Returns:
@@ -182,15 +176,14 @@ class SymmetryManager:
         return ret
 
     def build_symmetry_mesh(self, meshin):
-        """
-        Returns the full mesh.
+        """Returns the full mesh.
 
         This method constructs the full mesh by mirroring the input mesh along the
         specified symmetry axis and point. It ensures that the mirrored mesh is
         correctly merged with the original mesh, handling node merging and coordinate
         adjustments.
 
-        Args:
+        Arguments:
             meshin (MEDFileUMesh): The symmetric mesh of corrector fields.
 
         Returns:
@@ -259,16 +252,14 @@ class SymmetryManager:
         return mesh_merged, point_ids_to_keep_sym, point_ids_to_merge
 
     def build_symmetry(self, resuin, meshfull=None, keep_ids=None, merge_ids=None):
-        """
-        Returns a new result containing the symmetric result merged with the current
-        one.
+        """Return a new result with the symmetric result merged with the current one.
 
         This method mirrors the input corrector fields along the stored axis and
         merges them with the original fields. Only nodal fields are taken into
         account. If the full mesh and node IDs are not provided, they are computed
         internally.
 
-        Args:
+        Arguments:
             resuin (MEDFileData): Input corrector fields.
             meshfull (MEDFileUMesh, optional): The full mesh of corrector fields.
             keep_ids (DataArrayInt, optional): IDs of non-merged nodes.

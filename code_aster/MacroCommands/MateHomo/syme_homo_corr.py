@@ -21,9 +21,7 @@ from .syme_utilities import SymmetryManager
 
 
 def BuildFullSymmetryMassif(resuin):
-    """
-    Returns a new result containing the symmetric projection merged with the
-    current one.
+    """Return a new result with the symmetric projection merged with the current one.
 
     This function performs a symmetric projection of the input corrector fields
     along the `X`, `Y`, and `Z` axes, with respect to the Cartesian origin
@@ -31,7 +29,7 @@ def BuildFullSymmetryMassif(resuin):
     nodal fields are considered in this process. The resulting fields are merged
     to produce a comprehensive symmetric dataset.
 
-    Args:
+    Arguments:
         resuin (MEDFileData): The input corrector fields to be symmetrically
             projected.
 
@@ -53,15 +51,13 @@ def BuildFullSymmetryMassif(resuin):
 
 
 def BuildFullSymmetryPlaque(resuin):
-    """
-    Returns a new result containing the symmetric projection merged with the
-    current one, for the correctors of a plate.
+    """Return a new result with the symmetric projection merged with the current one (plate).
 
     This function performs the same symmetric projections as `BuildFullSymmetryMassif`, the
     projection along the `Z` axis taking into account the parity of the plate correctors with
     respect to the mid-plane (see `SymmetryManager`).
 
-    Args:
+    Arguments:
         resuin (MEDFileData): The input corrector fields to be symmetrically
             projected.
 

@@ -24,15 +24,14 @@ from ...Objects import SimpleFieldOnNodesReal, ElasticResult
 
 
 def createLocalPlateResult(rmanager, resuglob):
-    """
-    Create the local relocalised elastic solution of a plate on the VER mesh.
+    """Create the local relocalised elastic solution of a plate on the VER mesh.
 
     The local result is built by combining the global (homogeneous) plate solution at point P0
     (POSITION) with the corrector fields: displacement and rotation of P0, membrane strains,
     curvatures and, for PLAQUE_CT, transverse shear forces. The VER mesh is translated to P0 if
     TRANSLATION='OUI'. The coordinate z of the VER is measured from the mid-plane.
 
-    Args:
+    Arguments:
         rmanager (RelocManager): Object containing user's settings and correctors.
         resuglob (ElasticResult): The global plate solution.
 

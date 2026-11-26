@@ -24,23 +24,18 @@ from ...Utilities import MPI
 
 
 class MockField:
-    """
-    A mock class to emulate the behavior of an aster field.
-
-    """
+    """A mock class to emulate the behavior of an aster field."""
 
     def __init__(self, values):
-        """
-        Initializes the MockField with a list of values.
+        """Initializes the MockField with a list of values.
 
-        Args:
+        Arguments:
             values (list): A list of values to initialize the mock field.
         """
         self._values = values
 
     def getValues(self):
-        """
-        Retrieves the values stored in the mock field.
+        """Retrieves the values stored in the mock field.
 
         Returns:
             list: The list of values stored in the mock field.
@@ -49,25 +44,20 @@ class MockField:
 
 
 class MockResult:
-    """
-    A mock class to emulate the behavior of an aster result.
-
-    """
+    """A mock class to emulate the behavior of an aster result."""
 
     def __init__(self, values):
-        """
-        Initializes the MockResult with a dictionary of values.
+        """Initializes the MockResult with a dictionary of values.
 
-        Args:
+        Arguments:
             values (dict): A dictionary where each key maps to a list of values.
         """
         self._values = values
 
     def getField(self, field, n):
-        """
-        Retrieves a specific field's value from the mock result.
+        """Retrieves a specific field's value from the mock result.
 
-        Args:
+        Arguments:
             field (str): The field name.
             n (int): The storage index.
 
@@ -78,8 +68,7 @@ class MockResult:
 
 
 def MOCK_PROJ_CHAMP(RESULTAT, METHODE, MAILLAGE_1, MAILLAGE_2, NOM_CHAM, TYPE_CHAM):
-    """
-    Projects a field from one mesh to another using specified methods and parameters.
+    """Projects a field from one mesh to another using specified methods and parameters.
 
     This function performs a projection from a parallel mesh to a unique point. It uses the
     PROJ_CHAMP function with the maximum distance parameter to check if the point is inside the
@@ -87,7 +76,7 @@ def MOCK_PROJ_CHAMP(RESULTAT, METHODE, MAILLAGE_1, MAILLAGE_2, NOM_CHAM, TYPE_CH
     it can generate a deadlock. To avoid this, a temporary mesh containing the target point and
     a second point (which will always be present) is created.
 
-    Args:
+    Arguments:
         RESULTAT (Result): The result containing the data to be projected.
         METHODE (str): The method used for projection.
         MAILLAGE_1 (Mesh): The source mesh.

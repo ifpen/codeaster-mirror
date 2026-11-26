@@ -87,8 +87,7 @@ PARAMASSIF = [
 def calc_corr_massif_syme(
     MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls_group_ma, h_calc=None
 ):
-    """
-    Compute the elastic and thermal correctors for the MASSIF (Bulk) case.
+    """Compute the elastic and thermal correctors for the MASSIF (Bulk) case.
 
     This function performs a series of mechanical and thermal analyses to compute
     the corrector fields for a bulk material. Specifically, it conducts seven
@@ -105,7 +104,7 @@ def calc_corr_massif_syme(
     various temperature values by treating the temperature as a pseudo-time
     value. This allows for the calculation of temperature-dependent properties.
 
-    Args:
+    Arguments:
         MODME (Model): The mechanical model used for the analyses.
         CHMATME (MaterialField): The mechanical material field containing
             material properties.
@@ -367,8 +366,7 @@ def calc_corr_massif_syme(
 
 
 def calc_loimel_massif(DEPLMATE, ls_group_tout, h_calc=None):
-    """
-    Compute the integrals of material parameters on the VER mesh (mixing laws).
+    """Compute the integrals of material parameters on the VER mesh (mixing laws).
 
     The material parameters are evaluated at each pseudo-time value with the mechanical result
     with blocked displacements (CALC_CHAMP, MATE_ELGA) and integrated on the solid (POST_ELEM).
@@ -384,7 +382,7 @@ def calc_loimel_massif(DEPLMATE, ls_group_tout, h_calc=None):
     - H_WALL: Exchange coefficient with the fluid of the cavities, integrated on the cavity
       walls (first order of the volumetric exchange coefficient, zero without exchange)
 
-    Args:
+    Arguments:
         DEPLMATE (ElasticResult): Mechanical result with blocked displacements.
         ls_group_tout (list[str]): List of groups where properties are prescribed.
         h_calc (Function): Exchange coefficient as a function of pseudo-time, or None if there
@@ -465,15 +463,14 @@ def calc_loimel_massif(DEPLMATE, ls_group_tout, h_calc=None):
 def calc_tabpara_massif(
     DEPLMATE, volume_ver, ls_group_ma, varc_name, ls_varc, h_calc=None, **fields
 ):
-    """
-    Compute the homogeneous properties values.
+    """Compute the homogeneous properties values.
 
     This function calculates the homogeneous elastic and thermal properties for
     a bulk material (MASSIF) case. It uses mechanical and thermal corrector
     fields to compute the properties at various temperatures or irradiation
     levels.
 
-    Args:
+    Arguments:
         DEPLMATE (ElasticResult): Mechanical result from the 0-load boundary
             condition.
         volume_ver (float): Volume of the Representative Volume Element (VER), cavities included.

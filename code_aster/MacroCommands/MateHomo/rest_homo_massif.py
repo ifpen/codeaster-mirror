@@ -24,8 +24,7 @@ from ...Objects import SimpleFieldOnNodesReal, ThermalResult, ElasticResult
 
 
 def createLocalTherResult(rmanager, resuglob):
-    """
-    Create the local relocalised thermal solution on the VER mesh.
+    """Create the local relocalised thermal solution on the VER mesh.
 
     The local result is built by combining the global (homogeneous) solution at point P0
     (POSITION) with the corrector fields. The VER mesh is translated to P0 if TRANSLATION='OUI'.
@@ -33,7 +32,7 @@ def createLocalTherResult(rmanager, resuglob):
     The exchange term (T_ext - T0) CORR_ECHA represents the local temperature variation due to
     the heat exchange with the fluid of the cavities (zero without TEMP_EXT).
 
-    Args:
+    Arguments:
         rmanager (RelocManager): Object containing user's settings and correctors.
         resuglob (ThermalResult): The global thermal solution.
 
@@ -78,15 +77,14 @@ def createLocalTherResult(rmanager, resuglob):
 
 
 def createLocalElasResult(rmanager, resuglob):
-    """
-    Create the local relocalised elastic solution on the VER mesh.
+    """Create the local relocalised elastic solution on the VER mesh.
 
     The local result is built by combining the global (homogeneous) solution at point P0
     (POSITION) with the corrector fields. The VER mesh is translated to P0 if TRANSLATION='OUI'.
 
     The internal pressure in the cavities is given by the user (PRESSION, zero by default).
 
-    Args:
+    Arguments:
         rmanager (RelocManager): Object containing user's settings and correctors.
         resuglob (ElasticResult): The global elastic solution.
 

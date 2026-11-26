@@ -30,8 +30,7 @@ from .rest_homo_plaque import createLocalPlateResult
 
 
 def rest_homo_ops(self, **kwargs):
-    """
-    Main function of REST_HOMO_LOCAL: relocalisation of fields on the VER.
+    """Main function of REST_HOMO_LOCAL: relocalisation of fields on the VER.
 
     The local thermal result is built from EVOL_THER and the thermal correctors, the local
     elastic result from EVOL_ELAS and the elastic correctors (for a plate, EVOL_ELAS is the result

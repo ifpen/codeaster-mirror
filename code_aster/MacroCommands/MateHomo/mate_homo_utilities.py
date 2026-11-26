@@ -39,10 +39,9 @@ DEFAULT_TEMP_REF = 20.0
 
 
 def create_empty_dictpara(ls_para):
-    """
-    Init empty result table.
+    """Init empty result table.
 
-    Args:
+    Arguments:
         ls_para (list[str]): List of output parameters.
 
     Returns:
@@ -56,10 +55,9 @@ def create_empty_dictpara(ls_para):
 
 
 def get_temp_def_alpha_material(mate, missing=DEFAULT_TEMP_REF):
-    """
-    Retrieve the TEMP_DEF_ALPHA parameter from a material datastructure.
+    """Retrieve the TEMP_DEF_ALPHA parameter from a material datastructure.
 
-    Args:
+    Arguments:
         mate (Material): The input datastructure.
         missing (float): The value returned if the parameter is missing (default: 20°C).
 
@@ -79,12 +77,11 @@ def get_temp_def_alpha_material(mate, missing=DEFAULT_TEMP_REF):
 
 
 def get_temp_def_alpha_result(result, missing=DEFAULT_TEMP_REF):
-    """
-    Retrieve the TEMP_DEF_ALPHA parameter from the materials of a result datastructure.
+    """Retrieve the TEMP_DEF_ALPHA parameter from the materials of a result datastructure.
 
     The value of the first material that defines TEMP_DEF_ALPHA is returned.
 
-    Args:
+    Arguments:
         result (Result): The input datastructure.
         missing (float): The value returned if no material defines the parameter
             (default: 20°C).
@@ -104,8 +101,7 @@ def get_temp_def_alpha_result(result, missing=DEFAULT_TEMP_REF):
 
 
 def parse_mater_groups(ls_affe, varc_name, ls_group_tout):
-    """
-    Returns the material prescriptions used to compute the homogeneous parameters.
+    """Returns the material prescriptions used to compute the homogeneous parameters.
 
     The material prescriptions provided by the user are checked and converted:
     1. ELAS and THER (or THER_NL) are required, with the parameters E, NU and LAMBDA. The
@@ -119,7 +115,7 @@ def parse_mater_groups(ls_affe, varc_name, ls_group_tout):
     with ALPHA and RHO_CP set to zero, for the corrector computation (the dilatation is applied
     by specific loads, see `prepare_alpha_loads`).
 
-    Args:
+    Arguments:
         ls_affe (list[dict]): List of material prescriptions from the user command.
         varc_name (str): Name of the command variable (TEMP | IRRA).
         ls_group_tout (list[str]): List of groups where properties are prescribed.
@@ -248,14 +244,13 @@ def parse_mater_groups(ls_affe, varc_name, ls_group_tout):
 
 
 def prepare_alpha_loads(ls_affe_mod_mate, varc_values):
-    """
-    Converts the ALPHA functions into functions of pseudo-time.
+    """Converts the ALPHA functions into functions of pseudo-time.
 
     The prescribed ALPHA function of temperature is evaluated at the values of the command
     variable, which are used as pseudo-time values. These functions are used by the loads of the
     dilatation correctors.
 
-    Args:
+    Arguments:
         ls_affe_mod_mate (list[dict]): Material prescription for the mixing laws (see
             `parse_mater_groups`).
         varc_values (list[float]): List of values of the command variable (pseudo-time values).
@@ -283,14 +278,13 @@ def prepare_alpha_loads(ls_affe_mod_mate, varc_values):
 
 
 def prepare_echange_coef(coef_h, varc_name, varc_values):
-    """
-    Converts the exchange coefficient into a function of pseudo-time.
+    """Converts the exchange coefficient into a function of pseudo-time.
 
     As for the dilatation coefficients (see `prepare_alpha_loads`), the pseudo-time values are
     the values of the command variable. The function is used by the exchange load of the
     exchange corrector.
 
-    Args:
+    Arguments:
         coef_h (Function): Exchange coefficient between the fluid and the cavity walls, CONSTANT
             or function of the command variable.
         varc_name (str): Name of the command variable (TEMP | IRRA).
@@ -314,8 +308,7 @@ def prepare_echange_coef(coef_h, varc_name, varc_values):
 
 
 def setup_calcul(mesh, ls_group_tout, ls_affe, varc_name, varc_values):
-    """
-    Sets up the computation of homogeneous parameters.
+    """Sets up the computation of homogeneous parameters.
 
     The function performs the following tasks:
     1. Processes the material prescriptions (see `parse_mater_groups`).
@@ -325,7 +318,7 @@ def setup_calcul(mesh, ls_group_tout, ls_affe, varc_name, varc_values):
     4. Computes a mechanical result with all displacements blocked, used to evaluate the
        material parameters at each pseudo-time value for the mixing laws.
 
-    Args:
+    Arguments:
         mesh (Mesh): The VER mesh used for the computation.
         ls_group_tout (list[str]): List of groups where properties are prescribed.
         ls_affe (list[dict]): List of material prescriptions from the user command.
@@ -415,8 +408,7 @@ def setup_calcul(mesh, ls_group_tout, ls_affe, varc_name, varc_values):
 
 
 def cross_work(RESU1, RESU2, INST, ls_group_tout):
-    """
-    Computes the cross work of two correctors using the potential energy.
+    """Computes the cross work of two correctors using the potential energy.
 
     The cross work is the bilinear form a(X, Y) of the elastic or thermal problem, computed from
     the potential energy EPOT(X) = a(X, X) / 2 given by POST_ELEM:
@@ -427,7 +419,7 @@ def cross_work(RESU1, RESU2, INST, ls_group_tout):
     the macroscopic strain or temperature gradient prescribed by PRE_EPSI or PRE_GRAD_TEMP), so
     these formulas depend on the boundary conditions chosen for the correctors.
 
-    Args:
+    Arguments:
         RESU1 (ElasticResult | ThermalResult): The first corrector.
         RESU2 (ElasticResult | ThermalResult): The second corrector, of the same type and on the
             same model and material field.
@@ -500,10 +492,9 @@ def cross_work(RESU1, RESU2, INST, ls_group_tout):
 
 
 def integrate_field(field, model, ls_group, type_maille="3D"):
-    """
-    Computes the integral of a temperature field on a list of groups of cells.
+    """Computes the integral of a temperature field on a list of groups of cells.
 
-    Args:
+    Arguments:
         field (FieldOnNodesReal): Temperature field.
         model (Model): Model on the mesh of the field (thermal or mechanical).
         ls_group (list[str]): List of groups of cells.
@@ -525,10 +516,9 @@ def integrate_field(field, model, ls_group, type_maille="3D"):
 
 
 def measure(model, ls_group, type_maille="3D"):
-    """
-    Computes the measure (volume or area) of a list of groups of cells.
+    """Computes the measure (volume or area) of a list of groups of cells.
 
-    Args:
+    Arguments:
         model (Model): Model on the mesh (thermal or mechanical).
         ls_group (list[str]): List of groups of cells.
         type_maille (str): Dimension of the cells ("3D" for a volume, "2D" for an area).
@@ -548,15 +538,14 @@ def measure(model, ls_group, type_maille="3D"):
 
 
 def normalize_exchange_corrector(RESU, ls_group_tout):
-    """
-    Normalizes the exchange corrector.
+    """Normalizes the exchange corrector.
 
     The solution theta of the exchange cell problem (unit source in the solid, fluid at zero
     temperature) is normalized by its mean value on the solid: the corrector
     1 - theta / <theta> has a zero mean value on the solid, as the other correctors, and the
     local temperature is T0 + (T_ext - T0) (1 - theta / <theta>).
 
-    Args:
+    Arguments:
         RESU (ThermalResult): Solution of the exchange cell problem.
         ls_group_tout (list[str]): List of groups where properties are prescribed.
 

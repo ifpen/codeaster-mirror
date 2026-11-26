@@ -17,9 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-"""
-CALC_MATE_HOMO: computation of homogeneous material parameters on a VER.
-"""
+"""CALC_MATE_HOMO: computation of homogeneous material parameters on a VER."""
 
 from ...Messages import ASSERT, UTMESS
 
@@ -31,16 +29,15 @@ from .mate_homo_plaque_ct import calc_corr_plaque_ct, calc_tabpara_plaque_ct
 
 
 def mate_homo_ops(self, **kwargs):
-    """
-    Main function of CALC_MATE_HOMO.
+    """Main function of CALC_MATE_HOMO.
 
     The VER mesh is checked and prepared (for a plate, upper half of the VER, mid-plane z=0),
     the material fields and the mixing law result are set up, then the corrector fields are
     computed and post-processed according to TYPE_HOMO. The values of the command variable are
     used as pseudo-time values.
 
-    Args:
-        **kwargs: Keywords of the command.
+    Arguments:
+        kwargs (dict): Keywords of the command.
 
     Returns:
         Table: Table of the homogeneous parameters, one row per value of the command variable.
