@@ -111,7 +111,7 @@ subroutine nmsui3(ds_print, field_disc, nb_elem, nb_node, nb_poin, &
                 (type_extr .eq. 'MAXI_ABS') .or. &
                 (type_extr .eq. 'MINI_ABS') .or. &
                 (type_extr .eq. 'MOY')) then
-            nb_node_r = 1
+            nb_node_r = min(1, nb_node)
         else
             ASSERT(.false.)
         end if
@@ -127,7 +127,7 @@ subroutine nmsui3(ds_print, field_disc, nb_elem, nb_node, nb_poin, &
                 (type_extr .eq. 'MAXI_ABS') .or. &
                 (type_extr .eq. 'MINI_ABS') .or. &
                 (type_extr .eq. 'MOY')) then
-            nb_elem_r = 1
+            nb_elem_r = min(1, nb_elem)
         else
             ASSERT(.false.)
         end if
@@ -156,8 +156,10 @@ subroutine nmsui3(ds_print, field_disc, nb_elem, nb_node, nb_poin, &
 ! - For element discretization
 !
     if (field_disc .eq. 'ELGA' .or. field_disc .eq. 'ELEM') then
-        call jeveuo(work_elem, 'L', vr=v_work_elem)
-        call jeveuo(list_elem, 'L', vi=v_list_elem)
+        if (nb_elem > 0) then
+            call jeveuo(work_elem, 'L', vr=v_work_elem)
+            call jeveuo(list_elem, 'L', vi=v_list_elem)
+        end if
 !
         do i_elem = 1, nb_elem_r
 !

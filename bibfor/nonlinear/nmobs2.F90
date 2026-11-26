@@ -152,7 +152,7 @@ subroutine nmobs2(meshz, sd_obsv, tabl_name, time, title, &
                 (type_extr .eq. 'MAXI_ABS') .or. &
                 (type_extr .eq. 'MINI_ABS') .or. &
                 (type_extr .eq. 'MOY')) then
-            nb_node_r = 1
+            nb_node_r = min(1, nb_node)
         else
             ASSERT(.false.)
         end if
@@ -168,7 +168,7 @@ subroutine nmobs2(meshz, sd_obsv, tabl_name, time, title, &
                 (type_extr .eq. 'MAXI_ABS') .or. &
                 (type_extr .eq. 'MINI_ABS') .or. &
                 (type_extr .eq. 'MOY')) then
-            nb_elem_r = 1
+            nb_elem_r = min(1, nb_elem)
         else
             ASSERT(.false.)
         end if

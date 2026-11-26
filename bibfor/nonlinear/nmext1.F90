@@ -96,7 +96,7 @@ subroutine nmext1(mesh, field, field_disc, field_type, field_s, &
 ! - For point (Gauss) values
 !
     if (field_disc .eq. 'ELGA' .or. field_disc .eq. 'ELEM') then
-        if (nb_elem > 0 .or. nb_poin > 0) then
+        if (nb_elem > 0 .and. nb_poin > 0) then
             call nmext3(mesh, field, field_type, field_s, &
                         nb_cmp, nb_elem, nb_poin, nb_spoi, &
                         type_extr_elem, type_extr, type_extr_cmp, type_sele_cmp, &

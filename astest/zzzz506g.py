@@ -29,7 +29,6 @@ test = CA.TestCase()
 
 mesh = LIRE_MAILLAGE(FORMAT="MED", UNITE=20, PARTITIONNEUR="PTSCOTCH")
 
-mesh.setGroupOfCells("OBSERV", [149, 150])
 mesh.setGroupOfNodes("OBSERV", [100, 101])
 
 model = AFFE_MODELE(MAILLAGE=mesh, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
