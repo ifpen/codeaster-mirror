@@ -20,7 +20,7 @@
 !
 interface
     subroutine relax_acier_cable(fami, kpg, ksp, imate, sigm, epsm, deps, vim, &
-                                 sigp, vip, dsde)
+                                 sigp, vip, dsde, codret)
         character(len=*)  :: fami
         integer(kind=8)           :: kpg
         integer(kind=8)           :: ksp
@@ -32,5 +32,6 @@ interface
         real(kind=8)      :: sigp
         real(kind=8)      :: vip(*)
         real(kind=8)      :: dsde
+        integer(kind=8), intent(out) :: codret
     end subroutine relax_acier_cable
 end interface
