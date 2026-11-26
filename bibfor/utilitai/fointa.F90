@@ -118,11 +118,12 @@ subroutine fointa(ipif, nbpu, nompu, valpu, resu)
     end if
 !
     do i = 1, nbpara
-        do nupar = 1, nbpu
+!       -- SI UN PARAMETRE EST FOURNI PLUSIEURS FOIS
+!          ON PREND LE DERNIER (VOIR RCVALB) : RECHERCHE DEPUIS LA FIN
+        do nupar = nbpu, 1, -1
             if (nompu(nupar) .eq. nompf(i)) then
-!           -- SI UN PARAMETRE EST FOURNI PLUSIEURS FOIS
-!              ON PREND LE DERNIER (VOIR RCVALB)
                 npar(i) = nupar
+                exit
             end if
         end do
         if (npar(i) .eq. 0) then

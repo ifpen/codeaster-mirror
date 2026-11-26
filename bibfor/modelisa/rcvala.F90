@@ -71,7 +71,7 @@ subroutine rcvala(jmat, nomat, phenom, nbpar, nompar, &
     parameter(lmat=9, lfct=10, lsup=2)
 
     integer(kind=8) :: ires, icomp, ipi, iadzi, iazk24, nbobj, nbr, nbc, nbf, ivalk
-    integer(kind=8) :: ivalr, ir, ipif, ik, nbmat, imat, kmat, inom
+    integer(kind=8) :: ivalr, ir, ipif, ik, nbmat, imat, kmat, inom, lfctph
     character(len=8) :: nomail, nomi
     character(len=24) :: nomphe
     character(len=24) :: valk(2)
@@ -184,19 +184,21 @@ subroutine rcvala(jmat, nomat, phenom, nbpar, nompar, &
     end do
 
     if (nbobj .ne. nbres) then
+!       taille d'une fonction dans le matériau codé, selon le phénomène
+        lfctph = lfct
+        if (nomphe .eq. 'TRACTION' .or. nomphe .eq. 'META_TRACT') then
+            lfctph = lfct+lsup
+        end if
         do ires = 1, nbres
-            ipif = ipi+lmat-1
+!           paramètre déjà trouvé parmi les constantes
+            if (icodre(ires) .eq. 0) cycle
             do ik = 1, nbf
                 if (nomres(ires) .eq. zk16(ivalk+nbr+nbc+ik-1)) then
+                    ipif = ipi+lmat-1+(ik-1)*lfctph
                     ASSERT(zi(ipif+9) .eq. 1)
                     call fointa(ipif, nbpar, nompar, valpar, valres(ires))
                     icodre(ires) = 0
-                end if
-                ipif = ipif+lfct
-                if (nomphe .eq. 'TRACTION') then
-                    ipif = ipif+lsup
-                else if (nomphe .eq. 'META_TRACT') then
-                    ipif = ipif+lsup
+                    exit
                 end if
             end do
         end do
