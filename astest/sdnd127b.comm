@@ -281,14 +281,14 @@ compute(
 # --------------------------------------------------------------------------------------------------
 BILI_ELAS = {
     "DIS_BILI_ELAS": dict(
-        KDEB_DX=3.4e6,
-        KFIN_DX=1.0e6,
+        KDEB_DX=DEFI_CONSTANTE(VALE=3.4e6),
+        KFIN_DX=DEFI_CONSTANTE(VALE=1.0e6),
         FPRE_DX=500.0,
-        KDEB_DY=2.0e6,
-        KFIN_DY=0.5e6,
+        KDEB_DY=DEFI_CONSTANTE(VALE=2.0e6),
+        KFIN_DY=DEFI_CONSTANTE(VALE=0.5e6),
         FPRE_DY=400.0,
-        KDEB_DZ=2.5e6,
-        KFIN_DZ=0.8e6,
+        KDEB_DZ=DEFI_CONSTANTE(VALE=2.5e6),
+        KFIN_DZ=DEFI_CONSTANTE(VALE=0.8e6),
         FPRE_DZ=600.0,
     )
 }
