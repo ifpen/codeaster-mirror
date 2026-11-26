@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 
 subroutine relax_acier_cable(fami, kpg, ksp, imate, sigm, epsm, deps, vim, option, &
-                             materi, sigp, vip, dsde)
+                             materi, sigp, vip, dsde, codret)
 !
     implicit none
 !
@@ -35,6 +35,7 @@ subroutine relax_acier_cable(fami, kpg, ksp, imate, sigm, epsm, deps, vim, optio
     integer(kind=8)           :: kpg, ksp, imate
     real(kind=8)      :: sigm, epsm, deps, vim(*)
     real(kind=8)      :: sigp, vip(*), dsde
+    integer(kind=8), intent(out) :: codret
     character(len=16) :: option
 !
 ! --------------------------------------------------------------------------------------------------
@@ -61,6 +62,7 @@ subroutine relax_acier_cable(fami, kpg, ksp, imate, sigm, epsm, deps, vim, optio
 !   sigp    : contraintes plus
 !   vip     : variable internes plus
 !   dsde    : tangente au comportement dsig/deps
+!   codret  : code retour de l'intégration (1 : redécoupage du pas de temps global)
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -171,6 +173,8 @@ subroutine relax_acier_cable(fami, kpg, ksp, imate, sigm, epsm, deps, vim, optio
 !
     call rk5adp(nbequa, ldcpar, ldcpai, ldcpac, temps0, dtemps, nbdecp, &
                 errmax, y0, dy0, relax_cable, resu, iret1)
+    codret = iret1
+    if (codret .ne. 0) goto 999
     sigp = resu(1)
     vip(1) = resu(3)
     if (abs(resu(nbequa+2)) .gt. precis) then
@@ -185,4 +189,5 @@ subroutine relax_acier_cable(fami, kpg, ksp, imate, sigm, epsm, deps, vim, optio
         dsde = valcar(1)
     end if
     vip(2) = dsde
+999 continue
 end subroutine

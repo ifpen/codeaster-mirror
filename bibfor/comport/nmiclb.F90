@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -149,7 +149,7 @@ subroutine nmiclb(fami, kpg, ksp, option, rela_comp, &
         call verift(fami, kpg, ksp, 'T', imate, epsth_=depsth)
         depsm = deps-depsth
         call relax_acier_cable(fami, kpg, ksp, imate, sigm, epsm, depsm, vim, option, &
-                               ' ', sigp, vip, dsde)
+                               ' ', sigp, vip, dsde, codret)
     else if (elas) then
 !       Caractéristiques élastiques a t-
         call rcvalb(fami, kpg, ksp, '-', imate, ' ', 'ELAS', &
