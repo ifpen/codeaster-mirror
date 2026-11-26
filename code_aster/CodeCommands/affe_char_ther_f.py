@@ -48,6 +48,8 @@ class ThermalLoadFunctionDefinition(ExecuteCommand):
                     )
                 else:
                     self._result = ThermalLoadFunction(model)
+            if "ECHANGE_PAROI" in keywords.keys():
+                raise TypeError("ECHANGE_PAROI not allowed in parallel AFFE_CHAR_THER_F")
 
     def exec_(self, keywords):
         """Override default _exec in case of parallel load"""
