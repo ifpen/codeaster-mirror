@@ -110,8 +110,11 @@ subroutine ldc_disjvp(ppr, ppi, ppc, yy0, dy0, dyy, decoup)
     end if
 !   cas plastique
     if (fp > 0.) then
-        factp = ppr(ikdp)+(ppr(ike)-ppr(ikdp))*(ppr(irdp)/yy0(idp))*(1.+re*hdrp/yy0(idp))
-        factm = ppr(ikdm)+(ppr(ike)-ppr(ikdm))*(abs(ppr(irdm))/yy0(idm))*(1.-re*hdrm/yy0(idm))
+!       fact = dM/dre : le terme d'endommagement n'existe que si l'endommagement évolue
+        if (re < yy0(idp)) hdrp = 0.
+        if (-re < yy0(idm)) hdrm = 0.
+        factp = ppr(ikdp)+(ppr(ike)-ppr(ikdp))*(ppr(irdp)/yy0(idp))*(1.-re*hdrp/yy0(idp))
+        factm = ppr(ikdm)+(ppr(ike)-ppr(ikdm))*(abs(ppr(irdm))/yy0(idm))*(1.+re*hdrm/yy0(idm))
         fact = hrep*factp+hrem*factm
         if ((ppr(ikp)+fact) > eps) then
             lamb = sim*dyy(itheta)*fact/(ppr(ikp)+fact)
