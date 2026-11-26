@@ -166,6 +166,9 @@ VectorReal evaluate_formula( const py::object &code, const py::object &globals,
                              const VectorString &variables, const VectorReal &values,
                              int *retcode );
 
+VectorReal evaluate_formula( const py::object &code, const py::object &globals,
+                             const py::object &locals, int *retcode );
+
 #ifdef __cplusplus
 extern "C" {
 #endif

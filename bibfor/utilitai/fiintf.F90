@@ -31,9 +31,10 @@
 !>      coderr (character(*)): Behaviour in case of error: 'A'/'F' (passed to
 !>          utmess) or ' ' to silently exist.
 !>      resu (real(*)), out: Array to return the result.
+!>      addr_ (int(2)), optional: Content of the '.ADDR' object, if already known.
 
 subroutine fiintf(nomfon, nbpu, param, val, iret, &
-                  coderr, resu)
+                  coderr, resu, addr_)
     implicit none
 #include "jeveux.h"
 #include "asterc/eval_formula.h"
@@ -50,21 +51,27 @@ subroutine fiintf(nomfon, nbpu, param, val, iret, &
     integer(kind=8), intent(out) :: iret
     character(len=*), intent(in) :: coderr
     real(kind=8), intent(out) :: resu(:)
+    integer(kind=8), intent(in), optional :: addr_(2)
 
 !   Local variables
     character(len=1) :: cod
     character(len=2) :: codS
     character(len=19) :: nomf
     integer(kind=8), pointer :: iaddr(:) => null()
-    integer(kind=8) :: nbres
+    integer(kind=8) :: nbres, addr(2)
 
-    call jemarq()
     nomf = nomfon
     cod = coderr
-    call jeveuo(nomf//'.ADDR', 'L', vi=iaddr)
+    if (present(addr_)) then
+        addr = addr_
+    else
+        call jemarq()
+        call jeveuo(nomf//'.ADDR', 'L', vi=iaddr)
+        addr = iaddr(1:2)
+    end if
 
     nbres = size(resu)
-    call eval_formula(iaddr(1), iaddr(2), param, val, nbpu, iret, nbres, resu)
+    call eval_formula(addr(1), addr(2), param, val, nbpu, iret, nbres, resu)
     if (cod .ne. ' ' .and. iret .ne. 0) then
         codS = cod//'+'
         call utmess(codS, 'FONCT0_9', sk=nomfon)
@@ -76,5 +83,5 @@ subroutine fiintf(nomfon, nbpu, param, val, iret, &
         call utmess(cod, 'FONCT0_52', sk='See previous traceback.')
     end if
 
-    call jedema()
+    if (.not. present(addr_)) call jedema()
 end subroutine fiintf

@@ -124,11 +124,6 @@ VectorReal Formula::evaluate( const VectorReal &values ) const {
 VectorReal evaluate_formula( const py::object &code, const py::object &globals,
                              const VectorString &variables, const VectorReal &values,
                              int *retcode ) {
-    if ( code.is_none() ) {
-        std::cerr << "Formula has no expression:" << std::endl;
-        *retcode = 4;
-        return VectorReal( 0., 0 );
-    }
     const long nbvars = variables.size();
     const long nbvalues = values.size();
     if ( nbvalues != nbvars ) {
@@ -140,7 +135,16 @@ VectorReal evaluate_formula( const py::object &code, const py::object &globals,
     for ( int i = 0; i < nbvars; ++i ) {
         locals[strip( variables[i] ).c_str()] = values[i];
     }
+    return evaluate_formula( code, globals, locals, retcode );
+}
 
+VectorReal evaluate_formula( const py::object &code, const py::object &globals,
+                             const py::object &locals, int *retcode ) {
+    if ( code.is_none() ) {
+        std::cerr << "Formula has no expression:" << std::endl;
+        *retcode = 4;
+        return VectorReal( 0., 0 );
+    }
     // res = py::eval( expression, globals, locals );
     PyObject *res = PyEval_EvalCode( code.ptr(), globals.ptr(), locals.ptr() );
     if ( res == NULL ) {
@@ -181,15 +185,34 @@ void DEFPPSPPPPP( EVAL_FORMULA, eval_formula, ASTERINTEGER *pcode, ASTERINTEGER 
     const py::object code = py::reinterpret_borrow< py::object >( (PyObject *)( *pcode ) );
     const py::object globals = py::reinterpret_borrow< py::object >( (PyObject *)( *pglobals ) );
 
-    VectorString vars;
-    VectorReal values;
+    // names of the variables as interned strings, rebuilt when the names change
+    static std::string names;
+    static std::vector< PyObject * > keys;
+    const std::string_view current( array_vars, lenvars * ( *nbvar ) );
+    if ( names != current ) {
+        for ( auto key : keys )
+            Py_DECREF( key );
+        keys.clear();
+        names = current;
+        for ( int i = 0; i < *nbvar; ++i ) {
+            const char *name = array_vars + i * lenvars;
+            STRING_SIZE len = lenvars;
+            while ( len > 0 && name[len - 1] == ' ' )
+                --len;
+            PyObject *key = PyUnicode_FromStringAndSize( name, len );
+            PyUnicode_InternInPlace( &key );
+            keys.push_back( key );
+        }
+    }
+    py::dict locals;
     for ( int i = 0; i < *nbvar; ++i ) {
-        vars.push_back( std::string( array_vars + i * lenvars, lenvars ) );
-        values.push_back( array_values[i] );
+        PyObject *value = PyFloat_FromDouble( array_values[i] );
+        PyDict_SetItem( locals.ptr(), keys[i], value );
+        Py_DECREF( value );
     }
 
     int ret = 0;
-    VectorReal retvalues = evaluate_formula( code, globals, vars, values, &ret );
+    VectorReal retvalues = evaluate_formula( code, globals, locals, &ret );
     *iret = (ASTERINTEGER)ret;
     if ( ret == 0 ) {
         for ( long i = 0; i < int( retvalues.size() ) && i < ( *nbres ); ++i ) {
