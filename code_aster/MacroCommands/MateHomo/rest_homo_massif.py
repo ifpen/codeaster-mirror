@@ -30,6 +30,9 @@ def createLocalTherResult(rmanager, resuglob):
     The local result is built by combining the global (homogeneous) solution at point P0
     (POSITION) with the corrector fields. The VER mesh is translated to P0 if TRANSLATION='OUI'.
 
+    The exchange term (T_ext - T0) CORR_ECHA represents the local temperature variation due to
+    the heat exchange with the fluid of the cavities (zero without TEMP_EXT).
+
     Args:
         rmanager (RelocManager): Object containing user's settings and correctors.
         resuglob (ThermalResult): The global thermal solution.
@@ -55,12 +58,13 @@ def createLocalTherResult(rmanager, resuglob):
         idxresu = i + shiftidx
 
         arrays = rmanager.getThermalBulkArrays(evol_tp0[no])
-        chi_1, chi_2, chi_3 = arrays
+        chi_1, chi_2, chi_3, chi_e = arrays
         dot_p_xyz = np.dot((xyz_ver - rmanager.shift), evol_gratp0[no]).reshape(-1, 1)
         dot_p_c1 = evol_gratp0[no][0] * chi_1
         dot_p_c2 = evol_gratp0[no][1] * chi_2
         dot_p_c3 = evol_gratp0[no][2] * chi_3
-        treloc = evol_tp0[no] + dot_p_xyz + dot_p_c1 + dot_p_c2 + dot_p_c3
+        dot_p_ech = (rmanager.temp_ext(time) - evol_tp0[no]) * chi_e
+        treloc = evol_tp0[no] + dot_p_xyz + dot_p_c1 + dot_p_c2 + dot_p_c3 + dot_p_ech
 
         sfreloc = SimpleFieldOnNodesReal(rmanager.ver_mesh, "TEMP_R", ["TEMP"], True)
         values, mask = sfreloc.toNumpy()

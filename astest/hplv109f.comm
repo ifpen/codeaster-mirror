@@ -1,0 +1,141 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# Volumetric exchange coefficient: analytical solution of the cell problem for an
+# axisymmetric cell made of a tube (r_i < r < r_t) and a plate (r_t < r < r_e).
+# Unit source in the solid, exchange h with a fluid at 0 on the wall r = r_i, no flux at r_e:
+#   H_VOL = (|solid| / |cell|) / <theta>
+# Units: mm, W, K.
+
+import numpy as np
+
+
+from code_aster.Commands import *
+from code_aster import CA
+from code_aster.Utilities import medcoupling as medc
+
+DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
+
+test = CA.TestCase()
+
+r_i, r_t, r_e = 5.0, 6.5, 12.0
+lamb_t, lamb_p, h_wall = 0.015, 0.040, 0.005
+height = 1.0
+
+# ---- mesh: rectangle (r, z) = [r_i, r_e] x [0, height], node at r = r_t
+nb_t, nb_p = 30, 110
+xr = list(np.linspace(r_i, r_t, nb_t + 1)) + list(np.linspace(r_t, r_e, nb_p + 1)[1:])
+cmesh = medc.MEDCouplingCMesh("cell")
+cmesh.setCoords(medc.DataArrayDouble(xr), medc.DataArrayDouble([0.0, height]))
+m0 = cmesh.buildUnstructured()
+m0.setName("cell")
+mesh = medc.MEDFileUMesh()
+mesh[0] = m0
+skin = m0.computeSkin()
+mesh[-1] = skin
+centers = m0.computeCellCenterOfMass()
+tube = centers[:, 0].findIdsInRange(r_i, r_t)
+tube.setName("TUBE")
+plate = centers[:, 0].findIdsInRange(r_t, r_e)
+plate.setName("PLAQUE")
+solid = medc.DataArrayInt.Range(0, m0.getNumberOfCells(), 1)
+solid.setName("SOLIDE")
+mesh.setGroupsAtLevel(0, [tube, plate, solid])
+wall = skin.computeCellCenterOfMass()[:, 0].findIdsInRange(r_i - 1.0e-8, r_i + 1.0e-8)
+wall.setName("PAROI")
+mesh.setGroupsAtLevel(-1, [wall])
+
+MA = CA.Mesh()
+MA.buildFromMedCouplingMesh(mesh)
+
+MO = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(TOUT="OUI", PHENOMENE="THERMIQUE", MODELISATION="AXIS"))
+MT = DEFI_MATERIAU(THER=_F(LAMBDA=lamb_t, RHO_CP=1.0))
+MP = DEFI_MATERIAU(THER=_F(LAMBDA=lamb_p, RHO_CP=1.0))
+CHMAT = AFFE_MATERIAU(
+    MAILLAGE=MA, AFFE=(_F(GROUP_MA="TUBE", MATER=MT), _F(GROUP_MA="PLAQUE", MATER=MP))
+)
+CHAR = AFFE_CHAR_THER(
+    MODELE=MO,
+    SOURCE=_F(GROUP_MA="SOLIDE", SOUR=1.0),
+    ECHANGE=_F(GROUP_MA="PAROI", COEF_H=h_wall, TEMP_EXT=0.0),
+)
+THETA = THER_LINEAIRE(
+    MODELE=MO,
+    CHAM_MATER=CHMAT,
+    EXCIT=_F(CHARGE=CHAR),
+    TYPE_CALCUL="STAT",
+    INCREMENT=_F(LIST_INST=DEFI_LIST_REEL(VALE=0.0)),
+)
+
+# mean value on the solid: ratio of two integrals with the same (axisymmetric) weighting
+access = THETA.getAccessParameters()
+theta = THETA.getField("TEMP", access["NUME_ORDRE"][access["INST"].index(0.0)])
+UNIT = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=MA,
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=1.0),
+)
+
+
+def integrate(field):
+    tab = POST_ELEM(
+        INTEGRALE=_F(GROUP_MA="SOLIDE", NOM_CMP="TEMP", TYPE_MAILLE="2D"), CHAM_GD=field, MODELE=MO
+    )
+    return tab.EXTR_TABLE().values()["INTE_TEMP"][0]
+
+
+theta_mean = integrate(theta) / integrate(UNIT)
+
+# ---- analytical solution: lambda(r) r theta' = (r_e^2 - r^2) / 2
+area = r_e**2 - r_i**2
+
+
+def g(a, b):
+    return r_e**2 / 2.0 * np.log(b / a) - (b**2 - a**2) / 4.0
+
+
+def big_g(a, b):
+    return (
+        r_e**2 / 2.0 * (b**2 / 2.0 * np.log(b / a) - (b**2 - a**2) / 4.0)
+        - (b**2 - a**2) ** 2 / 16.0
+    )
+
+
+theta_mean_refe = area / (2.0 * h_wall * r_i) + 2.0 / area * (
+    big_g(r_i, r_t) / lamb_t
+    + g(r_i, r_t) * (r_e**2 - r_t**2) / (2.0 * lamb_t)
+    + big_g(r_t, r_e) / lamb_p
+)
+hvol = (area / r_e**2) / theta_mean
+hvol_refe = (area / r_e**2) / theta_mean_refe
+
+TAB = CREA_TABLE(LISTE=_F(PARA="H_VOL", LISTE_R=hvol))
+TEST_TABLE(
+    TABLE=TAB,
+    NOM_PARA="H_VOL",
+    VALE_CALC=2.3061893536623722e-04,
+    VALE_REFE=hvol_refe,
+    REFERENCE="ANALYTIQUE",
+    PRECISION=1.0e-5,
+)
+
+test.printSummary()
+
+FIN()

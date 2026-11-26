@@ -49,7 +49,7 @@ class RelocManager:
 
     _x0 = _y0 = _z0 = _shift = None
     _elas_dict = _ther_dict = _full = None
-    _temp_ref = _temp_ref_field = _pres_int = None
+    _temp_ref = _temp_ref_field = _pres_int = _temp_ext = _exchange = None
     _crit = _prec = None
     _subinsts = _meshver = _meshp0 = _fevol_tp0 = None
     __setattr__ = no_new_attributes(object.__setattr__)
@@ -74,6 +74,16 @@ class RelocManager:
         """Holds the internal pressure function."""
 
         return self._pres_int
+
+    @property
+    def temp_ext(self):
+        """Holds the fluid temperature function."""
+        return self._temp_ext
+
+    @property
+    def exchange(self):
+        """Holds True if the exchange with the fluid of the cavities is taken into account."""
+        return self._exchange
 
     @property
     def temp_ref(self):
@@ -170,6 +180,7 @@ class RelocManager:
         self._elas_dict = kwargs.get("CORR_MECA", {})
         self._ther_dict = kwargs.get("CORR_THER", {})
         self._setup_pression(kwargs.get("PRESSION"))
+        self._setup_temp_ext(kwargs.get("TEMP_EXT"))
         self._setup_temp_ref(kwargs.get("AFFE"))
         self._crit = kwargs.get("CRITERE")
         self._prec = kwargs.get("PRECISION")
@@ -195,6 +206,23 @@ class RelocManager:
             if p.getProperties()[2] not in ("INST", "TOUTPARA"):
                 UTMESS("F", "HOMO1_20")
             self._pres_int = p
+
+    def _setup_temp_ext(self, t):
+        """
+        Sets the fluid temperature function.
+
+        If `t` is None, a default constant temperature of 0.0 is used and the exchange with the
+        fluid is not taken into account. Otherwise, the exchange corrector CORR_ECHA is required.
+        """
+        self._exchange = t is not None
+        if t is None:
+            self._temp_ext = DEFI_CONSTANTE(VALE=0.0)
+        else:
+            if t.getProperties()[2] not in ("INST", "TOUTPARA"):
+                UTMESS("F", "HOMO1_26")
+            if "CORR_ECHA" not in (self._ther_dict or {}):
+                UTMESS("F", "HOMO1_25")
+            self._temp_ext = t
 
     def _setup_temp_ref(self, affe):
         """
@@ -451,7 +479,8 @@ class RelocManager:
             value (float): Value of temperature for interpolation.
 
         Returns:
-            tuple[np.ndarray]: Values of CORR_THER11, CORR_THER22 and CORR_THER33.
+            tuple[np.ndarray]: Values of CORR_THER11, CORR_THER22, CORR_THER33 and CORR_ECHA
+                (zero without TEMP_EXT).
         """
 
         ASSERT(self.type_homo == HomoType.Bulk)
@@ -460,7 +489,11 @@ class RelocManager:
         chi_1 = self.getOneArrayCorrector("CORR_THER11", value)
         chi_2 = self.getOneArrayCorrector("CORR_THER22", value)
         chi_3 = self.getOneArrayCorrector("CORR_THER33", value)
-        arrays = (chi_1, chi_2, chi_3)
+        if self.exchange:
+            chi_e = self.getOneArrayCorrector("CORR_ECHA", value)
+        else:
+            chi_e = np.zeros(shape=chi_1.shape)
+        arrays = (chi_1, chi_2, chi_3, chi_e)
 
         return arrays
 

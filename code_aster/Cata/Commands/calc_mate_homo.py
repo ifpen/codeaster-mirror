@@ -62,5 +62,11 @@ CALC_MATE_HOMO = MACRO(
     b_corr_massif=BLOC(
         condition="""equal_to("TYPE_HOMO", "MASSIF")""",
         CORR_THER=SIMP(statut="f", typ=CO, validators=NoRepeat()),
+        ECHANGE=FACT(
+            statut="f",
+            max=1,
+            fr=tr("Échange thermique avec le fluide des cavités (coefficient d'échange volumique)"),
+            COEF_H=SIMP(statut="o", typ=fonction_sdaster),
+        ),
     ),
 )

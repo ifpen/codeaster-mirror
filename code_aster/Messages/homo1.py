@@ -134,4 +134,26 @@ Le maillage fourni, %(k1)s, est linéaire. Il est recommandé d'utiliser un mail
 Le point demandé est hors du domaine.
 """
     ),
+    23: _(
+        """
+Le mot-clé ECHANGE nécessite un VER comportant au moins une cavité (paroi d'échange avec le
+fluide), or le maillage '%(k1)s' n'en contient pas.
+"""
+    ),
+    24: _(
+        """
+Le coefficient d'échange COEF_H doit être CONSTANT ou FONCTION de '%(k1)s'.
+"""
+    ),
+    25: _(
+        """
+Le mot-clé TEMP_EXT nécessite le correcteur d'échange dans CORR_THER : il faut
+renseigner le mot-clé ECHANGE de CALC_MATE_HOMO.
+"""
+    ),
+    26: _(
+        """
+La température du fluide TEMP_EXT n'est pas une fonction du temps.
+"""
+    ),
 }

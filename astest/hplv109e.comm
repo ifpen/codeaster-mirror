@@ -1,0 +1,270 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# Volumetric exchange coefficient (CALC_MATE_HOMO / ECHANGE) and reconstruction of the local
+# temperature with the exchange corrector (REST_HOMO_LOCAL / TEMP_EXT).
+# VER of a plate with tubes (square pitch, octant), the fluid flows in the tubes.
+# Units: mm, W, K.
+
+import numpy as np
+
+
+from code_aster.Commands import *
+from code_aster import CA
+from code_aster.Utilities import medcoupling as medc
+
+DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
+
+test = CA.TestCase()
+
+
+def get_field(result, name, inst):
+    """Extract a field by time value (and not by storage index)."""
+    access = result.getAccessParameters()
+    return result.getField(name, access["NUME_ORDRE"][access["INST"].index(inst)])
+
+
+h_wall = 0.01  # W/mm2/K, exchange coefficient at the tube wall
+temp_fluid = 300.0  # fluid temperature
+temp_0 = 20.0  # homogeneous temperature at the VER position
+
+MA = LIRE_MAILLAGE(UNITE=20, FORMAT="MED")
+
+E = DEFI_CONSTANTE(VALE=2.0e5)
+NU = DEFI_CONSTANTE(VALE=0.3)
+LAMB_P = DEFI_FONCTION(NOM_PARA="TEMP", VALE=(20.0, 0.040, 300.0, 0.038))
+LAMB_T = DEFI_FONCTION(NOM_PARA="TEMP", VALE=(20.0, 0.015, 300.0, 0.019))
+COEF_H = DEFI_CONSTANTE(VALE=h_wall)
+
+PLAQUE = DEFI_MATERIAU(ELAS_FO=_F(E=E, NU=NU), THER_FO=_F(LAMBDA=LAMB_P))
+TUBE = DEFI_MATERIAU(ELAS_FO=_F(E=E, NU=NU), THER_FO=_F(LAMBDA=LAMB_T))
+
+TAB_HOMO = CALC_MATE_HOMO(
+    MAILLAGE=MA,
+    AFFE=(_F(GROUP_MA="plaque", MATER=PLAQUE), _F(GROUP_MA="tube1", MATER=TUBE)),
+    VARC=_F(NOM_VARC="TEMP", VALE=(20.0, 300.0)),
+    TYPE_HOMO="MASSIF",
+    ECHANGE=_F(COEF_H=COEF_H),
+    CORR_MECA=CO("CORR_MECA"),
+    CORR_THER=CO("CORR_THER"),
+)
+
+IMPR_TABLE(TABLE=TAB_HOMO, NOM_PARA=("TEMP", "LAMBDA_L", "LAMBDA_N", "H_VOL", "BIOT"))
+
+# --------------------------------------------------------------------------------------------
+# 1. Reference: the cell problem solved directly on the VER mesh used by CALC_MATE_HOMO.
+#    Unit source in the solid, exchange with a fluid at 0 on the tube wall, no flux elsewhere:
+#    H_VOL = (|solid| / |VER|) / <theta>.
+# --------------------------------------------------------------------------------------------
+
+MESH = CORR_THER["CORR_ECHA"].getMesh()
+(xmin, xmax), (ymin, ymax), (zmin, zmax) = MESH.createMedCouplingMesh()[0].getBoundingBox()
+volume_ver = (xmax - xmin) * (ymax - ymin) * (zmax - zmin)
+
+MOD = AFFE_MODELE(MAILLAGE=MESH, AFFE=_F(TOUT="OUI", PHENOMENE="THERMIQUE", MODELISATION="3D"))
+UNIT = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=MESH,
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=1.0),
+)
+
+
+def integrate(field, group, type_maille):
+    tab = POST_ELEM(
+        INTEGRALE=_F(GROUP_MA=group, NOM_CMP="TEMP", TYPE_MAILLE=type_maille),
+        CHAM_GD=field,
+        MODELE=MOD,
+    )
+    values = tab.EXTR_TABLE().values()
+    return values["INTE_TEMP"][values["GROUP_MA"].index(group)]
+
+
+volume_solid = integrate(UNIT, "BODY", "3D")
+area_wall = integrate(UNIT, "face_int", "2D")
+
+hvol_refe = {}
+for temp in (20.0, 300.0):
+    MP = DEFI_MATERIAU(THER=_F(LAMBDA=LAMB_P(temp), RHO_CP=1.0))
+    MT = DEFI_MATERIAU(THER=_F(LAMBDA=LAMB_T(temp), RHO_CP=1.0))
+    CHMAT = AFFE_MATERIAU(
+        MAILLAGE=MESH, AFFE=(_F(GROUP_MA="plaque", MATER=MP), _F(GROUP_MA="tube1", MATER=MT))
+    )
+    CHAR = AFFE_CHAR_THER(
+        MODELE=MOD,
+        SOURCE=_F(GROUP_MA="BODY", SOUR=1.0),
+        ECHANGE=_F(GROUP_MA="face_int", COEF_H=h_wall, TEMP_EXT=0.0),
+    )
+    THETA = THER_LINEAIRE(
+        MODELE=MOD,
+        CHAM_MATER=CHMAT,
+        EXCIT=_F(CHARGE=CHAR),
+        TYPE_CALCUL="STAT",
+        INCREMENT=_F(LIST_INST=DEFI_LIST_REEL(VALE=0.0)),
+    )
+    theta = get_field(THETA, "TEMP", 0.0)
+    hvol_refe[temp] = volume_solid**2 / (volume_ver * integrate(theta, "BODY", "3D"))
+
+for temp, vale_calc in ((20.0, 3.62213007756967e-04), (300.0, 3.8314022594682334e-04)):
+    TEST_TABLE(
+        TABLE=TAB_HOMO,
+        NOM_PARA="H_VOL",
+        FILTRE=_F(NOM_PARA="TEMP", VALE=temp),
+        VALE_CALC=vale_calc,
+        VALE_REFE=hvol_refe[temp],
+        REFERENCE="AUTRE_ASTER",
+        PRECISION=1.0e-6,
+    )
+    h_av = h_wall * area_wall / volume_ver
+    TEST_TABLE(
+        TABLE=TAB_HOMO,
+        NOM_PARA="BIOT",
+        FILTRE=_F(NOM_PARA="TEMP", VALE=temp),
+        VALE_CALC=h_av / vale_calc - 1.0,
+    )
+
+# --------------------------------------------------------------------------------------------
+# 2. Limit of a very conductive solid (BIOT -> 0): H_VOL = h a_v, with a_v = S_wall / |VER|
+#    (analytical exchange area: quarter of a cylinder of radius r_i).
+# --------------------------------------------------------------------------------------------
+
+coor = MESH.getCoordinates().toNumpy()
+r_i = np.sqrt(coor[:, 0] ** 2 + coor[:, 1] ** 2).min()
+hav_refe = h_wall * (np.pi * r_i / 2.0 * (zmax - zmin)) / volume_ver
+
+CONDUC = DEFI_MATERIAU(ELAS_FO=_F(E=E, NU=NU), THER_FO=_F(LAMBDA=DEFI_CONSTANTE(VALE=1.0e6)))
+TAB_LIM = CALC_MATE_HOMO(
+    MAILLAGE=MA,
+    AFFE=_F(TOUT="OUI", MATER=CONDUC),
+    VARC=_F(NOM_VARC="TEMP", VALE=20.0),
+    TYPE_HOMO="MASSIF",
+    ECHANGE=_F(COEF_H=COEF_H),
+)
+TEST_TABLE(
+    TABLE=TAB_LIM,
+    NOM_PARA="H_VOL",
+    VALE_CALC=7.190028223029721e-04,
+    VALE_REFE=hav_refe,
+    REFERENCE="ANALYTIQUE",
+    PRECISION=1.0e-4,
+)
+TEST_TABLE(
+    TABLE=TAB_LIM,
+    NOM_PARA="BIOT",
+    VALE_CALC=3.1903929120780106e-07,
+    VALE_REFE=0.0,
+    REFERENCE="ANALYTIQUE",
+    CRITERE="ABSOLU",
+    PRECISION=1.0e-4,
+)
+
+# --------------------------------------------------------------------------------------------
+# 3. Reconstruction with REST_HOMO_LOCAL: uniform homogeneous temperature T0, fluid at Tp.
+#    The local temperature is T = T0 + (Tp - T0) CORR_ECHA:
+#    - its mean value on the solid is T0;
+#    - the power exchanged at the wall is H_VOL |VER| (Tp - T0).
+# --------------------------------------------------------------------------------------------
+
+MODG = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(TOUT="OUI", PHENOMENE="THERMIQUE", MODELISATION="3D"))
+CHMATG = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(TOUT="OUI", MATER=PLAQUE))
+TEMPG = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=MA,
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=temp_0),
+)
+RESUG = CREA_RESU(
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_THER",
+    AFFE=_F(NOM_CHAM="TEMP", CHAM_GD=TEMPG, INST=1.0, MODELE=MODG, CHAM_MATER=CHMATG),
+)
+RESUG = CALC_CHAMP(reuse=RESUG, RESULTAT=RESUG, THERMIQUE="GRAT_NOEU")
+
+TF = DEFI_CONSTANTE(VALE=temp_fluid)
+
+hvol_0 = TAB_HOMO.EXTR_TABLE().values()["H_VOL"][0]
+
+for complet in ("NON", "OUI"):
+    RELOC = REST_HOMO_LOCAL(
+        TYPE_HOMO="MASSIF",
+        POSITION=(12.0, 12.0, 2.5),
+        AFFE=(_F(GROUP_MA="plaque", MATER=PLAQUE), _F(GROUP_MA="tube1", MATER=TUBE)),
+        CORR_THER=CORR_THER,
+        EVOL_THER=RESUG,
+        TEMP_EXT=TF,
+        COMPLET=complet,
+    )
+    MODL = RELOC.getModel()
+    temp_loc = get_field(RELOC, "TEMP", 1.0)
+    UNITL = CREA_CHAMP(
+        TYPE_CHAM="NOEU_TEMP_R",
+        OPERATION="AFFE",
+        MAILLAGE=MODL.getMesh(),
+        AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=1.0),
+    )
+
+    def integ_loc(field, group, type_maille):
+        tab = POST_ELEM(
+            INTEGRALE=_F(GROUP_MA=group, NOM_CMP="TEMP", TYPE_MAILLE=type_maille),
+            CHAM_GD=field,
+            MODELE=MODL,
+        )
+        values = tab.EXTR_TABLE().values()
+        return values["INTE_TEMP"][values["GROUP_MA"].index(group)]
+
+    # mean value on the solid (the corrector of the full cell is even with respect to the
+    # three symmetry planes: same mean value on the octant and on the full cell)
+    temp_mean = integ_loc(temp_loc, "BODY", "3D") / integ_loc(UNITL, "BODY", "3D")
+    test.assertAlmostEqual(temp_mean, temp_0, delta=1.0e-6 * temp_fluid, msg="mean T " + complet)
+    if complet == "NON":
+        power = h_wall * (
+            temp_fluid * integ_loc(UNITL, "face_int", "2D") - integ_loc(temp_loc, "face_int", "2D")
+        )
+        test.assertAlmostEqual(
+            power / (hvol_0 * volume_ver * (temp_fluid - temp_0)), 1.0, delta=1.0e-6, msg="power"
+        )
+
+# without TEMP_EXT, the exchange term is zero: uniform temperature T0 (zero gradient)
+RELOC0 = REST_HOMO_LOCAL(
+    TYPE_HOMO="MASSIF",
+    POSITION=(12.0, 12.0, 2.5),
+    AFFE=(_F(GROUP_MA="plaque", MATER=PLAQUE), _F(GROUP_MA="tube1", MATER=TUBE)),
+    CORR_THER=CORR_THER,
+    EVOL_THER=RESUG,
+)
+temp_loc0 = np.array(get_field(RELOC0, "TEMP", 1.0).getValues())
+test.assertAlmostEqual(np.abs(temp_loc0 - temp_0).max(), 0.0, delta=1.0e-8, msg="no TEMP_EXT")
+
+# --------------------------------------------------------------------------------------------
+# 4. Writing / reading the correctors (MED)
+# --------------------------------------------------------------------------------------------
+
+IMPR_CORR_HOMO(UNITE=80, CORR_THER=CORR_THER)
+MA_CORR = LIRE_MAILLAGE(FORMAT="MED", UNITE=80)
+CORR_THER_RELOAD = LIRE_CORR_HOMO(UNITE=80, TYPE_RESU="EVOL_THER", MAILLAGE=MA_CORR)
+test.assertIn("CORR_ECHA", CORR_THER_RELOAD.keys())
+for temp in (20.0, 300.0):
+    vale_reload = np.array(get_field(CORR_THER_RELOAD["CORR_ECHA"], "TEMP", temp).getValues())
+    vale_orig = np.array(get_field(CORR_THER["CORR_ECHA"], "TEMP", temp).getValues())
+    test.assertEqual(len(vale_reload), len(vale_orig))
+    test.assertAlmostEqual(np.abs(vale_reload - vale_orig).max(), 0.0, delta=1.0e-10)
+
+test.printSummary()
+
+FIN()

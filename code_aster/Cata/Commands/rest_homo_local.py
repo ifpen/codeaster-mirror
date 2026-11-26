@@ -45,6 +45,7 @@ REST_HOMO_LOCAL = MACRO(
     CORR_MECA=SIMP(statut="f", typ=evol_elas_dict),
     CORR_THER=SIMP(statut="f", typ=evol_ther_dict),
     PRESSION=SIMP(statut="f", typ=fonction_sdaster),
+    TEMP_EXT=SIMP(statut="f", typ=fonction_sdaster),
     EVOL_ELAS=SIMP(statut="f", typ=evol_elas),
     EVOL_THER=SIMP(statut="f", typ=evol_ther),
     INST=SIMP(statut="f", typ="R", validators=NoRepeat(), max="**"),
@@ -56,6 +57,8 @@ REST_HOMO_LOCAL = MACRO(
         AU_MOINS_UN("EVOL_ELAS", "EVOL_THER"),
         ENSEMBLE("EVOL_THER", "CORR_THER"),
         ENSEMBLE("EVOL_ELAS", "CORR_MECA"),
+        PRESENT_PRESENT("TEMP_EXT", "EVOL_THER"),
+        EXCLUS("TEMP_EXT", "EVOL_ELAS"),
         EXCLUS("TOUT_INST", "INST"),
     ),
     AFFE=FACT(

@@ -282,6 +282,37 @@ def prepare_alpha_loads(ls_affe_mod_mate, varc_values):
     return ls_alpha_calc
 
 
+def prepare_echange_coef(coef_h, varc_name, varc_values):
+    """
+    Converts the exchange coefficient into a function of pseudo-time.
+
+    As for the dilatation coefficients (see `prepare_alpha_loads`), the pseudo-time values are
+    the values of the command variable. The function is used by the exchange load of the
+    exchange corrector.
+
+    Args:
+        coef_h (Function): Exchange coefficient between the fluid and the cavity walls, CONSTANT
+            or function of the command variable.
+        varc_name (str): Name of the command variable (TEMP | IRRA).
+        varc_values (list[float]): List of values of the command variable (pseudo-time values).
+
+    Returns:
+        Function: Exchange coefficient as a function of pseudo-time.
+    """
+
+    pro = coef_h.getProperties()
+    if not (pro[0] == "CONSTANT" or (pro[0] == "FONCTION" and pro[2] == varc_name)):
+        UTMESS("F", "HOMO1_24", valk=varc_name)
+
+    h_calc = Function()
+    h_calc.setParameterName("INST")
+    h_calc.setInterpolation(pro[1])
+    h_calc.setExtrapolation(pro[4])
+    h_calc.setValues(varc_values, [coef_h(v) for v in varc_values])
+
+    return h_calc
+
+
 def setup_calcul(mesh, ls_group_tout, ls_affe, varc_name, varc_values):
     """
     Sets up the computation of homogeneous parameters.
@@ -466,3 +497,97 @@ def cross_work(RESU1, RESU2, INST, ls_group_tout):
         work = epot_chsomme - epot_ch1 - epot_ch2
 
     return work
+
+
+def integrate_field(field, model, ls_group, type_maille="3D"):
+    """
+    Computes the integral of a temperature field on a list of groups of cells.
+
+    Args:
+        field (FieldOnNodesReal): Temperature field.
+        model (Model): Model on the mesh of the field (thermal or mechanical).
+        ls_group (list[str]): List of groups of cells.
+        type_maille (str): Dimension of the cells to integrate on ("3D" or "2D").
+
+    Returns:
+        float: The integral value.
+    """
+
+    TAB = POST_ELEM(
+        CHAM_GD=field,
+        MODELE=model,
+        INTEGRALE=_F(GROUP_MA=ls_group, NOM_CMP="TEMP", TYPE_MAILLE=type_maille),
+    )
+    values = TAB.EXTR_TABLE().values()
+    name = ls_group[0] if len(ls_group) == 1 else "UNION_GROUP_MA"
+
+    return values["INTE_TEMP"][values["GROUP_MA"].index(name)]
+
+
+def measure(model, ls_group, type_maille="3D"):
+    """
+    Computes the measure (volume or area) of a list of groups of cells.
+
+    Args:
+        model (Model): Model on the mesh (thermal or mechanical).
+        ls_group (list[str]): List of groups of cells.
+        type_maille (str): Dimension of the cells ("3D" for a volume, "2D" for an area).
+
+    Returns:
+        float: The measure value.
+    """
+
+    UNIT = CREA_CHAMP(
+        TYPE_CHAM="NOEU_TEMP_R",
+        OPERATION="AFFE",
+        MAILLAGE=model.getMesh(),
+        AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=1.0),
+    )
+
+    return integrate_field(UNIT, model, ls_group, type_maille)
+
+
+def normalize_exchange_corrector(RESU, ls_group_tout):
+    """
+    Normalizes the exchange corrector.
+
+    The solution theta of the exchange cell problem (unit source in the solid, fluid at zero
+    temperature) is normalized by its mean value on the solid: the corrector
+    1 - theta / <theta> has a zero mean value on the solid, as the other correctors, and the
+    local temperature is T0 + (T_ext - T0) (1 - theta / <theta>).
+
+    Args:
+        RESU (ThermalResult): Solution of the exchange cell problem.
+        ls_group_tout (list[str]): List of groups where properties are prescribed.
+
+    Returns:
+        ThermalResult: The normalized exchange corrector.
+    """
+
+    MOD = RESU.getModel()
+    UNIT = CREA_CHAMP(
+        TYPE_CHAM="NOEU_TEMP_R",
+        OPERATION="AFFE",
+        MAILLAGE=MOD.getMesh(),
+        AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=1.0),
+    )
+    volume_solid = integrate_field(UNIT, MOD, ls_group_tout)
+
+    affe = []
+    for inst in RESU.getAccessParameters()["INST"]:
+        THETA = CREA_CHAMP(
+            RESULTAT=RESU, TYPE_CHAM="NOEU_TEMP_R", OPERATION="EXTR", NOM_CHAM="TEMP", INST=inst
+        )
+        theta_mean = integrate_field(THETA, MOD, ls_group_tout) / volume_solid
+        ASSERT(theta_mean > 0.0)
+        affe.append(
+            _F(
+                NOM_CHAM="TEMP",
+                CHAM_GD=UNIT - THETA / theta_mean,
+                INST=inst,
+                MODELE=MOD,
+                CHAM_MATER=RESU.getMaterialField(),
+            )
+        )
+
+    return CREA_RESU(OPERATION="AFFE", TYPE_RESU="EVOL_THER", AFFE=affe)

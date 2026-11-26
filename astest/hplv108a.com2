@@ -39,6 +39,10 @@ CORR_THER_FULL = LIRE_CORR_HOMO(UNITE=80, TYPE_RESU="EVOL_THER", MAILLAGE=MA_COR
 
 MESH_FULL = CORR_MECA_FULL["CORR_MECA11"].getMesh()
 
+# the exchange corrector goes through IMPR_CORR_HOMO, the symmetry and LIRE_CORR_HOMO
+test = CA.TestCase()
+test.assertIn("CORR_ECHA", CORR_THER_FULL.keys())
+
 LSTEMP = [20]
 DEPLMATE, MODME, CHMATME, MODTH, CHMATTH, L_INST, ls_alpha_calc = setup_calcul(
     MESH_FULL, ("plaque"), (_F(GROUP_MA="plaque", MATER=MATEUNI),), "TEMP", LSTEMP
@@ -76,7 +80,6 @@ for para, value in testrefe.items():
         FILTRE=_F(NOM_PARA="TEMP", VALE=float(temp)),
     )
 
-test = CA.TestCase()
 test.assertEqual(MESH_FULL.getNumberOfNodes(), 6269, msg="Number of nodes after symmetry")
 test.assertEqual(MESH_FULL.getNumberOfCells(), 2120, msg="Number of cells after symmetry")
 test.printSummary()
