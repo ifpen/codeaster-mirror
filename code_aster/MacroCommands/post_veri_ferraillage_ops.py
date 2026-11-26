@@ -20,6 +20,7 @@ import libAsterGC
 from ..CodeCommands import CREA_TABLE
 from ..Messages import UTMESS
 from .PostVeriFerraillage.calculetatsect import sectionELU, sectionELS
+
 eps = 1e-6
 
 
@@ -210,13 +211,13 @@ def post_veri_ferraillage_ops(self, CHAM_VFER, **args):
             # On empeche le calcul de l'état de section à l'ELU lorsque la classe de béton dépasse 50 MPa
             if my_section.code == 2 and my_section.fck * my_section.unite_pa > 50:
                 UTMESS("A", "VERIFERRAILLAGE_16")
-                etat = [-1,[-1, -1, -1],[-1, -1, -1]]
+                etat = [-1, [-1, -1, -1], [-1, -1, -1]]
             elif my_section.marge == 2.0:
                 UTMESS("A", "VERIFERRAILLAGE_11")
-                etat = [-1,[-1, -1, -1],[-1, -1, -1]]
+                etat = [-1, [-1, -1, -1], [-1, -1, -1]]
             elif my_section.marge < 0.0 and abs(my_section.marge) > eps:
                 UTMESS("A", "VERIFERRAILLAGE_17")
-                etat = [-1,[-1, -1, -1],[-1, -1, -1]]
+                etat = [-1, [-1, -1, -1], [-1, -1, -1]]
             else:
                 # The starting point for NR iterations at ELU is the solution at ELS
                 my_section_ELS = sectionELS(
@@ -272,10 +273,10 @@ def post_veri_ferraillage_ops(self, CHAM_VFER, **args):
             )
             if my_section.marge == 2.0:
                 UTMESS("A", "VERIFERRAILLAGE_11")
-                etat = [-1,[-1, -1, -1],[-1, -1, -1]]
+                etat = [-1, [-1, -1, -1], [-1, -1, -1]]
             elif my_section.marge < 0.0 and abs(my_section.marge) > eps:
                 UTMESS("A", "VERIFERRAILLAGE_17")
-                etat = [-1,[-1, -1, -1],[-1, -1, -1]]
+                etat = [-1, [-1, -1, -1], [-1, -1, -1]]
             else:
                 etat = my_section.compute_etat_section_ELS()
         # on ajoute 1 au numero de maille pour correspondre a la numerotation de salome

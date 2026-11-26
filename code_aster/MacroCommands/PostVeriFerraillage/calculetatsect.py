@@ -381,7 +381,6 @@ class sectionELU:
         epsilon = [-1, -1, -1]
         sigma = [-1, -1, -1]
 
-
         # On calcule la profondeur de l'axez neutre et la courbure
         x, curv = self.compute_x_and_curv_ELU(X0)
 
@@ -495,7 +494,7 @@ class sectionELS:
         x, curv = self.compute_x_and_curv_ELS()
 
         if x == -1.0 and curv == -1.0:
-            return [-1,[-1, -1, -1],[-1, -1, -1]]
+            return [-1, [-1, -1, -1], [-1, -1, -1]]
 
         # On calcule la hauteur comprimée
         hc = max(0, min(x, self.h))
@@ -515,7 +514,7 @@ class sectionELS:
             # On calcule les tensions
             if np.sign(self.N) == -1:
                 if Astot <= 0:
-                    return [-1,[-1, -1, -1],[-1, -1, -1]]
+                    return [-1, [-1, -1, -1], [-1, -1, -1]]
                 # Traction uniforme
                 sigma_concrete_sup = 0
                 sigma_steel_inf = self.N / Astot
@@ -672,12 +671,12 @@ class sectionELS:
                         + self.n * self.Assup * (self.dp - x) ** 2
                     )
 
-                    if I==0.0:
-                        return [-1,-1]
+                    if I == 0.0:
+                        return [-1, -1]
                     else:
                         curv = abs(self.M) / I / self.Es * self.n
                 else:
-                    return [-1,-1]
+                    return [-1, -1]
 
         return [x, curv]
 
