@@ -1019,7 +1019,14 @@ class TraceXmgrace(TraceGraph):
             # appel xmgrace
             UTMESS("I", "EXECLOGICIEL0_8", valk=lcmde)
             if not os.path.exists(xmgr):
-                UTMESS("S", "EXECLOGICIEL0_6", valk=xmgr)
+                if pilo == "X11":
+                    UTMESS("S", "EXECLOGICIEL0_6", valk=xmgr)
+                # pas de conversion possible : on garde le fichier au format texte de xmgrace
+                UTMESS("I", "GRAPH0_12", valk=xmgr)
+                self._OuvrFich()
+                self.Fich[0].write("\n".join(content))
+                self._FermFich()
+                return
             iret = os.system(lcmde)
             if iret == 0 or os.path.exists(nfhard):
                 if pilo not in ("", "X11"):

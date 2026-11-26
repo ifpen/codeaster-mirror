@@ -78,4 +78,12 @@ Conseil :
    utilisant xmgrace.
 """
     ),
+    12: {
+        "message": _(
+            """Le programme '%(k1)s' (xmgrace) est introuvable : le pilote demandé ne peut pas être utilisé.
+Le fichier retourné est le fichier au format texte de xmgrace.
+"""
+        ),
+        "flags": "DECORATED",
+    },
 }

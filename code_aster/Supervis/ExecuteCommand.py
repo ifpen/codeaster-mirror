@@ -78,6 +78,7 @@ from ..Objects import DataStructure, DataStructureDict, NamedTuple, PyDataStruct
 from ..Utilities import (
     DEBUG,
     ExecutionParameter,
+    MPI,
     Options,
     config,
     deprecated,
@@ -1196,6 +1197,13 @@ class ExceptHookManager:
             saveObjectsFromContext(cls._current_cmd.caller_context, options=options)
         else:
             sys.__excepthook__(type, value, traceb)
+            if MPI.ASTER_COMM_WORLD.size > 1:
+                # the exception may be raised on a subset of processes: the automatic
+                # close (atexit) would start collective operations on these processes
+                # only and hang, so abort all processes now
+                sys.stdout.flush()
+                sys.stderr.flush()
+                MPI.ASTER_COMM_WORLD.Abort(1)
 
     @classmethod
     @contextmanager
