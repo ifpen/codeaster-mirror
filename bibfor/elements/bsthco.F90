@@ -61,9 +61,11 @@ subroutine bsthco(plateCara, plateOrie, &
 ! --------------------------------------------------------------------------------------------------
 !
     integer(kind=8), parameter :: npge = 3
+! - For thermal "stress", everything is constant across thickness => nbLayer =1 is enough
+    integer(kind=8), parameter :: nbLayer = 1, iLayer = 1
     real(kind=8), parameter :: zero = 0.0d0, un = 1.0d0, deux = 2.0d0, trois = 3.0d0, quatre = 4.0d0
-    integer(kind=8) :: iLayer, jvMaterc, inte, intsn, intsr, jvGeom, lzi
-    integer(kind=8) :: lzr, nb1, nb2, nbLayer, npgsn, npgsr, kwgt, iret
+    integer(kind=8) :: jvMaterc, inte, intsn, intsr, jvGeom, lzi
+    integer(kind=8) :: lzr, nb1, nb2, npgsn, npgsr, kwgt, iret
     real(kind=8) :: vectTangKpg(2, 3), vectBaseKpg(3, 3)
     real(kind=8) :: hsfm(3, MT_NNOMAX2D), hss(2, 9), hsj1m(3, MT_NNOMAX2D), hsj1s(2, 9)
     real(kind=8) :: btdm(4, 3, 42), btds(4, 2, 42)
@@ -89,12 +91,7 @@ subroutine bsthco(plateCara, plateOrie, &
     npgsn = zi(lzi-1+4)
     call jevete('&INEL.'//nomte(1:8)//'.DESR', ' ', lzr)
 
-! - Get properties of shell
-    nbLayer = plateCara%nbLayer
-
-! - Very strange (see issue35983)
-    nbLayer = 1
-
+! - Access to properties of shell
     eptot = plateCara%thick
     kappa = plateCara%shearCoef
     zmin = -eptot/deux
@@ -107,27 +104,26 @@ subroutine bsthco(plateCara, plateOrie, &
     call jevech('PMATERC', 'L', jvMaterc)
 
     kwgt = 0
-    do iLayer = 1, nbLayer
-        do inte = 1, npge
-! ---      POSITION DANS L'EPAISSEUR :
-            if (inte .eq. 1) then
-                zic = zmin+(iLayer-1)*hLayer
-                coef = un/trois
-            else if (inte .eq. 2) then
-                zic = zmin+hLayer/deux+(iLayer-1)*hLayer
-                coef = quatre/trois
-            else if (inte .eq. 3) then
-                zic = zmin+hLayer+(iLayer-1)*hLayer
-                coef = un/trois
-            end if
 
-! ---      COORDONNEE ISOPARAMETRIQUE DANS L'EPAISSEUR DIVISEE PAR 2
-            ksi3s2 = zic/hLayer
-!
-! ---      CALCUL POUR L'INTEGRATION REDUITE DES PARTIES MEMBRANE
-! ---      BTDM ET CISAILLEMENT BTDS DE LA MATRICE B
-            do intsr = 1, npgsr
-!
+    do inte = 1, npge
+! ----- POSITION DANS L'EPAISSEUR
+        if (inte .eq. 1) then
+            zic = zmin+(iLayer-1)*hLayer
+            coef = un/trois
+        else if (inte .eq. 2) then
+            zic = zmin+hLayer/deux+(iLayer-1)*hLayer
+            coef = quatre/trois
+        else if (inte .eq. 3) then
+            zic = zmin+hLayer+(iLayer-1)*hLayer
+            coef = un/trois
+        end if
+
+! ----- COORDONNEE ISOPARAMETRIQUE DANS L'EPAISSEUR DIVISEE PAR 2
+        ksi3s2 = zic/hLayer
+
+! ----- CALCUL POUR L'INTEGRATION REDUITE DES PARTIES MEMBRANE
+! ----- BTDM ET CISAILLEMENT BTDS DE LA MATRICE B
+        do intsr = 1, npgsr
 ! ---       .D'UNE PART :
 ! ---        DETERMINATION DES REPERES LOCAUX AUX POINTS D'INTEGRATION
 ! ---        DANS LA CONFIGURATION INITIALE
@@ -144,31 +140,28 @@ subroutine bsthco(plateCara, plateOrie, &
 ! ---                                MEMBRANE-FLEXION
 ! ---                                [HSS]  = [H] * [S] POUR LA PARTIE
 ! ---                                CISAILLEMENT
-                call mahsms(plateOrie, &
-                            0, nb1, &
-                            zr(jvGeom), ksi3s2, intsr, &
-                            zr(lzr), hLayer, &
-                            vectBaseKpg, vectTangKpg, &
-                            hsfm, hss)
+            call mahsms(plateOrie, &
+                        0, nb1, &
+                        zr(jvGeom), ksi3s2, intsr, &
+                        zr(lzr), hLayer, &
+                        vectBaseKpg, vectTangKpg, &
+                        hsfm, hss)
 
 ! ---       MULTIPLICATION DES MATRICES [HSFM] ET [HSS] PAR L'INVERSE
 ! ---       DE LA MATRICE JACOBIENNE [JM1]:
 ! ---       [HSJ1M] = [HSFM]*[JM1] , [HSJ1S] = [HSS]*[JM1]
-                call hsj1ms(hLayer, vectTangKpg, vectBaseKpg, hsfm, hss, &
-                            hsj1m, hsj1s)
-!
+            call hsj1ms(hLayer, vectTangKpg, vectBaseKpg, hsfm, hss, &
+                        hsj1m, hsj1s)
+
 ! ---       CALCUL POUR L'INTEGRATION REDUITE DES PARTIES MEMBRANE
-! ---       BTDM ET CISAILLEMENT BTDS DE LA MATRICE B :
-!           -----------------------------------------
-                call btdmsr(nb1, nb2, ksi3s2, intsr, zr(lzr), &
-                            hLayer, plateOrie%vectTang, hsj1m, hsj1s, btdm, &
-                            btds)
-            end do
-!
-! ---      CALCUL POUR L'INTEGRATION NORMALE DE LA PARTIE FLEXION
-! ---      BTDFN DE LA MATRICE B
-            do intsn = 1, npgsn
-!
+! ---       BTDM ET CISAILLEMENT BTDS DE LA MATRICE B
+            call btdmsr(nb1, nb2, ksi3s2, intsr, zr(lzr), &
+                        hLayer, plateOrie%vectTang, hsj1m, hsj1s, btdm, &
+                        btds)
+        end do
+
+! ----- CALCUL POUR L'INTEGRATION NORMALE DE LA PARTIE FLEXION BTDFN DE LA MATRICE B
+        do intsn = 1, npgsn
 ! ---       .D'UNE PART :
 ! ---        DETERMINATION DES REPERES LOCAUX AUX POINTS D'INTEGRATION
 ! ---        DANS LA CONFIGURATION INITIALE
@@ -183,62 +176,54 @@ subroutine bsthco(plateCara, plateOrie, &
 ! ---        REPRESENTE LA PARTIE LINEAIRE DU TENSEUR DE GREEN-LAGRANGE
 ! ---        ON CALCULE LE PRODUIT [HSF] = [H]*[S] POUR LA PARTIE
 ! ---                              FLEXION
-                call mahsf(plateOrie, &
-                           1, nb1, &
-                           zr(jvGeom), ksi3s2, intsn, &
-                           zr(lzr), hLayer, &
-                           vectBaseKpg, vectTangKpg, &
-                           hsf)
-!
+            call mahsf(plateOrie, &
+                       1, nb1, &
+                       zr(jvGeom), ksi3s2, intsn, &
+                       zr(lzr), hLayer, &
+                       vectBaseKpg, vectTangKpg, &
+                       hsf)
+
 ! ---       MULTIPLICATION DE LA MATRICE [HSF] PAR L'INVERSE
 ! ---       DE LA MATRICE JACOBIENNE [JM1]:
 ! ---       [HSJ1FX] = [HSF]*[JM1]
-                call hsj1f(intsn, zr(lzr), hLayer, vectTangKpg, vectBaseKpg, &
-                           hsf, kwgt, hsj1fx, wgt)
-!
+            call hsj1f(intsn, zr(lzr), hLayer, vectTangKpg, vectBaseKpg, &
+                       hsf, kwgt, hsj1fx, wgt)
+
 ! ---       PRODUIT DU POIDS DU POINT DE GAUSS DANS L'EPAISSEUR PAR WGT
 ! ---       QUI EST LE PRODUIT DU POIDS DU POINT DE GAUSS COURANT
-! ---       DANS L'EPAISSEUR PAR LE JACOBIEN EN CE POINT :
-!           --------------------------------------------
-                wgt = coef*wgt
-!
+! ---       DANS L'EPAISSEUR PAR LE JACOBIEN EN CE POINT
+            wgt = coef*wgt
+
 ! ---       CALCUL POUR L'INTEGRATION NORMALE DE LA PARTIE FLEXION
-! ---       BTDF DE LA MATRICE B :
-!           --------------------
-                call btdfn(1, nb1, nb2, ksi3s2, intsn, &
-                           zr(lzr), hLayer, plateOrie%vectTang, hsj1fx, btdf)
-!
+! ---       BTDF DE LA MATRICE B
+            call btdfn(1, nb1, nb2, ksi3s2, intsn, &
+                       zr(lzr), hLayer, plateOrie%vectTang, hsj1fx, btdf)
+
 ! ---       CALCUL DE LA MATRICE B [BTILD] PAR INTEGRATION SELECTIVE
 ! ---       ET INSERTION DES PARTIES [BTDM] ET [BDTS] ET INSERTION
-! ---       DE LA PARTIE [BTDF]  :
-!           -------------------
-                call btdmsn(1, nb1, intsn, npgsr, zr(lzr), &
-                            btdm, btdf, btds, btild)
-!
-! ---       EVALUATION DES DEFORMATIONS THERMIQUES :
-!           ======================================
-                call verifm('RIGI', inte, 3, '+', zi(jvMaterc), epsthe)
-                call moytem('RIGI', inte, 3, '+', tempMoye, iret)
-                epsth(1:2) = epsthe
+! ---       DE LA PARTIE [BTDF]
+            call btdmsn(1, nb1, intsn, npgsr, zr(lzr), &
+                        btdm, btdf, btds, btild)
 
-! ------------- Elastic matrix
-                call matrc2(plateOrie, vectBaseKpg, tempMoye, kappa, matrElas)
-!
-! ---       CALCUL DES CONTRAINTES THERMIQUES SIGMTH(5) :
-!           -------------------------------------------
-                call promat(matrElas, 5, 5, 5, epsth, &
-                            5, 5, 1, sigmth)
-!
-! ---       CALCUL DES FORCES INTERNES DUES AUX CONTRAINTES THERMIQUES :
-!           ----------------------------------------------------------
-                call btsig(5*nb1+2, 5, wgt, btild, sigmth, &
-                           bsigt1)
-            end do
+! ---       EVALUATION DES DEFORMATIONS THERMIQUES
+            call verifm('RIGI', inte, 3, '+', zi(jvMaterc), epsthe)
+            call moytem('RIGI', inte, 3, '+', tempMoye, iret)
+            epsth(1:2) = epsthe
+
+! --------- Elastic matrix
+            call matrc2(plateOrie, vectBaseKpg, tempMoye, kappa, matrElas)
+
+! ---       CALCUL DES CONTRAINTES THERMIQUES SIGMTH(5)
+            call promat(matrElas, 5, 5, 5, epsth, &
+                        5, 5, 1, sigmth)
+
+! ---       CALCUL DES FORCES INTERNES DUES AUX CONTRAINTES THERMIQUES
+            call btsig(5*nb1+2, 5, wgt, btild, sigmth, &
+                       bsigt1)
         end do
     end do
-!
-! --- EXPANSION DE BSIGT1 DANS BSIGTH :
-!     -------------------------------
+
+! - EXPANSION DE BSIGT1 DANS BSIGTH
     call vexpan(nb1, bsigt1, bsigth)
     bsigth(6*nb1+1) = bsigt1(5*nb1+1)
     bsigth(6*nb1+2) = bsigt1(5*nb1+2)

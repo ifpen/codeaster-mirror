@@ -171,7 +171,7 @@ subroutine op0070()
 
 ! - Initializations of datastructures
     call nminit(mesh, model, mater, mateco, cara_elem, list_load, &
-                numedd, numfix, ds_algopara, ds_constitutive, maprec, &
+                numedd, numfix, ds_algopara, ds_constitutive, &
                 solver, numins, sddisc, sdnume, sdcrit, &
                 ds_material, fonact, sdpilo, ds_print, &
                 sddyna, nlDynaDamping, &

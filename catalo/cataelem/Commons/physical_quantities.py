@@ -1045,8 +1045,6 @@ ENER_R = PhysicalQuantity(
         "FLEXION",
         "FLEX_Y",
         "FLEX_Z",
-        "PLAN_XY",
-        "PLAN_XZ",
         "DX",
         "DY",
         "DZ",
@@ -1064,8 +1062,6 @@ ENER_R = PhysicalQuantity(
        FLEXION : energie en flexion
        FLEX_Y : energie en flexion Y
        FLEX_Z : energie en flexion Z
-       PLAN_XY : energie dans le plan XY
-       PLAN_XZ : energie dans le plan XZ
        DX : energie suivant DX
        DY : energie suivant DY
        DZ : energie suivant DZ

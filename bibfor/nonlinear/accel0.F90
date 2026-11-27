@@ -17,16 +17,15 @@
 ! --------------------------------------------------------------------
 !
 subroutine accel0(model, numeDof, listFuncActi, listLoad, &
-                  ds_contact, maprec, solveu, &
+                  ds_contact, solver, &
                   sddyna, nlDynaDamping, &
                   ds_measure, ds_system, &
-                  hval_meelem, hval_measse, &
-                  hval_veelem, hval_veasse, &
-                  hval_incr, hval_algo)
+                  hat_meelem, hat_measse, &
+                  hat_veelem, hat_veasse, &
+                  hat_incr, hat_algo)
 !
     use NonLin_Datastructure_type
     use NonLinearDyna_type
-!
     implicit none
 !
 #include "asterfort/copisd.h"
@@ -40,19 +39,19 @@ subroutine accel0(model, numeDof, listFuncActi, listLoad, &
 #include "asterfort/nmdebg.h"
 #include "asterfort/nmprac.h"
 #include "asterfort/nmreso.h"
+#include "asterfort/nonlinLoadDirichletCompute.h"
 #include "asterfort/utmess.h"
 #include "asterfort/vtzero.h"
-#include "asterfort/nonlinLoadDirichletCompute.h"
 !
-    character(len=19), intent(in) :: solveu, maprec, listLoad
+    character(len=19), intent(in) :: solver, listLoad
     character(len=19), intent(in) :: sddyna
     type(NLDYNA_DAMPING), intent(in) :: nlDynaDamping
     type(NL_DS_Measure), intent(inout) :: ds_measure
     character(len=24), intent(in) :: numeDof, model
     type(NL_DS_Contact), intent(in) :: ds_contact
-    character(len=19), intent(in) :: hval_meelem(*), hval_measse(*)
-    character(len=19), intent(in) :: hval_veasse(*), hval_veelem(*)
-    character(len=19), intent(in) :: hval_algo(*), hval_incr(*)
+    character(len=19), intent(in) :: hat_meelem(*), hat_measse(*)
+    character(len=19), intent(in) :: hat_veasse(*), hat_veelem(*)
+    character(len=19), intent(in) :: hat_algo(*), hat_incr(*)
     integer(kind=8), intent(in) :: listFuncActi(*)
     type(NL_DS_System), intent(in) :: ds_system
 !
@@ -69,30 +68,22 @@ subroutine accel0(model, numeDof, listFuncActi, listLoad, &
 !     ==> ON NE PREND EN COMPTE QUE LES CHARGES DYNAMIQUES, CAR LES
 !         CHARGES STATIQUES SONT EQUILIBREES PAR LES FORCES INTERNES
 !
-!
-! IN  MODELE : NOM DU MODELE
-! IN  NUMEDD : NUME_DDL (VARIABLE AU COURS DU CALCUL)
-! IN  LISCHA : LISTE DES CHARGES
 ! In  ds_contact       : datastructure for contact management
-! IN  FONACT : FONCTIONNALITES ACTIVEES
 ! IO  ds_measure       : datastructure for measure and statistics management
 ! In  ds_system        : datastructure for non-linear system management
 ! In  sddyna           : name of datastructure for dynamic parameters
 ! In  nlDynaDamping    : damping parameters
-! IN  VEELEM : VARIABLE CHAPEAU POUR NOM DES VECT_ELEM
-! IN  VEASSE : VARIABLE CHAPEAU POUR NOM DES VECT_ASSE
-! IN  VALINC : VARIABLE CHAPEAU POUR INCREMENTS VARIABLES
-! IN  SOLALG : VARIABLE CHAPEAU POUR INCREMENTS SOLUTIONS
 !
 ! --------------------------------------------------------------------------------------------------
 !
+    character(len=19), parameter :: matrPrec = '&&ACCEL0.MATRPREC'
     integer(kind=8) :: ifm, niv
-    integer(kind=8) :: neq
     integer(kind=8) :: faccvg, rescvg
-    character(len=19) :: depso1, depso2
-    character(len=19) :: cncine, cncinx, cndonn, k19bla
-    character(len=19) :: disp_prev, acce_prev
-    character(len=19) :: matrAsse
+    character(len=19) :: depso1, depso2, cncine, matrAsse
+    character(len=19), parameter :: cndonn = '&&CNCHAR.DONN'
+    character(len=19), parameter :: cncinx = '&&CNCHAR.CINE'
+    character(len=19), parameter :: cnpilo = " "
+    character(len=19) :: dispPrev, accePrev
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -102,80 +93,67 @@ subroutine accel0(model, numeDof, listFuncActi, listLoad, &
     end if
     call utmess('I', 'MECANONLINE_24')
 
-! - Initializations
-    k19bla = ' '
-    cndonn = '&&CNCHAR.DONN'
-    cncinx = '&&CNCHAR.CINE'
-    matrAsse = '&&ACCEL0.MATASS'
-    call dismoi('NB_EQUA', numeDof, 'NUME_DDL', repi=neq)
-
 ! - DECOMPACTION VARIABLES CHAPEAUX
-    call nmchex(hval_incr, 'VALINC', 'DEPMOI', disp_prev)
-    call nmchex(hval_incr, 'VALINC', 'ACCMOI', acce_prev)
-    call nmchex(hval_veasse, 'VEASSE', 'CNCINE', cncine)
-    call nmchex(hval_algo, 'SOLALG', 'DEPSO1', depso1)
-    call nmchex(hval_algo, 'SOLALG', 'DEPSO2', depso2)
+    matrAsse = "&&ACCEL0.MATRASS"
+    call nmchex(hat_incr, 'VALINC', 'DEPMOI', dispPrev)
+    call nmchex(hat_incr, 'VALINC', 'ACCMOI', accePrev)
+    call nmchex(hat_veasse, 'VEASSE', 'CNCINE', cncine)
+    call nmchex(hat_algo, 'SOLALG', 'DEPSO1', depso1)
+    call nmchex(hat_algo, 'SOLALG', 'DEPSO2', depso2)
 
 ! - ASSEMBLAGE ET FACTORISATION DE LA MATRICE
-    call nmprac(listFuncActi, listLoad, numeDof, solveu, &
+    call nmprac(listFuncActi, listLoad, numeDof, solver, &
                 sddyna, nlDynaDamping, &
                 ds_measure, ds_contact, &
-                hval_meelem, hval_measse, &
-                maprec, matrAsse, &
-                faccvg)
+                hat_meelem, hat_measse, &
+                matrPrec, matrAsse, faccvg)
     if (faccvg .eq. 1) then
         call utmess('A', 'MECANONLINE_78')
     end if
     if (faccvg .eq. 2) then
-        call vtzero(acce_prev)
+        call vtzero(accePrev)
         call utmess('A', 'MECANONLINE_69')
         goto 999
     end if
 
 ! - Compute values of Dirichlet conditions
     call nonlinLoadDirichletCompute(listLoad, model, numeDof, &
-                                    ds_measure, matrAsse, disp_prev, &
-                                    hval_veelem, hval_veasse)
+                                    ds_measure, matrAsse, dispPrev, &
+                                    hat_veelem, hat_veasse)
 
 ! - Evaluate second member for initial acceleration
-    call nmassi(listFuncActi, sddyna, nlDynaDamping, ds_system, hval_incr, hval_veasse, cndonn)
+    call nmassi(listFuncActi, sddyna, nlDynaDamping, ds_system, hat_incr, hat_veasse, cndonn)
 
-! --- POUR LE CALCUL DE DDEPLA, IL FAUT METTRE CNCINE A ZERO
-
+! - POUR LE CALCUL DE DDEPLA, IL FAUT METTRE CNCINE A ZERO
     call copisd('CHAMP_GD', 'V', cncine, cncinx)
     call vtzero(cncinx)
-!
-! --- RESOLUTION DIRECTE
-!
-    call nmreso(listFuncActi, cndonn, k19bla, cncinx, solveu, &
-                maprec, matrAsse, depso1, depso2, rescvg)
+
+! - RESOLUTION DIRECTE
+    call nmreso(listFuncActi, cndonn, cnpilo, cncinx, solver, &
+                matrPrec, matrAsse, depso1, depso2, rescvg)
+
+! - Get result when converge
     if (rescvg .eq. 1) then
-        call vtzero(acce_prev)
+        call vtzero(accePrev)
         call utmess('A', 'MECANONLINE_70')
-        goto 999
+    else
+! ----- Initialization of LDLT_SP/LDLT_DP preconditionning
+        call lspini(solver)
+
+! ----- Copy solution
+        call copisd('CHAMP_GD', 'V', depso1, accePrev)
     end if
-!
-! --- DEPENDAMMENT DU SOLVEUR, TRAITEMENT PARTICULIER
-!
-    call lspini(solveu)
-!
-! --- RECOPIE SOLUTION
-!
-    call copisd('CHAMP_GD', 'V', depso1, acce_prev)
 !
 999 continue
 !
     if (niv .ge. 2) then
         write (ifm, *) '<MECANONLINE> ...... ACCMOI : '
-        call nmdebg('VECT', acce_prev, ifm)
+        call nmdebg('VECT', accePrev, ifm)
     end if
-
-!
-! --- MENAGE
-!
-! --- EN PREMIER DE L'EVENTUELLE INSTANCE MUMPS (SI PRE_COND 'LDLT_SP')
-    call detlsp(matrAsse, solveu)
-! --- EN SECOND DE LA MATRICE ASSEMBLEE
+! - MENAGE
+! - EN PREMIER DE L'EVENTUELLE INSTANCE MUMPS (SI PRE_COND 'LDLT_SP')
+    call detlsp(matrAsse, solver)
+! - EN SECOND DE LA MATRICE ASSEMBLEE
     call detrsd('MATR_ASSE', matrAsse)
 !
 end subroutine

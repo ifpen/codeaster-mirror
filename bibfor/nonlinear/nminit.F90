@@ -18,8 +18,8 @@
 ! aslint: disable=W1504
 !
 subroutine nminit(mesh, model, mater, mateco, cara_elem, &
-                  list_load, numedd, numfix, ds_algopara, &
-                  ds_constitutive, maprec, &
+                  list_load, numedd, numfix, &
+                  ds_algopara, ds_constitutive, &
                   solver, numins, sddisc, sdnume, sdcrit, &
                   ds_material, listFuncActi, sdpilo, ds_print, &
                   sddyna, nlDynaDamping, &
@@ -34,7 +34,6 @@ subroutine nminit(mesh, model, mater, mateco, cara_elem, &
     use HHO_type
     use HHO_Meca_module, only: hhoMecaInit
     use NonLinearDyna_module, only: compMatrInit
-!
     implicit none
 !
 #include "asterf_types.h"
@@ -44,16 +43,16 @@ subroutine nminit(mesh, model, mater, mateco, cara_elem, &
 #include "asterfort/diinit.h"
 #include "asterfort/diinst.h"
 #include "asterfort/exfonc.h"
+#include "asterfort/infdbg.h"
 #include "asterfort/isfonc.h"
 #include "asterfort/lobs.h"
 #include "asterfort/ndynlo.h"
 #include "asterfort/nmchap.h"
-#include "asterfort/nmforc_acci.h"
 #include "asterfort/nmchex.h"
 #include "asterfort/nmcrch.h"
 #include "asterfort/nmcrcv.h"
-#include "asterfort/nmcrob.h"
 #include "asterfort/nmcrdd.h"
+#include "asterfort/nmcrob.h"
 #include "asterfort/nmcrti.h"
 #include "asterfort/nmdidi.h"
 #include "asterfort/nmdoct.h"
@@ -63,19 +62,8 @@ subroutine nminit(mesh, model, mater, mateco, cara_elem, &
 #include "asterfort/nmetpl.h"
 #include "asterfort/nmexso.h"
 #include "asterfort/nmfonc.h"
+#include "asterfort/nmforc_acci.h"
 #include "asterfort/nmihht.h"
-#include "asterfort/nonlinDSAlgoParaInit.h"
-#include "asterfort/nonlinDSContactInit.h"
-#include "asterfort/nonlinDSConvergenceInit.h"
-#include "asterfort/nonlinDSConvergenceInitCtc.h"
-#include "asterfort/nonlinDSEnergyInit.h"
-#include "asterfort/nonlinDSPrintInit.h"
-#include "asterfort/romAlgoNLInit.h"
-#include "asterfort/nonlinDSConstitutiveInit.h"
-#include "asterfort/nonlinDSPostTimeStepInit.h"
-#include "asterfort/nonlinDSInOutInit.h"
-#include "asterfort/nonlinSystemInit.h"
-#include "asterfort/nmrefe.h"
 #include "asterfort/nminmc.h"
 #include "asterfort/nmlssv.h"
 #include "asterfort/nmnoli.h"
@@ -83,13 +71,24 @@ subroutine nminit(mesh, model, mater, mateco, cara_elem, &
 #include "asterfort/nmobse.h"
 #include "asterfort/nmobsw.h"
 #include "asterfort/nmpro2.h"
+#include "asterfort/nmrefe.h"
 #include "asterfort/nmrini.h"
-#include "asterfort/nonlinDSMaterialInit.h"
-#include "asterfort/utmess.h"
-#include "asterfort/infdbg.h"
-#include "asterfort/nonlinDSPrintSepLine.h"
+#include "asterfort/nonlinDSAlgoParaInit.h"
+#include "asterfort/nonlinDSConstitutiveInit.h"
+#include "asterfort/nonlinDSContactInit.h"
+#include "asterfort/nonlinDSConvergenceInit.h"
+#include "asterfort/nonlinDSConvergenceInitCtc.h"
 #include "asterfort/nonlinDSDynamicInit.h"
+#include "asterfort/nonlinDSEnergyInit.h"
 #include "asterfort/nonlinDSErrorIndicInit.h"
+#include "asterfort/nonlinDSInOutInit.h"
+#include "asterfort/nonlinDSMaterialInit.h"
+#include "asterfort/nonlinDSPostTimeStepInit.h"
+#include "asterfort/nonlinDSPrintInit.h"
+#include "asterfort/nonlinDSPrintSepLine.h"
+#include "asterfort/nonlinSystemInit.h"
+#include "asterfort/romAlgoNLInit.h"
+#include "asterfort/utmess.h"
 #include "asterfort/vecdid.h"
 #include "asterfort/verins.h"
 !
@@ -103,7 +102,6 @@ subroutine nminit(mesh, model, mater, mateco, cara_elem, &
     character(len=24) :: numfix
     type(NL_DS_AlgoPara), intent(inout) :: ds_algopara
     type(NL_DS_Constitutive), intent(inout) :: ds_constitutive
-    character(len=19) :: maprec
     character(len=19), intent(in) :: solver
     integer(kind=8) :: numins
     character(len=19) :: sddisc
@@ -392,7 +390,7 @@ subroutine nminit(mesh, model, mater, mateco, cara_elem, &
                          measse)
 ! ----- Compute initial acceleration
         call accel0(model, numedd, listFuncActi, list_load, &
-                    ds_contact, maprec, solver, &
+                    ds_contact, solver, &
                     sddyna, nlDynaDamping, &
                     ds_measure, ds_system, &
                     meelem, measse, &

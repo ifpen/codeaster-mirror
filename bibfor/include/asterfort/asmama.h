@@ -15,16 +15,12 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-
-!
 !
 interface
-    subroutine asmama(memasz, medirz, numedd, lischa,&
-                      matmas)
-        character(len=*) :: memasz
-        character(len=*) :: medirz
-        character(len=24) :: numedd
-        character(len=19) :: lischa
-        character(len=*) :: matmas
+    subroutine asmama(elemMassZ, elemDiriZ, numeDof, listLoad, &
+                      asseMassZ)
+        character(len=24), intent(in) :: numeDof
+        character(len=19), intent(in) :: listLoad
+        character(len=*), intent(in) :: elemMassZ, elemDiriZ, asseMassZ
     end subroutine asmama
 end interface

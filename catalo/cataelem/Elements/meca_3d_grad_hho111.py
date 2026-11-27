@@ -57,15 +57,6 @@ EDEPLPG = LocatedComponents(
 )
 
 
-EENERR = LocatedComponents(phys=PHY.ENER_R, type="ELEM", components=("TOTALE",))
-
-
-EENERPG = LocatedComponents(phys=PHY.ENER_R, type="ELGA", location="RIGI", components=("TOTALE",))
-
-
-EENERNO = LocatedComponents(phys=PHY.ENER_R, type="ELNO", components=("TOTALE",))
-
-
 EDEFOPC = LocatedComponents(
     phys=PHY.EPSI_C,
     type="ELGA",

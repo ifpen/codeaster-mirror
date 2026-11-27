@@ -16,21 +16,19 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine nmprac(listFuncActi, listLoad, numeDof, solveu, &
+subroutine nmprac(listFuncActi, listLoad, numeDof, solver, &
                   sddyna, nlDynaDamping, &
                   ds_measure, ds_contact, &
-                  meelem, measse, &
-                  maprec, matrAsse, &
-                  faccvg)
+                  hat_meelem, hat_measse, &
+                  matrPrec, matrAsse, faccvg)
 !
     use NonLin_Datastructure_type
     use NonLinearDyna_type
-!
+    use solverMngt_module
     implicit none
 !
-#include "asterf_types.h"
-#include "jeveux.h"
 #include "asterc/r8prem.h"
+#include "asterf_types.h"
 #include "asterfort/asmama.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/infdbg.h"
@@ -47,6 +45,8 @@ subroutine nmprac(listFuncActi, listLoad, numeDof, solveu, &
 #include "asterfort/NonLinear_type.h"
 #include "asterfort/preres.h"
 #include "asterfort/utmess.h"
+#include "asterfort/solverMngt_type.h"
+#include "jeveux.h"
 !
     integer(kind=8), intent(in) :: listFuncActi(*)
     character(len=19), intent(in) :: listLoad
@@ -54,39 +54,29 @@ subroutine nmprac(listFuncActi, listLoad, numeDof, solveu, &
     character(len=19), intent(in) :: sddyna
     type(NLDYNA_DAMPING), intent(in) :: nlDynaDamping
     type(NL_DS_Measure), intent(inout) :: ds_measure
-    character(len=19), intent(in) :: solveu
-    character(len=19), intent(in) :: meelem(*), measse(*)
+    character(len=19), intent(in) :: solver
+    character(len=19), intent(in) :: hat_meelem(*), hat_measse(*)
     type(NL_DS_Contact), intent(in) :: ds_contact
-    character(len=19), intent(in) :: maprec
+    character(len=19), intent(in) :: matrPrec
     character(len=19), intent(inout) :: matrAsse
     integer(kind=8), intent(out) :: faccvg
 !
 ! --------------------------------------------------------------------------------------------------
 !
-! ROUTINE MECA_NON_LINE (CALCUL - UTILITAIRE)
+! DYNA_NON_LINE - Compute
 !
-! CALCUL DE LA MATRICE GLOBALE ACCELERATION INITIALE
+! Compute matrix to evalaute initial acceleration
 !
 ! --------------------------------------------------------------------------------------------------
 !
-! IN  NUMEDD : NUME_DDL (VARIABLE AU COURS DU CALCUL)
-! IN  LISCHA : LISTE DES CHARGES
+! In  numeDof          : name of numbering object (NUME_DDL)
+! In  listLoad         : name of datastructure for list of loads
 ! In  ds_contact       : datastructure for contact management
 ! IO  ds_measure       : datastructure for measure and statistics management
 ! In  sddyna           : name of datastructure for dynamic parameters
 ! In  nlDynaDamping    : damping parameters
-! IN  SOLVEU : SOLVEUR
-! IN  MEELEM : VARIABLE CHAPEAU POUR NOM DES MATR_ELEM
-! IN  MEASSE : VARIABLE CHAPEAU POUR NOM DES MATR_ASSE
-! OUT MATASS : MATRICE DE RESOLUTION ASSEMBLEE
-! OUT MAPREC : MATRICE DE RESOLUTION ASSEMBLEE - PRECONDITIONNEMENT
-! OUT FACCVG : CODE RETOUR (INDIQUE SI LA MATRICE EST SINGULIERE)
-!                   O -> MATRICE INVERSIBLE
-!                   1 -> MATRICE SINGULIERE
-!                   2 -> MATRICE PRESQUE SINGULIERE
-!                   3 -> ON NE SAIT PAS SI LA MATRICE EST SINGULIERE
 !
-! ----------------------------------------------------------------------
+! --------------------------------------------------------------------------------------------------
 !
     integer(kind=8), parameter :: phaseType = ACCEL_INIT
     integer(kind=8), parameter :: numeTimeFirst = 1
@@ -97,10 +87,8 @@ subroutine nmprac(listFuncActi, listLoad, numeDof, solveu, &
     integer(kind=8) :: jvalm, zislv1, zislv3
     integer(kind=8) :: ifm, niv
     character(len=19) :: asseMass, elemMass, elemDiri
-    integer(kind=8), pointer :: slvi(:) => null()
-    character(len=24), pointer :: slvk(:) => null()
 !
-! ----------------------------------------------------------------------
+! --------------------------------------------------------------------------------------------------
 !
     call jemarq()
     call infdbg('MECANONLINE', ifm, niv)
@@ -115,22 +103,21 @@ subroutine nmprac(listFuncActi, listLoad, numeDof, solveu, &
     lContContinu = isfonc(listFuncActi, 'CONT_CONTINU')
 
 ! - Get hat-variables
-    call nmchex(meelem, 'MEELEM', 'MEMASS', elemMass)
-    call nmchex(meelem, 'MEELEM', 'MEDIRI', elemDiri)
-    call nmchex(measse, 'MEASSE', 'MEMASS', asseMass)
+    call nmchex(hat_meelem, 'MEELEM', 'MEMASS', elemMass)
+    call nmchex(hat_meelem, 'MEELEM', 'MEDIRI', elemDiri)
+    call nmchex(hat_measse, 'MEASSE', 'MEMASS', asseMass)
 
-! - Assemble mass matrix
+! - Assemble mass matrix with Dirichlet matrix (Lagrange multiplier)
     call asmama(elemMass, elemDiri, numeDof, listLoad, asseMass)
 
-! - Compute global matrix of system
+! - Compute global matrix of system: mass matrix
     call nmmatr(phaseType, listFuncActi, listLoad, numeDof, &
                 sddyna, nlDynaDamping, &
-                numeTimeFirst, ds_contact, meelem, measse, &
+                numeTimeFirst, ds_contact, hat_meelem, hat_measse, &
                 matrAsse)
-!
-! --- SI METHODE CONTINUE ON REMPLACE LES TERMES DIAGONAUX NULS PAR
-! --- DES UNS POUR POUVOIR INVERSER LA MATRICE ASSEMBLE MATASS
-!
+
+! - SI METHODE CONTINUE ON REMPLACE LES TERMES DIAGONAUX NULS PAR
+! - DES UNS POUR POUVOIR INVERSER LA MATRICE ASSEMBLE MATASS
     if (lContContinu) then
         call mtdsc2(matrAsse, 'SXDI', 'L', iadia)
         call dismoi('MATR_DISTR', matrAsse, 'MATR_ASSE', repk=answer)
@@ -148,31 +135,28 @@ subroutine nmprac(listFuncActi, listLoad, numeDof, solveu, &
         end do
     end if
 
-! --- ON ACTIVE LA DETECTION DE SINGULARITE (NPREC=8)
-! --- ON EVITE L'ARRET FATAL LORS DE L'INVERSION DE LA MATRICE
-    call jeveuo(solveu//'.SLVK', 'L', vk24=slvk)
-    if ((slvk(1) (1:5) .eq. 'MUMPS') .or. (slvk(1) (1:4) .eq. 'LDLT') .or. &
-        (slvk(1) (1:10) .eq. 'MULT_FRONT')) then
-        call jeveuo(solveu//'.SLVI', 'E', vi=slvi)
-        zislv1 = slvi(1)
-        zislv3 = slvi(3)
-        slvi(1) = 8
-        slvi(3) = 2
+! - ON ACTIVE LA DETECTION DE SINGULARITE (NPREC=8)
+! - ON EVITE L'ARRET FATAL LORS DE L'INVERSION DE LA MATRICE
+    if (isSolvDirect(solver)) then
+        call getSolvProp(solver, SOLV_NPREC, zislv1)
+        call getSolvProp(solver, SOLV_STOPSINGU, zislv3)
+        call setSolvProp(solver, SOLV_NPREC, 8)
+        call setSolvProp(solver, SOLV_STOPSINGU, 2)
     end if
 
-! --- FACTORISATION DE LA MATRICE ASSEMBLEE GLOBALE
+! - FACTORISATION DE LA MATRICE ASSEMBLEE GLOBALE
     call nmtime(ds_measure, 'Init', 'Factor')
     call nmtime(ds_measure, 'Launch', 'Factor')
-    call preres(solveu, 'V', faccvg, maprec, matrAsse, ibid, -9999)
+    call preres(solver, 'V', faccvg, matrPrec, matrAsse, ibid, -9999)
     call nmtime(ds_measure, 'Stop', 'Factor')
     call nmrinc(ds_measure, 'Factor')
 
 ! - RETABLISSEMENT CODE
-    if ((slvk(1) (1:5) .eq. 'MUMPS') .or. (slvk(1) (1:4) .eq. 'LDLT') .or. &
-        (slvk(1) (1:10) .eq. 'MULT_FRONT')) then
-        slvi(1) = zislv1
-        slvi(3) = zislv3
+    if (isSolvDirect(solver)) then
+        call setSolvProp(solver, SOLV_NPREC, zislv1)
+        call setSolvProp(solver, SOLV_STOPSINGU, zislv3)
     end if
+
     call jedema()
 !
 end subroutine

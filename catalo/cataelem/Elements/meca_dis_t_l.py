@@ -51,7 +51,7 @@ NDEPLAC = LocatedComponents(phys=PHY.DEPL_C, type="ELNO", components=("DX", "DY"
 DDL_MECA = LocatedComponents(phys=PHY.DEPL_R, type="ELNO", components=("DX", "DY", "DZ"))
 
 
-EENERR = LocatedComponents(phys=PHY.ENER_R, type="ELEM", components=("TOTALE", "DX", "DY", "DZ"))
+CENERR = LocatedComponents(phys=PHY.ENER_R, type="ELEM", components=("TOTALE", "DX", "DY", "DZ"))
 
 
 NGEOMER = LocatedComponents(phys=PHY.GEOM_R, type="ELNO", components=("X", "Y", "Z"))
@@ -185,7 +185,7 @@ class MECA_DIS_T_L(Element):
                 (OP.ECIN_ELEM.PVARCPR, LC.ZVARCPG),
                 (SP.PVITESR, DDL_MECA),
             ),
-            para_out=((SP.PENERCR, EENERR),),
+            para_out=((SP.PENERCR, CENERR),),
         ),
         OP.EFGE_ELGA(
             te=546,
@@ -214,7 +214,7 @@ class MECA_DIS_T_L(Element):
                 (SP.PDEPLAR, DDL_MECA),
                 (OP.EPOT_ELEM.PVARCPR, LC.ZVARCPG),
             ),
-            para_out=((OP.EPOT_ELEM.PENERDR, EENERR),),
+            para_out=((OP.EPOT_ELEM.PENERDR, CENERR),),
         ),
         OP.FONL_NOEU(
             te=39,

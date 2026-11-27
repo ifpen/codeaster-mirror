@@ -15,39 +15,35 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-
-subroutine lspini(solveu)
+!
+subroutine lspini(solver)
+!
+    use solverMngt_module
     implicit none
-#include "jeveux.h"
 !
 #include "asterfort/jedema.h"
 #include "asterfort/jemarq.h"
-#include "asterfort/jeveuo.h"
-    character(len=19) :: solveu
-!  BUT : REINITIALISATION DU PRECONDITIONNEUR LDLT_SP POUR
-!        PETSC OU GCPC
 !
-! IN K19 SOLVEU  : NOM DU SOLVEUR DONNE EN ENTREE
-! ----------------------------------------------------------
+    character(len=19), intent(in) :: solver
 !
+! --------------------------------------------------------------------------------------------------
 !
+! Initialization of LDLT_SP/LDLT_DP preconditionning
 !
+! --------------------------------------------------------------------------------------------------
 !
-    character(len=8) :: precon
-    character(len=24), pointer :: slvk(:) => null()
-    integer(kind=8), pointer :: slvi(:) => null()
+    character(len=24) :: precondType
 !
-!------------------------------------------------------------------
+! --------------------------------------------------------------------------------------------------
+!
     call jemarq()
-!
-! --- LECTURES PARAMETRES DU SOLVEUR
-    call jeveuo(solveu//'.SLVK', 'L', vk24=slvk)
-    precon = slvk(2)
-!
-! --- REMISE A ZERO
-    if (precon .eq. 'LDLT_SP' .or. precon .eq. 'LDLT_DP') then
-        call jeveuo(solveu//'.SLVI', 'E', vi=slvi)
-        slvi(5) = 0
+
+! - Get type of preconditionning (for iterative solver)
+    call getPrecond(solver, precondType)
+
+! - Initialization of preconditionning (for iterative solver)
+    if (precondType .eq. 'LDLT_SP' .or. precondType .eq. 'LDLT_DP') then
+        call initPrecond(solver)
     end if
 !
     call jedema()

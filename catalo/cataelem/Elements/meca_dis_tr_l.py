@@ -55,7 +55,7 @@ DDL_MECA = LocatedComponents(
 )
 
 
-EENERR = LocatedComponents(
+CENERR = LocatedComponents(
     phys=PHY.ENER_R, type="ELEM", components=("TOTALE", "DX", "DY", "DZ", "DRX", "DRY", "DRZ")
 )
 
@@ -202,7 +202,7 @@ class MECA_DIS_TR_L(Element):
                 (OP.ECIN_ELEM.PVARCPR, LC.ZVARCPG),
                 (SP.PVITESR, DDL_MECA),
             ),
-            para_out=((SP.PENERCR, EENERR),),
+            para_out=((SP.PENERCR, CENERR),),
         ),
         OP.EFGE_ELGA(
             te=546,
@@ -231,7 +231,7 @@ class MECA_DIS_TR_L(Element):
                 (SP.PDEPLAR, DDL_MECA),
                 (OP.EPOT_ELEM.PVARCPR, LC.ZVARCPG),
             ),
-            para_out=((OP.EPOT_ELEM.PENERDR, EENERR),),
+            para_out=((OP.EPOT_ELEM.PENERDR, CENERR),),
         ),
         OP.FONL_NOEU(
             te=39,
