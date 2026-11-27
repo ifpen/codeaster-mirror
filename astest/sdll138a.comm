@@ -1,0 +1,405 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+#
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
+
+MAIL = LIRE_MAILLAGE(
+    FORMAT='ASTER',
+    UNITE=20,
+)
+
+MODELE = AFFE_MODELE(
+    MAILLAGE=MAIL,
+    AFFE=_F(
+        GROUP_MA='POUTRE',
+        PHENOMENE='MECANIQUE',
+        MODELISATION='POU_D_E',
+    ),
+)
+
+ACIER = DEFI_MATERIAU(
+    ELAS=_F(
+        E=210.0E9,
+        NU=0.30,
+        RHO=7850.0,
+    ),
+)
+
+CHMAT = AFFE_MATERIAU(
+    MAILLAGE=MAIL,
+    AFFE=_F(
+        GROUP_MA='POUTRE',
+        MATER=ACIER,
+    ),
+)
+
+# L'axe local x de la poutre est confondu avec Z global.
+# VECT_Y impose l'axe local y suivant X global ; l'axe local z est alors
+# suivant Y global. Ainsi HY=h=0.05 m et HZ=b=0.10 m.
+CARA = AFFE_CARA_ELEM(
+    MODELE=MODELE,
+    POUTRE=_F(
+        GROUP_MA='POUTRE',
+        SECTION='RECTANGLE',
+        CARA=('HY', 'HZ'),
+        VALE=(0.05, 0.10),
+    ),
+    ORIENTATION=_F(
+        GROUP_MA='POUTRE',
+        CARA='VECT_Y',
+        VALE=(1.0, 0.0, 0.0),
+    ),
+)
+
+ENCAST = AFFE_CHAR_MECA(
+    MODELE=MODELE,
+    DDL_IMPO=_F(
+        GROUP_NO='BASE',
+        DX=0.0,
+        DY=0.0,
+        DZ=0.0,
+        DRX=0.0,
+        DRY=0.0,
+        DRZ=0.0,
+    ),
+)
+
+K_ELEM = CALC_MATR_ELEM(
+    OPTION='RIGI_MECA',
+    MODELE=MODELE,
+    CHAM_MATER=CHMAT,
+    CARA_ELEM=CARA,
+    CHARGE=ENCAST,
+)
+
+M_ELEM = CALC_MATR_ELEM(
+    OPTION='MASS_MECA',
+    MODELE=MODELE,
+    CHAM_MATER=CHMAT,
+    CARA_ELEM=CARA,
+    CHARGE=ENCAST,
+)
+
+NUMEDDL = NUME_DDL(
+    MATR_RIGI=K_ELEM,
+)
+
+K_ASSE = ASSE_MATRICE(
+    MATR_ELEM=K_ELEM,
+    NUME_DDL=NUMEDDL,
+)
+
+M_ASSE = ASSE_MATRICE(
+    MATR_ELEM=M_ELEM,
+    NUME_DDL=NUMEDDL,
+)
+
+MODES = CALC_MODES(
+    TYPE_RESU='DYNAMIQUE',
+    OPTION='PLUS_PETITE',
+    MATR_RIGI=K_ASSE,
+    MATR_MASS=M_ASSE,
+    CALC_FREQ=_F(
+        NMAX_FREQ=2,
+    ),
+    VERI_MODE=_F(
+        STOP_ERREUR='NON',
+        SEUIL=1.0E-6,
+    ),
+)
+
+CORRSTA = MODE_STATIQUE(
+    CHAM_MATER=CHMAT,
+    CARA_ELEM=CARA,
+    MATR_RIGI=K_ASSE,
+    MATR_MASS=M_ASSE,
+    PSEUDO_MODE=_F(AXE=("X", "Y", "Z")),
+)
+
+
+# Spectre issue de  SDLL147
+SPECTRE = DEFI_NAPPE(
+    NOM_PARA="AMOR",
+    PARA=1.0e-2,
+    NOM_PARA_FONC="FREQ",
+    DEFI_FONCTION=(
+        _F(
+            VALE=(0.2, 1.0e-2, 0.56, 0.15, 4.61, 1.24, 14.0, 1.24, 40.0, 2.5e-1),
+            INTERPOL="LOG",
+            PROL_DROITE="CONSTANT",
+            PROL_GAUCHE="CONSTANT",
+        ),
+    ),
+)
+
+amor = 0.01
+
+# Calcul 1. Spectre d'entrée en ACCE
+
+RepSpec = COMB_SISM_MODAL(
+                        MODE_MECA=MODES,
+                        MODE_CORR="OUI",
+                        PSEUDO_MODE=CORRSTA,
+                        FREQ_COUP=50,
+                        AMOR_REDUIT=amor,
+                        SPECTRE=(_F(LIST_AXE=("Y"), SPEC_OSCI=SPECTRE),),
+                        TYPE_ANALYSE="MONO_APPUI",
+                        COMB_DIRECTION="QUAD",
+                        COMB_MODE=_F(TYPE="SRSS",),
+                        OPTION=("ACCE_ABSOLU", "DEPL"),
+                        TYPE_RESU=_F(TYPE="VALE_TOTA"),
+                        )
+
+TEST_RESU(
+    RESU=(
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpec,
+            NOM_CHAM="DEPL",
+            NOM_CMP="DX",
+            VALE_CALC=1.75831E-20,
+            VALE_REFE=0.0,
+            ORDRE_GRANDEUR=1,
+            PRECISION=1.0e-12,
+            CRITERE='ABSOLU',
+            NOM_CAS="TOTA",
+        ),
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpec,
+            NOM_CHAM="DEPL",
+            NOM_CMP="DY",
+            VALE_CALC=6.12349E-05,
+            VALE_REFE=6.123486888771158e-05,
+            PRECISION=1.0e-3,
+            NOM_CAS="TOTA",
+        ),
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpec,
+            NOM_CHAM="DEPL",
+            NOM_CMP="DZ",
+            VALE_CALC=1.27298E-25,
+            VALE_REFE=0.0,
+            ORDRE_GRANDEUR=1,
+            PRECISION=1.0e-12,
+            CRITERE='ABSOLU',
+            NOM_CAS="TOTA",
+        ),
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpec,
+            NOM_CHAM="ACCE_ABSOLU",
+            NOM_CMP="DX",
+            VALE_CALC=7.56196E-17,
+            VALE_REFE=0.0,
+            ORDRE_GRANDEUR=1,
+            PRECISION=1.0e-12,
+            CRITERE='ABSOLU',
+            NOM_CAS="TOTA",
+        ),
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpec,
+            NOM_CHAM="ACCE_ABSOLU",
+            NOM_CMP="DY",
+            VALE_CALC=1.064183949710422,
+            VALE_REFE=1.0641840326523506,
+            PRECISION=1.0e-3,
+            NOM_CAS="TOTA",
+        ),
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpec,
+            NOM_CHAM="ACCE_ABSOLU",
+            NOM_CMP="DZ",
+            VALE_CALC=2.19265E-21,
+            VALE_REFE=0.0,
+            ORDRE_GRANDEUR=1,
+            PRECISION=1.0e-12,
+            CRITERE='ABSOLU',
+            NOM_CAS="TOTA",
+        ),
+    )
+)
+
+from math import pi 
+
+# Calcul 2 : Spectre d'entrée en vitesse
+SPECTRE_V = DEFI_NAPPE(
+    NOM_PARA="AMOR",
+    PARA=1.0e-2,
+    NOM_PARA_FONC="FREQ",
+    DEFI_FONCTION=(
+        _F(
+            VALE=(0.2, 1.0e-2/(2*pi*0.2), 
+                  0.56, 0.15/(2*pi*0.56), 
+                  4.61, 1.24/(2*pi*4.61), 
+                  14.0, 1.24/(2*pi*14.0), 
+                  40.0, 2.5e-1/(2*pi*40.0),
+                  ),
+            INTERPOL="LOG",
+            PROL_DROITE="CONSTANT",
+            PROL_GAUCHE="CONSTANT",
+        ),
+    ),
+)
+
+RepSpecV = COMB_SISM_MODAL(
+                        MODE_MECA=MODES,
+                        MODE_CORR="OUI",
+                        PSEUDO_MODE=CORRSTA,
+                        FREQ_COUP=40,
+                        AMOR_REDUIT=amor,
+                        SPECTRE=(_F(LIST_AXE=("Y"), SPEC_OSCI=SPECTRE_V, NATURE='VITE'),),
+                        TYPE_ANALYSE="MONO_APPUI",
+                        COMB_DIRECTION="QUAD",
+                        COMB_MODE=_F(TYPE="SRSS",),
+                        OPTION=("ACCE_ABSOLU", "DEPL"),
+                        TYPE_RESU=_F(TYPE="VALE_TOTA"),
+                        )
+
+TEST_RESU(
+    RESU=(
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpecV,
+            NOM_CHAM="ACCE_ABSOLU",
+            NOM_CMP="DX",
+            VALE_CALC=7.56196E-17,
+            VALE_REFE=0.0,
+            ORDRE_GRANDEUR=1,
+            PRECISION=1.0e-12,
+            CRITERE='ABSOLU',
+            NOM_CAS="TOTA",
+        ),
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpecV,
+            NOM_CHAM="ACCE_ABSOLU",
+            NOM_CMP="DY",
+            VALE_CALC=1.064183949710422,
+            VALE_REFE=1.0641840326523506,
+            PRECISION=1.0e-3,
+            NOM_CAS="TOTA",
+        ),
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpecV,
+            NOM_CHAM="ACCE_ABSOLU",
+            NOM_CMP="DZ",
+            VALE_CALC=2.19265E-21,
+            VALE_REFE=0.0,
+            ORDRE_GRANDEUR=1,
+            PRECISION=1.0e-12,
+            CRITERE='ABSOLU',
+            NOM_CAS="TOTA",
+        ),
+    )
+)
+
+
+# Calcul 3 : Spectre d'entrée en Déplacement
+SPECTRE_D = DEFI_NAPPE(
+    NOM_PARA="AMOR",
+    PARA=1.0e-2,
+    NOM_PARA_FONC="FREQ",
+    DEFI_FONCTION=(
+        _F(
+            VALE=(0.2, 1.0e-2/(2*pi*0.2)**2, 
+                  0.56, 0.15/(2*pi*0.56)**2, 
+                  4.61, 1.24/(2*pi*4.61)**2, 
+                  14.0, 1.24/(2*pi*14.0)**2, 
+                  40.0, 2.5e-1/(2*pi*40.0)**2,
+                  ),
+            INTERPOL="LOG",
+            PROL_DROITE="CONSTANT",
+            PROL_GAUCHE="CONSTANT",
+        ),
+    ),
+)
+
+RepSpecD = COMB_SISM_MODAL(
+                        MODE_MECA=MODES,
+                        MODE_CORR="OUI",
+                        PSEUDO_MODE=CORRSTA,
+                        FREQ_COUP=40,
+                        AMOR_REDUIT=amor,
+                        SPECTRE=(_F(LIST_AXE=("Y"), SPEC_OSCI=SPECTRE_D, NATURE='DEPL'),),
+                        TYPE_ANALYSE="MONO_APPUI",
+                        COMB_DIRECTION="QUAD",
+                        COMB_MODE=_F(TYPE="SRSS",),
+                        OPTION=("ACCE_ABSOLU", "DEPL"),
+                        TYPE_RESU=_F(TYPE="VALE_TOTA"),
+                        )
+
+TEST_RESU(
+    RESU=(
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpecD,
+            NOM_CHAM="ACCE_ABSOLU",
+            NOM_CMP="DX",
+            VALE_CALC=7.56196E-17,
+            VALE_REFE=0.0,
+            ORDRE_GRANDEUR=1,
+            PRECISION=1.0e-12,
+            CRITERE='ABSOLU',
+            NOM_CAS="TOTA",
+        ),
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpecD,
+            NOM_CHAM="ACCE_ABSOLU",
+            NOM_CMP="DY",
+            VALE_CALC=1.064183949710422,
+            VALE_REFE=1.0641840326523506,
+            PRECISION=1.0e-3,
+            NOM_CAS="TOTA",
+        ),
+        _F(
+            GROUP_NO='SOMMET',
+            REFERENCE='ANALYTIQUE',
+            RESULTAT=RepSpecD,
+            NOM_CHAM="ACCE_ABSOLU",
+            NOM_CMP="DZ",
+            VALE_CALC=2.19265E-21,
+            VALE_REFE=0.0,
+            ORDRE_GRANDEUR=1,
+            PRECISION=1.0e-12,
+            CRITERE='ABSOLU',
+            NOM_CAS="TOTA",
+        ),
+    )
+)
+
+
+FIN()
