@@ -211,6 +211,7 @@ VectorLong PtScotchPartitioner::partitionGraph( bool deterministic ) {
         SCOTCH_contextInit( _context );
         SCOTCH_contextOptionSetNum( _context, SCOTCH_OPTIONNUMDETERMINISTIC, 1 );
         SCOTCH_contextBindDgraph( _context, _graph, _graph2 );
+        SCOTCH_randomReset();
         auto cret = SCOTCH_dgraphPart( _graph2, nbProcs, _scotchStrat, partition.data() );
         SCOTCH_contextExit( _context );
         SCOTCH_dgraphFree( _graph2 );

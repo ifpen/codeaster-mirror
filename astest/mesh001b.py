@@ -514,11 +514,11 @@ test.assertEqual(square2.getNumberOfNodes(), [22, 13, 0][rank])
 test.assertEqual(mesh.getLocalToGlobalNodeIds()[0], [4, 44, 0][rank])
 test.assertEqual(
     CA.ParallelMesh.buildCube(refine=4, deterministic=True).getNumberOfNodes(),
-    [1955, 2151, 2205][rank],
+    [2014, 1956, 1971][rank],
 )
 test.assertEqual(
     CA.ParallelMesh.buildDisk(refine=5, deterministic=True).getNumberOfNodes(),
-    [5546, 5426, 6027][rank],
+    [5620, 5993, 5367][rank],
 )
 test.assertEqual(
     CA.ParallelMesh.buildCylinder(refine=3, deterministic=True).getNumberOfNodes(),
@@ -542,53 +542,53 @@ square = CA.ParallelMesh.buildSquare(refine=2, deterministic=True, ghost=2)
 test.assertEqual(
     square.getNodes(localNumbering=True, same_rank=False),
     [
-        [2, 3, 6, 7, 10, 11, 13, 14, 15, 17, 18, 19],
-        [2, 3, 4, 7, 8, 9, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23],
-        [4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24],
+        [5, 6, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+        [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19, 20],
+        [1, 2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 18, 22, 23],
     ][rank],
 )
 
 test.assertEqual(
     square.getCellsOwner(),
     [
-        [0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 2, 2],
-        [1, 1, 1, 0, 0, 1, 1, 2, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 2, 2, 2],
-        [0, 0, 2, 2, 2, 2, 0, 1, 0, 1, 1, 1, 0, 2, 2, 2, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0],
+        [0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 2, 1, 1, 1],
+        [0, 0, 1, 2, 1, 1, 1, 1, 0, 0, 0, 2, 1, 0, 0, 0, 2, 1, 1, 2, 1, 1, 1],
+        [2, 2, 1, 1, 0, 0, 0, 0, 2, 2, 1, 1, 2, 1, 1, 1, 0, 0, 0, 0, 2, 0, 0, 0, 2, 1],
     ][rank],
 )
 
 test.assertEqual(
     square.getLocalToGlobalCellIds(),
     [
-        [0, 1, 2, 17, 3, 4, 5, 6, 25, 7, 8, 21, 9, 10, 19, 11, 12, 23, 13, 29, 30],
-        [14, 15, 16, 0, 2, 17, 18, 28, 10, 19, 20, 11, 12, 7, 8, 21, 22, 9, 23, 24, 29, 30, 31],
+        [0, 1, 2, 3, 4, 5, 27, 6, 14, 7, 8, 9, 10, 30, 11, 12, 13, 31, 19, 20, 21],
+        [5, 6, 14, 26, 15, 16, 17, 18, 11, 12, 13, 31, 19, 8, 9, 10, 30, 20, 21, 29, 22, 23, 24],
         [
-            5,
-            6,
             25,
             26,
+            15,
+            16,
+            0,
+            1,
+            2,
+            3,
             27,
             28,
-            3,
-            15,
-            4,
-            16,
+            20,
+            21,
+            29,
+            22,
             23,
             24,
-            13,
-            29,
-            30,
-            31,
             7,
             8,
-            21,
-            22,
             9,
             10,
-            19,
-            20,
+            30,
             11,
             12,
+            13,
+            31,
+            19,
         ],
     ][rank],
 )
