@@ -1038,6 +1038,9 @@ TDForc = CREA_TABLE(FONCTION=_F(FONCTION=DForc2))
 #
 TEST_TABLE(
     TABLE=TDDepl,
+    # écart max entre deux courbes voisines (~1e-3 du signal) : une variation relative de 1e-6
+    # du signal (arrondis, machine) le change d'environ 1e-6 en absolu
+    TOLE_MACHINE=1.0e-5,
     FILTRE=_F(NOM_PARA="Depl", CRIT_COMP="MAXI_ABS"),
     NOM_PARA="Depl",
     REFERENCE="SOURCE_EXTERNE",
@@ -1048,6 +1051,9 @@ TEST_TABLE(
 )
 TEST_TABLE(
     TABLE=TDForc,
+    # écart max entre deux courbes voisines (~1e-3 du signal) : une variation relative de 1e-6
+    # du signal (arrondis, machine) le change d'environ 1e-6 en absolu
+    TOLE_MACHINE=1.0e-5,
     FILTRE=_F(NOM_PARA="Forc", CRIT_COMP="MAXI_ABS"),
     NOM_PARA="Forc",
     REFERENCE="SOURCE_EXTERNE",
@@ -1157,6 +1163,9 @@ TDForcAB = CREA_TABLE(FONCTION=_F(FONCTION=DForcAB2))
 #
 TEST_TABLE(
     TABLE=TDDeplAB,
+    # écart max entre deux courbes voisines (~1e-3 du signal) : une variation relative de 1e-6
+    # du signal (arrondis, machine) le change d'environ 1e-6 en absolu
+    TOLE_MACHINE=1.0e-5,
     FILTRE=_F(NOM_PARA="Depl", CRIT_COMP="MAXI_ABS"),
     NOM_PARA="Depl",
     REFERENCE="SOURCE_EXTERNE",
@@ -1167,6 +1176,9 @@ TEST_TABLE(
 )
 TEST_TABLE(
     TABLE=TDForcAB,
+    # écart max entre deux courbes voisines (~1e-3 du signal) : une variation relative de 1e-6
+    # du signal (arrondis, machine) le change d'environ 1e-6 en absolu
+    TOLE_MACHINE=1.0e-5,
     FILTRE=_F(NOM_PARA="Forc", CRIT_COMP="MAXI_ABS"),
     NOM_PARA="Forc",
     REFERENCE="SOURCE_EXTERNE",
