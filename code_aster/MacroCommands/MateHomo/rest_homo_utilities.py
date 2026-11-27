@@ -29,10 +29,9 @@ from ...Objects import (
     ElasticResult,
     SimpleFieldOnNodesReal,
 )
-from ...CodeCommands import DEFI_CONSTANTE
+from ...CodeCommands import DEFI_CONSTANTE, PROJ_POINT
 from ...Messages import ASSERT, UTMESS
 from ...Utilities import SearchList, no_new_attributes
-from .rest_homo_proj import MOCK_PROJ_CHAMP
 from .syme_homo_corr import BuildFullSymmetryMassif, BuildFullSymmetryPlaque
 from .mate_homo_utilities import get_temp_def_alpha_material as get_tda
 from .mate_homo_mesh import check_meshpara
@@ -50,7 +49,7 @@ class RelocManager:
     _elas_dict = _ther_dict = _full = None
     _temp_ref = _temp_ref_field = _pres_int = _temp_ext = _exchange = None
     _crit = _prec = None
-    _subinsts = _meshver = _meshp0 = _fevol_tp0 = None
+    _subinsts = _meshver = _fevol_tp0 = None
     __setattr__ = no_new_attributes(object.__setattr__)
 
     @property
@@ -122,14 +121,6 @@ class RelocManager:
         return self._meshver
 
     @property
-    def mesh_p0(self):
-        """Holds the point P0 mesh."""
-
-        if self._meshp0 is None:
-            self._meshp0 = Mesh.buildPointCloud([self.p0], info=0)
-        return self._meshp0
-
-    @property
     def type_homo(self):
         """Holds the homogenisation type."""
 
@@ -186,7 +177,6 @@ class RelocManager:
         self._prec = kwargs.get("PRECISION")
         self._subinsts = kwargs.get("INST")
         self._meshver = None
-        self._meshp0 = None
         self._fevol_tp0 = None
         self._temp_ref_field = None
         self._full = False
@@ -556,14 +546,7 @@ class RelocManager:
             if name not in resu.getFieldsNames():
                 UTMESS("F", "HOMO1_6", valk=(name, resu.getName()))
 
-        resu_p0 = MOCK_PROJ_CHAMP(
-            RESULTAT=resu,
-            METHODE="COLLOCATION",
-            MAILLAGE_1=resu.getMesh(),
-            MAILLAGE_2=self.mesh_p0,
-            NOM_CHAM=("DEPL", "EPSI_NOEU"),
-            TYPE_CHAM="NOEU",
-        )
+        resu_p0 = PROJ_POINT(RESULTAT=resu, NOM_CHAM=("DEPL", "EPSI_NOEU"), POINT=[self.p0])
 
         dp0 = {}
         epsip0 = {}
@@ -616,14 +599,9 @@ class RelocManager:
             if name not in resu.getFieldsNames():
                 UTMESS("F", "HOMO1_6", valk=(name, resu.getName()))
 
-        resu_p0 = MOCK_PROJ_CHAMP(
-            RESULTAT=resu,
-            METHODE="COLLOCATION",
-            MAILLAGE_1=mesh,
-            MAILLAGE_2=self.mesh_p0,
-            NOM_CHAM=names,
-            TYPE_CHAM="NOEU",
-        )
+        # plate in the (X, Y) plane: the point has the dimension of the mesh
+        point = self.p0[: mesh.getDimension()]
+        resu_p0 = PROJ_POINT(RESULTAT=resu, NOM_CHAM=names, POINT=[point])
 
         dp0 = {}
         degep0 = {}
@@ -659,14 +637,7 @@ class RelocManager:
             if name not in resu.getFieldsNames():
                 UTMESS("F", "HOMO1_6", valk=(name, resu.getName()))
 
-        resu_p0 = MOCK_PROJ_CHAMP(
-            RESULTAT=resu,
-            METHODE="COLLOCATION",
-            MAILLAGE_1=resu.getMesh(),
-            MAILLAGE_2=self.mesh_p0,
-            NOM_CHAM=("TEMP", "GRAT_NOEU"),
-            TYPE_CHAM="NOEU",
-        )
+        resu_p0 = PROJ_POINT(RESULTAT=resu, NOM_CHAM=("TEMP", "GRAT_NOEU"), POINT=[self.p0])
 
         tp0 = {}
         gratp0 = {}
