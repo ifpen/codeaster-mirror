@@ -1,0 +1,792 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+#
+#
+# --------------------------------------------------------------------------------------------------
+#
+#                   LOI BETON_RAG
+#
+#   Vérification du comportement mécanique avec endommagement + puis fluage
+#
+# 1 : compression / Sigma 1d / Epsi  diagonal / Contrainte imposée
+#
+# --------------------------------------------------------------------------------------------------
+DEBUT(CODE="OUI")
+#
+# !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !!
+#
+#   NE PAS UTILISER LES CARACTÉRISTIQUES MATÉRIAUX DE "BETON_RAG"
+#   DE CE CAS TEST POUR FAIRE DES ÉTUDES.
+#
+#   ILS NE SONT PAS PHYSIQUES, ILS SERVENT À DE LA VÉRIFICATION MATHÉMATIQUE
+#
+# !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !! !!
+#
+import numpy as np
+from numpy import exp
+import matplotlib.pyplot as plt
+import matplotlib
+import matplotlib.patches as ptch
+
+
+###### Fonction pour le post-traitement
+def format_legend(leg, hPackerHeight=9):
+    # Récupérer les colonnes
+    cols = leg._legend_handle_box.get_children()
+    ncols = len(cols)
+
+    # Pour chaque colonne de la légende contenant des courbes
+    for col in cols:
+        # On récupère la ligne associée
+        row = col.get_children()
+        nrows = len(row)
+
+        # Initialisation de la ligne
+        new_children = []
+        for hpacker in row:
+            # Si l'objet n'est pas un couple (texte, référence à une courbe)
+            # On l'ajoute tel quel, et on passe
+            if not isinstance(hpacker, matplotlib.offsetbox.HPacker):
+                new_children.append(hpacker)
+                continue
+
+            # Sinon, on récupère le dessin et le texte
+            drawing_area, text_area = hpacker.get_children()
+            handle_artists = drawing_area.get_children()
+
+            # Si tout est invisible, c'est qu'on ne voulait garder que le texte
+            # (cas du titre des colonnes et des lignes)
+            if not all(a.get_visible() for a in handle_artists):
+                new_children.append(text_area)
+            # Sinon, c'est qu'on voulait mettre le packer
+            # Celui-ci se charge d'aligner horizontalement
+            else:
+                drawing_area.height = hPackerHeight  # Par défaut, 9
+                hpacker._children = [drawing_area]  # On supprime la zone de texte
+                new_children.append(hpacker)
+
+        # On stocke le résultat (les courbes sans texte, ou le texte seul) dans la colonne
+        # et on lui demande de s'aligner au centre
+        col.align = "center"
+        col._children = new_children
+
+    # On aligne à droite pour la colonne de gauche
+    cols[0].align = "right"
+
+
+def align_ticks(ax1, ax2):
+    ticks1, ticks2 = ax1.get_yticks(), ax2.get_yticks()
+    ylim1, ylim2 = ax1.get_ylim()[1], ax2.get_ylim()[1]
+
+    n1, n2 = len(ticks1), len(ticks2)
+    if n1 < n2:
+        ylim1 = ticks1[-1] * ylim2 / ticks2[-1]
+        ax1.set_ylim(top=ylim1)
+        ticks1 = np.linspace(0, ticks1[-1] + (n2 - n1) * (ticks1[1] - ticks1[0]), n2)
+    elif n2 < n1:
+        ylim2 = ticks2[-1] * ylim1 / ticks1[-1]
+        ax2.set_ylim(top=ylim2)
+        ticks2 = np.linspace(0, ticks2[-1] + (n1 - n2) * (ticks2[1] - ticks2[0]), n1)
+
+    ax1.set_yticks(ticks1, labels=[str(i) for i in ticks1[:-1]] + [""])
+    ax2.set_yticks(ticks2, labels=[""] + [str(i) for i in ticks2[1:-1]] + [""])
+
+
+###### Paramètres matériau
+# /!\ Ne pas utiliser ces paramètres dans des études, ils ne sont pas physiques, et servent uniquement à de la vérification mathématique
+# Elasticité
+E = 32000.0e06
+nu = 0.25
+
+# Fluage (non utilisés ici)
+k_r_sph = 8.0e09
+eta_r_sph = 8.0e10
+eta_i_sph = 1.0e12
+k_r_dev = 1.2e10
+eta_r_dev = 2.4e10
+eta_i_dev = 5.0e11
+kappa_i = 1.0e-4
+
+# Endommagement
+mc = 1.2
+mt = 7.0
+sigUt = 7.0e6
+sigUc = 70e6
+DruPra = 0.15
+
+# Paramètres de la réaction alcali-granulats
+alpha0 = 1.5e-2  # Vitesse d'avancement de la réaction
+Quotient_EaR = 47000 / 8.3144621  # Energie d'activation / R
+Sr0 = 0.2  # Saturation minimale
+Tref = 20  # Température où Ea/R a été identifiée
+
+# Paramètres du gel
+Mg = 20e9  # Rigidité du gel
+Vg = 2.5e-3  # Volume de gel produit
+Bg = 0.3  # Module de Biot du gel
+A0 = 0.1  # Saturation lorsque les pores sont remplis
+Epsi0 = 5.0e-2  # Paramètre d'amplification du gonflement (couplage endommagement)
+Tau_visqueux1 = 0.5  # Temps de réponse, régularisation visqueuse du gonflement anélastique
+Tau_visqueux2 = 2.5  # --- idem (élément M2)
+
+# Paramètres capillaires
+Pw_A = 0.0  # Désactivé
+Pw_B = 1.2
+
+
+###### Chargement
+# Pression imposée
+pres = 0.0
+
+# Température imposée
+Timp = 50.0
+
+# Degré d'hydratation
+Srimp = 1.0
+
+###### Temps & discrétisation
+# Paramètres temporels
+Tfin = 25.0
+NbPas = int(Tfin * 4)
+
+
+###### Paramètres de convergence
+ResiGlob = 1.0e-08
+ResiInte = 1.0e-10
+
+###### Début étude Aster
+MAIL = LIRE_MAILLAGE(FORMAT="ASTER")
+
+MOMECA = AFFE_MODELE(MAILLAGE=MAIL, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
+
+E0 = DEFI_CONSTANTE(VALE=E)
+NU0 = DEFI_CONSTANTE(VALE=nu)
+ALP0 = DEFI_CONSTANTE(VALE=0.0)
+
+# Matériau affecté à la maille 1
+MATfin_BRAG = DEFI_MATERIAU(
+    ELAS_FO=_F(E=E0, NU=NU0, ALPHA=ALP0, TEMP_DEF_ALPHA=38.0),
+    BETON_RAG=_F(
+        COMP_BETON="ENDO_FLUA_RAG",
+        # Modèle d'endommagement
+        ENDO_MC=mc,
+        ENDO_MT=mt,
+        ENDO_SIGUC=sigUc,
+        ENDO_SIGUT=sigUt,
+        ENDO_DRUPRA=DruPra,
+        # Modèle de fluage
+        FLUA_SPH_KR=-k_r_sph,
+        FLUA_SPH_NR=-eta_r_sph,
+        FLUA_SPH_NI=-eta_i_sph,
+        FLUA_DEV_KR=-k_r_dev,
+        FLUA_DEV_NR=-eta_r_dev,
+        FLUA_DEV_NI=-eta_i_dev,
+        FLUA_KAPPAI=kappa_i,
+        # Modèle de pression de gel
+        # Paramètres de la réaction
+        GEL_ALPHA0=alpha0,
+        GEL_EAR=Quotient_EaR,
+        GEL_SR0=Sr0,
+        GEL_TREF=Tref,
+        # Paramètres du gel
+        GEL_MG=Mg,
+        GEL_TAU_VISC=Tau_visqueux1,
+        GEL_VG=Vg,
+        GEL_BG=Bg,
+        GEL_A0=A0,
+        RAG_EPSI0=Epsi0,
+        # Pas de pression capillaire pour cet exemple
+        PW_A=Pw_A,
+        PW_B=Pw_B,
+    ),
+)
+
+# Matériau affecté à la maille 2
+MATfin_BRAG2 = DEFI_MATERIAU(
+    ELAS_FO=_F(E=E0, NU=NU0, ALPHA=ALP0, TEMP_DEF_ALPHA=38.0),
+    BETON_RAG=_F(
+        COMP_BETON="ENDO_FLUA_RAG",
+        # Modèle d'endommagement
+        ENDO_MC=mc,
+        ENDO_MT=mt,
+        ENDO_SIGUC=sigUc,
+        ENDO_SIGUT=sigUt,
+        ENDO_DRUPRA=DruPra,
+        # Modèle de fluage
+        FLUA_SPH_KR=-k_r_sph,
+        FLUA_SPH_NR=-eta_r_sph,
+        FLUA_SPH_NI=-eta_i_sph,
+        FLUA_DEV_KR=-k_r_dev,
+        FLUA_DEV_NR=-eta_r_dev,
+        FLUA_DEV_NI=-eta_i_dev,
+        FLUA_KAPPAI=kappa_i,
+        # Modèle de pression de gel
+        # Paramètres de la réaction
+        GEL_ALPHA0=alpha0,
+        GEL_EAR=Quotient_EaR,
+        GEL_SR0=Sr0,
+        GEL_TREF=Tref,
+        # Paramètres du gel
+        GEL_MG=Mg,
+        GEL_TAU_VISC=Tau_visqueux2,
+        GEL_VG=Vg,
+        GEL_BG=Bg,
+        GEL_A0=A0,
+        RAG_EPSI0=Epsi0,
+        # Pas de pression capillaire pour cet exemple
+        PW_A=Pw_A,
+        PW_B=Pw_B,
+    ),
+)
+
+CHAMPTEMP = CREA_CHAMP(
+    OPERATION="AFFE",
+    TYPE_CHAM="NOEU_TEMP_R",
+    MAILLAGE=MAIL,
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=Timp),
+)
+
+TEMP = CREA_RESU(
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_THER",
+    NOM_CHAM="TEMP",
+    AFFE=(_F(CHAM_GD=CHAMPTEMP, INST=0.0), _F(CHAM_GD=CHAMPTEMP, INST=Tfin)),
+)
+
+CHAMPSECH = CREA_CHAMP(
+    OPERATION="AFFE",
+    TYPE_CHAM="NOEU_TEMP_R",
+    MAILLAGE=MAIL,
+    AFFE=_F(TOUT="OUI", NOM_CMP="SECH", VALE=Srimp),
+)
+
+SECH = CREA_RESU(
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_SECH",
+    NOM_CHAM="SECH",
+    AFFE=(_F(CHAM_GD=CHAMPSECH, INST=0.0), _F(CHAM_GD=CHAMPSECH, INST=Tfin)),
+)
+
+CHMATF_BRAG = AFFE_MATERIAU(
+    MAILLAGE=MAIL,
+    AFFE=(_F(GROUP_MA="M1", MATER=MATfin_BRAG), _F(GROUP_MA="M2", MATER=MATfin_BRAG2)),
+    AFFE_VARC=(
+        _F(
+            TOUT="OUI",
+            EVOL=SECH,
+            NOM_VARC="SECH",
+            VALE_REF=0.0,
+            NOM_CHAM="SECH",
+            PROL_DROITE="LINEAIRE",
+            PROL_GAUCHE="CONSTANT",
+        ),
+        _F(TOUT="OUI", EVOL=TEMP, NOM_VARC="TEMP", NOM_CHAM="TEMP", VALE_REF=20.0),
+    ),
+)
+
+
+CLMECA = AFFE_CHAR_MECA(
+    MODELE=MOMECA,
+    DDL_IMPO=(
+        _F(GROUP_MA="BAS1", DZ=0.0),
+        _F(GROUP_MA="COTEG1", DY=0.0),
+        _F(GROUP_MA="ARRIERE1", DX=0.0),
+        _F(GROUP_MA="BAS2", DZ=0.0),
+        _F(GROUP_MA="COTEG2", DY=0.0),
+        _F(GROUP_MA="ARRIERE2", DX=0.0),
+    ),
+)
+
+L_INST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=(_F(JUSQU_A=Tfin, NOMBRE=NbPas)))
+
+# Calcul non linéaire
+RESU = STAT_NON_LINE(
+    MODELE=MOMECA,
+    CHAM_MATER=CHMATF_BRAG,
+    EXCIT=_F(CHARGE=CLMECA),
+    COMPORTEMENT=_F(RELATION="BETON_RAG", RESI_INTE=ResiInte, ITER_INTE_MAXI=40),
+    INCREMENT=_F(LIST_INST=L_INST, INST_FIN=Tfin),
+    NEWTON=_F(PREDICTION="EXTRAPOLE", MATRICE="ELASTIQUE", REAC_ITER=1),
+    CONVERGENCE=_F(RESI_GLOB_MAXI=ResiGlob, ITER_GLOB_MAXI=1500),
+)
+
+###### Préparation des post-traitements et des tests
+# Calcul des déformations
+RESU = CALC_CHAMP(reuse=RESU, RESULTAT=RESU, DEFORMATION=("EPSI_ELGA"))
+
+# Calcul des tables contenant les déformations
+EPSI_TABLE = CREA_TABLE(RESU=_F(RESULTAT=RESU, NOM_CHAM="EPSI_ELGA", TOUT_CMP="OUI", TOUT="OUI"))
+
+EPSI_EXTR_TABLE = EPSI_TABLE.EXTR_TABLE()
+
+# On récupère les instants, et les déformations
+t = ((EPSI_EXTR_TABLE.MAILLE == "1") & (EPSI_EXTR_TABLE.POINT == 1)).values()["INST"]
+
+###### Tests de qualité
+frozenEpsiTau1 = [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.46287e-06,
+    5.992609e-06,
+    1.016026e-05,
+    1.4257998e-05,
+    1.8266555e-05,
+    2.2200567e-05,
+    2.6088597e-05,
+    2.9988196e-05,
+    3.4001186e-05,
+    3.8289347e-05,
+    4.3085353e-05,
+    4.8691739e-05,
+    5.5459944e-05,
+    6.3745367e-05,
+    7.3844503e-05,
+    8.5933133e-05,
+    0.0001000304,
+    0.0001160043,
+    0.00013361363,
+    0.00015256526,
+    0.00017256432,
+    0.00019334557,
+    0.000214686,
+    0.00023640509,
+    0.00025835916,
+    0.00028043429,
+    0.00030253994,
+    0.00032460369,
+    0.00034656736,
+    0.00036838395,
+    0.00039001539,
+    0.0004114308,
+    0.00043260515,
+    0.00045351821,
+    0.00047415367,
+    0.00049449853,
+    0.00051454253,
+    0.0005342777,
+    0.00055369801,
+    0.00057279906,
+    0.00059157786,
+    0.00061003259,
+    0.00062816243,
+    0.00064596742,
+    0.00066344836,
+    0.00068060664,
+    0.00069744421,
+    0.00071396347,
+    0.00073016721,
+    0.00074605855,
+    0.00076164089,
+    0.00077691788,
+    0.00079189335,
+    0.00080657132,
+    0.00082095591,
+    0.00083505139,
+    0.0008488621,
+    0.00086239246,
+    0.00087564691,
+    0.00088862998,
+    0.00090134619,
+    0.00091380007,
+    0.00092599616,
+    0.00093793901,
+    0.00094963314,
+    0.00096108304,
+    0.00097229318,
+    0.00098326801,
+    0.00099401192,
+    0.0010045293,
+    0.0010148244,
+    0.0010249016,
+    0.001034765,
+    0.0010444188,
+    0.0010538671,
+    0.0010631141,
+    0.0010721635,
+    0.0010810195,
+    0.0010896859,
+    0.0010981665,
+    0.0011064651,
+    0.0011145853,
+    0.0011225308,
+    0.0011303052,
+    0.001137912,
+    0.0011453546,
+    0.0011526364,
+    0.0011597608,
+    0.001166731,
+    0.0011735503,
+    0.0011802217,
+    0.0011867485,
+    0.0011931335,
+    0.0011993799,
+    0.0012054904,
+    0.0012114681,
+]
+frozenEpsiTau2 = [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.46287e-06,
+    5.9926086e-06,
+    1.0160226e-05,
+    1.4257472e-05,
+    1.8262748e-05,
+    2.2182882e-05,
+    2.6027026e-05,
+    2.9813281e-05,
+    3.3574392e-05,
+    3.7365218e-05,
+    4.1271188e-05,
+    4.5416703e-05,
+    4.9971663e-05,
+    5.515357e-05,
+    6.1222124e-05,
+    6.8463609e-05,
+    7.7164187e-05,
+    8.7574744e-05,
+    9.9874075e-05,
+    0.00011413991,
+    0.00013033631,
+    0.00014832108,
+    0.00016787007,
+    0.00018871039,
+    0.00021055381,
+    0.00023312353,
+    0.00025617175,
+    0.00027948826,
+    0.00030290218,
+    0.00032627934,
+    0.00034951731,
+    0.00037253981,
+    0.00039529125,
+    0.000417732,
+    0.00043983442,
+    0.0004615798,
+    0.00048295595,
+    0.00050395543,
+    0.00052457426,
+    0.00054481098,
+    0.00056466591,
+    0.00058414077,
+    0.00060323822,
+    0.00062196169,
+    0.00064031516,
+    0.00065830304,
+    0.00067593007,
+    0.00069320124,
+    0.00071012173,
+    0.00072669686,
+    0.00074293209,
+    0.00075883292,
+    0.00077440495,
+    0.00078965376,
+    0.000804585,
+    0.00081920429,
+    0.00083351725,
+    0.00084752947,
+    0.00086124652,
+    0.00087467393,
+    0.00088781717,
+    0.00090068167,
+    0.00091327281,
+    0.00092559589,
+    0.00093765617,
+    0.00094945882,
+    0.00096100896,
+    0.00097231162,
+    0.00098337177,
+    0.0009941943,
+    0.001004784,
+    0.0010151457,
+    0.0010252839,
+    0.0010352033,
+    0.0010449084,
+    0.0010544036,
+    0.0010636932,
+    0.0010727816,
+    0.0010816728,
+    0.0010903712,
+    0.0010988805,
+    0.001107205,
+    0.0011153483,
+    0.0011233145,
+    0.0011311071,
+    0.0011387299,
+    0.0011461865,
+    0.0011534804,
+    0.0011606151,
+    0.0011675939,
+    0.0011744202,
+    0.0011810973,
+    0.0011876283,
+    0.0011940164,
+    0.0012002647,
+    0.0012063761,
+]
+
+# On teste chaque jour
+indicesTemps = [4 * i for i in range(1, int(Tfin) + 1)]
+# # On teste alternativement sur chaque point de Gauss
+indicesPtGauss = [1, 2, 3, 4, 5, 6, 7, 8] * (int(Tfin) // 8 + 1)
+
+# Tests sur la maille 1 : EPXX, EPYY et EPZZ
+ValeursATester = [
+    dict(
+        TABLE=EPSI_TABLE,
+        FILTRE=[
+            _F(NOM_PARA="MAILLE", CRIT_COMP="EQ", VALE_K="1"),  # La maille à tester : 1
+            _F(
+                NOM_PARA="POINT", CRIT_COMP="EQ", VALE_I=indicesPtGauss[ii // 4]
+            ),  # Le point de Gauss : 1-8
+            _F(
+                NOM_PARA="INST",  # On divise par 4 car ii fait 1, 5, 9, ...
+                CRIT_COMP="EQ",
+                VALE=t[ii],
+            ),
+        ],  # Le temps du test
+        NOM_PARA=epsiI,  # La direction de déformation
+        VALE_CALC=frozenEpsiTau1[ii],  # La valeur de la déformation résultante
+    )
+    # Pythonnerie : on encapsule les boucles
+    for ii in indicesTemps  # Boucle sur le temps
+    for epsiI in ["EPXX", "EPYY", "EPZZ"]  # Boucle sur la direction de déformation
+]
+
+# Tests sur la maille 2
+ValeursATester += [
+    dict(
+        TABLE=EPSI_TABLE,
+        FILTRE=[
+            _F(NOM_PARA="MAILLE", CRIT_COMP="EQ", VALE_K="2"),  # La maille à tester : 2
+            _F(
+                NOM_PARA="POINT", CRIT_COMP="EQ", VALE_I=indicesPtGauss[ii // 4]
+            ),  # Le point de Gauss : 1-8
+            _F(
+                NOM_PARA="INST",  # On divise par 4 car ii fait 1, 5, 9, ...
+                CRIT_COMP="EQ",
+                VALE=t[ii],
+            ),
+        ],  # Le temps du test
+        NOM_PARA=epsiI,  # La direction de déformation
+        VALE_CALC=frozenEpsiTau2[ii],  # La valeur de la déformation résultante
+    )
+    # Pythonnerie : on encapsule les boucles
+    for ii in indicesTemps  # Boucle sur le temps
+    for epsiI in ["EPXX", "EPYY", "EPZZ"]  # Boucle sur la direction de déformation
+]
+
+# Tests
+for valI in ValeursATester:
+    TEST_TABLE(**valI)
+
+###### Pour les intéressés : affichage des courbes
+# Extraction des déformations pour Python
+epsi_tau1 = [
+    ((EPSI_EXTR_TABLE.POINT == 1) & (EPSI_EXTR_TABLE.MAILLE == "1")).values()[epii]
+    for epii in ["EPXX", "EPYY", "EPZZ"]
+]
+epsi_tau2 = [
+    ((EPSI_EXTR_TABLE.POINT == 1) & (EPSI_EXTR_TABLE.MAILLE == "2")).values()[epii]
+    for epii in ["EPXX", "EPYY", "EPZZ"]
+]
+
+# Extraction de l'endommagement :
+#   1ère étape --> on prend les contraintes seuil
+tabRankine = CREA_TABLE(
+    RESU=_F(RESULTAT=RESU, NOM_CHAM="VARI_ELGA", NOM_CMP="V1", TOUT="OUI")
+).EXTR_TABLE()
+Rank1 = np.array(((tabRankine.POINT == 1) & (tabRankine.MAILLE == "1")).values()["V1"])
+Rank2 = np.array(((tabRankine.POINT == 1) & (tabRankine.MAILLE == "2")).values()["V1"])
+#   2ème étape --> on calcule l'endommagement à partir de ça
+endo1 = 1 - np.exp(-1 / mt * (Rank1 / sigUt) ** mt)
+endo2 = 1 - np.exp(-1 / mt * (Rank2 / sigUt) ** mt)
+
+# Extraction de la déformation anélastique de RAG commandée et la déformation après viscosité
+tabEndoRAG = CREA_TABLE(
+    RESU=_F(RESULTAT=RESU, NOM_CHAM="VARI_ELGA", NOM_CMP="V23", TOUT="OUI")
+).EXTR_TABLE()
+tabEpsiAnVisc = CREA_TABLE(
+    RESU=_F(RESULTAT=RESU, NOM_CHAM="VARI_ELGA", NOM_CMP="V26", TOUT="OUI")
+).EXTR_TABLE()
+endoRAG1 = np.array(((tabEndoRAG.POINT == 1) & (tabEndoRAG.MAILLE == "1")).values()["V23"])
+endoRAG2 = np.array(((tabEndoRAG.POINT == 1) & (tabEndoRAG.MAILLE == "2")).values()["V23"])
+epsiAnComm1 = Epsi0 * endoRAG1 / (1 - endoRAG1)
+epsiAnVisc1 = ((tabEpsiAnVisc.POINT == 1) & (tabEpsiAnVisc.MAILLE == "1")).values()["V26"]
+epsiAnComm2 = Epsi0 * endoRAG2 / (1 - endoRAG2)
+epsiAnVisc2 = ((tabEpsiAnVisc.POINT == 1) & (tabEpsiAnVisc.MAILLE == "2")).values()["V26"]
+
+# Extraction de la pression de gel
+tabPressGel = CREA_TABLE(
+    RESU=_F(RESULTAT=RESU, NOM_CHAM="VARI_ELGA", NOM_CMP="V32", TOUT="OUI")
+).EXTR_TABLE()
+pressGel1 = ((tabPressGel.POINT == 1) & (tabPressGel.MAILLE == "1")).values()["V32"]
+pressGel2 = ((tabPressGel.POINT == 1) & (tabPressGel.MAILLE == "2")).values()["V32"]
+
+# Tracé pression gel vs Rankine
+fig, ax = plt.subplots()
+c0 = ptch.Patch(visible=False)
+(c1,) = ax.plot(t, np.array(pressGel1) / 1e6)
+(c2,) = ax.plot(t, np.array(pressGel2) / 1e6)
+
+ax.grid()
+ax.set_xlim(left=0)
+ax.set_ylim(bottom=0)
+ax.set_xlabel("Temps [jours]")
+ax.set_ylabel("Pression de gel [MPa]")
+
+secaxy = ax.twinx()
+(c3,) = secaxy.plot(t, Rank1 / 1e6, color=c1.get_color(), linestyle="--")
+(c4,) = secaxy.plot(t, Rank2 / 1e6, color=c2.get_color(), linestyle="--")
+secaxy.set_ylim(bottom=0)
+secaxy.set_ylabel("Rankine")
+
+handles = [c0, c0, c0, c0, c1, c3, c0, c2, c4]
+labels = [
+    r"Viscosité $\tau =$",
+    "Pression de gel",
+    "Rankine",
+    "{} jours".format(Tau_visqueux1),
+    "",
+    "",
+    "{} jours".format(Tau_visqueux2),
+    "",
+    "",
+]
+leg = ax.legend(handles=handles, labels=labels, ncol=3, loc="lower right")
+format_legend(leg)
+align_ticks(ax, secaxy)
+fig.savefig("./REPE_OUT/pression-Rankine.png", dpi=330, bbox_inches="tight")
+
+
+# Tracé pour pression et endommagement
+fig, ax = plt.subplots()
+(c1,) = ax.plot(t, np.array(pressGel1) / 1e6)
+(c2,) = ax.plot(t, np.array(pressGel2) / 1e6)
+
+ax.grid()
+ax.set_xlim(left=0)
+ax.set_ylim(bottom=0)
+ax.set_xlabel("Temps [jours]")
+ax.set_ylabel("Pression de gel [MPa]")
+
+secaxy = ax.twinx()
+(c3,) = secaxy.plot(t, endo1, color=c1.get_color(), linestyle="--")
+(c4,) = secaxy.plot(t, endo2, color=c2.get_color(), linestyle="--")
+secaxy.set_ylim(bottom=0)
+secaxy.set_ylabel("Endommagement")
+
+handles = [c0, c0, c0, c0, c1, c3, c0, c2, c4]
+labels = [
+    r"Viscosité $\tau =$",
+    "Pression de gel",
+    "Endommagement",
+    "{} jours".format(Tau_visqueux1),
+    "",
+    "",
+    "{} jours".format(Tau_visqueux2),
+    "",
+    "",
+]
+leg = ax.legend(handles=handles, labels=labels, ncol=3, columnspacing=0.6)
+format_legend(leg)
+align_ticks(ax, secaxy)
+fig.savefig("./REPE_OUT/pression-endommagement.png", dpi=330, bbox_inches="tight")
+
+# Tracé pour epsxx, tau1 et tau2
+fig, ax = plt.subplots()
+ax.plot(t, epsi_tau1[0], label=r"$\tau = {}$ jours".format(Tau_visqueux1))
+ax.plot(t, epsi_tau2[0], label=r"$\tau = {}$ jours".format(Tau_visqueux2))
+ax.legend()
+ax.grid()
+ax.set_xlim(left=0)
+ax.set_ylim(bottom=0)
+ax.set_xlabel("Temps [jours]")
+ax.set_ylabel("Déformation xx")
+
+fig.savefig("./REPE_OUT/epsxx-tau1-tau2.png", dpi=330, bbox_inches="tight")
+
+
+# Tracé pour epsxx, epsyy et epszz, tau1
+fig, ax = plt.subplots()
+ax.plot(t, epsi_tau1[0], label=r"EPXX")
+ax.plot(t, epsi_tau1[1], label=r"EPYY", linestyle="--")
+ax.plot(t, epsi_tau1[2], label=r"EPZZ", linestyle=":")
+ax.scatter(t[::4], frozenEpsiTau1[::4], marker="*", color="r", label="Points testés")
+ax.legend()
+ax.grid()
+ax.set_xlim(left=0)
+ax.set_ylim(bottom=0)
+ax.set_xlabel("Temps [jours]")
+ax.set_ylabel(r"Déformation")
+ax.set_title(r"$\tau = {}$ jours".format(Tau_visqueux1))
+fig.savefig("./REPE_OUT/eps-tau1.png", dpi=330, bbox_inches="tight")
+
+# Tracé pour epsxx, epsyy et epszz, tau2
+fig, ax = plt.subplots()
+ax.plot(t, epsi_tau2[0], label=r"EPXX")
+ax.plot(t, epsi_tau2[1], label=r"EPYY", linestyle="--")
+ax.plot(t, epsi_tau2[2], label=r"EPZZ", linestyle=":")
+ax.scatter(t[::4], frozenEpsiTau2[::4], marker="*", color="r", label="Points testés")
+ax.legend()
+ax.grid()
+ax.set_xlim(left=0)
+ax.set_ylim(bottom=0)
+ax.set_xlabel("Temps [jours]")
+ax.set_ylabel(r"Déformation")
+ax.set_title(r"$\tau = {}$ jours".format(Tau_visqueux2))
+fig.savefig("./REPE_OUT/eps-tau2.png", dpi=330, bbox_inches="tight")
+
+# Tracé pour epsvrag(tau1) et epsdvrag(tau1)
+fig, ax = plt.subplots()
+(c1,) = ax.plot(t, epsiAnComm1, linestyle="--", label="1")
+(c2,) = ax.plot(t, epsiAnVisc1, color=c1.get_color(), label="2")
+(c3,) = ax.plot(t, epsiAnComm2, linestyle="--", label="3")
+(c4,) = ax.plot(t, epsiAnVisc2, color=c3.get_color(), label="4")
+
+ax.grid()
+ax.set_xlim(left=0)
+ax.set_ylim(bottom=0)
+ax.set_xlabel("Temps [jours]")
+ax.set_ylabel(r"Déformation anélastique de RAG")
+
+handles = [c0, c0, c0, c0, c1, c2, c0, c3, c4]
+labels = [
+    r"Viscosité $\tau =$",
+    r"$\varepsilon_{an,\infty}$",
+    r"$\varepsilon_{an,visc}$",
+    "{} jours".format(Tau_visqueux1),
+    "",
+    "",
+    "{} jours".format(Tau_visqueux2),
+    "",
+    "",
+]
+leg = ax.legend(handles=handles, labels=labels, ncol=3, columnspacing=0.6)
+format_legend(leg)
+
+fig.savefig("./REPE_OUT/defo-demandee-visqueuse.png", dpi=330, bbox_inches="tight")
+
+FIN()
