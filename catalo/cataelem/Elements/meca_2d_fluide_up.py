@@ -75,7 +75,12 @@ class MEFLQU4P(Element):
                 (SP.PGEOMER, LC.EGEOM2D),
                 (SP.PMATERC, LC.CMATERC),
             ),
-            para_out=((SP.PCODRET, LC.ECODRET), (SP.PMATUUR, MMATUUR), (SP.PVECTUR, MVECTUR)),
+            para_out=(
+                (SP.PCODRET, LC.ECODRET),
+                (SP.PMATUUR, MMATUUR),
+                (SP.PVECTUR, MVECTUR),
+                (OP.FULL_MECA.PCONTPR, LC.EGIG2DR),
+            ),
         ),
         OP.MASS_INER(
             te=157,
@@ -109,7 +114,11 @@ class MEFLQU4P(Element):
                 (SP.PGEOMER, LC.EGEOM2D),
                 (SP.PMATERC, LC.CMATERC),
             ),
-            para_out=((SP.PCODRET, LC.ECODRET), (SP.PVECTUR, MVECTUR)),
+            para_out=(
+                (SP.PCODRET, LC.ECODRET),
+                (SP.PVECTUR, MVECTUR),
+                (OP.RAPH_MECA.PCONTPR, LC.EGIG2DR),
+            ),
         ),
         OP.RIGI_MECA(
             te=253,
@@ -135,12 +144,20 @@ class MEFLQU4P(Element):
                 (SP.PVECTUR, MVECTUR),
                 (SP.PCOPRED, LC.ECODRET),
                 (SP.PCODRET, LC.ECODRET),
+                (OP.RIGI_MECA_TANG.PCONTPR, LC.EGIG2DR),
             ),
         ),
         OP.TOU_INI_ELEM(
             te=99, para_out=((SP.PGEOM_R, LC.CGEOM2D), (OP.TOU_INI_ELEM.PTEMP_R, LC.CTEMPER))
         ),
-        OP.TOU_INI_ELGA(te=99, para_out=((SP.PGEOM_R, LC.EGGEO2D),)),
+        OP.TOU_INI_ELGA(
+            te=99,
+            para_out=(
+                (SP.PGEOM_R, LC.EGGEO2D),
+                (OP.TOU_INI_ELGA.PSIEF_R, LC.EGIG2DR),
+                (OP.TOU_INI_ELGA.PVARI_R, LC.ZVARIPG),
+            ),
+        ),
         OP.TOU_INI_ELNO(te=99, para_out=((SP.PGEOM_R, LC.EGEOM2D),)),
         OP.VERI_JACOBIEN(
             te=328, para_in=((SP.PGEOMER, LC.EGEOM2D),), para_out=((SP.PCODRET, LC.ECODRET),)
@@ -222,7 +239,14 @@ class MEFLSE2P(Element):
         OP.TOU_INI_ELEM(
             te=99, para_out=((SP.PGEOM_R, LC.CGEOM2D), (OP.TOU_INI_ELEM.PTEMP_R, LC.CTEMPER))
         ),
-        OP.TOU_INI_ELGA(te=99, para_out=((SP.PGEOM_R, LC.EGGEO2D),)),
+        OP.TOU_INI_ELGA(
+            te=99,
+            para_out=(
+                (SP.PGEOM_R, LC.EGGEO2D),
+                (OP.TOU_INI_ELGA.PSIEF_R, LC.EGIG2DR),
+                (OP.TOU_INI_ELGA.PVARI_R, LC.ZVARIPG),
+            ),
+        ),
         OP.TOU_INI_ELNO(te=99, para_out=((SP.PGEOM_R, LC.EGEOM2D),)),
     )
 

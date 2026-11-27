@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -49,7 +49,6 @@ subroutine dis_choc_frot_nosyme(DD, icodma, ulp, xg, klv, &
 !       force  : efforts
 !       varpl  : variables internes (temps plus)
 ! --------------------------------------------------------------------------------------------------
-! person_in_charge: jean-luc.flejou at edf.fr
 !
     integer(kind=8), parameter :: nbre1 = 9
     integer(kind=8) :: codre1(nbre1)
@@ -103,13 +102,14 @@ subroutine dis_choc_frot_nosyme(DD, icodma, ulp, xg, klv, &
 !   Élément avec 2 noeuds
     if (DD%nno .eq. 2) then
         dist12 = valre1(6)+valre1(7)
-        utotx = ulp(1+DD%nc)-ulp(1)+dpe(4)-dpe(1)
-        utoty = ulp(2+DD%nc)-ulp(2)+dpe(5)-dpe(2)
+!       Composantes du second noeud : décalées de nc (déplacements) et de ndim (coordonnées)
+        utotx = ulp(1+DD%nc)-ulp(1)+dpe(1+DD%nc)-dpe(1)
+        utoty = ulp(2+DD%nc)-ulp(2)+dpe(2+DD%nc)-dpe(2)
         if (DD%ndim .eq. 3) then
-            utotz = ulp(3+DD%nc)-ulp(3)+dpe(6)-dpe(3)
+            utotz = ulp(3+DD%nc)-ulp(3)+dpe(3+DD%nc)-dpe(3)
         end if
         do ii = 1, DD%ndim
-            xd(ii) = xl(ii+3)-xl(ii)
+            xd(ii) = xl(ii+DD%ndim)-xl(ii)
         end do
         depx = xd(1)-dist12+utotx
         depy = xd(2)+utoty
@@ -254,7 +254,9 @@ subroutine dis_choc_frot_nosyme(DD, icodma, ulp, xg, klv, &
             if (indic .eq. EtatAdher) then
                 klv(idx(1, 1)) = rignor
                 klv(idx(2, 2)) = rigtan
-                klv(idx(3, 3)) = rigtan
+                if (DD%ndim .eq. 3) then
+                    klv(idx(3, 3)) = rigtan
+                end if
             else if (indic .eq. EtatGliss) then
                 klv(idx(1, 1)) = rignor
                 if (coulom .gt. 0 .and. fort .gt. 0) then
@@ -288,26 +290,23 @@ subroutine dis_choc_frot_nosyme(DD, icodma, ulp, xg, klv, &
 ! Fonctions
 contains
 ! --------------------------------------------------------------------------------------------------
-! Indices de matrices stockées au format vecteur
-!   12*12  : klv(ii) : klv(idx(i,j))   DIS_TR_L
-!    6*6   : klv(ii) : klv(idx(i,j))   DIS_T_L ou DIS_TR_N
-!    3*3   : klv(ii) : klv(idx(i,j))   DIS_T_N
+! Indices de matrices pleines stockées au format vecteur (neq*neq) : klv(idx(i,j))
+!   i, j : numérotation 3D en translation, 1:3 pour le noeud 1 et 4:6 pour le noeud 2
+!   La ligne (ou colonne) dans la matrice est décalée de nc pour le noeud 2 :
+!       DIS_T_L (nc=3), 2D_DIS_T_L (nc=2), DIS_T_N, 2D_DIS_T_N
     function idx(i, j)
         integer(kind=8) :: i, j
-        integer(kind=8) :: i_offset, j_offset
         integer(kind=8) :: idx
         !
-        if ((DD%nno .eq. 2) .and. (DD%nc .eq. 6)) then
-            ! Cas d'un discret de type DIS_TR_L
-            i_offset = merge(0, 3, i > 3)
-            j_offset = merge(0, 2, j > 3)
-        else
-            i_offset = 0
-            j_offset = 0
-        end if
-        !
-        idx = (i+i_offset)+(j+j_offset-1)*DD%neq
+        idx = ligne(i)+(ligne(j)-1)*DD%neq
     end function idx
+!
+    function ligne(i)
+        integer(kind=8) :: i
+        integer(kind=8) :: ligne
+        !
+        ligne = mod(i-1, 3)+1+((i-1)/3)*DD%nc
+    end function ligne
 ! --------------------------------------------------------------------------------------------------
 !
 end subroutine

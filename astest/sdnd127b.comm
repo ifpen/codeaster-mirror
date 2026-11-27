@@ -1,0 +1,345 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# Parallel elastic element of the discrete behaviours (keywords KP, KT, KT1, KT2)
+# ================================================================================
+#
+# The parallel elastic element is added to the discrete element after the integration of the
+# behaviour (routine dis_elas_para): its force is added to the generalized forces (SIEF_ELGA).
+#
+# Principle of the test:
+#   - a discrete element is loaded with fully imposed displacements, so the behaviour itself is
+#     not affected by the parallel spring;
+#   - the same computation is done without and with a parallel spring (KP along the local x
+#     axis, KT1 along y, KT2 along z, with different values);
+#   - at each time step and for each loaded direction, the difference of the generalized forces
+#     must be exactly the stiffness of the spring times the displacement.
+#
+# The loading path goes forth and back (loading, unloading with a change of sign, reloading),
+# so that the shock behaviours open and close the contact, and the hardening behaviours unload.
+#
+# Modeling B: 2D_DIS_T and 2D_DIS_TR modelings, SEG2 and POI1 elements, behaviours
+# DIS_ECRO_CINE, DIS_BILI_ELAS, DIS_VISC, DIS_CHOC and DIS_CONTACT.
+#
+# The forces of DIS_CHOC with Coulomb friction (non-symmetric formulation) are also compared to
+# the reference solution given by the return mapping of the friction.
+#
+# Before the fix, the behaviours which restart from the generalized forces of the beginning of
+# the step (SIEF_ELGA at t-) counted the force of the parallel spring once more at each step.
+#
+# Mesh (unit 20):
+#   - S1 (group GS): SEG2 element between N1 (group G1, fixed) and N2 (group G2, loaded);
+#   - P1 (group GP): POI1 element on N3 (group G3, loaded).
+
+import math
+
+from code_aster.Commands import *
+from code_aster import CA
+
+DEBUT(CODE="OUI", ERREUR=_F(ERREUR_F="EXCEPTION"))
+
+test = CA.TestCase()
+
+# Stiffnesses of the parallel spring along the local axes x, y, z
+KP = 100.0
+KT1 = 150.0
+KT2 = 200.0
+SPRING_2D = dict(KP=KP, KT1=KT1)
+STIFFNESS = {"DX": KP, "DY": KT1, "DZ": KT2}
+# Tolerance on the relative error
+TOLE = 1.0e-5
+
+
+# --------------------------------------------------------------------------------------------------
+# Tools
+# --------------------------------------------------------------------------------------------------
+DOFS = {
+    "DIS_T": ("DX", "DY", "DZ"),
+    "DIS_TR": ("DX", "DY", "DZ", "DRX", "DRY", "DRZ"),
+    "2D_DIS_T": ("DX", "DY"),
+    "2D_DIS_TR": ("DX", "DY", "DRZ"),
+}
+# Index of the generalized force (N, VY, VZ) and of the displacement (DX, DY, DZ)
+CMP_INDEX = {"DX": 0, "DY": 1, "DZ": 2}
+
+
+def get_values(result, node_index, dofs, sief_cmp=None):
+    """Return, for each dof, the list of (generalized force, displacement) at each step.
+
+    `sief_cmp` gives the index of the generalized force (local axes) associated to each dof
+    (global axes), if the local axes of the element are not the global ones.
+    """
+    sief_cmp = sief_cmp or CMP_INDEX
+    values = {dof: [] for dof in dofs}
+    for index in range(1, result.getNumberOfIndexes()):
+        sief = result.getField("SIEF_ELGA", index).toSimpleFieldOnCells().getValues()[0]
+        depl = result.getField("DEPL", index).toSimpleFieldOnNodes().getValues()[0]
+        for dof in dofs:
+            values[dof].append((sief[0, sief_cmp[dof]], depl[node_index, CMP_INDEX[dof]]))
+    return values
+
+
+def check_parallel_spring(name, without_spring, with_spring, stiffness):
+    """Check that F(with spring) - F(without spring) = K * u at each step, for each dof.
+
+    The error is relative to the maximum value of K * u.
+    """
+    for dof, k_spring in stiffness.items():
+        max_spring_force = max(abs(k_spring * displ) for (_, displ) in with_spring[dof])
+        max_error = 0.0
+        for (force0, _), (force1, displ) in zip(without_spring[dof], with_spring[dof]):
+            max_error = max(max_error, abs(force1 - force0 - k_spring * displ))
+        error = max_error / max_spring_force
+        label = "%s %s" % (name, dof)
+        print("Parallel spring with %-30s: relative error = %.3e" % (label, error))
+        test.assertLess(error, TOLE, msg=label)
+
+
+def compute(name, behaviour, mesh, modeling, cara, mater_without, mater_with, displ, **kwargs):
+    """Compute the discrete element without and with the parallel spring, then check.
+
+    Arguments:
+        name (str): label of the case.
+        behaviour (str): behaviour of the discrete element.
+        mesh: mesh (3D or 2D).
+        modeling (str): modeling of the discrete element.
+        cara (dict): keywords of the discrete characteristics (DISCRET or DISCRET_2D).
+        mater_without, mater_with (dict): keywords of DEFI_MATERIAU without and with the spring.
+        displ (dict): maximal imposed displacement for each loaded dof.
+        kwargs: "poi1" (bool) for the POI1 element, "path" for the loading path, "orientation"
+            for the orientation of the element, "stiffness" for the stiffness of the spring
+            along each loaded dof (default: STIFFNESS, signed if the local axis is opposed to
+            the global one), "sief_cmp" for the index of the generalized force associated to
+            each loaded dof (default: CMP_INDEX), "compor" for additional keywords of
+            COMPORTEMENT.
+    """
+    poi1 = kwargs.get("poi1", False)
+    group_ma, group_no, node_index = ("GP", "G3", 2) if poi1 else ("GS", "G2", 1)
+    model = AFFE_MODELE(
+        MAILLAGE=mesh, AFFE=_F(GROUP_MA=group_ma, PHENOMENE="MECANIQUE", MODELISATION=modeling)
+    )
+    cara_kws = {"MODELE": model}
+    cara_kws.update(cara)
+    if "orientation" in kwargs:
+        cara_kws["ORIENTATION"] = _F(GROUP_MA=group_ma, **kwargs["orientation"])
+    carael = AFFE_CARA_ELEM(**cara_kws)
+
+    fixed = {dof: 0.0 for dof in DOFS[modeling]}
+    others = {dof: 0.0 for dof in DOFS[modeling] if dof not in displ}
+    bc_kws = [_F(GROUP_NO=group_no, **others)] if others else []
+    if not poi1:
+        bc_kws.append(_F(GROUP_NO="G1", **fixed))
+    load = AFFE_CHAR_MECA(MODELE=model, DDL_IMPO=_F(GROUP_NO=group_no, **displ))
+    excit = [_F(CHARGE=load, FONC_MULT=kwargs.get("path", PATH))]
+    if bc_kws:
+        excit.append(_F(CHARGE=AFFE_CHAR_MECA(MODELE=model, DDL_IMPO=bc_kws)))
+
+    results = []
+    for mater in (mater_without, mater_with):
+        chmat = AFFE_MATERIAU(
+            MAILLAGE=mesh, AFFE=_F(GROUP_MA=group_ma, MATER=DEFI_MATERIAU(**mater))
+        )
+        resu = STAT_NON_LINE(
+            MODELE=model,
+            CHAM_MATER=chmat,
+            CARA_ELEM=carael,
+            EXCIT=excit,
+            COMPORTEMENT=_F(RELATION=behaviour, GROUP_MA=group_ma, **kwargs.get("compor", {})),
+            INCREMENT=_F(LIST_INST=TIMES),
+        )
+        results.append(get_values(resu, node_index, displ.keys(), kwargs.get("sief_cmp")))
+    stiffness = kwargs.get("stiffness", {dof: STIFFNESS[dof] for dof in displ})
+    check_parallel_spring(name, results[0], results[1], stiffness)
+    return results
+
+
+def check_shock_reference(name, values, contact):
+    """Check the forces of DIS_CHOC with Coulomb friction against the reference solution.
+
+    The displacements are imposed: the reference is the return mapping of the Coulomb friction
+    (initial gap equal to zero, the sliding is reset when the contact is open). The error is
+    relative to the maximum value of the reference force.
+    """
+    k_nor, k_tan, mu = contact["RIGI_NOR"], contact["RIGI_TAN"], contact["COULOMB"]
+    slip = 0.0
+    reference = []
+    for (_, u_x), (_, u_y) in zip(values["DX"], values["DY"]):
+        if u_x <= 0.0:
+            f_nor = k_nor * u_x
+            f_tan = k_tan * (u_y - slip)
+            if abs(f_tan) > mu * abs(f_nor):
+                f_tan = math.copysign(mu * abs(f_nor), f_tan)
+                slip = u_y - f_tan / k_tan
+        else:
+            f_nor = f_tan = 0.0
+            slip = u_y
+        reference.append((f_nor, f_tan))
+    for dof, cmp in (("DX", 0), ("DY", 1)):
+        max_force = max(abs(ref[cmp]) for ref in reference)
+        max_error = max(abs(force - ref[cmp]) for (force, _), ref in zip(values[dof], reference))
+        error = max_error / max_force
+        label = "%s %s" % (name, dof)
+        print("Reference solution of %-30s: relative error = %.3e" % (label, error))
+        test.assertLess(error, TOLE, msg=label)
+
+
+def with_spring(mater, keyword, spring):
+    """Return the keywords of DEFI_MATERIAU with the parallel spring added under `keyword`."""
+    new = dict(mater)
+    new[keyword] = dict(mater[keyword])
+    new[keyword].update(spring)
+    return {key: _F(**value) if isinstance(value, dict) else value for key, value in new.items()}
+
+
+def plane(mater, keyword):
+    """Return the material without the parameters along DZ (2D modelings)."""
+    new = dict(mater)
+    new[keyword] = {key: value for key, value in mater[keyword].items() if "_DZ" not in key}
+    return new
+
+
+def without_spring(mater):
+    """Return the keywords of DEFI_MATERIAU without the parallel spring."""
+    return {key: _F(**value) if isinstance(value, dict) else value for key, value in mater.items()}
+
+
+# --------------------------------------------------------------------------------------------------
+# Common data
+# --------------------------------------------------------------------------------------------------
+MESH = LIRE_MAILLAGE(FORMAT="ASTER", UNITE=20)
+
+TIMES = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=20))
+# Loading, unloading with a change of sign, reloading (the displacement is never zero at a
+# computed time step: an elastic behaviour would give a zero reference for the residual)
+PATH = DEFI_FONCTION(NOM_PARA="INST", VALE=(0.0, 0.0, 0.4, 1.0, 0.75, -0.5, 1.0, 0.8))
+
+CARA_2D_T = {"DISCRET_2D": _F(GROUP_MA="GS", CARA="K_T_D_L", REPERE="LOCAL", VALE=(3.4e6, 2.0e6))}
+CARA_2D_T_N = {"DISCRET_2D": _F(GROUP_MA="GP", CARA="K_T_D_N", REPERE="LOCAL", VALE=(3.4e6, 2.0e6))}
+CARA_2D_TR = {
+    "DISCRET_2D": _F(GROUP_MA="GS", CARA="K_TR_D_L", REPERE="LOCAL", VALE=(3.4e6, 2.0e6, 1.0e9))
+}
+
+# --------------------------------------------------------------------------------------------------
+# DIS_ECRO_CINE: kinematic hardening along the 3 directions
+# --------------------------------------------------------------------------------------------------
+ECRO_CINE = {
+    "DIS_ECRO_CINE": dict(
+        LIMY_DX=1000.0,
+        KCIN_DX=7.0e5,
+        LIMU_DX=1000.0,
+        PUIS_DX=2.0,
+        LIMY_DY=800.0,
+        KCIN_DY=5.0e5,
+        LIMU_DY=800.0,
+        PUIS_DY=2.0,
+        LIMY_DZ=900.0,
+        KCIN_DZ=6.0e5,
+        LIMU_DZ=900.0,
+        PUIS_DZ=2.0,
+    )
+}
+compute(
+    "DIS_ECRO_CINE SEG2 2D",
+    "DIS_ECRO_CINE",
+    MESH,
+    "2D_DIS_T",
+    CARA_2D_T,
+    without_spring(plane(ECRO_CINE, "DIS_ECRO_CINE")),
+    with_spring(plane(ECRO_CINE, "DIS_ECRO_CINE"), "DIS_ECRO_CINE", SPRING_2D),
+    {"DX": 1.0e-3, "DY": 1.2e-3},
+)
+compute(
+    "DIS_ECRO_CINE POI1 2D",
+    "DIS_ECRO_CINE",
+    MESH,
+    "2D_DIS_T",
+    CARA_2D_T_N,
+    without_spring(plane(ECRO_CINE, "DIS_ECRO_CINE")),
+    with_spring(plane(ECRO_CINE, "DIS_ECRO_CINE"), "DIS_ECRO_CINE", SPRING_2D),
+    {"DX": 1.0e-3, "DY": 1.2e-3},
+    poi1=True,
+)
+
+# --------------------------------------------------------------------------------------------------
+# DIS_BILI_ELAS: bilinear elasticity along the 3 directions
+# --------------------------------------------------------------------------------------------------
+BILI_ELAS = {
+    "DIS_BILI_ELAS": dict(
+        KDEB_DX=DEFI_CONSTANTE(VALE=3.4e6),
+        KFIN_DX=DEFI_CONSTANTE(VALE=1.0e6),
+        FPRE_DX=500.0,
+        KDEB_DY=DEFI_CONSTANTE(VALE=2.0e6),
+        KFIN_DY=DEFI_CONSTANTE(VALE=0.5e6),
+        FPRE_DY=400.0,
+        KDEB_DZ=DEFI_CONSTANTE(VALE=2.5e6),
+        KFIN_DZ=DEFI_CONSTANTE(VALE=0.8e6),
+        FPRE_DZ=600.0,
+    )
+}
+compute(
+    "DIS_BILI_ELAS SEG2 2D_TR",
+    "DIS_BILI_ELAS",
+    MESH,
+    "2D_DIS_TR",
+    CARA_2D_TR,
+    without_spring(plane(BILI_ELAS, "DIS_BILI_ELAS")),
+    with_spring(plane(BILI_ELAS, "DIS_BILI_ELAS"), "DIS_BILI_ELAS", SPRING_2D),
+    {"DX": 1.0e-3, "DY": 1.2e-3},
+)
+
+# --------------------------------------------------------------------------------------------------
+# DIS_VISC: visco-elastic behaviour along the axis, elastic in the other directions
+# --------------------------------------------------------------------------------------------------
+VISC = {"DIS_VISC": dict(K1=3.4e6, K2=1.0e6, K3=2.0e6, C=1.0e4, PUIS_ALPHA=0.8)}
+compute(
+    "DIS_VISC SEG2 2D",
+    "DIS_VISC",
+    MESH,
+    "2D_DIS_T",
+    CARA_2D_T,
+    without_spring(VISC),
+    with_spring(VISC, "DIS_VISC", SPRING_2D),
+    {"DX": 1.0e-3, "DY": 1.2e-3},
+)
+
+# --------------------------------------------------------------------------------------------------
+# DIS_CHOC and DIS_CONTACT: contact with Coulomb friction (initial gap equal to zero)
+#   compression along DX (the loading path opens and closes the contact), sliding along DY, DZ
+# --------------------------------------------------------------------------------------------------
+CONTACT = {"DIS_CONTACT": dict(RIGI_NOR=3.4e6, RIGI_TAN=2.0e6, COULOMB=0.3, DIST_1=0.5, DIST_2=0.5)}
+DISPL_SHOCK_2D = {"DX": -1.0e-3, "DY": 2.0e-3}
+shock_results = {}
+for behaviour in ("DIS_CHOC", "DIS_CONTACT"):
+    shock_results[behaviour] = compute(
+        behaviour + " SEG2 2D",
+        behaviour,
+        MESH,
+        "2D_DIS_T",
+        CARA_2D_T,
+        without_spring(CONTACT),
+        with_spring(CONTACT, "DIS_CONTACT", SPRING_2D),
+        DISPL_SHOCK_2D,
+    )
+# Non-symmetric formulation of DIS_CHOC in 2D: absolute check of the forces (the comparison
+# with the parallel spring does not detect an error which is the same in both computations)
+check_shock_reference("DIS_CHOC SEG2 2D", shock_results["DIS_CHOC"][0], CONTACT["DIS_CONTACT"])
+
+test.printSummary()
+
+FIN()

@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -15,7 +15,6 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-! person_in_charge: jean-luc.flejou at edf.fr
 !
 subroutine dicora(for_discret, iret)
 !
@@ -30,6 +29,7 @@ subroutine dicora(for_discret, iret)
     implicit none
 !
 #include "jeveux.h"
+#include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/dicorn.h"
 #include "asterfort/jevech.h"
 #include "asterfort/pmavec.h"
@@ -44,6 +44,7 @@ subroutine dicora(for_discret, iret)
 ! --------------------------------------------------------------------------------------------------
 !
     integer(kind=8) :: iiter, imat, ivarim, neq, iterat, ii, ifono, icontp, ivarip, icontm, irmetg
+    real(kind=8) :: sigm(12)
     real(kind=8) :: ulp(12), klv(78), klv2(78), varipc(7), klc(144), fl(12)
 !
 ! --------------------------------------------------------------------------------------------------
@@ -54,6 +55,8 @@ subroutine dicora(for_discret, iret)
     call jevech('PMATERC', 'L', imat)
     call jevech('PVARIMR', 'L', ivarim)
     call jevech('PCONTMR', 'L', icontm)
+!   Efforts du comportement au début du pas, sans ceux de l'élément élastique parallèle
+    call dis_elas_para_sigm(for_discret, 'ASSE_CORN', sigm)
 !
     neq = for_discret%nno*for_discret%nc
     ulp(1:12) = for_discret%ulm(1:12)+for_discret%dul(1:12)
@@ -62,7 +65,7 @@ subroutine dicora(for_discret, iret)
     if (for_discret%lMatrPred) irmetg = 1
     iterat = zi(iiter)
     call dicorn(irmetg, for_discret%nbt, neq, iterat, zi(imat), &
-                for_discret%ulm, for_discret%dul, ulp, zr(icontm), zr(ivarim), &
+                for_discret%ulm, for_discret%dul, ulp, sigm, zr(ivarim), &
                 klv, klv2, varipc)
 !   actualisation de la matrice tangente
     if (for_discret%lMatr) then
@@ -83,13 +86,13 @@ subroutine dicora(for_discret, iret)
         ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, neq
-                zr(icontp-1+ii) = fl(ii)+zr(icontm-1+ii)
+                zr(icontp-1+ii) = fl(ii)+sigm(ii)
             end do
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                zr(icontp-1+ii) = -fl(ii)+zr(icontm-1+ii)
+                zr(icontp-1+ii) = -fl(ii)+sigm(ii)
                 zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+ &
-                                                 zr(icontm-1+ii+for_discret%nc)
+                                                 sigm(ii+for_discret%nc)
             end do
         end if
     end if
@@ -99,13 +102,13 @@ subroutine dicora(for_discret, iret)
         ! Attention aux signes des efforts sur le premier noeud pour MECA_DIS_TR_L et MECA_DIS_T_L
         if (for_discret%nno .eq. 1) then
             do ii = 1, neq
-                fl(ii) = fl(ii)+zr(icontm-1+ii)
+                fl(ii) = fl(ii)+sigm(ii)
             end do
         else if (for_discret%nno .eq. 2) then
             do ii = 1, for_discret%nc
-                fl(ii) = fl(ii)-zr(icontm-1+ii)
+                fl(ii) = fl(ii)-sigm(ii)
                 fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+ &
-                                        zr(icontm-1+ii+for_discret%nc)
+                                        sigm(ii+for_discret%nc)
             end do
         end if
 !       forces nodales aux noeuds 1 et 2 (repère global)

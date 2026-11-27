@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -15,7 +15,6 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-! person_in_charge:jean-luc.flejou@edf.fr
 !
 subroutine dichoc_galet_elasnl(for_discret, iret)
 !
@@ -36,6 +35,7 @@ subroutine dichoc_galet_elasnl(for_discret, iret)
 #include "asterf_types.h"
 #include "jeveux.h"
 #include "asterc/r8prem.h"
+#include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/diraidklv.h"
 #include "asterfort/diklvraid.h"
 #include "asterfort/infdis.h"
@@ -61,6 +61,7 @@ subroutine dichoc_galet_elasnl(for_discret, iret)
     integer(kind=8) :: ifono, imatri
     integer(kind=8) :: icontp, icontm, iadzi, iazk24
 !
+    real(kind=8) :: sigm(12)
     real(kind=8) :: klc(for_discret%nfull)
     real(kind=8) :: klv(for_discret%nbt), fl(for_discret%neq), raide(6)
     real(kind=8) :: r8bid
@@ -192,6 +193,8 @@ subroutine dichoc_galet_elasnl(for_discret, iret)
 !       Calcul : Forces nodales  (Mise à jour après)
     if (for_discret%resi) then
         call jevech('PCONTMR', 'L', icontm)
+!   Efforts du comportement au début du pas, sans ceux de l'élément élastique parallèle
+        call dis_elas_para_sigm(for_discret, 'DIS_CHOC_ELAS', sigm)
         call jevech('PCONTPR', 'E', icontp)
 !       demi-matrice klv transformée en matrice pleine klc
         call vecma(klv, for_discret%nbt, klc, for_discret%neq)
@@ -200,11 +203,10 @@ subroutine dichoc_galet_elasnl(for_discret, iret)
 !       Efforts généralisés aux noeuds dans le repère local
 !       Changement du signe des efforts sur le premier noeud pour les MECA_DIS_T_L
         do ii = 1, for_discret%nc
-            zr(icontp-1+ii) = -fl(ii)+zr(icontm-1+ii)
-            zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc&
-                                             &)
-            fl(ii) = fl(ii)-zr(icontm-1+ii)
-            fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+zr(icontm-1+ii+for_discret%nc)
+            zr(icontp-1+ii) = -fl(ii)+sigm(ii)
+            zr(icontp-1+ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
+            fl(ii) = fl(ii)-sigm(ii)
+            fl(ii+for_discret%nc) = fl(ii+for_discret%nc)+sigm(ii+for_discret%nc)
         end do
 !       Surcharge par l'effort 'réel' dans le discret
         zr(icontp-1+1) = forcep

@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -15,7 +15,6 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-! person_in_charge: jean-luc.flejou at edf.fr
 !
 subroutine diisotrope(for_discret, iret)
 !
@@ -35,6 +34,7 @@ subroutine diisotrope(for_discret, iret)
 !
 #include "jeveux.h"
 #include "asterc/r8miem.h"
+#include "asterfort/dis_elas_para_sigm.h"
 #include "asterfort/assert.h"
 #include "asterfort/diraidklv.h"
 #include "asterfort/diklvraid.h"
@@ -63,6 +63,7 @@ subroutine diisotrope(for_discret, iret)
     integer(kind=8) ::  ivarim, jdc, irep, iadzi, iazk24
     integer(kind=8) ::   ipi, imate, imater, jmat, nbmat
     integer(kind=8) :: icontm, neq, kk, nb_fonc
+    real(kind=8) :: sigm(12)
     real(kind=8) :: r8bid, klv(78), raide(6)
     character(len=8) :: k8bid
     character(len=24) :: messak(6)
@@ -86,6 +87,8 @@ subroutine diisotrope(for_discret, iret)
     call jevech('PVARIMR', 'L', ivarim)
 ! Effort à t-
     call jevech('PCONTMR', 'L', icontm)
+!   Efforts du comportement au début du pas, sans ceux de l'élément élastique parallèle
+    call dis_elas_para_sigm(for_discret, 'DIS_ECRO_TRAC', sigm)
 ! récupération des caractéristiques élastique
     call jevech('PCADISK', 'L', jdc)
     call infdis('REPK', irep, r8bid, k8bid)
@@ -151,11 +154,11 @@ subroutine diisotrope(for_discret, iret)
     if (nb_fonc == 1) then
         ! si une seule direction (TAN ou X) est renseignée
 
-        call diisotrope_uni(for_discret, iret, ipi, jmat, ivarim, icontm, klv, raide)
+        call diisotrope_uni(for_discret, iret, ipi, jmat, ivarim, sigm, klv, raide)
 
     elseif (nb_fonc == 2) then
         ! si deux directions (TAN et X) sont renseignées
-        call diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, icontm, klv, raide)
+        call diisotrope_bid(for_discret, iret, ipi, jmat, ivarim, sigm, klv, raide)
 
     end if
 end subroutine

@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -34,11 +34,11 @@ wb_aster = {
 
 M = LIRE_MAILLAGE(FORMAT="MED")
 
-M = DEFI_GROUP(MAILLAGE=M, CREA_GROUP_NO=(_F(GROUP_MA=("SSUP", "SINF"), NOM="SUNION")))
-
 M = DEFI_GROUP(MAILLAGE=M, DETR_GROUP_NO=_F(NOM=("SSUP", "SINF")))
 
 M = DEFI_GROUP(MAILLAGE=M, CREA_GROUP_NO=(_F(GROUP_MA="SSUP"), _F(GROUP_MA="SINF")))
+
+M = DEFI_GROUP(MAILLAGE=M, CREA_GROUP_NO=(_F(UNION=("SSUP", "SINF"), NOM="SUNION")))
 
 MO = AFFE_MODELE(AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"), MAILLAGE=M)
 

@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2023 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -17,7 +17,6 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-# person_in_charge: jean-luc.flejou at edf.fr
 
 from .cata_comportement import LoiComportement
 
@@ -26,8 +25,21 @@ loi = LoiComportement(
     lc_type=("MECANIQUE",),
     doc="""Relation de comportement de choc et contact-frottement avec des éléments discrets""",
     num_lc=0,
-    nb_vari=9,
-    nom_vari=("DIS1", "DIS2", "DIS3", "DIS4", "DIS5", "DIS6", "DIS7", "DIS8", "DIS9"),
+    nb_vari=12,
+    nom_vari=(
+        "DIS1",
+        "DIS2",
+        "DIS3",
+        "DIS4",
+        "DIS5",
+        "DIS6",
+        "DIS7",
+        "DIS8",
+        "DIS9",
+        "DIS10",
+        "DIS11",
+        "DIS12",
+    ),
     mc_mater=None,
     modelisation=("DIS_T", "DIS_TR", "2D_DIS_T", "2D_DIS_TR"),
     deformation=("PETIT", "PETIT_REAC", "GROT_GDEP"),

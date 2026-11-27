@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -199,7 +199,7 @@ TEST_RESU(
         RESULTAT=RESU1,
         NOM_CHAM="DEPL",
         NOM_CMP="DZ",
-        VALE_CALC=-695.7278122047284,
+        VALE_CALC=-695.7608893047122,
         VALE_REFE=-695.62559999999996,
         PRECISION=3.0000000000000001e-3,
     )
@@ -316,7 +316,7 @@ RACCOR1 = AFFE_CHAR_MECA(
         GROUP_MA_MASSIF="INTERFACE_PLAQUE_3D",
         CARA_ELEM=CARELEM,
     ),
-    INFO=2,
+    INFO=1,
 )
 
 BLOQ1 = AFFE_CHAR_MECA(
@@ -341,7 +341,7 @@ TEST_RESU(
         RESULTAT=RESU1,
         NOM_CHAM="DEPL",
         NOM_CMP="DZ",
-        VALE_CALC=-710.4306981430865,
+        VALE_CALC=-708.6684591037017,
         VALE_REFE=-709.3631999999998,
         PRECISION=1.6e-3,
     )

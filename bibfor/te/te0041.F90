@@ -56,6 +56,7 @@ subroutine te0041(option, nomte)
 #include "asterfort/pmavec.h"
 #include "asterfort/rcvala.h"
 #include "asterfort/tecach.h"
+#include "asterfort/ut2mgl.h"
 #include "asterfort/ut2mlg.h"
 #include "asterfort/ut2plg.h"
 #include "asterfort/utmess.h"
@@ -78,7 +79,8 @@ subroutine te0041(option, nomte)
     real(kind=8)    :: eta, r8bid, xrota, enfoncement_max, riginor_choc, amornor_choc, amortan_choc
     real(kind=8)    :: tempo(ntermx)
     complex(kind=8) :: hyst, dcmplx
-    aster_logical :: lNonLinear, lDisChoc, lDisChocEndo, IsCoulomb, IsCoin2D
+    aster_logical :: lNonLinear, lDisChoc, lDisChocEndo, lDisContact, lChocEndo
+    aster_logical :: IsCoulomb, IsCoin2D
 !
     character(len=8)    :: k8bid
     character(len=24)   :: valk(2)
@@ -107,6 +109,8 @@ subroutine te0041(option, nomte)
     assemble_amor = ASTER_FALSE
     lDisChoc = ASTER_FALSE
     lDisChocEndo = ASTER_FALSE
+    lDisContact = ASTER_FALSE
+    lChocEndo = ASTER_FALSE
     if (option .eq. 'AMOR_MECA') then
         call tecach('ONO', 'PNONLIN', 'L', iret, iad=jVNonLin)
         lNonLinear = ASTER_FALSE
@@ -115,11 +119,13 @@ subroutine te0041(option, nomte)
             lNonLinear = zi(jVNonLin) .eq. 1
         end if
         if (lNonLinear) then
-! --------- Nonlinear cases (=> only for DIS_CHOC/CHOC_ENDO_PENA)
+! --------- Nonlinear cases (=> only for DIS_CHOC/CHOC_ENDO_PENA/DIS_CONTACT/CHOC_ENDO)
             call jevech('PCOMPOR', 'L', vk16=compor)
             lDisChoc = compor(RELA_NAME) .eq. 'DIS_CHOC'
             lDisChocEndo = compor(RELA_NAME) .eq. 'CHOC_ENDO_PENA'
-            assemble_amor = lDisChoc .or. lDisChocEndo
+            lDisContact = compor(RELA_NAME) .eq. 'DIS_CONTACT'
+            lChocEndo = compor(RELA_NAME) .eq. 'CHOC_ENDO'
+            assemble_amor = lDisChoc .or. lDisChocEndo .or. lDisContact .or. lChocEndo
         else
 ! --------- Linear case (=> for all cases)
             assemble_amor = ASTER_TRUE
@@ -215,10 +221,43 @@ subroutine te0041(option, nomte)
             call jevech('PMATUUR', 'E', jdm)
 !           Traitement du cas de assemble_amor
             if (assemble_amor) then
-                if (ndim .ne. 3) goto 666
+!               Par défaut : pas d'amortissement de choc
+                icodre(:) = 1
+                riginor_choc = 0.0
+                amornor_choc = 0.0
+                amortan_choc = 0.0
+                kp = 0.0
+                kt1 = 0.0
+                kt2 = 0.0
+                tecro2 = 0
+!               DIS_CONTACT : amortissement normal aussi en 2D (2D_DIS_T, 2D_DIS_TR)
+                if ((ndim .ne. 3) .and. (.not. lDisContact)) goto 666
                 call tecach('NNN', 'PMATERC', 'L', iret, iad=jma)
                 if ((jma .eq. 0) .or. (iret .ne. 0)) goto 666
-                if (lDisChoc) then
+                if (lDisContact) then
+                    ! Récupération des paramètres matériau DIS_CONTACT : seul l'amortissement
+                    ! normal passe par la matrice d'amortissement (le tangentiel reste dans
+                    ! l'intégration du frottement)
+                    tecro2 = 0
+                    nomres(1) = 'RIGI_NOR'
+                    nomres(2) = 'AMOR_NOR'
+                    valres = 0.0
+                    call rcvala(zi(jma), ' ', 'DIS_CONTACT', 0, ' ', &
+                                [0.0d0], 2, nomres, valres, icodre, 0)
+                    riginor_choc = valres(1)
+                    amornor_choc = valres(2)
+                    icodre(3) = 1
+                    ! Matrice tangente symétrique (raideur de contact si contact)
+                    call tecach('ONO', 'PRIGIEL', 'L', iret, iad=jdr)
+                    if (jdr .eq. 0) goto 666
+                    if (ndim .eq. 3) then
+                        call utpsgl(nno, nc, pgl, zr(jdr), matv1)
+                    else
+                        call ut2mgl(nno, nc, pgl, zr(jdr), matv1)
+                    end if
+                    ! Récupération des raideurs élastiques en parallèle (KP, KT : dis_elas_para)
+                    call dikpkt(zi(jma), 'DIS_CONTACT', kp, kt1, kt2)
+                else if (lDisChoc) then
                     tecro2 = 0
                     ! Récupération des paramètres matériau DIS_CONTACT
                     nomres(1) = 'RIGI_NOR'
@@ -291,6 +330,37 @@ subroutine te0041(option, nomte)
                     ! Récupération des raideurs élastiques en parallèle
                     call dikpkt(zi(jma), 'DIS_CHOC_ENDO', kp, kt1, kt2)
 
+                else if (lChocEndo) then
+                    ! Raideur et amortissement de CHOC_ENDO : fonctions de la plasticité
+                    ! cumulée p (1ère variable interne)
+                    call jevech('PVARIPG', 'L', jvarip)
+                    nomres2(1) = 'RIGIP'; nomres2(2) = 'AMORP'
+                    call rcvala(zi(jma), ' ', 'DIS_CHOC_ENDO', 1, 'PCUM', &
+                                [zr(jvarip)], 2, nomres2, valres2, icodre2, &
+                                1)
+                    icodre(1) = icodre2(1)
+                    icodre(2) = icodre2(2)
+                    riginor_choc = valres2(1)
+                    amornor_choc = valres2(2)
+
+                    ! L'amortissement est toujours dans la matrice d'amortissement : CRIT_AMOR
+                    ! ne joue que sur le critère de seuil de la loi
+                    tecro2 = 0
+
+                    ! Récupération de la matrice tangente (symétrique)
+                    call tecach('ONO', 'PRIGIEL', 'L', iret, iad=jdr)
+                    if (jdr .eq. 0) goto 666
+                    call utpsgl(nno, nc, pgl, zr(jdr), matv1)
+
+                    ! Récupération des raideurs élastiques en parallèle (KP, KT : dis_elas_para)
+                    call dikpkt(zi(jma), 'DIS_CHOC_ENDO', kp, kt1, kt2)
+
+                end if
+
+                ! DIS_CHOC, DIS_CONTACT : sans RIGI_NOR, la raideur normale de contact est celle
+                ! de AFFE_CARA_ELEM (comme dans la loi de comportement)
+                if ((lDisChoc .or. lDisContact) .and. (icodre(1) .ne. 0)) then
+                    call raideurNormaleCara(riginor_choc, icodre(1))
                 end if
 
                 ! Prise en compte de l'amortissement de choc
@@ -310,7 +380,10 @@ subroutine te0041(option, nomte)
                         end if
                     end if
                 end if
-                if (nno .eq. 2 .and. nc .eq. 3) then
+                if (nno .eq. 2 .and. nc .eq. 2) then
+                    mata1(4) = -mata1(1)
+                    mata1(6) = mata1(1)
+                else if (nno .eq. 2 .and. nc .eq. 3) then
                     mata1(7) = -mata1(1)
                     mata1(10) = mata1(1)
                     mata1(15) = mata1(3)
@@ -325,7 +398,11 @@ subroutine te0041(option, nomte)
                     mata1(30) = -mata1(3)
                     mata1(39) = -mata1(3)
                 end if
-                call utpslg(nno, nc, pgl, mata1, mata2)
+                if (ndim .eq. 3) then
+                    call utpslg(nno, nc, pgl, mata1, mata2)
+                else
+                    call ut2mlg(nno, nc, pgl, mata1, mata2)
+                end if
 666             continue
             end if
         else if (option .eq. 'M_GAMMA') then
@@ -386,6 +463,11 @@ subroutine te0041(option, nomte)
                         end if
                     else if (ndim .eq. 2) then
                         call ut2mlg(nno, nc, pgl, zr(jdc), zr(jdm))
+                        if (assemble_amor) then
+                            do i = 1, nbterm
+                                zr(jdm+i-1) = zr(jdm+i-1)+mata2(i)
+                            end do
+                        end if
                     end if
                 end if
             end if
@@ -550,5 +632,40 @@ subroutine te0041(option, nomte)
     end if
 !
 999 continue
+!
+contains
+! --------------------------------------------------------------------------------------------------
+!   Raideur normale (terme (1,1) dans le repère local) de la matrice de raideur K_T_D_* de
+!   AFFE_CARA_ELEM. Elle n'est utilisée que si la matrice est symétrique : c'est toujours le cas
+!   pour les lois non linéaires des discrets (les matrices non symétriques y sont interdites).
+!       raideur : raideur normale
+!       codret  : 0 si la raideur a été obtenue (inchangé sinon)
+! --------------------------------------------------------------------------------------------------
+    subroutine raideurNormaleCara(raideur, codret)
+        real(kind=8), intent(inout) :: raideur
+        integer(kind=8), intent(inout) :: codret
+!
+        integer(kind=8) :: jdk, iretk, irepk, isymk
+        real(kind=8) :: klk(nl1)
+!
+        call tecach('ONO', 'PCADISK', 'L', iretk, iad=jdk)
+        if (iretk .ne. 0) return
+        call infdis('SYMK', isymk, r8bid, k8bid)
+        if (isymk .ne. 1) return
+        call infdis('REPK', irepk, r8bid, k8bid)
+        if (irepk .eq. 1) then
+!           Matrice dans le repère global
+            if (ndim .eq. 3) then
+                call utpsgl(nno, nc, pgl, zr(jdk), klk)
+            else
+                call ut2mgl(nno, nc, pgl, zr(jdk), klk)
+            end if
+            raideur = klk(1)
+        else
+!           Matrice dans le repère local
+            raideur = zr(jdk)
+        end if
+        codret = 0
+    end subroutine raideurNormaleCara
 !
 end subroutine

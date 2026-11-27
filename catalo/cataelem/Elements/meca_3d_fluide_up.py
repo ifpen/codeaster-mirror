@@ -64,6 +64,11 @@ class MEFL_HEXA20P(Element):
             para_in=((SP.PGEOMER, LC.EGEOM3D),),
             para_out=((OP.COOR_ELGA.PCOORPG, LC.EGGAU3D),),
         ),
+        OP.FORC_NODA(
+            te=170,
+            para_in=((SP.PDEPLAR, DDL_MECA), (SP.PGEOMER, LC.EGEOM3D), (SP.PMATERC, LC.CMATERC)),
+            para_out=((SP.PVECTUR, MVECTUR),),
+        ),
         OP.FULL_MECA(
             te=170,
             para_in=(
@@ -73,23 +78,12 @@ class MEFL_HEXA20P(Element):
                 (SP.PGEOMER, LC.EGEOM3D),
                 (SP.PMATERC, LC.CMATERC),
             ),
-            para_out=((SP.PCODRET, LC.ECODRET), (SP.PMATUUR, MMATUUR), (SP.PVECTUR, MVECTUR)),
-        ),
-        OP.FORC_NODA(
-            te=170,
-            para_in=((SP.PDEPLAR, DDL_MECA), (SP.PGEOMER, LC.EGEOM3D), (SP.PMATERC, LC.CMATERC)),
-            para_out=((SP.PVECTUR, MVECTUR),),
-        ),
-        OP.RAPH_MECA(
-            te=170,
-            para_in=(
-                (SP.PCOMPOR, LC.CCOMPOR),
-                (SP.PDEPLMR, DDL_MECA),
-                (SP.PDEPLPR, DDL_MECA),
-                (SP.PGEOMER, LC.EGEOM3D),
-                (SP.PMATERC, LC.CMATERC),
+            para_out=(
+                (SP.PCODRET, LC.ECODRET),
+                (SP.PMATUUR, MMATUUR),
+                (SP.PVECTUR, MVECTUR),
+                (OP.FULL_MECA.PCONTPR, LC.EGIG3DR),
             ),
-            para_out=((SP.PCODRET, LC.ECODRET), (SP.PVECTUR, MVECTUR)),
         ),
         OP.MASS_INER(
             te=152,
@@ -113,6 +107,21 @@ class MEFL_HEXA20P(Element):
         ),
         OP.PRME_ELNO(
             te=420, para_in=((SP.PDEPLAC, NDEPLAC),), para_out=((SP.PPRME_R, LC.EPRMENO),)
+        ),
+        OP.RAPH_MECA(
+            te=170,
+            para_in=(
+                (SP.PCOMPOR, LC.CCOMPOR),
+                (SP.PDEPLMR, DDL_MECA),
+                (SP.PDEPLPR, DDL_MECA),
+                (SP.PGEOMER, LC.EGEOM3D),
+                (SP.PMATERC, LC.CMATERC),
+            ),
+            para_out=(
+                (SP.PCODRET, LC.ECODRET),
+                (SP.PVECTUR, MVECTUR),
+                (OP.RAPH_MECA.PCONTPR, LC.EGIG3DR),
+            ),
         ),
         OP.RIGI_MECA(
             te=170,
@@ -138,12 +147,20 @@ class MEFL_HEXA20P(Element):
                 (SP.PVECTUR, MVECTUR),
                 (SP.PCOPRED, LC.ECODRET),
                 (SP.PCODRET, LC.ECODRET),
+                (OP.RIGI_MECA_TANG.PCONTPR, LC.EGIG3DR),
             ),
         ),
         OP.TOU_INI_ELEM(
             te=99, para_out=((SP.PGEOM_R, LC.CGEOM3D), (OP.TOU_INI_ELEM.PTEMP_R, LC.CTEMPER))
         ),
-        OP.TOU_INI_ELGA(te=99, para_out=((SP.PGEOM_R, LC.EGGEO3D),)),
+        OP.TOU_INI_ELGA(
+            te=99,
+            para_out=(
+                (SP.PGEOM_R, LC.EGGEO3D),
+                (OP.TOU_INI_ELGA.PSIEF_R, LC.EGIG3DR),
+                (OP.TOU_INI_ELGA.PVARI_R, LC.ZVARIPG),
+            ),
+        ),
         OP.TOU_INI_ELNO(te=99, para_out=((SP.PGEOM_R, LC.EGEOM3D),)),
         OP.VERI_JACOBIEN(
             te=328, para_in=((SP.PGEOMER, LC.EGEOM3D),), para_out=((SP.PCODRET, LC.ECODRET),)
@@ -285,7 +302,14 @@ class MEFL_FACE3P(Element):
         OP.TOU_INI_ELEM(
             te=99, para_out=((SP.PGEOM_R, LC.CGEOM3D), (OP.TOU_INI_ELEM.PTEMP_R, LC.CTEMPER))
         ),
-        OP.TOU_INI_ELGA(te=99, para_out=((SP.PGEOM_R, LC.EGGEO3D),)),
+        OP.TOU_INI_ELGA(
+            te=99,
+            para_out=(
+                (SP.PGEOM_R, LC.EGGEO3D),
+                (OP.TOU_INI_ELGA.PSIEF_R, LC.EGIG3DR),
+                (OP.TOU_INI_ELGA.PVARI_R, LC.ZVARIPG),
+            ),
+        ),
         OP.TOU_INI_ELNO(te=99, para_out=((SP.PGEOM_R, LC.EGEOM3D),)),
     )
 

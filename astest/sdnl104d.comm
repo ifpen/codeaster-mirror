@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -157,7 +157,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             GROUP_NO="N11",
             NOM_CMP="DY",
-            VALE_CALC=-1.8533389678e-06,
+            VALE_CALC=-1.8535671896e-06,
         ),
         _F(
             INST=t_vite,
@@ -165,7 +165,7 @@ TEST_RESU(
             NOM_CHAM="VITE",
             GROUP_NO="N11",
             NOM_CMP="DY",
-            VALE_CALC=-4.6328401459e-03,
+            VALE_CALC=-4.6328935932e-03,
         ),
     )
 )
@@ -175,7 +175,7 @@ t_cin1 = POST_ELEM(
     ENER_CIN=_F(GROUP_MA="TOUT"), MODELE=BARRE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, RESULTAT=DNL
 )
 TEST_TABLE(
-    VALE_CALC=0.0514080228,
+    VALE_CALC=0.051408140435367726,
     NOM_PARA="TOTALE",
     TABLE=t_cin1,
     FILTRE=(_F(NOM_PARA="LIEU", VALE_K="TOUT"), _F(NOM_PARA="INST", VALE=t_fin, PRECISION=1e-4)),
