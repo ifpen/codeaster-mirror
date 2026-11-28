@@ -125,6 +125,27 @@ MODES = CALC_MODES(
     ),
 )
 
+TEST_RESU(
+    RESU=(
+        _F(
+            NUME_ORDRE=1,
+            PARA="FREQ",
+            REFERENCE="ANALYTIQUE",
+            RESULTAT=MODES,
+            VALE_CALC=1.0443957990502357E+01,
+            VALE_REFE=10.443957,
+        ),
+        _F(
+            NUME_ORDRE=2,
+            PARA="FREQ",
+            REFERENCE="ANALYTIQUE",
+            RESULTAT=MODES,
+            VALE_CALC=2.0887915981036034E+01,
+            VALE_REFE=20.887915,
+        ),
+    )
+)
+
 CORRSTA = MODE_STATIQUE(
     CHAM_MATER=CHMAT,
     CARA_ELEM=CARA,
