@@ -15996,87 +15996,109 @@ CORR = MODE_STATIQUE(
     CARA_ELEM=FE_CAR,
     MATR_RIGI=MAT_K,
     MATR_MASS=MAT_M,
-    PSEUDO_MODE=_F(AXE=('X', 'Y', 'Z')),
+    PSEUDO_MODE=_F(AXE=("X", "Y", "Z")),
 )
 
 CORR = CALC_CHAMP(reuse=CORR, RESULTAT=CORR, FORCE="REAC_NODA")
 
-RES_SU_ENVC   = COMB_SISM_MODAL(
-                           MODE_MECA    = MODES,
-                           TYPE_ANALYSE = 'ENVELOPPE',
-                           MODE_CORR    = 'OUI',
-                           PSEUDO_MODE = CORR,
-                           AMOR_REDUIT  = ksi,
-                           APPUIS       = (
-                                         _F(NOM       = 'LV_001',
-                                            GROUP_NO  = ['ANCH_PT_1_BASE', 'RSTN_PT_4_BASE', 'RSTN_PT_7_BASE', 'RSTN_PT_11_BASE', 'ANCH_PT_31_BASE'],),
-                                         _F(NOM       = 'LV_002',
-                                            GROUP_NO  = ['RSTN_PT_15_BASE', 'RSTN_PT_17_BASE', 'RSTN_PT_23_BASE'],),
-                                         _F(NOM       = 'LV_003',
-                                            GROUP_NO  = ['RSTN_PT_36_BASE', 'ANCH_PT_38_BASE'],),
-                                          ),
-                           SPECTRE    = (
-                                         # Spectral loading for LV_001
-                                         _F(NOM_APPUI = 'LV_001',
-                                            LIST_AXE  = ('X',),
-                                            SPEC_OSCI = SPX_LV_001,
-                                            # CORR_FREQ = 'OUI',
-                                            ECHELLE   = 9.80665),
-                                         _F(NOM_APPUI = 'LV_001',
-                                            LIST_AXE  = ('Y',),
-                                            SPEC_OSCI = SPY_LV_001,
-                                            # CORR_FREQ = 'OUI',
-                                            ECHELLE   = 9.80665),
-                                         _F(NOM_APPUI = 'LV_001',
-                                            LIST_AXE  = ('Z',),
-                                            SPEC_OSCI = SPZ_LV_001,
-                                            # CORR_FREQ = 'OUI',
-                                            ECHELLE   = 9.80665),
-                                         # Spectral loading for LV_002
-                                         _F(NOM_APPUI = 'LV_002',
-                                            LIST_AXE  = ('X',),
-                                            SPEC_OSCI = SPX_LV_002,
-                                            # CORR_FREQ = 'OUI',
-                                            ECHELLE   = 9.80665*coef_spec_2),
-                                         _F(NOM_APPUI = 'LV_002',
-                                            LIST_AXE  = ('Y',),
-                                            SPEC_OSCI = SPY_LV_002,
-                                            # CORR_FREQ = 'OUI',
-                                            ECHELLE   = 9.80665*coef_spec_2),
-                                         _F(NOM_APPUI = 'LV_002',
-                                            LIST_AXE  = ('Z',),
-                                            SPEC_OSCI = SPZ_LV_002,
-                                            # CORR_FREQ = 'OUI',
-                                            ECHELLE   = 9.80665*coef_spec_2),
-                                         # Spectral loading for LV_003
-                                         _F(NOM_APPUI = 'LV_003',
-                                            LIST_AXE  = ('X',),
-                                            SPEC_OSCI = SPX_LV_003,
-                                            # CORR_FREQ = 'OUI',
-                                            ECHELLE   = 9.80665),
-                                         _F(NOM_APPUI = 'LV_003',
-                                            LIST_AXE  = ('Y',),
-                                            SPEC_OSCI = SPY_LV_003,
-                                            # CORR_FREQ = 'OUI',
-                                            ECHELLE   = 9.80665),
-                                         _F(NOM_APPUI = 'LV_003',
-                                            LIST_AXE  = ('Z',),
-                                            SPEC_OSCI = SPZ_LV_003,
-                                            # CORR_FREQ = 'OUI',
-                                            ECHELLE   = 9.80665),
-                                        ),
-                           COMB_MODE        = _F(TYPE  = 'NRC_GROUPING',
-                                               ),
-                           COMB_DIRECTION   = 'QUAD',
-                           CUMUL_INTRA = 'ABS',
-                           GROUP_APPUI_CORRELE = (
-                                                  # All support groups are correlated
-                                                  _F(TOUT = 'OUI',
-                                                     NOM  = 'ALL_GROUPS'),
-                                                 ),
-                           OPTION         = ('DEPL',  'REAC_NODA'),
-                           TYPE_RESU      = _F(TYPE = 'VALE_TOTA'),
-                           );
+RES_SU_ENVC = COMB_SISM_MODAL(
+    MODE_MECA=MODES,
+    TYPE_ANALYSE="ENVELOPPE",
+    MODE_CORR="OUI",
+    PSEUDO_MODE=CORR,
+    AMOR_REDUIT=ksi,
+    APPUIS=(
+        _F(
+            NOM="LV_001",
+            GROUP_NO=[
+                "ANCH_PT_1_BASE",
+                "RSTN_PT_4_BASE",
+                "RSTN_PT_7_BASE",
+                "RSTN_PT_11_BASE",
+                "ANCH_PT_31_BASE",
+            ],
+        ),
+        _F(NOM="LV_002", GROUP_NO=["RSTN_PT_15_BASE", "RSTN_PT_17_BASE", "RSTN_PT_23_BASE"]),
+        _F(NOM="LV_003", GROUP_NO=["RSTN_PT_36_BASE", "ANCH_PT_38_BASE"]),
+    ),
+    SPECTRE=(
+        # Spectral loading for LV_001
+        _F(
+            NOM_APPUI="LV_001",
+            LIST_AXE=("X",),
+            SPEC_OSCI=SPX_LV_001,
+            # CORR_FREQ = 'OUI',
+            ECHELLE=9.80665,
+        ),
+        _F(
+            NOM_APPUI="LV_001",
+            LIST_AXE=("Y",),
+            SPEC_OSCI=SPY_LV_001,
+            # CORR_FREQ = 'OUI',
+            ECHELLE=9.80665,
+        ),
+        _F(
+            NOM_APPUI="LV_001",
+            LIST_AXE=("Z",),
+            SPEC_OSCI=SPZ_LV_001,
+            # CORR_FREQ = 'OUI',
+            ECHELLE=9.80665,
+        ),
+        # Spectral loading for LV_002
+        _F(
+            NOM_APPUI="LV_002",
+            LIST_AXE=("X",),
+            SPEC_OSCI=SPX_LV_002,
+            # CORR_FREQ = 'OUI',
+            ECHELLE=9.80665 * coef_spec_2,
+        ),
+        _F(
+            NOM_APPUI="LV_002",
+            LIST_AXE=("Y",),
+            SPEC_OSCI=SPY_LV_002,
+            # CORR_FREQ = 'OUI',
+            ECHELLE=9.80665 * coef_spec_2,
+        ),
+        _F(
+            NOM_APPUI="LV_002",
+            LIST_AXE=("Z",),
+            SPEC_OSCI=SPZ_LV_002,
+            # CORR_FREQ = 'OUI',
+            ECHELLE=9.80665 * coef_spec_2,
+        ),
+        # Spectral loading for LV_003
+        _F(
+            NOM_APPUI="LV_003",
+            LIST_AXE=("X",),
+            SPEC_OSCI=SPX_LV_003,
+            # CORR_FREQ = 'OUI',
+            ECHELLE=9.80665,
+        ),
+        _F(
+            NOM_APPUI="LV_003",
+            LIST_AXE=("Y",),
+            SPEC_OSCI=SPY_LV_003,
+            # CORR_FREQ = 'OUI',
+            ECHELLE=9.80665,
+        ),
+        _F(
+            NOM_APPUI="LV_003",
+            LIST_AXE=("Z",),
+            SPEC_OSCI=SPZ_LV_003,
+            # CORR_FREQ = 'OUI',
+            ECHELLE=9.80665,
+        ),
+    ),
+    COMB_MODE=_F(TYPE="NRC_GROUPING"),
+    COMB_DIRECTION="QUAD",
+    CUMUL_INTRA="ABS",
+    GROUP_APPUI_CORRELE=(
+        # All support groups are correlated
+        _F(TOUT="OUI", NOM="ALL_GROUPS"),
+    ),
+    OPTION=("DEPL", "REAC_NODA"),
+    TYPE_RESU=_F(TYPE="VALE_TOTA"),
+)
 
 
 TEST_RESU(
