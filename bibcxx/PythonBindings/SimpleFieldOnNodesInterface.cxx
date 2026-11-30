@@ -55,9 +55,8 @@ void exportSimpleFieldOnNodesToPython( py::module_ &mod ) {
                                 ASTERDOUBLE f ) { return v.operator()( i.first, i.second ) = f; } )
         .def(
             "__setitem__",
-            +[]( SimpleFieldOnNodesReal &v, const std::pair< ASTERINTEGER, std::string > &i ) {
-                return v.operator()( i.first, i.second );
-            } )
+            +[]( SimpleFieldOnNodesReal &v, const std::pair< ASTERINTEGER, std::string > &i,
+                 ASTERDOUBLE f ) { return v.operator()( i.first, i.second ) = f; } )
         .def( "allocate", &SimpleFieldOnNodesReal::allocate,
               R"(
             Allocate the field.
