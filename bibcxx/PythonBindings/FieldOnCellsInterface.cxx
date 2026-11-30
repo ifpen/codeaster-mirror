@@ -3,7 +3,7 @@
  * @brief Python interface for FieldOnCells
  * @author Nicolas Sellenet
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -20,8 +20,6 @@
  *   You should have received a copy of the GNU General Public License
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
-
-/* person_in_charge: nicolas.sellenet at edf.fr */
 
 #include "PythonBindings/FieldOnCellsInterface.h"
 
@@ -122,16 +120,16 @@ Returns:
         .def(
             "__getitem__", +[]( const FieldOnCellsReal &v, ASTERINTEGER i ) { return v[i]; } )
         .def(
-            "__setitem__",
-            +[]( FieldOnCellsReal &v, ASTERINTEGER i, float f ) { return v.operator[]( i ) = f; } )
+            "__setitem__", +[]( FieldOnCellsReal &v, ASTERINTEGER i,
+                                ASTERDOUBLE f ) { return v.operator[]( i ) = f; } )
         .def(
             "__len__", +[]( const FieldOnCellsReal &v ) { return v.size(); } )
         .def( py::self += py::self )
         .def( py::self -= py::self )
         .def( py::self + py::self )
         .def( py::self - py::self )
-        .def( py::self * float() )
-        .def( float() * py::self )
+        .def( py::self * double() )
+        .def( double() * py::self )
         .def( -py::self )
         .def( "setValues", py::overload_cast< const ASTERDOUBLE & >( &FieldOnCellsReal::setValues ),
               R"(
@@ -303,8 +301,8 @@ Returns:
         .def( py::self - py::self )
         .def( py::self += py::self )
         .def( py::self -= py::self )
-        .def( py::self * float() )
-        .def( float() * py::self )
+        .def( py::self * double() )
+        .def( double() * py::self )
         .def(
             "toFieldOnNodes", []( const FieldOnCellsComplex &f ) { return toFieldOnNodes( f ); },
             R"(
@@ -401,8 +399,8 @@ Returns:
         .def( py::self - py::self )
         .def( py::self += py::self )
         .def( py::self -= py::self )
-        .def( py::self * float() )
-        .def( float() * py::self )
+        .def( py::self * double() )
+        .def( double() * py::self )
         .def( "size", &FieldOnCellsLong::size, R"(
             Return the size of the field
 

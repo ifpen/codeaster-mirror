@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -31,12 +31,12 @@ NONREGRE = (
     -1.3874897031861597e-06,
     1.984476515124206e-06,
     -1.5657503693513139e-06,
-    111.48731317761107,
-    0.0009928399,
-    214.6675,
-    903494.8,
-    89.24654,
-    396.1557,
+    111.4876967409058,
+    0.0009928682,
+    214.6696,
+    903491.7,
+    89.24706,
+    396.1696,
 )
 
 # MESH

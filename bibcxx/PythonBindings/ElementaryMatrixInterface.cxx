@@ -3,7 +3,7 @@
  * @brief Interface python de ElementaryMatrix
  * @author Nicolas Sellenet
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -42,7 +42,7 @@ void exportElementaryMatrixToPython( py::module_ &mod ) {
         .def( py::init( &initFactoryPtr< ElementaryMatrixDisplacementReal, std::string > ) )
         .def(
             py::init( &initFactoryPtr< ElementaryMatrixDisplacementReal, ModelPtr, std::string > ) )
-        .def( py::self *= float() )
+        .def( py::self *= double() )
         .def( "build", &ElementaryMatrixDisplacementReal::build )
         .def( "getFiniteElementDescriptors",
               &ElementaryMatrixDisplacementReal::getFiniteElementDescriptors )
@@ -79,7 +79,7 @@ void exportElementaryMatrixToPython( py::module_ &mod ) {
         .def( py::init( &initFactoryPtr< ElementaryMatrixTemperatureReal, std::string > ) )
         .def(
             py::init( &initFactoryPtr< ElementaryMatrixTemperatureReal, ModelPtr, std::string > ) )
-        .def( py::self *= float() )
+        .def( py::self *= double() )
         .def( "build", &ElementaryMatrixTemperatureReal::build )
         .def( "getFiniteElementDescriptors",
               &ElementaryMatrixTemperatureReal::getFiniteElementDescriptors )
