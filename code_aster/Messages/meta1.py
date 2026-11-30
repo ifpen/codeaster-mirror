@@ -53,4 +53,7 @@ cata_msg = {
     52: _(
         """La phase %(i1)d de l'acier vaut %(r1)12.4E et n'est donc pas dans le domaine admissible."""
     ),
+    53: _(
+        """La phase %(i1)d de l'acier vaut %(r1)12.4E. Une marge de 1E-3 a été appliquée et permet au calcul de continuer. Vérifier la cohérence du DEFI_TRC."""
+    ),
 }

@@ -543,7 +543,7 @@ TEST_RESU(
             TYPE_TEST="SOMM_ABS",
             RESULTAT=THL10,
             NOM_CHAM="META_ELNO",
-            VALE_CALC=3827.666519012434,
+            VALE_CALC=3916.6865070204135,
         ),
         _F(
             NUME_ORDRE=2,

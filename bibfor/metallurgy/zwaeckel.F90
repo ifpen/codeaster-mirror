@@ -60,7 +60,7 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 ! --------------------------------------------------------------------------------------------------
 !
     real(kind=8), parameter :: epsi = 1.d-10, epsiTemp = 0.001d0
-    real(kind=8) :: tpoint
+    real(kind=8) :: tPoint
     real(kind=8) :: zeq1, zeq2, zAustPrev, zAustCurr
     real(kind=8) :: dPrev, dCurr
     integer(kind=8) :: j, nbStep, nbHistTRC
@@ -78,7 +78,7 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 ! - Get temperatures
     metaCurr(STEEL_TEMP) = temp2
     metaCurr(TEMP_MARTENSITE) = metaPrev(TEMP_MARTENSITE)
-    tpoint = (temp1-temp0)/deltaTime01
+    tPoint = (temp2-temp1)/deltaTime12
 
 ! - Proportion of austenite
     zAustPrev = un-(metaPrev(PFERRITE)+metaPrev(PPERLITE)+ &
@@ -87,13 +87,13 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 ! - Colding or not ?
     zeq1 = min((temp1-metaSteelPara%ac1)/(metaSteelPara%ac3-metaSteelPara%ac1), un)
     zeq2 = min((temp2-metaSteelPara%ac1)/(metaSteelPara%ac3-metaSteelPara%ac1), un)
-    if (tpoint .gt. zero) then
+    if (tPoint .gt. zero) then
         l_cold = ASTER_FALSE
     else if (temp2 .gt. metaSteelPara%ar3) then
         l_cold = ASTER_FALSE
     else if (temp2 .lt. metaSteelPara%ac1) then
         l_cold = ASTER_TRUE
-    else if (tpoint .lt. zero) then
+    else if (tPoint .lt. zero) then
         l_cold = ASTER_TRUE
     else if (zAustPrev .le. zeq2) then
         l_cold = ASTER_FALSE
