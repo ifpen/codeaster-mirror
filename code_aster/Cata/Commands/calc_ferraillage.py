@@ -71,7 +71,7 @@ CALC_FERRAILLAGE = OPER(
         statut="f",
         typ="TXM",
         defaut="CAPRA-MAURY",
-        into=("CAPRA-MAURY", "SANDWICH"),
+        into=("CAPRA-MAURY",),
         fr=tr("Choix de l'algorithme de calcul 2D"),
     ),
     PAS_THETA=SIMP(
@@ -79,7 +79,7 @@ CALC_FERRAILLAGE = OPER(
         typ="R",
         defaut=5,
         fr=(
-            "Angle d'itération en degrés pour la recherche de la configuration d'équilibre pour le calcul 2D - Pour CapraMaury, il s'agit de l'orientation des facettes ; pour Sandwich, il s'agit de l'inclinaison des bielles de compression"
+            "Angle d'itération en degrés pour l'orientation des facettes dans le calcul 2D (méthode de Capra-Maury)"
         ),
     ),
     PAS_EPAI=SIMP(
@@ -88,23 +88,6 @@ CALC_FERRAILLAGE = OPER(
         defaut=0.01,
         fr=(
             "Pas d'itération en pourcentage de la hauteur de la section, pour la recherche de la configuration optimale"
-        ),
-    ),
-    PAS_SIGM=SIMP(
-        statut="f",
-        typ="R",
-        defaut=0.1,
-        fr=(
-            "SANDWICH : Pas d'itération pour la recherche du ratio optimal des contraintes principales de compression dans le béton"
-        ),
-    ),
-    COND_109=SIMP(
-        statut="f",
-        typ="TXM",
-        into=("OUI", "NON"),
-        defaut="OUI",
-        fr=(
-            "SANDWICH : Prise en compte de la clause §6.109-Éléments de membrane de l’EN-1992-2 pour le calcul de la résistance des bielles de compression du béton"
         ),
     ),
     UNITE_CONTRAINTE=SIMP(
