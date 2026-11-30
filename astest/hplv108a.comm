@@ -22,9 +22,16 @@ import tempfile
 import os.path as osp
 from math import pi
 
+import numpy as np
+
+
 from code_aster.Commands import *
+from code_aster import CA
+from code_aster.MacroCommands.MateHomo.syme_homo_corr import BuildFullSymmetryMassif
 
 DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
+
+test = CA.TestCase()
 
 testname = "hplv108a"
 
@@ -58,6 +65,32 @@ TAB_HOMO = CALC_MATE_HOMO(
 IMPR_CORR_HOMO(UNITE=80, CORR_MECA=CORR_MECA)
 
 IMPR_CORR_HOMO(UNITE=80, CORR_THER=CORR_THER)
+
+# Parity of the correctors extended to the full cell (as with REST_HOMO_LOCAL / COMPLET="OUI"):
+# the thermal corrector of the gradient along X_i and the component i of the elastic corrector
+# of EPS_ii are odd with respect to the plane X_i = 0 and even with respect to the other planes.
+
+
+def check_parity(resu, name, cmp, axis, odd):
+    full = BuildFullSymmetryMassif(resu.createMedCouplingResult(prefix=name))
+    coor = full.getMeshes()[0][0].getCoords().toNumPyArray()
+    vale = full.getFields()[0][0].field(full.getMeshes()[0]).getArray().toNumPyArray()
+    vale = vale.reshape(len(coor), -1)[:, cmp]
+    index = {tuple(np.round(xyz, 8)): i for i, xyz in enumerate(coor)}
+    sign = -1.0 if odd else 1.0
+    error = 0.0
+    for i, xyz in enumerate(coor):
+        mirror = xyz.copy()
+        mirror[axis] = -mirror[axis]
+        error = max(error, abs(vale[index[tuple(np.round(mirror, 8))]] - sign * vale[i]))
+    test.assertAlmostEqual(error / np.abs(vale).max(), 0.0, delta=1.0e-12)
+
+
+check_parity(CORR_THER["CORR_THER11"], "CORR_THER11", 0, 0, True)
+check_parity(CORR_THER["CORR_THER11"], "CORR_THER11", 0, 1, False)
+check_parity(CORR_THER["CORR_THER22"], "CORR_THER22", 0, 1, True)
+check_parity(CORR_THER["CORR_THER33"], "CORR_THER33", 0, 2, True)
+check_parity(CORR_MECA["CORR_MECA11"], "CORR_MECA11", 0, 0, True)
 
 testrefe = {
     "A1111": 0.48437,

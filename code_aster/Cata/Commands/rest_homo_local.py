@@ -38,7 +38,7 @@ REST_HOMO_LOCAL = MACRO(
     nom="REST_HOMO_LOCAL",
     op=OPS("code_aster.MacroCommands.MateHomo.rest_homo_ops.rest_homo_ops"),
     sd_prod=rest_homo_sdprod,
-    docu="UX.YZ.AB",
+    docu="U4.43.08",
     reentrant="n",
     fr=tr("Calcul des champs locaux à partir de la solution homogénéisée."),
     TYPE_HOMO=SIMP(statut="o", typ="TXM", into=("MASSIF",)),
@@ -56,7 +56,7 @@ REST_HOMO_LOCAL = MACRO(
         AU_MOINS_UN("CORR_MECA", "CORR_THER"),
         AU_MOINS_UN("EVOL_ELAS", "EVOL_THER"),
         ENSEMBLE("EVOL_THER", "CORR_THER"),
-        PRESENT_PRESENT("RESU_THER", "CORR_THER", "EVOL_THER"),
+        ENSEMBLE("EVOL_ELAS", "CORR_MECA"),
         EXCLUS("TOUT_INST", "INST"),
     ),
     AFFE=FACT(

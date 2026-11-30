@@ -97,7 +97,9 @@ subroutine nmcore_swap(sderro, nume_inst, load_norm, load_mini, last_resi_conv, 
                     l_rela = .false._1
                     l_maxi = .true._1
                     l_swap_rela_maxi = .true._1
-                    resi_glob_maxi = last_resi_conv
+                    ! the last converged residual may be at round-off level (step converged
+                    ! at iteration 0): keep the absolute value of the relative criterion
+                    resi_glob_maxi = max(last_resi_conv, resi_glob_rela*load_mini)
                 end if
             end if
             if (l_swap_comp_rela) then

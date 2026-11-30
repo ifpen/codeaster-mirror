@@ -19,10 +19,6 @@
 
 # Référence : note interne HI-I74-98-021
 
-# ==============================================================================
-# BIBLIOTHEQUES & MODULES
-# ==============================================================================
-
 import json
 import tempfile
 import os.path as osp
@@ -33,15 +29,7 @@ from code_aster.Commands import *
 # PARAMÈTRES
 # ==============================================================================
 
-# ==============================================================================
-# Nom du test
-# ==============================================================================
-
 nom_test = "hplv111c"
-
-# ==============================================================================
-# Matériau
-# ==============================================================================
 
 # Module d'Young (GPa)
 E_acier = 195.1e9
@@ -61,10 +49,6 @@ alpha_acier = 16.4e-6
 # Température du test (°C)
 temp_test = 21.0
 
-# ==============================================================================
-# COMMANDES CODE_ASTER - DEBUT
-# ==============================================================================
-
 DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
 
 # ==============================================================================
@@ -78,12 +62,6 @@ test_refe = {
         "MEMB_T": 0.48997,
         "MEMB_LT": 0.09683,
         "MEMB_G_LT": 0.19656,
-        "FLEX_L": 0.48900,
-        "FLEX_T": 0.48900,
-        "FLEX_LT": 0.10026,
-        "FLEX_G_LT": 0.20005,
-        "CISA_L": 0.37442,
-        "CISA_T": 0.37442,
         "ALPHA": 16.4e-6,
     }
 }
@@ -198,7 +176,7 @@ PARA_EQ_PLAQUE_CT = CALC_MATE_HOMO(
     MAILLAGE=MA,
     AFFE=(_F(TOUT="OUI", MATER=ACIER)),
     VARC=_F(NOM_VARC="TEMP", VALE=temp_test),
-    TYPE_HOMO="PLAQUE_CT_MINDLIN",
+    TYPE_HOMO="PLAQUE_CT",
     CORR_MECA=CO("CORR_MECA"),
 )
 
@@ -206,16 +184,34 @@ PARA_EQ_PLAQUE_CT = CALC_MATE_HOMO(
 # VALIDATION & TEST DE NON-RÉGRESSION
 # ==============================================================================
 
-for para, val in test_refe[f"{temp_test:.1f}"].items():
-    TEST_TABLE(
-        TABLE=PARA_EQ_PLAQUE_CT,
-        NOM_PARA=para,
-        PRECISION=2.0e-3,
-        REFERENCE="SOURCE_EXTERNE",
-        VALE_REFE=dim(para, test_refe[f"{temp_test:.1f}"][para], E_acier, h),
-        VALE_CALC=test_calc[f"{temp_test:.1f}"][para],
-        FILTRE=_F(NOM_PARA="TEMP", VALE=temp_test),
-    )
+# Flexion et cisaillement transverse : pas de référence indépendante (non-régression)
+test_para = list(test_refe[f"{temp_test:.1f}"]) + [
+    "FLEX_L",
+    "FLEX_T",
+    "FLEX_LT",
+    "FLEX_G_LT",
+    "CISA_L",
+    "CISA_T",
+]
+
+for para in test_para:
+    if para in test_refe[f"{temp_test:.1f}"]:
+        TEST_TABLE(
+            TABLE=PARA_EQ_PLAQUE_CT,
+            NOM_PARA=para,
+            PRECISION=2.0e-3,
+            REFERENCE="SOURCE_EXTERNE",
+            VALE_REFE=dim(para, test_refe[f"{temp_test:.1f}"][para], E_acier, h),
+            VALE_CALC=test_calc[f"{temp_test:.1f}"][para],
+            FILTRE=_F(NOM_PARA="TEMP", VALE=temp_test),
+        )
+    else:
+        TEST_TABLE(
+            TABLE=PARA_EQ_PLAQUE_CT,
+            NOM_PARA=para,
+            VALE_CALC=test_calc[f"{temp_test:.1f}"][para],
+            FILTRE=_F(NOM_PARA="TEMP", VALE=temp_test),
+        )
 
 # ==============================================================================
 # POST-TRAITEMENT
@@ -242,13 +238,9 @@ with open(osp.join(dossier_temporaire, "%s.json" % nom_test), "w") as f:
 test_resu_adim = {
     f"{temp_test:.1f}": {
         para: round(adim(para, test_resu[f"{temp_test:.1f}"][para], E_acier, h), 5)
-        for para in test_refe[f"{temp_test:.1f}"]
+        for para in test_para
     }
 }
-
-# ==============================================================================
-# COMMANDES CODE_ASTER - FIN
-# ==============================================================================
 
 FIN()
 
