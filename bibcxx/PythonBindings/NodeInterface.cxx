@@ -2,7 +2,7 @@
  * @brief Interface python de MeshCoordinates
  * @author Nicolas Sellenet
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -20,7 +20,6 @@
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* person_in_charge: nicolas.sellenet at edf.fr */
 
 #include "astercxx.h"
 
@@ -39,7 +38,7 @@ void exportNodeToPython( py::module_ &mod ) {
             +[]( const Node &v, const ASTERINTEGER &i ) { return v.operator[]( i ); } )
         .def(
             "__setitem__",
-            +[]( Node &v, const ASTERINTEGER &i, ASTERDOUBLE f ) { return v.operator[]( i ) = f; } )
+            +[]( Node &v, const ASTERINTEGER &i, ASTERDOUBLE f ) { v.operator[]( i ) = f; } )
         .def( "getId", &Node::getId, R"(
 Return the Id of the node.
 

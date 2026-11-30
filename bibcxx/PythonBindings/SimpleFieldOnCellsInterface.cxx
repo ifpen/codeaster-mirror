@@ -68,10 +68,10 @@ void exportSimpleFieldOnCellsToPython( py::module_ &mod ) {
             "__setitem__",
             +[]( SimpleFieldOnCellsReal &v, const VectorLong &i, ASTERDOUBLE f ) {
                 if ( i.size() == 3 ) {
-                    return v( i[0], i[1], i[2] ) = f;
+                    v( i[0], i[1], i[2] ) = f;
+                } else {
+                    v( i[0], i[1], i[2], i[3] ) = f;
                 }
-
-                return v( i[0], i[1], i[2], i[3] ) = f;
             } )
         .def( "setMesh", &SimpleFieldOnCellsReal::setMesh,
               R"(
