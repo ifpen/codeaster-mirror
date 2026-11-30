@@ -30,11 +30,16 @@ from .rest_homo_massif import createLocalTherResult, createLocalElasResult
 
 def rest_homo_ops(self, **kwargs):
     """
-    Main function for field relocalisation.
+    Main function of REST_HOMO_LOCAL: relocalisation of fields on the VER.
 
-    This function performs the relocalisation of fields based on the provided global results
-    and user settings. It supports both mechanical and thermal field relocalisation.
+    The local thermal result is built from EVOL_THER and the thermal correctors, the local
+    elastic result from EVOL_ELAS and the elastic correctors. The local temperature, or the
+    reference temperature without thermal result, is used as command variable of the local
+    elastic result.
 
+    Returns:
+        ElasticResult | ThermalResult: The local elastic result if EVOL_ELAS is given, the local
+            thermal result otherwise.
     """
 
     # Read the user settings

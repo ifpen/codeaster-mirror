@@ -56,10 +56,10 @@ class HomoType:
         Get value representation of given text.
 
         Args:
-            text (str): Homogeneisation type.
+            text (str): Homogeneisation type (MASSIF | PLAQUE).
 
         Returns:
-            str: Value representation of given text.
+            int: Value of the homogeneisation type (HomoType.Bulk | HomoType.Plate).
 
         Raises:
             KeyError: If wrong text is specified.

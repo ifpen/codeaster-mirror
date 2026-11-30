@@ -18,7 +18,8 @@
 # --------------------------------------------------------------------
 
 """
-Calcul de proprietés homo
+LIRE_CORR_HOMO and IMPR_CORR_HOMO: reading and printing of the corrector fields of
+CALC_MATE_HOMO in a MED file.
 """
 
 from libaster import Physics, Modelings
@@ -34,17 +35,14 @@ from . import NameConverter
 
 def parse_med(unit):
     """
-    Check if MED file contains the homogeneisation corrector field.
+    Find the corrector fields of CALC_MATE_HOMO in a MED file.
 
-    Arguments
-    ---------
-        unit (int) : Logical unit associated to the MED file.
+    Args:
+        unit (int): Logical unit associated to the MED file.
 
-    Returns
-    -------
-        meca (dict) : Name associaton between med elastic fields and CALC_MATE_HOMO
-        ther (dict) : Name associaton between med thermal fields and CALC_MATE_HOMO
-
+    Returns:
+        dict: Name association between MED elastic fields and CALC_MATE_HOMO correctors.
+        dict: Name association between MED thermal fields and CALC_MATE_HOMO correctors.
     """
     fname = LogicalUnitFile.filename_from_unit(unit)
     mdata = medc.MEDFileData(fname)
@@ -62,15 +60,13 @@ def load_elas_fields(fnames, mesh, unit):
     """
     Load elastic corrector fields from MED file.
 
-    Arguments
-    ---------
-        fnames (dict) : Name associaton between med fields and CALC_MATE_HOMO
-        mesh (Mesh) : Support mesh.
-        unit (int) : Logical unit associated to the MED file.
+    Args:
+        fnames (dict): Name association between MED fields and CALC_MATE_HOMO correctors.
+        mesh (Mesh): Support mesh.
+        unit (int): Logical unit associated to the MED file.
 
-    Returns
-    -------
-        meca (ElasticResultDict) : The elastic corrector fields.
+    Returns:
+        ElasticResultDict: The elastic corrector fields.
     """
 
     if not len(fnames) > 0:
@@ -96,15 +92,13 @@ def load_ther_fields(fnames, mesh, unit):
     """
     Load thermal corrector fields from MED file.
 
-    Arguments
-    ---------
-        fnames (dict) : Name associaton between med fields and CALC_MATE_HOMO
-        mesh (Mesh) : Support mesh.
-        unit (int) : Logical unit associated to the MED file.
+    Args:
+        fnames (dict): Name association between MED fields and CALC_MATE_HOMO correctors.
+        mesh (Mesh): Support mesh.
+        unit (int): Logical unit associated to the MED file.
 
-    Returns
-    -------
-       ther (ThermalResultDict) : The thermal corrector fields.
+    Returns:
+        ThermalResultDict: The thermal corrector fields.
     """
     if not len(fnames) > 0:
         UTMESS("F", "HOMO1_17")
@@ -127,8 +121,7 @@ def load_ther_fields(fnames, mesh, unit):
 
 def lire_corr_ops(self, **kwargs):
     """
-    Main function for reading correctors from MED.
-
+    Main function of LIRE_CORR_HOMO: reading correctors from a MED file.
     """
     unit = kwargs.get("UNITE")
     mesh = check_meshpara(kwargs.get("MAILLAGE"))
@@ -147,8 +140,7 @@ def lire_corr_ops(self, **kwargs):
 
 def impr_corr_ops(self, **kwargs):
     """
-    Main function for printing correctors from MED.
-
+    Main function of IMPR_CORR_HOMO: printing correctors to a MED file.
     """
 
     unit = kwargs.get("UNITE")

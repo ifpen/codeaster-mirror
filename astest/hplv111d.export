@@ -8,3 +8,4 @@ P testlist submit verification sequential
 F comm hplv111d.comm D 1
 F mmed hplv111a.med D 20
 F nom hplv111d.json D 0
+F nom hplv111a.py D 0

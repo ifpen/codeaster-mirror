@@ -81,22 +81,22 @@ def MOCK_PROJ_CHAMP(RESULTAT, METHODE, MAILLAGE_1, MAILLAGE_2, NOM_CHAM, TYPE_CH
     """
     Projects a field from one mesh to another using specified methods and parameters.
 
+    This function performs a projection from a parallel mesh to a unique point. It uses the
+    PROJ_CHAMP function with the maximum distance parameter to check if the point is inside the
+    domain. If the mesh contains a single point and this point is not found within the domain,
+    it can generate a deadlock. To avoid this, a temporary mesh containing the target point and
+    a second point (which will always be present) is created.
+
     Args:
-        RESULTAT: The result object containing the data to be projected.
-        METHODE: The method used for projection.
-        MAILLAGE_1: The source mesh.
-        MAILLAGE_2: The target mesh.
-        NOM_CHAM: The name of the field to be projected.
-        TYPE_CHAM: The type of the field.
+        RESULTAT (Result): The result containing the data to be projected.
+        METHODE (str): The method used for projection.
+        MAILLAGE_1 (Mesh): The source mesh.
+        MAILLAGE_2 (Mesh): The target mesh.
+        NOM_CHAM (list[str]): The names of the fields to be projected.
+        TYPE_CHAM (str): The type of the fields.
 
     Returns:
         Result: The projected result.
-
-    This function performs a projection from a parallel mesh to a unique point. It uses the
-    PROJ_CHAMP function with the maximum distance parameter to check if the point is inside the domain.
-    If the mesh contains a single point and this point is not found within the domain, it can
-    generate a deadlock. To avoid this, a temporary mesh containing the target point and a second
-    point (which will always be present) is created.
     """
 
     assert isinstance(NOM_CHAM, (list, tuple))

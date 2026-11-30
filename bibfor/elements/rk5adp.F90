@@ -20,6 +20,7 @@ subroutine rk5adp(nbeq, param_real, param_int, param_car, t0, dt0, nbmax, &
                   errmax, y0, dy0, rk5fct, resu, iret, ynorme)
     implicit none
 #include "asterf_types.h"
+#include "asterc/r8prem.h"
 #include "asterfort/rk5app.h"
     integer(kind=8)          :: nbeq
     real(kind=8)     :: param_real(*)
@@ -97,6 +98,7 @@ subroutine rk5adp(nbeq, param_real, param_int, param_car, t0, dt0, nbmax, &
     parameter(precis=1.0e-08)
     parameter(grlog=1.0e+08)
 !
+    iret = 0
     nbbou = 0
     t9 = t0
     dt9 = dt0
@@ -126,7 +128,7 @@ subroutine rk5adp(nbeq, param_real, param_int, param_car, t0, dt0, nbmax, &
 !   découpage forcé
     if (decoup) then
         dt9 = cforce*dt9
-        goto 100
+        goto 90
     end if
 !   calcul de l'erreur
     erreur = 0.0d0
@@ -136,7 +138,7 @@ subroutine rk5adp(nbeq, param_real, param_int, param_car, t0, dt0, nbmax, &
             if (log10(xbid1) .gt. 100.0d0) then
 !               découpage forcé
                 dt9 = cforce*dt9
-                goto 100
+                goto 90
             end if
         end if
         erreur = erreur+(xbid1**2)
@@ -146,7 +148,7 @@ subroutine rk5adp(nbeq, param_real, param_int, param_car, t0, dt0, nbmax, &
 !       on ne converge pas ==> diminution du pas de temps
         xbid1 = creduc*dt9*(erreur**pumoin)
         dt9 = max(0.10d0*dt9, xbid1)
-        goto 100
+        goto 90
     else if (abs(t9+dt9-t0-dt0) .gt. precis) then
 !       on a converge ==> augmentation du pas de temps
         nbbou = 0
@@ -168,5 +170,13 @@ subroutine rk5adp(nbeq, param_real, param_int, param_car, t0, dt0, nbmax, &
     end if
 !   résultat
     resu = solu(1:2*nbeq)
+    goto 999
+!   pas rejeté : le pas tend vers 0 ==> découpage global
+90  continue
+    if (dt9 .lt. r8prem()*dt0) then
+        iret = 1
+        goto 999
+    end if
+    goto 100
 999 continue
 end subroutine
