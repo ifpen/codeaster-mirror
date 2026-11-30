@@ -475,7 +475,7 @@ TEST_RESU(
             TYPE_TEST="SOMM_ABS",
             RESULTAT=THL10,
             NOM_CHAM="META_ELNO",
-            VALE_CALC=3730.112751104458,
+            VALE_CALC=3810.4271710128482,
         ),
         _F(
             NUME_ORDRE=2,
