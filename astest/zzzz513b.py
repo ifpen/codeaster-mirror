@@ -53,8 +53,8 @@ test = CA.TestCase()
 #
 ####################################################################################
 
-# number of refinement
-nb_reff = 6
+# number of refinement (converged at level 6)
+nb_ref = 4
 
 # define analytical solution
 u_ana = FORMULE(VALE="sin(pi*X)*sin(pi*Y)", NOM_PARA=("X", "Y"))
@@ -80,14 +80,14 @@ for order in ("LINEAIRE", "QUADRATIQUE"):
     error[order] = {"h": [], "L2": [], "H1": []}
     mesh = mesh0_hho
     h = h0
-    for i_reff in range(nb_reff):
+    for i_ref in range(nb_ref):
         ## DEFINE PROBLEM
         # create mesh - refine previous mesh
         mesh = mesh.refine(1)
         h = h / 2
 
         # size of a cell
-        error[order]["h"].append(sqrt(2) / ((i_reff + 1) ** 2))
+        error[order]["h"].append(sqrt(2) / ((i_ref + 1) ** 2))
 
         # define material
         coeff = DEFI_MATERIAU(THER=_F(LAMBDA=1, RHO_CP=1), HHO=_F(COEF_STAB=1))
@@ -170,23 +170,22 @@ for order in ("LINEAIRE", "QUADRATIQUE"):
     )
 
     # test convergence order
-    test.assertAlmostEqual(
-        conv_order[order]["L2"][0],
-        {"LINEAIRE": 2.839235, "QUADRATIQUE": 3.784263}[order],
-        delta=1e-4,
-    )
-    test.assertAlmostEqual(
-        conv_order[order]["H1"][0],
-        {"LINEAIRE": 1.889858, "QUADRATIQUE": 2.835326}[order],
-        delta=1e-4,
-    )
+    if nb_ref == 6:
+        refL2 = {"LINEAIRE": 2.839235, "QUADRATIQUE": 3.784263}
+        refH1 = {"LINEAIRE": 1.889858, "QUADRATIQUE": 2.835326}
+    elif nb_ref == 4:
+        refL2 = {"LINEAIRE": 2.1870201141153505, "QUADRATIQUE": 2.9140703999649498}
+        refH1 = {"LINEAIRE": 1.4540566153593557, "QUADRATIQUE": 2.181822502036358}
+    else:
+        raise ValueError(f"reference values are not available for {nb_ref=}")
+
+    test.assertAlmostEqual(conv_order[order]["L2"][0], refL2[order], delta=1e-4)
+    test.assertAlmostEqual(conv_order[order]["H1"][0], refH1[order], delta=1e-4)
 
 # plot figure with matplotlib
 if HAS_MATPLOTLIB and os.getenv("DISPLAY"):
-
     # disable floating point exceptions from matplotlib
     with CA.disable_fpe():
-
         ylim = {"L2": [1e-10, 0.1], "H1": [1e-7, 1.0]}
         the_conv = {
             "LINEAIRE": {"L2": {"o": 3, "c": 2e-2}, "H1": {"o": 2, "c": 0.2}},

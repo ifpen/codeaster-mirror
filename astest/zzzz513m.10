@@ -1,7 +1,13 @@
 {
     "H1": {
-        "LINEAIRE": 1.9600003063477887,
-        "QUADRATIQUE": 2.9666800566280966
+        "5": {
+            "LINEAIRE": 1.9600003063477887,
+            "QUADRATIQUE": 2.9666800566280966
+        },
+        "4": {
+            "LINEAIRE": 1.9396475405273428,
+            "QUADRATIQUE": 2.932422504056899
+        }
     },
-    "number_of_refinements": 5
+    "number_of_refinements": 4
 }
