@@ -129,16 +129,16 @@ Returns:
         .def(
             "__getitem__", +[]( const FieldOnCellsReal &v, ASTERINTEGER i ) { return v[i]; } )
         .def(
-            "__setitem__",
-            +[]( FieldOnCellsReal &v, ASTERINTEGER i, float f ) { return v.operator[]( i ) = f; } )
+            "__setitem__", +[]( FieldOnCellsReal &v, ASTERINTEGER i,
+                                ASTERDOUBLE f ) { return v.operator[]( i ) = f; } )
         .def(
             "__len__", +[]( const FieldOnCellsReal &v ) { return v.size(); } )
         .def( py::self += py::self )
         .def( py::self -= py::self )
         .def( py::self + py::self )
         .def( py::self - py::self )
-        .def( py::self * float() )
-        .def( float() * py::self )
+        .def( py::self * double() )
+        .def( double() * py::self )
         .def( -py::self )
         .def( "setValues", py::overload_cast< const ASTERDOUBLE & >( &FieldOnCellsReal::setValues ),
               R"(
@@ -340,8 +340,8 @@ Returns:
         .def( py::self - py::self )
         .def( py::self += py::self )
         .def( py::self -= py::self )
-        .def( py::self * float() )
-        .def( float() * py::self )
+        .def( py::self * double() )
+        .def( double() * py::self )
         .def(
             "toFieldOnNodes", []( const FieldOnCellsComplex &f ) { return toFieldOnNodes( f ); },
             R"(
@@ -455,8 +455,8 @@ Returns:
         .def( py::self - py::self )
         .def( py::self += py::self )
         .def( py::self -= py::self )
-        .def( py::self * float() )
-        .def( float() * py::self )
+        .def( py::self * double() )
+        .def( double() * py::self )
         .def( "size", &FieldOnCellsLong::size, R"(
             Return the size of the field
 

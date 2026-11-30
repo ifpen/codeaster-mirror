@@ -164,7 +164,7 @@ TEST_RESU(
             NOM_CHAM="FLUX_ELNO",
             GROUP_NO="N178",
             NOM_CMP="FLUY",
-            VALE_CALC=3.3755710252534e-03,
+            VALE_CALC=0.0033765817004298795,
             VALE_REFE=0.0,
             REFERENCE="ANALYTIQUE",
             CRITERE="ABSOLU",

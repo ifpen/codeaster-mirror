@@ -38,9 +38,9 @@ void exportMeshCoordinatesFieldToPython( py::module_ &mod ) {
         .def( py::self -= py::self )
         .def( py::self + py::self )
         .def( py::self - py::self )
-        .def( py::self * float() )
-        .def( float() * py::self )
-        .def( py::self *= float() )
+        .def( py::self * double() )
+        .def( double() * py::self )
+        .def( py::self *= double() )
         .def( -py::self )
         .def(
             "__add__", +[]( MeshCoordinatesField &a, const FieldOnNodesReal &b ) { return a + b; } )
