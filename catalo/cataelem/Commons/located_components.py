@@ -429,8 +429,8 @@ CFER1_R = LocatedComponents(
         "METH2D",
         "THITER",
         "EPITER",
-        "APHITER",
-        "COND109",
+        "ASMINFIS",
+        "ECHELLE",
         "TYPSTRU",
         "FERRSYME",
         "SLSYME",
@@ -485,8 +485,6 @@ CFER1_R = LocatedComponents(
         "PHIYS",
         "PHIZI",
         "PHIZS",
-        "ASMINFIS",
-        "ECHELLE",
     ),
 )
 

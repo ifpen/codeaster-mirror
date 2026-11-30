@@ -45,14 +45,14 @@ subroutine w175af(modele, chfer1)
 !
 !-------------------------------------------------------------------------------------------------
     integer(kind=8) :: gd, nocc, ncmpmx, nbtou
-    integer(kind=8) :: n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12, n13, n14, n15
+    integer(kind=8) :: n1, n2, n3, n4, n5, n8, n9, n10, n11, n12, n13, n14, n15
     integer(kind=8) :: n16, n17, n18, n19, n20, n21, n22, n23, n24, n25, n26
     integer(kind=8) :: n33, n34, n35, n36, n37, n38, n39, n41, n42, n43, n44, n45, n46
     integer(kind=8) :: n50, n51, n52, n53, n54, n55, n56, n57, n58, n59, n60, n61, n62, n63
     integer(kind=8) ::   jmail, iocc, nbmail, n27, n28, n29, n30, n31, n32, n47, n48, n49
-    real(kind=8) :: valrcb, valrco, valrmt, valrcd, valruc
+    real(kind=8) :: valrcb, valrco, valrmt, valruc
     character(len=8) :: k8b, typmcl(2), noma, typcb, clacier, compress
-    character(len=8) :: epucisa, ferrcomp, ferrsyme, typdiag, typstru, cond109, unitc
+    character(len=8) :: epucisa, ferrcomp, ferrsyme, typdiag, typstru, unitc
     character(len=16) :: meth2D
     character(len=16) :: motcls(2), typco, ferrmin, ferrminfiss, effechel
     character(len=24) :: mesmai
@@ -82,14 +82,14 @@ subroutine w175af(modele, chfer1)
     call jelira(jexnum('&CATA.GD.NOMCMP', gd), 'LONMAX', ncmpmx)
 
 !
-    ASSERT(ncmpmx .eq. 63)
+    ASSERT(ncmpmx .eq. 61)
     ncmp(1) = 'TYPCOMB'
     ncmp(2) = 'CODIF'
     ncmp(3) = 'METH2D'
     ncmp(4) = 'THITER'
     ncmp(5) = 'EPITER'
-    ncmp(6) = 'APHITER'
-    ncmp(7) = 'COND109'
+    ncmp(6) = 'ASMINFIS'
+    ncmp(7) = 'ECHELLE'
     ncmp(8) = 'TYPSTRU'
     ncmp(9) = 'FERRSYME'
     ncmp(10) = 'SLSYME'
@@ -144,8 +144,6 @@ subroutine w175af(modele, chfer1)
     ncmp(59) = 'PHIYS'
     ncmp(60) = 'PHIZI'
     ncmp(61) = 'PHIZS'
-    ncmp(62) = 'ASMINFIS'
-    ncmp(63) = 'ECHELLE'
 
 !
 !     2. MOTS CLES GLOBAUX :
@@ -166,19 +164,11 @@ subroutine w175af(modele, chfer1)
 !     2.3 CHOIX ALGO CALCUL 2D :
     call getvtx(' ', 'METHODE_2D', scal=meth2D, nbret=n3)
     if (meth2D .eq. 'CAPRA-MAURY') valrmt = 1.d0
-    if (meth2D .eq. 'SANDWICH') valrmt = 2.d0
     valv(3) = valrmt
 !
 !     2.4 CHOIX CRITERES DE PRECISION :
     call getvr8(' ', 'PAS_THETA', scal=valv(4), nbret=n4)
     call getvr8(' ', 'PAS_EPAI', scal=valv(5), nbret=n5)
-    call getvr8(' ', 'PAS_SIGM', scal=valv(6), nbret=n6)
-    call getvtx(' ', 'COND_109', scal=cond109, nbret=n7)
-!        COND109 = 0 (NON)
-!        COND109 = 1 (OUI)
-    if (cond109 .eq. 'OUI') valrcd = 1.d0
-    if (cond109 .eq. 'NON') valrcd = 0.d0
-    valv(7) = valrcd
 !
 !     2.5 UNITES :
     call getvtx(' ', 'UNITE_CONTRAINTE', scal=unitc, nbret=n39)
@@ -331,11 +321,11 @@ subroutine w175af(modele, chfer1)
             if (typdiag .eq. 'B1') valv(36) = 1.d0
             if (typdiag .eq. 'B2') valv(36) = 2.d0
             call getvtx('AFFE', 'FERR_MIN_FISS', iocc=iocc, scal=ferrminfiss, nbret=n62)
-            if (ferrminfiss .eq. 'EC2') valv(62) = 1.d0
-            if (ferrminfiss .eq. 'RCC-CW') valv(62) = 2.d0
+            if (ferrminfiss .eq. 'EC2') valv(6) = 1.d0
+            if (ferrminfiss .eq. 'RCC-CW') valv(6) = 2.d0
             call getvtx('AFFE', 'EFFET_ECHELLE', iocc=iocc, scal=effechel, nbret=n63)
-            if (effechel .eq. 'OUI') valv(63) = 1.d0
-            if (effechel .eq. 'NON') valv(63) = 0.d0
+            if (effechel .eq. 'OUI') valv(7) = 1.d0
+            if (effechel .eq. 'NON') valv(7) = 0.d0
         end if
 
 !
@@ -344,14 +334,6 @@ subroutine w175af(modele, chfer1)
         if (typstru .eq. '2D') then
             if ((valv(4) .le. 0) .or. (valv(4) .gt. 10)) then
                 call utmess('F', 'CALCULEL7_31')
-            end if
-            if ((valv(3) .eq. 2.d0) .and. (valv(1) .ne. 0.d0)) then
-                call utmess('F', 'CALCULEL7_37')
-            end if
-            if ((valv(3) .eq. 2.d0) .and. (valv(1) .eq. 0.d0)) then
-                if ((valv(6) .le. 0) .or. (valv(6) .gt. 0.2)) then
-                    call utmess('F', 'CALCULEL7_33')
-                end if
             end if
         end if
 
@@ -363,7 +345,7 @@ subroutine w175af(modele, chfer1)
             end if
 
 !          NOT POSSIBLE TO COMPUTE Asmin FOR CRACK CONTROL FOR BEAMS
-            if ((valv(62) .eq. 1.d0) .or. (valv(62) .eq. 2.d0)) then
+            if ((valv(6) .eq. 1.d0) .or. (valv(6) .eq. 2.d0)) then
                 call utmess('F', 'CALCULEL7_40')
             end if
         elseif (typstru .eq. '2D') then

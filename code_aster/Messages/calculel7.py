@@ -245,59 +245,6 @@ Commande CALC_FERRAILLAGE :
    Pour ce fait, la valeur de l'angle d'itération à renseigner doit être strictement supérieure à 0° et inférieure à 10°.
 """
     ),
-    32: _(
-        """
- Commande CALC_FERRAILLAGE :
-   PAS_EPAI : Vous souhaitez réaliser un calcul de ferraillage de plaques (2D), avec la méthode SANDWICH.
-   L'algorithme implémenté se base sur une méthode itérative pour la recherche des épaisseurs du modèle à 3 couches associé.
-   Pour ce fait, la valeur du taux d'itération sur les épaisseurs des couches à renseigner doit être strictement supérieure à 0 et inférieure à 0.1.
-"""
-    ),
-    33: _(
-        """
- Commande CALC_FERRAILLAGE :
-   PAS_SIGM : Vous souhaitez réaliser un calcul de ferraillage de plaques (2D), avec la méthode SANDWICH.
-   L'algorithme implémenté se base sur une méthode itérative pour la recherche de la configuration 'SANDWICH' associée.
-   Entre autres, il s'agit de déterminer le ratio des contraintes principales reprises par les bielles de compression aux niveaux des couches périphériques
-   Pour ce fait, la valeur du taux d'itération sur ce ratio doit être strictement supérieure à 0 et inférieure à 0.2.
-"""
-    ),
-    34: _(
-        """
- Commande CALC_FERRAILLAGE :
-   ELU : Vous souhaitez réaliser un calcul de ferraillage de plaques (2D), avec la méthode SANDWICH.
-   L'algorithme implémenté se base sur une méthode itérative pour la recherche de la configuration 'SANDWICH' associée.
-   Pour le cas demandé, le code rencontre une incapacité à converger vers un ferraillage d'équilibre.
-   Conseil : on suggère d'augmenter les critères de précision (THETA_ITER/EP_ITER/ALPHA_ITER)
-   Par défaut, pour le cas actuel, on passe, localement, à la méthode de Capra-Maury.
-"""
-    ),
-    35: _(
-        """
- Commande CALC_FERRAILLAGE :
-   ELU : On n'a pas réussi à calculer la densité de ferraillage sur l'élément.
-   Pour au moins une des couches périphériques du modèle 'Sandwich', l'épaisseur est trop comprimée.
-   ATTENTION : Si vous avez retenu FERR_COMP = 'NON', les aciers en compression ne sont pas calculés !
-   La densité de ferraillage est mise à -1.
-   Conseil : on suggère soit de reprendre le calcul avec FERR_COMP = 'OUI', soit de changer la classe de béton ou soit de revoir le coffrage.
-"""
-    ),
-    36: _(
-        """
- Commande CALC_FERRAILLAGE :
-   ELU : On n'a pas réussi à calculer la densité de ferraillage sur l'élément.
-   Pour le modèle 'Sandwich' estimé, le béton de la couche intermédiaire est trop cisaillé.
-   La densité d'acier d'effort tranchant est fixé à -1 pour l'élément.
-   Conseil : on suggère soit de changer la classe de béton soit de revoir le coffrage.
-"""
-    ),
-    37: _(
-        """
- Commande CALC_FERRAILLAGE :
-   ELS/ELS_QP : Vous souhaitez réaliser un calcul de ferraillage de plaques (2D), avec la méthode SANDWICH.
-   Cependant, cette méthode n'est conçue que pour effectuer un calcul à l'ELU ; une méthode alternative 'Multicouches' devrait être implémentée dans les prochaines versions de l'opérateur.
-   """
-    ),
     38: _(
         """
  Commande CALC_FERRAILLAGE :

@@ -42,15 +42,7 @@ subroutine te0265(nomopt, nomte)
 !                   0 = ELU, 1 = ELS, 2 = ELS QP
 !     TYPCO      TYPE DE CODIFICATION :
 !                   1 = BAEL91, 2 = EUROCODE 2
-!     METH2D     CHOIX DE METHODE POUR LE CALCUL DU FERRAILLAGE DES
-!                   ELEMENTS 2D
-!                   1 = CapraMaury, 2 = Sandwich/Multicouches
-!     THITER     ANGLE D'ITERATION DANS LE CAS DU CALCUL DU FERRAILLAGE DES PLAQUES
-!                   (POUR LA METHODE SANDWICH, IL S'AGIT DE L'INCLINAISON DES BIELLES)
-!                   (POUR LA METHODE CAPRA-MAURY, IL S'AGIT DE L'ORIENTATION DES FACETTES)
-!     COND109    PRISE EN COMPTE OU PAS DE LA CLAUSE §109 POUR LE CALCUL
-!                   DE RESISTANCE DANS LA METHODE SANDWICH
-!                   1 = OUI, 2 = NON
+!     EPITER     PAS D'ITERATION EN POURCENTAGE DE LA HAUTEUR DE LA SECTION
 !     TYPSTRU    TYPE DE STRUCTURE :
 !                   0 = 2D, 1 = 1D
 !     FERRSYME   FERRAILLAGE SYMETRIQUE?
@@ -192,11 +184,11 @@ subroutine te0265(nomopt, nomte)
     real(kind=8) :: ht, bw, enrobi, enrobs, enrobyi, enrobys, enrobzi, enrobzs
     real(kind=8) :: gammac, gammas, rholmin, rhotmin, slsyme
     real(kind=8) :: facier, fbeton, eys, rhoacier, areinf, ashear
-    real(kind=8) :: astirr, rhocrit, datcrit, lcrit, thiter, epiter, aphiter
+    real(kind=8) :: astirr, rhocrit, datcrit, lcrit, epiter
     real(kind=8) :: wmaxi, wmaxs, wmaxyi, wmaxys, wmaxzi, wmaxzs, sigelsqp, kt
     real(kind=8) :: phixi, phixs, phiyi, phiys, phizi, phizs
     integer(kind=8) :: clacier, compress, epucisa, ferrcomp, ferrmin, ferrsyme, typdiag
-    integer(kind=8) :: ierrl, ierrt, meth2D, cond109, precs
+    integer(kind=8) :: ierrl, ierrt, precs
     character(len=24) :: valk(2)
     integer(kind=8) :: vali(2)
 
@@ -217,10 +209,10 @@ subroutine te0265(nomopt, nomte)
 
 !       -- RECUPERATION DES DONNEES DE L'UTILISATEUR :
 !       ----------------------------------------------
-!     FER1_R = 'TYPCOMB','CODIF','METH2D','THITER','EPITER','APHITER',
-!                  1        2        3        4        5        6
-!              'COND109','TYPSTRU','FERRSYME','SLSYME',
-!                  7         8          9        10
+!     FER1_R = 'TYPCOMB','CODIF','METH2D','THITER','EPITER','ASMINFIS','ECHELLE',
+!                  1        2        3        4        5        6          7
+!              'TYPSTRU','FERRSYME','SLSYME',
+!                  8          9        10
 !              'FERRCOMP','EPUCISA','FERRMIN','RHOLMIN','RHOTMIN',
 !                  11        12         13        14       15
 !              'COMPRESS','CEQUI','ENROBI','ENROBS','ENROBYI','ENROBYS',
@@ -265,11 +257,7 @@ subroutine te0265(nomopt, nomte)
     bw = HY1
     typcmb = nint(zr(jfer1-1+1))
     typco = nint(zr(jfer1-1+2))
-    meth2D = nint(zr(jfer1-1+3))
-    thiter = zr(jfer1-1+4)
     epiter = zr(jfer1-1+5)
-    aphiter = zr(jfer1-1+6)
-    cond109 = nint(zr(jfer1-1+7))
     typstru = nint(zr(jfer1-1+8))
     ferrsyme = nint(zr(jfer1-1+9))
     slsyme = zr(jfer1-1+10)
