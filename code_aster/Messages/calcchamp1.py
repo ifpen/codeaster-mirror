@@ -38,6 +38,12 @@ Il faut soit compléter le résultat en entrée, soit demander explicitement le 
         """La numérotation produite par le modèle (%(i1)d équations) est incohérente avec la dimension des champs nodaux (%(i2)d équations).
     L'erreur provient en général d'un incohérence au niveau d'une commande comme LIRE_RESU ou LIRE_CHAMP."""
     ),
+    6: _(
+        """Le champ ne contient pas de NUME_DDL (seulement une numérotation des ddl).
+
+    Conseil : Cette situation peut survenir si le résultat a été produit par LIRE_RESU.
+    Dans ce cas, la solution consiste à donner à fournir le mot-clé NUME_DDL à LIRE_RESU"""
+    ),
     10: _("""Le modèle est manquant."""),
     18: _(
         """
