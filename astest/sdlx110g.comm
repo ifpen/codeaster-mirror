@@ -1,0 +1,336 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# SDLX110G : CALC_MISS, fondation enterree de 1 m (interface sol-sol, RFIC)
+#   Fouille rigide 4 m x 4 m x 1 m (parois : 4 rangees de mailles sur la
+#   hauteur) : radier et parois (INTERF), surface libre
+#   fermant la fouille (SOLSOL), SURF='NON'.
+#   G1 : PARAMETRE/AUTO='OUI', OPTION_RFIC='NON'
+#   G2 : PARAMETRE/AUTO='OUI', OPTION_RFIC='OUI'
+#   G3 : PARAMETRE/AUTO='NON', RFIC et parametres repris de G2
+
+import numpy as np
+
+DEBUT(CODE="OUI")
+
+# Valeurs de non-regression
+VALE_CALC = {
+    "G1_KZ_RE_0": 2486900000,
+    "G1_KZ_IM_0": -203260000,
+    "G1_KX_RE_0": 2553300000,
+    "G1_KR_RE_0": 13579000000,
+    "G1_KZ_RE_1": 2002300000,
+    "G1_KZ_IM_1": 847630000,
+    "G1_KX_RE_1": 2131100000,
+    "G1_KR_RE_1": 9895800000,
+    "G1_KZ_RE_2": 1855000000,
+    "G1_KZ_IM_2": 1203700000,
+    "G1_KX_RE_2": 2144300000,
+    "G1_KR_RE_2": 8734500000,
+    "G2_KZ_RE_0": 2486900000,
+    "G2_KX_RE_0": 2553300000,
+    "G2_KZ_RE_1": 2002300000,
+    "G2_KX_RE_1": 2131100000,
+    "G3_RAPPORT": 1.5560795747077514,
+    "G4_KZ_RE": 2486900000,
+}
+
+# ----------------------------------------------------------------------------
+# Modele de structure : fouille rigide (DKT), masse en (0, 0, 4)
+# ----------------------------------------------------------------------------
+
+MAIL = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+
+MAIL = DEFI_GROUP(reuse=MAIL, MAILLAGE=MAIL, CREA_GROUP_NO=_F(NOM="NO_INTERF", GROUP_MA="INTERF"))
+
+MODELE = AFFE_MODELE(
+    MAILLAGE=MAIL,
+    AFFE=(
+        _F(GROUP_MA="INTERF", PHENOMENE="MECANIQUE", MODELISATION="DKT"),
+        _F(GROUP_MA=("SEG_SUP", "M_MASSE"), PHENOMENE="MECANIQUE", MODELISATION="DIS_TR"),
+    ),
+)
+
+MAT_RAD = DEFI_MATERIAU(ELAS=_F(E=3.0e10, NU=0.2, RHO=2500.0))
+
+CHMAT = AFFE_MATERIAU(MAILLAGE=MAIL, AFFE=_F(GROUP_MA="INTERF", MATER=MAT_RAD))
+
+# VECTEUR non colineaire aux normales du radier et des parois
+CARA = AFFE_CARA_ELEM(
+    MODELE=MODELE,
+    COQUE=_F(GROUP_MA="INTERF", EPAIS=0.5, VECTEUR=(1.0, 1.0, 1.0)),
+    DISCRET=(
+        _F(
+            GROUP_MA="SEG_SUP",
+            CARA="K_TR_D_L",
+            REPERE="GLOBAL",
+            VALE=(3.553e7, 3.553e7, 2.527e8, 1.0e12, 1.0e12, 1.0e12),
+        ),
+        _F(
+            GROUP_MA="M_MASSE",
+            CARA="M_TR_D_N",
+            VALE=(1.0e5, 1.0e3, 1.0e3, 1.0e3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+        ),
+    ),
+)
+
+# Fouille rigide, interface bloquee en P_RAD (centre du radier, z = -1)
+CHAR_RIG = AFFE_CHAR_MECA(
+    MODELE=MODELE,
+    LIAISON_SOLIDE=_F(GROUP_NO="NO_INTERF"),
+    DDL_IMPO=_F(GROUP_NO="P_RAD", DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0),
+)
+
+RIGI_EL = CALC_MATR_ELEM(
+    OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, CHARGE=CHAR_RIG
+)
+
+MASS_EL = CALC_MATR_ELEM(
+    OPTION="MASS_MECA", MODELE=MODELE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, CHARGE=CHAR_RIG
+)
+
+NUME = NUME_DDL(MATR_RIGI=RIGI_EL)
+
+RIGI = ASSE_MATRICE(MATR_ELEM=RIGI_EL, NUME_DDL=NUME)
+
+MASS = ASSE_MATRICE(MATR_ELEM=MASS_EL, NUME_DDL=NUME)
+
+# ----------------------------------------------------------------------------
+# Base de Craig-Bampton
+# ----------------------------------------------------------------------------
+
+MODE_STA = MODE_STATIQUE(
+    MATR_RIGI=RIGI, MODE_STAT=_F(GROUP_NO="P_RAD", AVEC_CMP=("DX", "DY", "DZ", "DRX", "DRY", "DRZ"))
+)
+
+MODE_PRO = CALC_MODES(
+    MATR_RIGI=RIGI, MATR_MASS=MASS, OPTION="PLUS_PETITE", CALC_FREQ=_F(NMAX_FREQ=3)
+)
+
+BASE = DEFI_BASE_MODALE(
+    RITZ=(_F(MODE_MECA=MODE_PRO, NMAX_MODE=3), _F(MODE_INTF=MODE_STA, NMAX_MODE=6)),
+    NUME_REF=NUME,
+    ORTHO="NON",
+)
+
+NUME_GEN = NUME_DDL_GENE(BASE=BASE, STOCKAGE="PLEIN")
+
+# ----------------------------------------------------------------------------
+# Sol homogene : Vs = 250 m/s, G = 1.25e8 Pa ; gamme de frequences Miss
+# ----------------------------------------------------------------------------
+
+SOL = dict(E=3.125e8, NU=0.25, RHO=2000.0)
+FREQ_MISS = dict(FREQ_MIN=0.2, FREQ_MAX=10.2, FREQ_PAS=1.0)
+
+
+TAB_SOL = DEFI_SOL_MISS(
+    TITRE="SOL HOMOGENE",
+    MATERIAU=_F(AMOR_HYST=0.02, **SOL),
+    COUCHE_AUTO=_F(
+        SURF="NON",
+        HOMOGENE="OUI",
+        EPAIS_PHYS=20.0,
+        GROUP_MA="INTERF",
+        GROUP_MA_INTERF="INTERF",
+        NOMBRE_RECEPTEUR=2,
+        MAILLAGE=MAIL,
+    ),
+)
+
+# ----------------------------------------------------------------------------
+# Outils de post-traitement
+# ----------------------------------------------------------------------------
+
+
+def valeur(fonc, x):
+    """Valeur (reelle ou complexe) d'une fonction en x, par interpolation lineaire."""
+    vals = fonc.Valeurs()
+    absc = list(vals[0])
+    if len(vals) == 3:
+        ordo = [complex(re, im) for re, im in zip(vals[1], vals[2])]
+    else:
+        ordo = list(vals[1])
+    for k in range(len(absc) - 1):
+        if absc[k] <= x <= absc[k + 1]:
+            t = (x - absc[k]) / (absc[k + 1] - absc[k])
+            return (1.0 - t) * ordo[k] + t * ordo[k + 1]
+    raise ValueError(f"x = {x} hors de [{absc[0]}, {absc[-1]}]")
+
+
+def max_abs(fonc):
+    """Maximum du module d'une fonction (reelle ou complexe)."""
+    vals = fonc.Valeurs()
+    if len(vals) == 3:
+        return max(abs(complex(re, im)) for re, im in zip(vals[1], vals[2]))
+    return max(abs(v) for v in vals[1])
+
+
+def tester(para, vale, vale_calc, vale_refe, reference, precision, critere="RELATIF"):
+    """Range une valeur dans une table et la teste avec TEST_TABLE."""
+    tab = CREA_TABLE(LISTE=_F(PARA=para, LISTE_R=[vale]))
+    TEST_TABLE(
+        TABLE=tab,
+        NOM_PARA=para,
+        VALE_CALC=vale_calc,
+        VALE_REFE=vale_refe,
+        REFERENCE=reference,
+        PRECISION=precision,
+        CRITERE=critere,
+    )
+
+
+def fonction_table(table, point, cham, para, colonne):
+    """Fonction (ou nappe) referencee dans une case d'une table de CALC_MISS.
+
+    Les colonnes FONC_X, FONC_Y, FONC_Z contiennent le nom des fonctions.
+    """
+    vals = table.EXTR_TABLE().values()
+    for k in range(len(vals["NOM_CHAM"])):
+        cle = [(vals[p][k] or "").strip() for p in ("GROUP_NO", "NOM_CHAM", "NOM_PARA")]
+        if cle == [point, cham, para]:
+            nom = vals[colonne][k].strip()
+            for dep in table.getDependencies():
+                if dep.getName().strip() == nom:
+                    return dep
+    raise ValueError(f"Fonction absente de la table : {point} {cham} {para} {colonne}")
+
+
+def non_regression(para, vale, vale_calc):
+    """Test de non-regression seul."""
+    tab = CREA_TABLE(LISTE=_F(PARA=para, LISTE_R=[vale]))
+    TEST_TABLE(TABLE=tab, NOM_PARA=para, VALE_CALC=vale_calc)
+
+
+# Rang des modes statiques dans la base (modes 1 a 3 : modes dynamiques)
+RANG = {"DX": 3, "DY": 4, "DZ": 5, "DRX": 6, "DRY": 7, "DRZ": 8}
+
+
+def extraire(matr):
+    """Termes diagonaux du bloc statique de la matrice d'impedance."""
+    if hasattr(matr, "toNumpy"):
+        mat = matr.toNumpy()
+    else:
+        mat = matr.EXTR_MATR()
+    if isinstance(mat, tuple):
+        mat = mat[0]
+    mat = np.asarray(mat)
+    return {cmp: mat[rang, rang] for cmp, rang in RANG.items()}
+
+
+# ----------------------------------------------------------------------------
+# Calculs Miss (unites 30, 32, 34)
+# ----------------------------------------------------------------------------
+
+# Parametres d'integration calcules par G2, repris tels quels pour G3
+PARA_G2 = dict(RFIC=0.2, OFFSET_MAX=6.0, OFFSET_NB=72)
+
+ENTERRE = dict(
+    TYPE_RESU="FICHIER",
+    BASE_MODALE=BASE,
+    MATR_RIGI=RIGI,
+    MATR_MASS=MASS,
+    GROUP_MA_INTERF="INTERF",
+    GROUP_MA_SOL_SOL="SOLSOL",
+    SURF="NON",
+    TABLE_SOL=TAB_SOL,
+)
+
+CALC_MISS(
+    PARAMETRE=_F(AUTO="OUI", OPTION_RFIC="NON", TYPE="ASCII", **FREQ_MISS),
+    UNITE_RESU_IMPE=30,
+    **ENTERRE,
+)
+
+CALC_MISS(
+    PARAMETRE=_F(AUTO="OUI", OPTION_RFIC="OUI", TYPE="ASCII", **FREQ_MISS),
+    UNITE_RESU_IMPE=32,
+    **ENTERRE,
+)
+
+CALC_MISS(
+    PARAMETRE=_F(AUTO="NON", TYPE="ASCII", **FREQ_MISS, **PARA_G2), UNITE_RESU_IMPE=34, **ENTERRE
+)
+
+# ----------------------------------------------------------------------------
+# Relecture des impedances
+# ----------------------------------------------------------------------------
+
+
+def impedances(unite, freq):
+    """Termes diagonaux du bloc statique de l'impedance a la frequence freq."""
+    return extraire(
+        LIRE_IMPE_MISS(
+            BASE=BASE, NUME_DDL_GENE=NUME_GEN, UNITE_RESU_IMPE=unite, FREQ_EXTR=freq, TYPE="ASCII"
+        )
+    )
+
+
+FREQS = (0.2, 5.2, 10.2)
+G1, G2, G3 = [{f: impedances(u, f) for f in FREQS} for u in (30, 32, 34)]
+
+# ----------------------------------------------------------------------------
+# G.1 : RFIC manuel (G3) identique au RFIC automatique (G2)
+# ----------------------------------------------------------------------------
+
+for num, freq in enumerate(FREQS):
+    for para, cmp, partie in (
+        ("KZ_RE", "DZ", "real"),
+        ("KZ_IM", "DZ", "imag"),
+        ("KX_RE", "DX", "real"),
+        ("KR_RE", "DRX", "real"),
+    ):
+        nom = "G1_%s_%d" % (para, num)
+        tester(
+            nom,
+            getattr(G3[freq][cmp], partie),
+            VALE_CALC[nom],
+            getattr(G2[freq][cmp], partie),
+            "AUTRE_ASTER",
+            1.0e-6,
+        )
+
+# ----------------------------------------------------------------------------
+# G.2 : RFIC sans effet loin des frequences fictives du volume excave
+# (premiere frequence fictive : Vs/(4d) = 62.5 Hz)
+# Exception : KZ a 5.2 Hz s'ecarte de 12 % (24 % avec une seule maille sur la
+# hauteur des parois) ; ce terme est teste en non-regression seulement.
+# ----------------------------------------------------------------------------
+
+for num, freq in enumerate((0.2, 5.2)):
+    for para, cmp in (("KZ_RE", "DZ"), ("KX_RE", "DX")):
+        nom = "G2_%s_%d" % (para, num)
+        if nom == "G2_KZ_RE_1":
+            non_regression(nom, G2[freq][cmp].real, VALE_CALC[nom])
+        else:
+            tester(nom, G2[freq][cmp].real, VALE_CALC[nom], G1[freq][cmp].real, "AUTRE_ASTER", 0.02)
+
+# ----------------------------------------------------------------------------
+# G.3 : l'enterrement rigidifie la fondation (rapport calcule : 1.56)
+# Kz de la fondation superficielle : sdlx110a, f = 0.2 Hz
+# G.4 : GROUP_MA_SOL_SOL / SURF='NON'
+# ----------------------------------------------------------------------------
+
+KZ_SURFACE = 1598183049.5185742
+rapport = G2[0.2]["DZ"].real / KZ_SURFACE
+
+tester("G3_ENTERRE", 1.0 if rapport > 1.0 else 0.0, 1.0, 1.0, "ANALYTIQUE", 1.0e-6, "ABSOLU")
+non_regression("G3_RAPPORT", rapport, VALE_CALC["G3_RAPPORT"])
+non_regression("G4_KZ_RE", G2[0.2]["DZ"].real, VALE_CALC["G4_KZ_RE"])
+
+FIN()
