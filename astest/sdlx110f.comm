@@ -1,0 +1,362 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# SDLX110F : CALC_MISS, TYPE_RESU='CHARGE'
+#   Charge sismique temporelle verticale appliquee en P_RAD, puis calcul
+#   transitoire de la structure sur ressorts de sol (DYNA_VIBRA).
+#   F1 : NOM_CMP='DZ', FREQ_MAX, VARI='NON', TYPE='ASCII'
+#   F2 : TYPE='BINAIRE'
+#   F3 : VARI='OUI', INTERF/MODE_INTERF='CORP_RIGI', MATR_COHE/TYPE='MITA_LUCO'
+#   F4 : INTERF/MODE_INTERF='TOUT'
+#   F5 : MATR_COHE/TYPE='ABRAHAMSON'
+
+from math import pi
+
+DEBUT(CODE="OUI")
+
+# ----------------------------------------------------------------------------
+# Maillage : ajout d'une maille POI1 en P_RAD pour les ressorts de sol
+# ----------------------------------------------------------------------------
+
+MAIL0 = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+
+MAIL = CREA_MAILLAGE(MAILLAGE=MAIL0, CREA_POI1=_F(NOM_GROUP_MA="M_RAD", GROUP_NO="P_RAD"))
+
+MAIL = DEFI_GROUP(reuse=MAIL, MAILLAGE=MAIL, CREA_GROUP_NO=_F(NOM="NO_RADIER", GROUP_MA="RADIER"))
+
+MAT_RAD = DEFI_MATERIAU(ELAS=_F(E=3.0e10, NU=0.2, RHO=2500.0))
+
+CHMAT = AFFE_MATERIAU(MAILLAGE=MAIL, AFFE=_F(GROUP_MA="RADIER", MATER=MAT_RAD))
+
+AFFE_STRU = (
+    _F(GROUP_MA="RADIER", PHENOMENE="MECANIQUE", MODELISATION="DKT"),
+    _F(GROUP_MA=("SEG_SUP", "M_MASSE"), PHENOMENE="MECANIQUE", MODELISATION="DIS_TR"),
+)
+
+# kx = ky = m*(2*pi*3)**2 (3 Hz), kz = m*(2*pi*8)**2 (8 Hz)
+COQUE = _F(GROUP_MA="RADIER", EPAIS=0.5, VECTEUR=(1.0, 0.0, 0.0))
+DISCRET_STRU = (
+    _F(
+        GROUP_MA="SEG_SUP",
+        CARA="K_TR_D_L",
+        REPERE="GLOBAL",
+        VALE=(3.553e7, 3.553e7, 2.527e8, 1.0e12, 1.0e12, 1.0e12),
+    ),
+    _F(
+        GROUP_MA="M_MASSE",
+        CARA="M_TR_D_N",
+        VALE=(1.0e5, 1.0e3, 1.0e3, 1.0e3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+    ),
+)
+
+# Modele de la base modale (sans ressorts de sol)
+MODELE = AFFE_MODELE(MAILLAGE=MAIL, AFFE=AFFE_STRU)
+
+CARA = AFFE_CARA_ELEM(MODELE=MODELE, COQUE=COQUE, DISCRET=DISCRET_STRU)
+
+# Modele du calcul transitoire : ressorts et amortisseurs de sol en P_RAD
+# (impedances de sdlx110a : partie reelle a 0.2 Hz, amortissement Im(K)/omega a 5.2 Hz)
+MODELE_S = AFFE_MODELE(
+    MAILLAGE=MAIL,
+    AFFE=AFFE_STRU + (_F(GROUP_MA="M_RAD", PHENOMENE="MECANIQUE", MODELISATION="DIS_TR"),),
+)
+
+OMEGA = 2.0 * pi * 5.2
+CARA_S = AFFE_CARA_ELEM(
+    MODELE=MODELE_S,
+    COQUE=COQUE,
+    DISCRET=DISCRET_STRU
+    + (
+        _F(
+            GROUP_MA="M_RAD",
+            CARA="K_TR_D_N",
+            REPERE="GLOBAL",
+            VALE=(1.2806e9, 1.2806e9, 1.5982e9, 4.7843e9, 4.7843e9, 6.5846e9),
+        ),
+        _F(
+            GROUP_MA="M_RAD",
+            CARA="A_TR_D_N",
+            REPERE="GLOBAL",
+            VALE=(
+                1.999e8 / OMEGA,
+                1.999e8 / OMEGA,
+                3.116e8 / OMEGA,
+                1.680e7 / OMEGA,
+                1.680e7 / OMEGA,
+                1.967e7 / OMEGA,
+            ),
+        ),
+    ),
+)
+
+
+def matrices(modele, cara, charge):
+    """Matrices de rigidite et de masse assemblees, et numerotation."""
+    rigi_el = CALC_MATR_ELEM(
+        OPTION="RIGI_MECA", MODELE=modele, CHAM_MATER=CHMAT, CARA_ELEM=cara, CHARGE=charge
+    )
+    mass_el = CALC_MATR_ELEM(
+        OPTION="MASS_MECA", MODELE=modele, CHAM_MATER=CHMAT, CARA_ELEM=cara, CHARGE=charge
+    )
+    nume = NUME_DDL(MATR_RIGI=rigi_el)
+    rigi = ASSE_MATRICE(MATR_ELEM=rigi_el, NUME_DDL=nume)
+    mass = ASSE_MATRICE(MATR_ELEM=mass_el, NUME_DDL=nume)
+    return rigi_el, mass_el, nume, rigi, mass
+
+
+# Base 1 : radier rigide, 6 modes statiques de corps rigide en P_RAD
+CHAR_RIG = AFFE_CHAR_MECA(
+    MODELE=MODELE,
+    LIAISON_SOLIDE=_F(GROUP_NO="NO_RADIER"),
+    DDL_IMPO=_F(GROUP_NO="P_RAD", DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0),
+)
+_, _, NUME, RIGI, MASS = matrices(MODELE, CARA, CHAR_RIG)
+BASE = MODE_STATIQUE(
+    MATR_RIGI=RIGI, MODE_STAT=_F(GROUP_NO="P_RAD", AVEC_CMP=("DX", "DY", "DZ", "DRX", "DRY", "DRZ"))
+)
+NUME_GEN = NUME_DDL_GENE(BASE=BASE, STOCKAGE="PLEIN")
+
+# Matrices du calcul transitoire (radier rigide, sol represente par M_RAD)
+CHAR_S = AFFE_CHAR_MECA(MODELE=MODELE_S, LIAISON_SOLIDE=_F(GROUP_NO="NO_RADIER"))
+RIGI_EL_S, MASS_EL_S, NUME_S, RIGI_S, MASS_S = matrices(MODELE_S, CARA_S, CHAR_S)
+AMOR_EL_S = CALC_MATR_ELEM(
+    OPTION="AMOR_MECA",
+    MODELE=MODELE_S,
+    CHAM_MATER=CHMAT,
+    CARA_ELEM=CARA_S,
+    RIGI_MECA=RIGI_EL_S,
+    MASS_MECA=MASS_EL_S,
+    CHARGE=CHAR_S,
+)
+AMOR_S = ASSE_MATRICE(MATR_ELEM=AMOR_EL_S, NUME_DDL=NUME_S)
+
+# ----------------------------------------------------------------------------
+# Sol homogene : Vs = 250 m/s, G = 1.25e8 Pa ; gamme de frequences Miss
+# ----------------------------------------------------------------------------
+
+SOL = dict(E=3.125e8, NU=0.25, RHO=2000.0)
+FREQ_MISS = dict(FREQ_MIN=0.2, FREQ_MAX=10.2, FREQ_PAS=1.0)
+
+# ----------------------------------------------------------------------------
+# Signal de Ricker, coherent en deplacement, vitesse et acceleration
+# f0 = 2 Hz, t0 = 1 s, A = 0.0127 m (pic d'acceleration 1 m/s2)
+# ----------------------------------------------------------------------------
+
+RICK = dict(AMPL=0.0127, ALPHA=(pi * 2.0) ** 2, T0=1.0)
+
+# Pas de 0.02 s : FFT jusqu'a 25 Hz, au-dela de la gamme Miss (10.2 Hz).
+# Nombre pair d'instants (150) : grille de frequences a pas constant.
+L_INST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=2.98, PAS=0.02))
+
+DEPL_F = FORMULE(VALE="AMPL*exp(-ALPHA*(INST-T0)**2)", NOM_PARA="INST", **RICK)
+
+VITE_F = FORMULE(VALE="-2.*ALPHA*AMPL*(INST-T0)*exp(-ALPHA*(INST-T0)**2)", NOM_PARA="INST", **RICK)
+
+ACCE_F = FORMULE(
+    VALE="2.*ALPHA*AMPL*(2.*ALPHA*(INST-T0)**2-1.)*exp(-ALPHA*(INST-T0)**2)",
+    NOM_PARA="INST",
+    **RICK,
+)
+
+DEPL = CALC_FONC_INTERP(FONCTION=DEPL_F, LIST_PARA=L_INST, NOM_PARA="INST", NOM_RESU="DEPL")
+
+VITE = CALC_FONC_INTERP(FONCTION=VITE_F, LIST_PARA=L_INST, NOM_PARA="INST", NOM_RESU="VITE")
+
+ACCE = CALC_FONC_INTERP(FONCTION=ACCE_F, LIST_PARA=L_INST, NOM_PARA="INST", NOM_RESU="ACCE")
+
+# ----------------------------------------------------------------------------
+# Outils de post-traitement
+# ----------------------------------------------------------------------------
+
+
+def valeur(fonc, x):
+    """Valeur (reelle ou complexe) d'une fonction en x, par interpolation lineaire."""
+    vals = fonc.Valeurs()
+    absc = list(vals[0])
+    if len(vals) == 3:
+        ordo = [complex(re, im) for re, im in zip(vals[1], vals[2])]
+    else:
+        ordo = list(vals[1])
+    for k in range(len(absc) - 1):
+        if absc[k] <= x <= absc[k + 1]:
+            t = (x - absc[k]) / (absc[k + 1] - absc[k])
+            return (1.0 - t) * ordo[k] + t * ordo[k + 1]
+    raise ValueError("x = %g hors de [%g, %g]" % (x, absc[0], absc[-1]))
+
+
+def max_abs(fonc):
+    """Maximum du module d'une fonction (reelle ou complexe)."""
+    vals = fonc.Valeurs()
+    if len(vals) == 3:
+        return max(abs(complex(re, im)) for re, im in zip(vals[1], vals[2]))
+    return max(abs(v) for v in vals[1])
+
+
+def tester(para, vale, vale_calc, vale_refe, reference, precision, critere="RELATIF"):
+    """Range une valeur dans une table et la teste avec TEST_TABLE."""
+    tab = CREA_TABLE(LISTE=_F(PARA=para, LISTE_R=[vale]))
+    TEST_TABLE(
+        TABLE=tab,
+        NOM_PARA=para,
+        VALE_CALC=vale_calc,
+        VALE_REFE=vale_refe,
+        REFERENCE=reference,
+        PRECISION=precision,
+        CRITERE=critere,
+    )
+
+
+def fonction_table(table, point, cham, para, colonne):
+    """Fonction (ou nappe) referencee dans une case d'une table de CALC_MISS.
+
+    Les colonnes FONC_X, FONC_Y, FONC_Z contiennent le nom des fonctions, qui
+    sont des dependances de la table.
+    """
+    vals = table.EXTR_TABLE().values()
+    for k in range(len(vals["NOM_CHAM"])):
+        cle = [(vals[p][k] or "").strip() for p in ("GROUP_NO", "NOM_CHAM", "NOM_PARA")]
+        if cle == [point, cham, para]:
+            nom = vals[colonne][k].strip()
+            for dep in table.getDependencies():
+                if dep.getName().strip() == nom:
+                    return dep
+    raise ValueError("Fonction absente de la table : %s %s %s %s" % (point, cham, para, colonne))
+
+
+def non_regression(para, vale, vale_calc):
+    """Test de non-regression seul."""
+    tab = CREA_TABLE(LISTE=_F(PARA=para, LISTE_R=[vale]))
+    TEST_TABLE(TABLE=tab, NOM_PARA=para, VALE_CALC=vale_calc)
+
+
+# ----------------------------------------------------------------------------
+# Impedances et forces sismiques Miss
+#   unites 30/31 : base 1, ASCII     unites 32/33 : base 1, BINAIRE
+# ----------------------------------------------------------------------------
+
+MISS = dict(TYPE_RESU="FICHIER", GROUP_MA_INTERF="RADIER", MATER_SOL=_F(**SOL))
+
+CALC_MISS(
+    BASE_MODALE=BASE,
+    MATR_RIGI=RIGI,
+    MATR_MASS=MASS,
+    PARAMETRE=_F(TYPE="ASCII", **FREQ_MISS),
+    UNITE_RESU_IMPE=30,
+    UNITE_RESU_FORC=31,
+    **MISS,
+)
+
+CALC_MISS(
+    BASE_MODALE=BASE,
+    MATR_RIGI=RIGI,
+    MATR_MASS=MASS,
+    PARAMETRE=_F(TYPE="BINAIRE", **FREQ_MISS),
+    UNITE_RESU_IMPE=32,
+    UNITE_RESU_FORC=33,
+    **MISS,
+)
+
+# ----------------------------------------------------------------------------
+# Charges sismiques verticales
+# ----------------------------------------------------------------------------
+
+CHARGE = dict(
+    TYPE_RESU="CHARGE",
+    MODELE=MODELE_S,
+    FONC_SIGNAL=DEPL,
+    NOM_CMP="DZ",
+    GROUP_NO_AFFE="P_RAD",
+    FREQ_MAX=10.0,
+)
+
+# Variabilite spatiale : coherence quasi unitaire avec MITA_LUCO (VITE_ONDE grande)
+VARI_CORP_RIGI = dict(
+    VARI="OUI",
+    INTERF=_F(GROUP_NO_INTERF="NO_RADIER", MODE_INTERF="CORP_RIGI"),
+    MATR_GENE=_F(BASE=BASE, NUME_DDL_GENE=NUME_GEN),
+    UNITE_RESU_IMPE=30,
+    UNITE_RESU_FORC=31,
+    TYPE="ASCII",
+)
+
+CH1 = CALC_MISS(VARI="NON", TYPE="ASCII", UNITE_RESU_FORC=31, **CHARGE)
+
+CH2 = CALC_MISS(VARI="NON", TYPE="BINAIRE", UNITE_RESU_IMPE=32, UNITE_RESU_FORC=33, **CHARGE)
+
+CH3 = CALC_MISS(MATR_COHE=_F(TYPE="MITA_LUCO", VITE_ONDE=1.0e6), **VARI_CORP_RIGI, **CHARGE)
+
+# F4 : seul MODE_INTERF change par rapport a F3 (mot-cle non exploite par
+# force_iss_vari : resultat identique attendu)
+CH4 = CALC_MISS(
+    MATR_COHE=_F(TYPE="MITA_LUCO", VITE_ONDE=1.0e6),
+    **dict(VARI_CORP_RIGI, INTERF=_F(GROUP_NO_INTERF="NO_RADIER", MODE_INTERF="TOUT")),
+    **CHARGE,
+)
+
+CH5 = CALC_MISS(MATR_COHE=_F(TYPE="ABRAHAMSON"), **VARI_CORP_RIGI, **CHARGE)
+
+# ----------------------------------------------------------------------------
+# Calcul transitoire aval, commun a toutes les charges
+# ----------------------------------------------------------------------------
+
+
+def reponse(charge):
+    """Deplacements DX et DZ de P_MASSE sous la charge sismique."""
+    resu = DYNA_VIBRA(
+        TYPE_CALCUL="TRAN",
+        BASE_CALCUL="PHYS",
+        MODELE=MODELE_S,
+        CHAM_MATER=CHMAT,
+        CARA_ELEM=CARA_S,
+        MATR_MASS=MASS_S,
+        MATR_RIGI=RIGI_S,
+        MATR_AMOR=AMOR_S,
+        EXCIT=(_F(CHARGE=CHAR_S), _F(CHARGE=charge)),
+        INCREMENT=_F(LIST_INST=L_INST),
+        SCHEMA_TEMPS=_F(SCHEMA="NEWMARK"),
+    )
+    return {
+        cmp: RECU_FONCTION(RESULTAT=resu, NOM_CHAM="DEPL", NOM_CMP=cmp, GROUP_NO="P_MASSE")
+        for cmp in ("DX", "DZ")
+    }
+
+
+R1, R2, R3, R4, R5 = [reponse(ch) for ch in (CH1, CH2, CH3, CH4, CH5)]
+
+DZ1 = max_abs(R1["DZ"])
+
+# ----------------------------------------------------------------------------
+# F.1 : TYPE='BINAIRE'
+# F.2 : VARI='OUI' avec coherence unitaire
+# F.3 : MODE_INTERF='TOUT' (identique a CORP_RIGI)
+# F.4 : coherence d'ABRAHAMSON (> 0.95 pour un radier de 4 m et f <= 10 Hz)
+# ----------------------------------------------------------------------------
+
+tester("F1_DZ", max_abs(R2["DZ"]), 0.01301548629769445, DZ1, "AUTRE_ASTER", 1.0e-6)
+tester("F2_DZ", max_abs(R3["DZ"]), 0.01301548629657586, DZ1, "AUTRE_ASTER", 0.02)
+tester("F3_DZ", max_abs(R4["DZ"]), 0.01301548629657586, max_abs(R3["DZ"]), "AUTRE_ASTER", 1.0e-6)
+tester("F4_DZ", max_abs(R5["DZ"]), 0.013014702954063364, DZ1, "AUTRE_ASTER", 0.05)
+
+# ----------------------------------------------------------------------------
+# F.5 : NOM_CMP='DZ' -> pas de reponse horizontale
+# ----------------------------------------------------------------------------
+
+tester("F5_DX", max_abs(R1["DX"]), 1.86849792493803e-11, 0.0, "ANALYTIQUE", 1.0e-10, "ABSOLU")
+
+FIN()
