@@ -400,8 +400,11 @@ for order in ("LINEAIRE", "QUADRATIQUE"):
 
     print("Convergence order %s -> H1-norm: %f" % (order, conv_order[order]["H1"][0]))
 
-    # test convergence order
-    test.assertAlmostEqual(conv_order[order]["H1"][0], parameters["H1"][order], delta=1e-4)
+    # test convergence order (reference values depend on the number of refinements)
+    refH1 = parameters["H1"].get(str(NLEVELS))
+    if refH1 is None:
+        raise ValueError(f"reference values are not available for {NLEVELS=}")
+    test.assertAlmostEqual(conv_order[order]["H1"][0], refH1[order], delta=1e-4)
 
 # plot figure with matplotlib
 if HAS_MATPLOTLIB and os.getenv("DISPLAY"):

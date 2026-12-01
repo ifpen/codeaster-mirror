@@ -441,6 +441,7 @@ compile_pkg:
     name: nexus.retd.edf.fr:5075/debian-base:trixie
   variables:
     OSNAME: pkg
+    ASTER_REQS_ROOT: ${CI_PROJECT_DIR}/build/reqs
     ASTER_REQS_CONFIRM: y
   extends: .compile
   needs:

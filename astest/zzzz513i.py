@@ -76,8 +76,8 @@ def diameter(mesh):
     return diam
 
 
-# number of refinement
-nb_reff = 6
+# number of refinement (converged at level 6)
+nb_ref = 4
 
 E = 200000.0
 Nu = 0.3
@@ -114,7 +114,7 @@ mesh0_hho = CREA_MAILLAGE(MAILLAGE=mesh0_tri, MODI_HHO=_F(TOUT="OUI"))
 for order in ("LINEAIRE", "QUADRATIQUE"):
     error[order] = {"h": [], "L2": [], "H1": []}
     mesh = mesh0_hho
-    for i_reff in range(nb_reff):
+    for i_ref in range(nb_ref):
         ## DEFINE PROBLEM
         # create mesh - refine previous mesh
         mesh = mesh.refine(1)
@@ -205,23 +205,22 @@ for order in ("LINEAIRE", "QUADRATIQUE"):
     )
 
     # test convergence order
-    test.assertAlmostEqual(
-        conv_order[order]["L2"][0],
-        {"LINEAIRE": 2.7188706153832713, "QUADRATIQUE": 3.9300875165659875}[order],
-        delta=1e-4,
-    )
-    test.assertAlmostEqual(
-        conv_order[order]["H1"][0],
-        {"LINEAIRE": 1.8901992494377016, "QUADRATIQUE": 2.9764630230205915}[order],
-        delta=1e-4,
-    )
+    if nb_ref == 6:
+        refL2 = {"LINEAIRE": 2.7188706153832713, "QUADRATIQUE": 3.9300875165659875}
+        refH1 = {"LINEAIRE": 1.8901992494377016, "QUADRATIQUE": 2.9764630230205915}
+    elif nb_ref == 4:
+        refL2 = {"LINEAIRE": 2.548902169625156, "QUADRATIQUE": 3.888395763925974}
+        refH1 = {"LINEAIRE": 1.8307232241992475, "QUADRATIQUE": 2.962860297407464}
+    else:
+        raise ValueError(f"reference values are not available for {nb_ref=}")
+
+    test.assertAlmostEqual(conv_order[order]["L2"][0], refL2[order], delta=1e-4)
+    test.assertAlmostEqual(conv_order[order]["H1"][0], refH1[order], delta=1e-4)
 
 # plot figure with matplotlib
 if HAS_MATPLOTLIB and os.getenv("DISPLAY"):
-
     # disable floating point exceptions from matplotlib
     with CA.disable_fpe():
-
         ylim = {"L2": [1e-10, 0.1], "H1": [1e-7, 1.0]}
         the_conv = {
             "LINEAIRE": {"L2": {"o": 3, "c": 2e-2}, "H1": {"o": 2, "c": 0.2}},

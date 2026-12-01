@@ -17,7 +17,9 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
+import keyword
 
+from ..Messages import UTMESS
 from ..Objects import Formula
 from ..Supervis import ExecuteCommand
 from ..Utilities import force_list, initial_context
@@ -31,7 +33,7 @@ class FormulaDefinition(ExecuteCommand):
 
     def __init__(self):
         """Initialization"""
-        super(FormulaDefinition, self).__init__()
+        super().__init__()
         # context used for evaluation
         self._ctxt = initial_context()
 
@@ -64,7 +66,11 @@ class FormulaDefinition(ExecuteCommand):
         Arguments:
             keywords (dict): User's keywords.
         """
-        self._result.setVariables(force_list(keywords["NOM_PARA"]))
+        names = force_list(keywords["NOM_PARA"])
+        for name in names:
+            if not name.isidentifier() or keyword.iskeyword(name) or len(name) > 24:
+                UTMESS("F", "FONCT0_79", valk=name)
+        self._result.setVariables(names)
         expr = keywords.get("VALE") or keywords.get("VALE_C")
         expr = expr.strip()
         self._result.setExpression("".join(expr.splitlines()))

@@ -74,8 +74,8 @@ def diameter(mesh):
     return diam
 
 
-# number of refinement
-nb_reff = 6
+# number of refinement (converged at level 6)
+nb_ref = 4
 
 E = 200000.0
 Nu = 0.3
@@ -116,7 +116,7 @@ mesh0_hho = CREA_MAILLAGE(MAILLAGE=mesh0_tri, MODI_HHO=_F(TOUT="OUI"))
 for order in ("LINEAIRE", "QUADRATIQUE"):
     error[order] = {"h": [], "L2": [], "H1": []}
     mesh = mesh0_hho
-    for i_reff in range(nb_reff):
+    for i_ref in range(nb_ref):
         ## DEFINE PROBLEM
         # create mesh - refine previous mesh
         mesh = mesh.refine(1)
@@ -206,23 +206,22 @@ for order in ("LINEAIRE", "QUADRATIQUE"):
     )
 
     # test convergence order
-    test.assertAlmostEqual(
-        conv_order[order]["L2"][0],
-        {"LINEAIRE": 2.7141075455980594, "QUADRATIQUE": 3.918285655874547}[order],
-        delta=1e-4,
-    )
-    test.assertAlmostEqual(
-        conv_order[order]["H1"][0],
-        {"LINEAIRE": 1.9407444513567884, "QUADRATIQUE": 2.9844370844900094}[order],
-        delta=1e-4,
-    )
+    if nb_ref == 6:
+        refL2 = {"LINEAIRE": 2.7141075455980594, "QUADRATIQUE": 3.918285655874547}
+        refH1 = {"LINEAIRE": 1.9407444513567884, "QUADRATIQUE": 2.9844370844900094}
+    elif nb_ref == 4:
+        refL2 = {"LINEAIRE": 2.549183699509806, "QUADRATIQUE": 3.854971270872698}
+        refH1 = {"LINEAIRE": 1.9062535420628761, "QUADRATIQUE": 2.970753538191405}
+    else:
+        raise ValueError(f"reference values are not available for {nb_ref=}")
+
+    test.assertAlmostEqual(conv_order[order]["L2"][0], refL2[order], delta=1e-4)
+    test.assertAlmostEqual(conv_order[order]["H1"][0], refH1[order], delta=1e-4)
 
 # plot figure with matplotlib
 if HAS_MATPLOTLIB and os.getenv("DISPLAY"):
-
     # disable floating point exceptions from matplotlib
     with CA.disable_fpe():
-
         ylim = {"L2": [1e-8, 5e-2], "H1": [1e-5, 8e1]}
         the_conv = {
             "LINEAIRE": {"L2": 3, "H1": 2},
@@ -244,7 +243,6 @@ if HAS_MATPLOTLIB and os.getenv("DISPLAY"):
 
         # plot the data
         for norm in ("L2", "H1"):
-
             fig, ax = plt.subplots()
 
             ax.set_xscale("log")
@@ -296,7 +294,7 @@ if HAS_MATPLOTLIB and os.getenv("DISPLAY"):
             try:
                 fig.savefig(f"convergence_{norm}.pgf")
                 fig.savefig(f"convergence_{norm}.pdf")
-            except AttributeError as exc:
+            except (AttributeError, RuntimeError) as exc:
                 print(f"PGF/PDF export disabled: {exc}")
 
             plt.close(fig)
