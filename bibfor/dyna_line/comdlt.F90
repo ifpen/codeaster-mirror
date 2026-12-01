@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -109,7 +109,7 @@ subroutine comdlt()
     type(NL_DS_InOut) :: ds_inout
     character(len=46) :: champs
     type(NL_DS_Energy) :: ds_energy
-    aster_logical :: lamort, lcrea, lprem, exipou
+    aster_logical :: lamort, lcrea, lprem, exipou, l_alarm
     integer(kind=8), pointer :: ordr(:) => null()
     character(len=8), pointer :: chexc(:) => null()
     data model/'                        '/
@@ -434,6 +434,7 @@ subroutine comdlt()
 !
     call jeveuo(result//'           .ORDR', 'L', vi=ordr)
     call jelira(result//'           .ORDR', 'LONUTI', nbord)
+    l_alarm = ASTER_TRUE
     do iordr = 1, nbord
         call rsadpa(result, 'E', 1, 'MODELE', ordr(iordr), &
                     0, sjv=ladpa)
@@ -442,8 +443,9 @@ subroutine comdlt()
             call rsadpa(result, 'E', 1, 'CHAMPMAT', ordr(iordr), &
                         0, sjv=ladpa)
             zk8(ladpa) = materField(1:8)
-        else
+        elseif (l_alarm) then
             call utmess('I', 'DYNALINE1_3')
+            l_alarm = ASTER_FALSE
         end if
 !
         call rsadpa(result, 'E', 1, 'CARAELEM', ordr(iordr), &

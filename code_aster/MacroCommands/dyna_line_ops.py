@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -16,7 +16,6 @@
 # You should have received a copy of the GNU General Public License
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
-# person_in_charge: yannick.tampango at edf.fr
 #
 from functools import reduce
 
@@ -128,6 +127,20 @@ class DynaLineFEM:
     def getModele(self):
         """return the model"""
         return self.keywords["MODELE"]
+
+    def getChamMater(self):
+        """return the material field"""
+        if "CHAM_MATER" in self.keywords:
+            return self.keywords["CHAM_MATER"]
+        else:
+            return None
+
+    def getCaraElem(self):
+        """return the CARA_ELEM"""
+        if "CARA_ELEM" in self.keywords:
+            return self.keywords["CARA_ELEM"]
+        else:
+            return None
 
     def getMaillage(self):
         """return the mesh"""
@@ -1395,6 +1408,11 @@ class DynaLineResu:
             keywords["SOLVEUR"] = self.solveur
         if self.dynaLineExcit.get():
             keywords["EXCIT"] = self.dynaLineExcit.get()
+        if self.base_calcul == "PHYS":
+            if self.dynaLineFEM.getCaraElem():
+                keywords["CARA_ELEM"] = self.dynaLineFEM.getCaraElem()
+            if self.dynaLineFEM.getChamMater():
+                keywords["CHAM_MATER"] = self.dynaLineFEM.getChamMater()
         return keywords
 
     def __getDynaVibra(self):
