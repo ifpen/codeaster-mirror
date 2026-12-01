@@ -109,7 +109,7 @@ subroutine comdlt()
     type(NL_DS_InOut) :: ds_inout
     character(len=46) :: champs
     type(NL_DS_Energy) :: ds_energy
-    aster_logical :: lamort, lcrea, lprem, lPoux
+    aster_logical :: lamort, lcrea, lprem, lPoux, l_alarm
     integer(kind=8), pointer :: listStore(:) => null()
     character(len=8), pointer :: chexc(:) => null()
     data model/'                        '/
@@ -432,14 +432,16 @@ subroutine comdlt()
 !
     call jeveuo(result//'           .ORDR', 'L', vi=listStore)
     call jelira(result//'           .ORDR', 'LONUTI', nbStore)
+    l_alarm = ASTER_TRUE
     do iStore = 1, nbStore
         call rsadpa(result, 'E', 1, 'MODELE', listStore(iStore), 0, sjv=jvPara)
         zk8(jvPara) = model(1:8)
         if (materField .ne. ' ') then
             call rsadpa(result, 'E', 1, 'CHAMPMAT', listStore(iStore), 0, sjv=jvPara)
             zk8(jvPara) = materField(1:8)
-        else
+        elseif (l_alarm) then
             call utmess('I', 'DYNALINE1_3')
+            l_alarm = ASTER_FALSE
         end if
         call rsadpa(result, 'E', 1, 'CARAELEM', listStore(iStore), 0, sjv=jvPara)
         zk8(jvPara) = caraElem(1:8)
