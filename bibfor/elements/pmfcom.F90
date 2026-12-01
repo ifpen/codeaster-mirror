@@ -41,6 +41,7 @@ subroutine pmfcom(materPara, &
 #include "asterfort/rcexistvarc.h"
 #include "asterfort/rcvalb.h"
 #include "asterfort/utmess.h"
+#include "asterfort/verift.h"
 #include "jeveux.h"
 #include "MultiFiber_type.h"
 !
@@ -223,7 +224,7 @@ subroutine pmfcom(materPara, &
                 ksp = debsp-1+fib
                 depsm = ddefp(fib)
 ! ------------- Initializations of material parameters on current integration point
-                call initParaPoin(kpg, fib, materPara)
+                call initParaPoin(kpg, ksp, materPara)
 
 ! ------------- Integration
                 call nm1dco(materPara, option, carcri, &
@@ -280,18 +281,14 @@ subroutine pmfcom(materPara, &
 ! --------- Initializations of material parameters on current integration point
             call initParaPoin(kpg, ksp, materPara)
 
-! --------- Get thermal strain
-            call paeldt(materPara%schemePara%kpg, &
+! --------- Get thermal strain (E et NU sont lus par nm1vil)
+            call verift(materPara%schemePara%fami, &
+                        materPara%schemePara%kpg, &
                         materPara%schemePara%ksp, &
-                        materPara%schemePara%fami, &
                         'T', materPara%jvMaterCode, &
-                        materPoin, &
-                        em, ep, nu, depsth, &
-                        tmoins=tempm, tplus=tempp)
+                        materi_=materPoin, epsth_=depsth, &
+                        temp_prev_=tempm, temp_curr_=tempp)
             depsm = ddefp(fib)-depsth
-
-! --------- Initializations of material parameters on current integration point
-            call initParaPoin(kpg, fib, materPara)
 
 ! --------- Integration
             call nm1vil(materPara, &

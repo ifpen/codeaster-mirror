@@ -107,20 +107,21 @@ def MOCK_PROJ_CHAMP(RESULTAT, METHODE, MAILLAGE_1, MAILLAGE_2, NOM_CHAM, TYPE_CH
         coords1 = MAILLAGE_1.getCoordinates().toNumpy()
         coords2 = MAILLAGE_2.getCoordinates().toNumpy()
 
+        # Modele source : celui du resultat
+        model_1 = RESULTAT.getModel()
+
         # The target point
         p0 = coords2[0].tolist()
 
-        # Another point guaranteed to be a corner node
-        random_id = next(cell[0] for cell in MAILLAGE_1.getConnectivity() if len(cell) > 1)
-        p1 = coords1[random_id].tolist()
+        # Second point : noeud sommet de la premiere maille du LIGREL du modele, donc porteur
+        # de ddl meme si le maillage n'est que partiellement affecte
+        liel = model_1.getFiniteElementDescriptor().getListOfGroupsOfElements()
+        first_cell = next(cell for igr in range(len(liel)) for cell in liel[igr][:-1] if cell > 0)
+        corner_id = MAILLAGE_1.getConnectivity()[first_cell - 1][0]
+        p1 = coords1[corner_id].tolist()
 
         # Build a new point cloud mesh from the coordinate points
         MP0 = Mesh.buildPointCloud([p0, p1], info=0)
-
-        # Define the mechanical model for the source mesh
-        MOD_3D = AFFE_MODELE(
-            MAILLAGE=MAILLAGE_1, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION=("3D",))
-        )
 
         # Define the mechanical model for the new point cloud mesh
         MOD_0D = AFFE_MODELE(
@@ -133,7 +134,7 @@ def MOCK_PROJ_CHAMP(RESULTAT, METHODE, MAILLAGE_1, MAILLAGE_2, NOM_CHAM, TYPE_CH
         resu_proj = PROJ_CHAMP(
             RESULTAT=RESULTAT,
             METHODE=METHODE,
-            MODELE_1=MOD_3D,
+            MODELE_1=model_1,
             MODELE_2=MOD_0D,
             NOM_CHAM=NOM_CHAM,
             TYPE_CHAM=TYPE_CHAM,

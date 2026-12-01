@@ -912,16 +912,18 @@ subroutine nueffe_lag2(nbLigr, listLigr, base, numeDofZ, renumZ, &
             lligrel_cp = .false.
         end if
         call jeexin(nomli(1:19)//'.LGNS', iret)
-        if ((iret .ne. 0) .and. (tco(1) .eq. 'LIGREL_CP')) then
+        if ((iret .ne. 0) .and. lligrel_cp) then
             if (ili .ne. cont_lili_ref) then
                 cycle
             end if
             call jeveuo(nomli(1:19)//'.NBNO', 'L', iad)
             nbn = zi(iad)
             do i = 1, nbn
+! ---  N2 != NBNONU WHEN OTHER LIGRELS WITH LAGRANGE MULTIPLIERS FOLLOW THIS ONE
                 nbnonu = nbnonu+1
-                zi(inum21+nbnonu) = nbnonu
                 n2 = zi(inuno2+ili-1)+i-1
+                zi(inum2+n2) = nbnonu
+                zi(inum21+nbnonu) = n2
                 ilag2 = n2-nbNode
                 zi(iddlag+3*(ilag2-1)) = 0
             end do

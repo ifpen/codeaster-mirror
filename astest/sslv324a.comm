@@ -1,0 +1,558 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+import numpy as np
+
+from code_aster import CA
+from code_aster.CodeCommands import *
+
+# This test compares the linear relations between a tube and a plate with matching meshes
+# (slave: tube) to the reference mesh where the nodes of the interface are fused:
+# - AFFE_CHAR_MECA LIAISON_GROUP
+# - AFFE_CHAR_MECA LIAISON_MAIL
+# - AFFE_CHAR_MECA LIAISON_PROJ
+# - AFFE_CHAR_MECA LIAISON_MASSIF (penalization)
+# - AFFE_CHAR_MECA LIAISON_MASSIF (Lagrange multipliers)
+# The edges of the interface lying on the symmetry planes are linked only for the dofs
+# that are not already blocked by AFFE_CHAR_CINE (otherwise the relations are redundant).
+# Each linked result must be equal to the fused one. Then, parallel and sequential results
+# are compared (PROJ_CHAMP with DISTRIBUTION='OUI' in parallel).
+
+CA.init("--test", ERREUR=_F(ALARME="EXCEPTION"))
+
+from sslv324a import nodeMapping, testFused, testResu
+
+test = CA.TestCase()
+
+INSTS = np.array((0.0, 3600.0))
+PRES_PRI = np.array((0.0, 1.0))
+
+F_PRES_PRI = DEFI_FONCTION(NOM_PARA="INST", ABSCISSE=INSTS, ORDONNEE=PRES_PRI)
+
+# units: mm, MPa, t/mm3, s
+E = 200000.0
+
+ACIER = DEFI_MATERIAU(ELAS=_F(E=E, NU=0.30, ALPHA=1.0e-5, RHO=7.85e-9))
+
+# ------------------------------------------------------------------------------------------
+# Reference: fused mesh
+# ------------------------------------------------------------------------------------------
+
+MAFus = CA.Mesh()
+MAFus.readMedFile("sslv324a.21")
+
+MO = AFFE_MODELE(
+    MAILLAGE=MAFus,
+    AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION=("3D",)),
+    DISTRIBUTION=_F(METHODE="CENTRALISE"),
+)
+
+MAT = AFFE_MATERIAU(MODELE=MO, AFFE=_F(TOUT="OUI", MATER=(ACIER,)))
+
+SUPPORT = AFFE_CHAR_CINE(
+    MODELE=MO,
+    MECA_IMPO=(
+        _F(GROUP_MA=("TUBE_SYM_X"), DX=0.0),
+        _F(GROUP_MA=("TUBE_SYM_Y"), DY=0.0),
+        _F(GROUP_MA=("PLAQUE_SYM_X"), DX=0.0),
+        _F(GROUP_MA=("PLAQUE_SYM_Y"), DY=0.0),
+        _F(GROUP_MA=("PLAQUE_BOTTOM"), DZ=0.0),
+    ),
+)
+
+LOAD = AFFE_CHAR_MECA(
+    MODELE=MO,
+    PRES_REP=(_F(GROUP_MA=("TUBE_TOP",), PRES=-1000.0),),
+    PESANTEUR=_F(GRAVITE=9810.0, DIRECTION=(0.0, 0.0, -1.0)),
+)
+
+RESU_FUSED = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT)),
+    INST=INSTS[1],
+)
+
+RESU_FUSED = CALC_CHAMP(reuse=RESU_FUSED, RESULTAT=RESU_FUSED, CONTRAINTE="SIEF_NOEU")
+
+# ------------------------------------------------------------------------------------------
+# Sequential computations with linear relations
+# ------------------------------------------------------------------------------------------
+
+filename = "sslv324a.med"
+
+MASeq = CA.Mesh()
+MASeq.readMedFile(filename)
+
+MASeq = MODI_MAILLAGE(
+    reuse=MASeq, MAILLAGE=MASeq, ORIE_PEAU=_F(GROUP_MA_PEAU=("TUBE_VAV", "PLAQUE_VAV", "TUBE_TOP"))
+)
+
+MO = AFFE_MODELE(
+    MAILLAGE=MASeq,
+    AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION=("3D",)),
+    DISTRIBUTION=_F(METHODE="CENTRALISE"),
+)
+
+MAT = AFFE_MATERIAU(MODELE=MO, AFFE=_F(TOUT="OUI", MATER=(ACIER,)))
+
+SUPPORT = AFFE_CHAR_CINE(
+    MODELE=MO,
+    MECA_IMPO=(
+        _F(GROUP_MA=("TUBE_SYM_X"), DX=0.0),
+        _F(GROUP_MA=("TUBE_SYM_Y"), DY=0.0),
+        _F(GROUP_MA=("PLAQUE_SYM_X"), DX=0.0),
+        _F(GROUP_MA=("PLAQUE_SYM_Y"), DY=0.0),
+        _F(GROUP_MA=("PLAQUE_BOTTOM"), DZ=0.0),
+    ),
+)
+
+LOAD = AFFE_CHAR_MECA(
+    MODELE=MO,
+    PRES_REP=(_F(GROUP_MA=("TUBE_TOP",), PRES=-1000.0),),
+    PESANTEUR=_F(GRAVITE=9810.0, DIRECTION=(0.0, 0.0, -1.0)),
+)
+
+# edges on the symmetry planes: DX is blocked on EX1 (x=0), DY is blocked on EX2 (y=0)
+EDGES = (
+    _F(
+        GROUP_NO_1=("TUBE_EX1",),
+        GROUP_NO_2=("PLAQUE_EX1",),
+        DDL_1="DY",
+        COEF_MULT_1=1,
+        DDL_2="DY",
+        COEF_MULT_2=-1,
+        COEF_IMPO=0,
+    ),
+    _F(
+        GROUP_NO_1=("TUBE_EX1",),
+        GROUP_NO_2=("PLAQUE_EX1",),
+        DDL_1="DZ",
+        COEF_MULT_1=1,
+        DDL_2="DZ",
+        COEF_MULT_2=-1,
+        COEF_IMPO=0,
+    ),
+    _F(
+        GROUP_NO_1=("TUBE_EX2",),
+        GROUP_NO_2=("PLAQUE_EX2",),
+        DDL_1="DX",
+        COEF_MULT_1=1,
+        DDL_2="DX",
+        COEF_MULT_2=-1,
+        COEF_IMPO=0,
+    ),
+    _F(
+        GROUP_NO_1=("TUBE_EX2",),
+        GROUP_NO_2=("PLAQUE_EX2",),
+        DDL_1="DZ",
+        COEF_MULT_1=1,
+        DDL_2="DZ",
+        COEF_MULT_2=-1,
+        COEF_IMPO=0,
+    ),
+)
+
+RACCORD_GROUP = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_GROUP=(
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DX",
+            COEF_MULT_1=1,
+            DDL_2="DX",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DY",
+            COEF_MULT_1=1,
+            DDL_2="DY",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DZ",
+            COEF_MULT_1=1,
+            DDL_2="DZ",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+    )
+    + EDGES,
+)
+
+RACCORD_MAIL = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_MAIL=_F(
+        GROUP_MA_ESCL="TUBE_VAV_INT", GROUP_MA_MAIT="PLAQUE", TYPE_RACCORD="MASSIF", ELIM_MULT="NON"
+    ),
+    LIAISON_GROUP=EDGES,
+)
+
+MATR_PROJ = PROJ_CHAMP(
+    PROJECTION="NON",
+    METHODE="COLLOCATION",
+    MAILLAGE_1=MASeq,
+    MAILLAGE_2=MASeq,
+    VIS_A_VIS=_F(GROUP_MA_1="PLAQUE_VAV_INT", GROUP_MA_2="TUBE_VAV_INT"),
+    DISTANCE_MAX=1.0e-2,
+)
+
+MATR_EX1 = PROJ_CHAMP(
+    PROJECTION="NON",
+    METHODE="COLLOCATION",
+    MAILLAGE_1=MASeq,
+    MAILLAGE_2=MASeq,
+    VIS_A_VIS=_F(GROUP_MA_1="PLAQUE_VAV", GROUP_NO_2="TUBE_EX1"),
+    DISTANCE_MAX=1.0e-2,
+)
+
+MATR_EX2 = PROJ_CHAMP(
+    PROJECTION="NON",
+    METHODE="COLLOCATION",
+    MAILLAGE_1=MASeq,
+    MAILLAGE_2=MASeq,
+    VIS_A_VIS=_F(GROUP_MA_1="PLAQUE_VAV", GROUP_NO_2="TUBE_EX2"),
+    DISTANCE_MAX=1.0e-2,
+)
+
+RACCORD_PROJ = AFFE_CHAR_MECA(
+    MODELE=MO, LIAISON_PROJ=_F(MATR_PROJECTION=MATR_PROJ, DDL=("DX", "DY", "DZ"))
+)
+
+# in parallel, all the occurrences of LIAISON_PROJ must use the same MATR_PROJECTION
+RACCORD_PROJ_EX1 = AFFE_CHAR_MECA(
+    MODELE=MO, LIAISON_PROJ=_F(MATR_PROJECTION=MATR_EX1, DDL=("DY", "DZ"))
+)
+
+RACCORD_PROJ_EX2 = AFFE_CHAR_MECA(
+    MODELE=MO, LIAISON_PROJ=_F(MATR_PROJECTION=MATR_EX2, DDL=("DX", "DZ"))
+)
+
+RACCORD_MASSIF = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_MASSIF=_F(
+        GROUP_MA_ESCL="TUBE_VAV",
+        GROUP_MA_MAIT="PLAQUE_VAV",
+        METHODE="PENALISATION",
+        COEF_PENA=1.0e4 * E,
+    ),
+)
+
+# with Lagrange multipliers, the slave surface must exclude the edges (redundant with
+# AFFE_CHAR_CINE): they are linked by LIAISON_GROUP in another load (in parallel,
+# LIAISON_MASSIF must be the only keyword of AFFE_CHAR_MECA)
+RACCORD_LAGR = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_MASSIF=_F(
+        GROUP_MA_ESCL="TUBE_VAV_INT", GROUP_MA_MAIT="PLAQUE_VAV", METHODE="LAGRANGIEN"
+    ),
+)
+
+RACCORD_EDGES = AFFE_CHAR_MECA(MODELE=MO, LIAISON_GROUP=EDGES)
+
+RESU_GROUP = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_GROUP)),
+    INST=INSTS[1],
+)
+
+RESU_GROUP = CALC_CHAMP(reuse=RESU_GROUP, RESULTAT=RESU_GROUP, CONTRAINTE="SIEF_NOEU")
+
+RESU_MAIL = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_MAIL)),
+    INST=INSTS[1],
+)
+
+RESU_MAIL = CALC_CHAMP(reuse=RESU_MAIL, RESULTAT=RESU_MAIL, CONTRAINTE="SIEF_NOEU")
+
+RESU_PROJ = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(
+        _F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI),
+        _F(CHARGE=SUPPORT),
+        _F(CHARGE=RACCORD_PROJ),
+        _F(CHARGE=RACCORD_PROJ_EX1),
+        _F(CHARGE=RACCORD_PROJ_EX2),
+    ),
+    INST=INSTS[1],
+)
+
+RESU_PROJ = CALC_CHAMP(reuse=RESU_PROJ, RESULTAT=RESU_PROJ, CONTRAINTE="SIEF_NOEU")
+
+RESU_MASSIF = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_MASSIF)),
+    INST=INSTS[1],
+)
+
+RESU_MASSIF = CALC_CHAMP(reuse=RESU_MASSIF, RESULTAT=RESU_MASSIF, CONTRAINTE="SIEF_NOEU")
+
+RESU_LAGR = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(
+        _F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI),
+        _F(CHARGE=SUPPORT),
+        _F(CHARGE=RACCORD_EDGES),
+        _F(CHARGE=RACCORD_LAGR),
+    ),
+    INST=INSTS[1],
+)
+
+RESU_LAGR = CALC_CHAMP(reuse=RESU_LAGR, RESULTAT=RESU_LAGR, CONTRAINTE="SIEF_NOEU")
+
+# ------------------------------------------------------------------------------------------
+# Parallel computations with linear relations
+# ------------------------------------------------------------------------------------------
+
+MAPar = CA.ParallelMesh()
+MAPar.readMedFile(filename)
+
+MAPar = MODI_MAILLAGE(
+    reuse=MAPar, MAILLAGE=MAPar, ORIE_PEAU=_F(GROUP_MA_PEAU=("TUBE_VAV", "PLAQUE_VAV", "TUBE_TOP"))
+)
+
+MO = AFFE_MODELE(MAILLAGE=MAPar, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION=("3D",)))
+
+MAT = AFFE_MATERIAU(MODELE=MO, AFFE=_F(TOUT="OUI", MATER=(ACIER,)))
+
+SUPPORT = AFFE_CHAR_CINE(
+    MODELE=MO,
+    MECA_IMPO=(
+        _F(GROUP_MA=("TUBE_SYM_X"), DX=0.0),
+        _F(GROUP_MA=("TUBE_SYM_Y"), DY=0.0),
+        _F(GROUP_MA=("PLAQUE_SYM_X"), DX=0.0),
+        _F(GROUP_MA=("PLAQUE_SYM_Y"), DY=0.0),
+        _F(GROUP_MA=("PLAQUE_BOTTOM"), DZ=0.0),
+    ),
+)
+
+LOAD = AFFE_CHAR_MECA(
+    MODELE=MO,
+    PRES_REP=(_F(GROUP_MA=("TUBE_TOP",), PRES=-1000.0),),
+    PESANTEUR=_F(GRAVITE=9810.0, DIRECTION=(0.0, 0.0, -1.0)),
+)
+
+RACCORD_GROUP = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_GROUP=(
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DX",
+            COEF_MULT_1=1,
+            DDL_2="DX",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DY",
+            COEF_MULT_1=1,
+            DDL_2="DY",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+        _F(
+            GROUP_MA_1=("TUBE_VAV",),
+            GROUP_MA_2=("PLAQUE_VAV",),
+            SANS_GROUP_NO=("TUBE_EX1", "TUBE_EX2", "PLAQUE_EX1", "PLAQUE_EX2"),
+            DDL_1="DZ",
+            COEF_MULT_1=1,
+            DDL_2="DZ",
+            COEF_MULT_2=-1,
+            COEF_IMPO=0,
+        ),
+    )
+    + EDGES,
+)
+
+RACCORD_MAIL = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_MAIL=_F(
+        GROUP_MA_ESCL="TUBE_VAV_INT", GROUP_MA_MAIT="PLAQUE", TYPE_RACCORD="MASSIF", ELIM_MULT="NON"
+    ),
+    LIAISON_GROUP=EDGES,
+)
+
+MATR_PROJ = PROJ_CHAMP(
+    PROJECTION="NON",
+    DISTRIBUTION="OUI",
+    METHODE="COLLOCATION",
+    MAILLAGE_1=MAPar,
+    MAILLAGE_2=MAPar,
+    VIS_A_VIS=_F(GROUP_MA_1="PLAQUE_VAV_INT", GROUP_MA_2="TUBE_VAV_INT"),
+    DISTANCE_MAX=1.0e-2,
+)
+
+MATR_EX1 = PROJ_CHAMP(
+    PROJECTION="NON",
+    DISTRIBUTION="OUI",
+    METHODE="COLLOCATION",
+    MAILLAGE_1=MAPar,
+    MAILLAGE_2=MAPar,
+    VIS_A_VIS=_F(GROUP_MA_1="PLAQUE_VAV", GROUP_NO_2="TUBE_EX1"),
+    DISTANCE_MAX=1.0e-2,
+)
+
+MATR_EX2 = PROJ_CHAMP(
+    PROJECTION="NON",
+    DISTRIBUTION="OUI",
+    METHODE="COLLOCATION",
+    MAILLAGE_1=MAPar,
+    MAILLAGE_2=MAPar,
+    VIS_A_VIS=_F(GROUP_MA_1="PLAQUE_VAV", GROUP_NO_2="TUBE_EX2"),
+    DISTANCE_MAX=1.0e-2,
+)
+
+RACCORD_PROJ = AFFE_CHAR_MECA(
+    MODELE=MO, LIAISON_PROJ=_F(MATR_PROJECTION=MATR_PROJ, DDL=("DX", "DY", "DZ"))
+)
+
+# in parallel, all the occurrences of LIAISON_PROJ must use the same MATR_PROJECTION
+RACCORD_PROJ_EX1 = AFFE_CHAR_MECA(
+    MODELE=MO, LIAISON_PROJ=_F(MATR_PROJECTION=MATR_EX1, DDL=("DY", "DZ"))
+)
+
+RACCORD_PROJ_EX2 = AFFE_CHAR_MECA(
+    MODELE=MO, LIAISON_PROJ=_F(MATR_PROJECTION=MATR_EX2, DDL=("DX", "DZ"))
+)
+
+RACCORD_MASSIF = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_MASSIF=_F(
+        GROUP_MA_ESCL="TUBE_VAV",
+        GROUP_MA_MAIT="PLAQUE_VAV",
+        METHODE="PENALISATION",
+        COEF_PENA=1.0e4 * E,
+    ),
+)
+
+# with Lagrange multipliers, the slave surface must exclude the edges (redundant with
+# AFFE_CHAR_CINE): they are linked by LIAISON_GROUP in another load (in parallel,
+# LIAISON_MASSIF must be the only keyword of AFFE_CHAR_MECA)
+RACCORD_LAGR = AFFE_CHAR_MECA(
+    MODELE=MO,
+    LIAISON_MASSIF=_F(
+        GROUP_MA_ESCL="TUBE_VAV_INT", GROUP_MA_MAIT="PLAQUE_VAV", METHODE="LAGRANGIEN"
+    ),
+)
+
+RACCORD_EDGES = AFFE_CHAR_MECA(MODELE=MO, LIAISON_GROUP=EDGES)
+
+RESU_GROUP_PAR = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_GROUP)),
+    INST=INSTS[1],
+)
+
+RESU_GROUP_PAR = CALC_CHAMP(reuse=RESU_GROUP_PAR, RESULTAT=RESU_GROUP_PAR, CONTRAINTE="SIEF_NOEU")
+
+RESU_MAIL_PAR = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_MAIL)),
+    INST=INSTS[1],
+)
+
+RESU_MAIL_PAR = CALC_CHAMP(reuse=RESU_MAIL_PAR, RESULTAT=RESU_MAIL_PAR, CONTRAINTE="SIEF_NOEU")
+
+RESU_PROJ_PAR = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(
+        _F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI),
+        _F(CHARGE=SUPPORT),
+        _F(CHARGE=RACCORD_PROJ),
+        _F(CHARGE=RACCORD_PROJ_EX1),
+        _F(CHARGE=RACCORD_PROJ_EX2),
+    ),
+    INST=INSTS[1],
+)
+
+RESU_PROJ_PAR = CALC_CHAMP(reuse=RESU_PROJ_PAR, RESULTAT=RESU_PROJ_PAR, CONTRAINTE="SIEF_NOEU")
+
+RESU_MASSIF_PAR = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(_F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI), _F(CHARGE=SUPPORT), _F(CHARGE=RACCORD_MASSIF)),
+    INST=INSTS[1],
+)
+
+RESU_MASSIF_PAR = CALC_CHAMP(
+    reuse=RESU_MASSIF_PAR, RESULTAT=RESU_MASSIF_PAR, CONTRAINTE="SIEF_NOEU"
+)
+
+RESU_LAGR_PAR = MECA_STATIQUE(
+    MODELE=MO,
+    CHAM_MATER=MAT,
+    EXCIT=(
+        _F(CHARGE=LOAD, FONC_MULT=F_PRES_PRI),
+        _F(CHARGE=SUPPORT),
+        _F(CHARGE=RACCORD_LAGR),
+        _F(CHARGE=RACCORD_EDGES),
+    ),
+    INST=INSTS[1],
+)
+
+RESU_LAGR_PAR = CALC_CHAMP(reuse=RESU_LAGR_PAR, RESULTAT=RESU_LAGR_PAR, CONTRAINTE="SIEF_NOEU")
+
+# ------------------------------------------------------------------------------------------
+# Comparisons
+# ------------------------------------------------------------------------------------------
+
+# node of the fused mesh for each node of the matching mesh (same coordinates)
+seqToFused = nodeMapping(MAFus, MASeq)
+
+# linear relations: same result as the fused mesh
+for resu, label in ((RESU_GROUP, "GROUP"), (RESU_MAIL, "MAIL"), (RESU_PROJ, "PROJ")):
+    testFused(test, resu, RESU_FUSED, seqToFused, atolDepl=1e-12, atolSief=1e-8, label=label)
+# penalization: error proportional to 1 / COEF_PENA
+testFused(test, RESU_MASSIF, RESU_FUSED, seqToFused, atolDepl=1e-6, atolSief=5e-2, label="MASSIF")
+# Lagrange multipliers (mortar): exact on matching meshes
+testFused(test, RESU_LAGR, RESU_FUSED, seqToFused, atolDepl=1e-12, atolSief=1e-8, label="LAGR")
+
+# parallel computations: same result as the sequential ones
+testResu(test, RESU_GROUP, RESU_GROUP_PAR, MAPar, "GROUP")
+testResu(test, RESU_MAIL, RESU_MAIL_PAR, MAPar, "MAIL")
+testResu(test, RESU_PROJ, RESU_PROJ_PAR, MAPar, "PROJ")
+# the penalization degrades the conditioning: larger round-off errors
+testResu(test, RESU_MASSIF, RESU_MASSIF_PAR, MAPar, "MASSIF", atolDepl=1e-10, atolSief=1e-6)
+testResu(test, RESU_LAGR, RESU_LAGR_PAR, MAPar, "LAGR")
+
+FIN()
