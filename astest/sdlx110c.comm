@@ -1,0 +1,263 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# SDLX110C : CALC_MISS, TYPE_RESU='TRAN_GENE'
+#   Reponse temporelle a un Ricker impose dans les trois directions,
+#   impedances et forces sismiques calculees par Miss.
+#   C1 : EXCIT_FORC/ACCE_X, ACCE_Y, ACCE_Z (reference)
+#   C2 : EXCIT_FORC/DEPL_X, DEPL_Y, DEPL_Z
+#   C3 : C1 avec INTERPOL='NON' explicite et EXCIT_FORC/GROUP_NO
+
+from math import pi
+
+DEBUT(CODE="OUI")
+
+# Valeurs de non-regression
+VALE_CALC = {
+    "C1_DX": 0.025695777053840258,
+    "C1_DY": 0.025695777053739762,
+    "C1_DZ": 0.013235697363979289,
+    "C2_DX": 0.018054784941075975,
+    "C2_DY": 0.018054784940967586,
+    "C2_DZ": 0.012535911932197677,
+    "C3_DZ_T0": 0.013235639247730734,
+}
+
+# ----------------------------------------------------------------------------
+# Modele de structure (identique a sdlx110a)
+# ----------------------------------------------------------------------------
+
+MAIL = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+
+MAIL = DEFI_GROUP(reuse=MAIL, MAILLAGE=MAIL, CREA_GROUP_NO=_F(NOM="NO_RADIER", GROUP_MA="RADIER"))
+
+MODELE = AFFE_MODELE(
+    MAILLAGE=MAIL,
+    AFFE=(
+        _F(GROUP_MA="RADIER", PHENOMENE="MECANIQUE", MODELISATION="DKT"),
+        _F(GROUP_MA=("SEG_SUP", "M_MASSE"), PHENOMENE="MECANIQUE", MODELISATION="DIS_TR"),
+    ),
+)
+
+MAT_RAD = DEFI_MATERIAU(ELAS=_F(E=3.0e10, NU=0.2, RHO=2500.0))
+
+CHMAT = AFFE_MATERIAU(MAILLAGE=MAIL, AFFE=_F(GROUP_MA="RADIER", MATER=MAT_RAD))
+
+# kx = ky = m*(2*pi*3)**2 (3 Hz), kz = m*(2*pi*8)**2 (8 Hz)
+CARA = AFFE_CARA_ELEM(
+    MODELE=MODELE,
+    COQUE=_F(GROUP_MA="RADIER", EPAIS=0.5, VECTEUR=(1.0, 0.0, 0.0)),
+    DISCRET=(
+        _F(
+            GROUP_MA="SEG_SUP",
+            CARA="K_TR_D_L",
+            REPERE="GLOBAL",
+            VALE=(3.553e7, 3.553e7, 2.527e8, 1.0e12, 1.0e12, 1.0e12),
+        ),
+        _F(
+            GROUP_MA="M_MASSE",
+            CARA="M_TR_D_N",
+            VALE=(1.0e5, 1.0e3, 1.0e3, 1.0e3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+        ),
+    ),
+)
+
+# Radier rigide, interface bloquee en P_RAD
+CHAR_RIG = AFFE_CHAR_MECA(
+    MODELE=MODELE,
+    LIAISON_SOLIDE=_F(GROUP_NO="NO_RADIER"),
+    DDL_IMPO=_F(GROUP_NO="P_RAD", DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0),
+)
+
+RIGI_EL = CALC_MATR_ELEM(
+    OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, CHARGE=CHAR_RIG
+)
+
+MASS_EL = CALC_MATR_ELEM(
+    OPTION="MASS_MECA", MODELE=MODELE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, CHARGE=CHAR_RIG
+)
+
+NUME = NUME_DDL(MATR_RIGI=RIGI_EL)
+
+RIGI = ASSE_MATRICE(MATR_ELEM=RIGI_EL, NUME_DDL=NUME)
+
+MASS = ASSE_MATRICE(MATR_ELEM=MASS_EL, NUME_DDL=NUME)
+
+# ----------------------------------------------------------------------------
+# Base de Craig-Bampton
+# ----------------------------------------------------------------------------
+
+MODE_STA = MODE_STATIQUE(
+    MATR_RIGI=RIGI, MODE_STAT=_F(GROUP_NO="P_RAD", AVEC_CMP=("DX", "DY", "DZ", "DRX", "DRY", "DRZ"))
+)
+
+MODE_PRO = CALC_MODES(
+    MATR_RIGI=RIGI, MATR_MASS=MASS, OPTION="PLUS_PETITE", CALC_FREQ=_F(NMAX_FREQ=3)
+)
+
+BASE = DEFI_BASE_MODALE(
+    RITZ=(_F(MODE_MECA=MODE_PRO, NMAX_MODE=3), _F(MODE_INTF=MODE_STA, NMAX_MODE=6)),
+    NUME_REF=NUME,
+    ORTHO="NON",
+)
+
+NUME_GEN = NUME_DDL_GENE(BASE=BASE, STOCKAGE="PLEIN")
+
+# ----------------------------------------------------------------------------
+# Sol homogene : Vs = 250 m/s, G = 1.25e8 Pa ; gamme de frequences Miss
+# ----------------------------------------------------------------------------
+
+SOL = dict(E=3.125e8, NU=0.25, RHO=2000.0)
+FREQ_MISS = dict(FREQ_MIN=0.2, FREQ_MAX=10.2, FREQ_PAS=1.0)
+
+# ----------------------------------------------------------------------------
+# Signal de Ricker, coherent en deplacement, vitesse et acceleration
+# f0 = 2 Hz, t0 = 1 s, A = 0.0127 m (pic d'acceleration 1 m/s2)
+# ----------------------------------------------------------------------------
+
+RICK = dict(AMPL=0.0127, ALPHA=(pi * 2.0) ** 2, T0=1.0)
+
+# Pas de 0.02 s : FFT jusqu'a 25 Hz, au-dela de la gamme Miss (10.2 Hz)
+L_INST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=3.0, PAS=0.02))
+
+DEPL_F = FORMULE(VALE="AMPL*exp(-ALPHA*(INST-T0)**2)", NOM_PARA="INST", **RICK)
+
+VITE_F = FORMULE(VALE="-2.*ALPHA*AMPL*(INST-T0)*exp(-ALPHA*(INST-T0)**2)", NOM_PARA="INST", **RICK)
+
+ACCE_F = FORMULE(
+    VALE="2.*ALPHA*AMPL*(2.*ALPHA*(INST-T0)**2-1.)*exp(-ALPHA*(INST-T0)**2)",
+    NOM_PARA="INST",
+    **RICK,
+)
+
+DEPL = CALC_FONC_INTERP(FONCTION=DEPL_F, LIST_PARA=L_INST, NOM_PARA="INST", NOM_RESU="DEPL")
+
+VITE = CALC_FONC_INTERP(FONCTION=VITE_F, LIST_PARA=L_INST, NOM_PARA="INST", NOM_RESU="VITE")
+
+ACCE = CALC_FONC_INTERP(FONCTION=ACCE_F, LIST_PARA=L_INST, NOM_PARA="INST", NOM_RESU="ACCE")
+
+# ----------------------------------------------------------------------------
+# Outils de post-traitement
+# ----------------------------------------------------------------------------
+
+
+def valeur(fonc, x):
+    """Valeur (reelle ou complexe) d'une fonction en x, par interpolation lineaire."""
+    vals = fonc.Valeurs()
+    absc = list(vals[0])
+    if len(vals) == 3:
+        ordo = [complex(re, im) for re, im in zip(vals[1], vals[2])]
+    else:
+        ordo = list(vals[1])
+    for k in range(len(absc) - 1):
+        if absc[k] <= x <= absc[k + 1]:
+            t = (x - absc[k]) / (absc[k + 1] - absc[k])
+            return (1.0 - t) * ordo[k] + t * ordo[k + 1]
+    raise ValueError(f"x = {x} hors de [{absc[0]}, {absc[-1]}]")
+
+
+def crete_a_crete(fonc):
+    """Amplitude crete a crete d'une fonction reelle."""
+    ordo = fonc.Valeurs()[1]
+    return max(ordo) - min(ordo)
+
+
+def max_abs(fonc):
+    """Maximum du module d'une fonction (reelle ou complexe)."""
+    vals = fonc.Valeurs()
+    if len(vals) == 3:
+        return max(abs(complex(re, im)) for re, im in zip(vals[1], vals[2]))
+    return max(abs(v) for v in vals[1])
+
+
+def tester(para, vale, vale_refe, reference, precision, critere="RELATIF"):
+    """Range une valeur dans une table et la teste avec TEST_TABLE."""
+    tab = CREA_TABLE(LISTE=_F(PARA=para, LISTE_R=[vale]))
+    TEST_TABLE(
+        TABLE=tab,
+        NOM_PARA=para,
+        VALE_CALC=VALE_CALC[para],
+        VALE_REFE=vale_refe,
+        REFERENCE=reference,
+        PRECISION=precision,
+        CRITERE=critere,
+    )
+
+
+# ----------------------------------------------------------------------------
+# Calculs temporels
+# ----------------------------------------------------------------------------
+
+TRAN = dict(
+    TYPE_RESU="TRAN_GENE",
+    MODELE=MODELE,
+    BASE_MODALE=BASE,
+    MATR_RIGI=RIGI,
+    MATR_MASS=MASS,
+    AMOR_REDUIT=0.02,
+    GROUP_MA_INTERF="RADIER",
+    MATER_SOL=_F(**SOL),
+    PARAMETRE=_F(**FREQ_MISS),
+    TYPE_EXCIT="INST",
+)
+
+C1 = CALC_MISS(EXCIT_FORC=_F(ACCE_X=ACCE, ACCE_Y=ACCE, ACCE_Z=ACCE), **TRAN)
+
+C2 = CALC_MISS(EXCIT_FORC=_F(DEPL_X=DEPL, DEPL_Y=DEPL, DEPL_Z=DEPL), **TRAN)
+
+# EXCIT_FORC/GROUP_NO ne modifie que le traitement des excitations DEPL_*
+# (miss_post.py) : sans effet sur une excitation en acceleration.
+C3 = CALC_MISS(
+    INTERPOL="NON",
+    EXCIT_FORC=_F(ACCE_X=ACCE, ACCE_Y=ACCE, ACCE_Z=ACCE, GROUP_NO=("P_RAD",)),
+    **TRAN,
+)
+
+
+def depl_masse(tran):
+    """Deplacements DX, DY, DZ de P_MASSE en fonction du temps."""
+    return {
+        cmp: RECU_FONCTION(RESU_GENE=tran, NOM_CHAM="DEPL", NOM_CMP=cmp, GROUP_NO="P_MASSE")
+        for cmp in ("DX", "DY", "DZ")
+    }
+
+
+D1, D2, D3 = depl_masse(C1), depl_masse(C2), depl_masse(C3)
+
+# ----------------------------------------------------------------------------
+# C.1 : excitation en deplacement equivalente a l'excitation en acceleration.
+# Avec ACCE_*, le deplacement est obtenu en divisant par -omega**2 : sa valeur
+# moyenne (frequence nulle) est perdue et la reponse de C1 est decalee de
+# -A*sqrt(pi/alpha)/T = -7.0e-4 m (T = 256*0.02 s, duree de la FFT). On compare
+# donc les amplitudes crete a crete, insensibles a ce decalage.
+# C.2 : EXCIT_FORC/GROUP_NO et INTERPOL='NON' sans effet sur la reponse
+# ----------------------------------------------------------------------------
+
+for cmp in ("DX", "DY", "DZ"):
+    tester("C1_" + cmp, crete_a_crete(D2[cmp]), crete_a_crete(D1[cmp]), "AUTRE_ASTER", 1.0e-6)
+    tester("C2_" + cmp, max_abs(D3[cmp]), max_abs(D1[cmp]), "AUTRE_ASTER", 1.0e-6)
+
+# ----------------------------------------------------------------------------
+# C.3 : au pic du Ricker (t0 = 1 s), la masse suit le sol : DZ = A = 0.0127 m
+# (reponse de C2 : excitation en deplacement, sans decalage)
+# ----------------------------------------------------------------------------
+
+tester("C3_DZ_T0", valeur(D2["DZ"], 1.0), 0.0127, "ANALYTIQUE", 0.10)
+
+FIN()
