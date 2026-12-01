@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -36,6 +36,7 @@ subroutine q4grig(nomte, xyzl, option, pgl, rig, &
 #include "asterfort/utbtab.h"
 #include "asterfort/utctab.h"
 #include "asterfort/utdtab.h"
+#include "asterfort/utmess.h"
 #include "asterfort/utpvgl.h"
     real(kind=8) :: xyzl(3, *), pgl(*), rig(*), ener(*)
     character(len=16) :: option, nomte
@@ -66,7 +67,7 @@ subroutine q4grig(nomte, xyzl, option, pgl, rig, &
     real(kind=8) :: membi(64), memb(64)
 !                   -----(8,12)  -----(8,12)
     real(kind=8) :: mefli(96), mefl(96), kmc(96), kfc(144)
-    real(kind=8) :: bsigth(24), enerth, caraq4(25)
+    real(kind=8) :: caraq4(25)
     real(kind=8) :: t2iu(4), t2ui(4), t1ve(9), jacob(5), qsi, eta
     aster_logical :: coupmf, indith
     integer(kind=8) :: i, jcoqu, jdepg, k
@@ -79,7 +80,6 @@ subroutine q4grig(nomte, xyzl, option, pgl, rig, &
                      jgano=jgano)
 !
     zero = 0.0d0
-    enerth = zero
 !
     call jevech('PCACOQU', 'L', jcoqu)
     ctor = zr(jcoqu+3)
@@ -173,12 +173,15 @@ subroutine q4grig(nomte, xyzl, option, pgl, rig, &
         call utpvgl(4, 6, pgl, zr(jdepg), depl)
         call dxqloe(flex, memb, mefl, ctor, coupmf, &
                     depl, ener)
-        call bsthpl(nomte, bsigth, indith)
+        call bsthpl(nomte, indith)
         if (indith) then
-            do i = 1, 24
-                enerth = enerth+depl(i)*bsigth(i)
-            end do
-            ener(1) = ener(1)-enerth
+!           on interdit pour le moment
+            call utmess('F', 'PLATE1_16')
+            ! enerth = 0.d0
+            ! do i = 1, 24
+            ! enerth = enerth+depl(i)*bsigth(i)
+            ! end do
+            ! ener(1) = ener(1)-enerth
         end if
     end if
 !

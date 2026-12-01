@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -76,7 +76,7 @@ subroutine dstrig(nomte, xyzl, option, pgl, rig, &
     real(kind=8) :: mefl(6, 9), mefli(6, 9), depl(18)
     real(kind=8) :: kfc11(9, 3), kfc21(9), kmc(6, 3)
     real(kind=8) :: kmf12(6, 3), kmf12a(36)
-    real(kind=8) :: bsigth(24), enerth, excent, un, zero
+    real(kind=8) :: excent, un, zero
     real(kind=8) :: qsi, eta, carat3(21), t2iu(4), t2ui(4), t1ve(9)
     aster_logical :: coupmf, exce, indith, ismultic
 !     ------------------------------------------------------------------
@@ -102,7 +102,6 @@ subroutine dstrig(nomte, xyzl, option, pgl, rig, &
     call r8inir(18, zero, pm, 1)
     call r8inir(18, zero, kmf12, 1)
     call r8inir(36, zero, kmf12a, 1)
-    enerth = zero
 !
     call jevech('PCACOQU', 'L', jcoqu)
     ctor = zr(jcoqu+3)
@@ -358,12 +357,15 @@ subroutine dstrig(nomte, xyzl, option, pgl, rig, &
         call utpvgl(3, 6, pgl, zr(jdepg), depl)
         call dxtloe(flex, memb, mefl, ctor, coupmf, &
                     depl, ener)
-        call bsthpl(nomte, bsigth, indith)
+        call bsthpl(nomte, indith)
         if (indith) then
-            do i = 1, 18
-                enerth = enerth+depl(i)*bsigth(i)
-            end do
-            ener(1) = ener(1)-enerth
+!           on interdit pour le moment
+            call utmess('F', 'PLATE1_16')
+            ! enerth = 0.d0
+            ! do i = 1, 18
+            ! enerth = enerth+depl(i)*bsigth(i)
+            ! end do
+            ! ener(1) = ener(1)-enerth
         end if
     end if
 !

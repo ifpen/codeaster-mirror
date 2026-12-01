@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2017 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -21,9 +21,8 @@
 #include "asterf_types.h"
 !
 interface
-    subroutine bsthpl(nomte, bsigth, indith)
+    subroutine bsthpl(nomte, indith)
         character(len=16) :: nomte
-        real(kind=8) :: bsigth(24)
-        aster_logical :: indith
+        aster_logical, intent(out) :: indith
     end subroutine bsthpl
 end interface
