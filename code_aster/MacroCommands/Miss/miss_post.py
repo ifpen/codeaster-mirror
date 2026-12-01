@@ -35,15 +35,18 @@ from ...Messages import UTMESS
 from ...Cata.Syntax import _F
 from ...CodeCommands import (
     AFFE_CHAR_MECA_F,
+    ASSE_VECTEUR,
     CALC_CHAR_SEISME,
     CALC_FONC_INTERP,
     CALC_FONCTION,
+    CALC_VECT_ELEM,
     COMB_MATR_ASSE,
     CREA_CHAMP,
     CREA_TABLE,
     DEFI_CONSTANTE,
     DEFI_FICHIER,
     DEFI_FONCTION,
+    DEFI_GROUP,
     DEFI_LIST_REEL,
     DYNA_VIBRA,
     FORMULE,
@@ -510,6 +513,12 @@ class PostMissTran(PostMiss):
                 for mc in list(dExc.keys()):
                     if dExc[mc] is None:
                         del dExc[mc]
+                if dExc.get("CHARGE") is not None:
+                    __vecel = CALC_VECT_ELEM(OPTION="CHAR_MECA", CHARGE=dExc["CHARGE"])
+                    dExc["VECT_ASSE"] = ASSE_VECTEUR(
+                        VECT_ELEM=__vecel, NUME_DDL=self.param["MATR_RIGI"].getDOFNumbering()
+                    )
+                    del dExc["CHARGE"]
                 if dExc.get("VECT_ASSE") is not None:
                     __excit = PROJ_VECT_BASE(
                         BASE=self.param["BASE_MODALE"],
@@ -1399,14 +1408,9 @@ class PostMissFichierTemps(PostMissFichier):
         )
         if self.param["EXCIT_SOL"]["NOM_CHAM"] == "ACCE":
             __vite = CALC_FONCTION(INTEGRE=_F(FONCTION=__champ))
-            __vite_der = CALC_FONCTION(DERIVE=_F(FONCTION=__vite))
-            __depl = CALC_FONCTION(INTEGRE=_F(FONCTION=__vite_der))
-            __depl_der = CALC_FONCTION(DERIVE=_F(FONCTION=__depl))
-            __depl_champ = __depl_der
+            __depl_champ = CALC_FONCTION(INTEGRE=_F(FONCTION=__vite))
         if self.param["EXCIT_SOL"]["NOM_CHAM"] == "VITE":
-            __depl = CALC_FONCTION(INTEGRE=_F(FONCTION=__champ))
-            __depl_der = CALC_FONCTION(DERIVE=_F(FONCTION=__depl))
-            __depl_champ = __depl_der
+            __depl_champ = CALC_FONCTION(INTEGRE=_F(FONCTION=__champ))
         if self.param["EXCIT_SOL"]["NOM_CHAM"] == "DEPL":
             __depl_champ = __champ
         return __depl_champ
@@ -1420,20 +1424,25 @@ class PostMissChar(PostMiss):
 
         self.MODELE = self.param["MODELE"]
         self.fonc_depl = self.param["FONC_SIGNAL"]
+        self.List_Noeu_Fictif = []
+        self.groupes_tmp = []
         if self.param["NOEUD_AFFE"]:
-            self.List_Noeu_Fictif = self.param["NOEUD_AFFE"]
+            for no in self.param["NOEUD_AFFE"]:
+                self.List_Noeu_Fictif.append({"NOEUD": no})
         elif self.param["GROUP_NO_AFFE"]:
             # récuperation du maillage
             mail = self.MODELE.getMesh()
-            labels = mail.getNodeLabels()
-            list_nuno_affe = []
-            self.List_Noeu_Fictif = []
+            grp_noeud = {}
             for gr in self.param["GROUP_NO_AFFE"]:
-                list_nuno_affe.extend([val for val in mail.getNodes(gr, localNumbering=True)])
-            for nuno in list_nuno_affe:
-                self.List_Noeu_Fictif.append(labels[nuno])
-        else:
-            self.List_Noeu_Fictif = []
+                for nuno in mail.getNodes(gr, localNumbering=True):
+                    if nuno not in grp_noeud:
+                        nom = f"MISS_NO_{nuno + 1}"
+                        while mail.hasGroupOfNodes(nom):
+                            nom += "_"
+                        mail.setGroupOfNodes(nom, [nuno])
+                        grp_noeud[nuno] = nom
+                        self.groupes_tmp.append(nom)
+                    self.List_Noeu_Fictif.append({"GROUP_NO": grp_noeud[nuno]})
 
         self.nbno = len(self.List_Noeu_Fictif)
         self.ncols = 6 * self.nbno
@@ -1454,7 +1463,12 @@ class PostMissChar(PostMiss):
 
     def sortie(self):
         """Prépare et produit les concepts de sortie."""
-        Force_no = AFFE_CHAR_MECA_F(MODELE=self.MODELE, FORCE_NODALE=self.Force_Nodale)
+        try:
+            Force_no = AFFE_CHAR_MECA_F(MODELE=self.MODELE, FORCE_NODALE=self.Force_Nodale)
+        finally:
+            if self.groupes_tmp:
+                mail = self.MODELE.getMesh()
+                DEFI_GROUP(reuse=mail, MAILLAGE=mail, DETR_GROUP_NO=_F(NOM=self.groupes_tmp))
         return Force_no
 
     def calc_forc_temps(self):
@@ -1522,7 +1536,7 @@ class PostMissChar(PostMiss):
                 fry = self.calc_forc_vari_temps(FSIST, __linst, __fdep, 6 * ino + 5)
                 frz = self.calc_forc_vari_temps(FSIST, __linst, __fdep, 6 * ino + 6)
 
-            self.Force_Nodale.append(_F(NOEUD=no, FX=fx, FY=fy, FZ=fz, MX=frx, MY=fry, MZ=frz))
+            self.Force_Nodale.append(_F(FX=fx, FY=fy, FZ=fz, MX=frx, MY=fry, MZ=frz, **no))
 
     def calc_forc_comp_temps(self, unit, linst, fdepl, indice):
         """???"""
