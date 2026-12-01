@@ -61,6 +61,8 @@ restran = DYNA_LINE(
     TYPE_CALCUL="TRAN",
 )
 
+restran = CALC_CHAMP(reuse=restran, RESULTAT=restran, CONTRAINTE=("SIEF_ELGA",))
+
 dispRef1 = 0.14537012
 dispCal1 = 0.14640818188593302
 dispTol1 = 0.72 * 0.01
