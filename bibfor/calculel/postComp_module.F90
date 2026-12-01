@@ -56,6 +56,7 @@ module postComp_module
 #include "asterfort/detrsd.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/dylach.h"
+#include "asterfort/exisd.h"
 #include "asterfort/exlima.h"
 #include "asterfort/getelem.h"
 #include "asterfort/gettco.h"
@@ -734,7 +735,7 @@ contains
 ! ----- Local
         character(len=16), parameter :: option = "FORC_NODA"
         character(len=14) :: numeDof
-        integer(kind=8) :: iEqua, jfi, jfr, jfo, numeNbEqua
+        integer(kind=8) :: iEqua, jfi, jfr, jfo, numeNbEqua, exiNumDdl
         character(len=24) :: fieldOut, numeEqua
         character(len=24) :: veFnod(2)
         character(len=24) :: vaFnodCR, vaFnodCI, vaFnodR
@@ -776,6 +777,11 @@ contains
         if (numeNbEqua .ne. postComp%postCompFields%nbEqua) then
             call dismoi('NUME_EQUA', postComp%postCompFields%disp, 'CHAM_NO', repk=numeEqua)
             numeDof = numeEqua(1:14)
+            exiNumDdl = 0
+            call exisd("NUME_DDL", numeDof, exiNumDdl)
+            if (exiNumDdl .ne. 1) then
+                call utmess("F", "CALCCHAMP1_6")
+            end if
         end if
 
         call dismoi('NB_EQUA', numeDof, 'NUME_DDL', repi=numeNbEqua)
