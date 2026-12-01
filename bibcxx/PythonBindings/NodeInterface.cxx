@@ -37,7 +37,7 @@ void exportNodeToPython( py::module_ &mod ) {
             +[]( const Node &v, const ASTERINTEGER &i ) { return v.operator[]( i ); } )
         .def(
             "__setitem__",
-            +[]( Node &v, const ASTERINTEGER &i, ASTERDOUBLE f ) { return v.operator[]( i ) = f; } )
+            +[]( Node &v, const ASTERINTEGER &i, ASTERDOUBLE f ) { v.operator[]( i ) = f; } )
         .def( "getId", &Node::getId, R"(
 Return the Id of the node.
 

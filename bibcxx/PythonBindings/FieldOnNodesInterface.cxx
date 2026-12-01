@@ -115,8 +115,8 @@ Returns:
             "__getitem__",
             +[]( const FieldOnNodesReal &v, ASTERINTEGER i ) { return v.operator[]( i ); } )
         .def(
-            "__setitem__", +[]( FieldOnNodesReal &v, ASTERINTEGER i,
-                                ASTERDOUBLE f ) { return v.operator[]( i ) = f; } )
+            "__setitem__",
+            +[]( FieldOnNodesReal &v, ASTERINTEGER i, ASTERDOUBLE f ) { v.operator[]( i ) = f; } )
         .def( py::self += py::self )
         .def( py::self -= py::self )
         .def( py::self + py::self )
@@ -390,7 +390,7 @@ Returns:
             +[]( const FieldOnNodesComplex &v, ASTERINTEGER i ) { return v.operator[]( i ); } )
         .def(
             "__setitem__", +[]( FieldOnNodesComplex &v, ASTERINTEGER i,
-                                ASTERCOMPLEX f ) { return v.operator[]( i ) = f; } )
+                                ASTERCOMPLEX f ) { v.operator[]( i ) = f; } )
         .def( "printMedFile", &FieldOnNodesComplex::printMedFile, py::arg( "fileName" ),
               py::arg( "local" ) = true, py::arg( "version" ) = "" )
         .def( "setMesh", &FieldOnNodesComplex::setMesh )

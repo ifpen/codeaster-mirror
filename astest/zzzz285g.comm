@@ -72,6 +72,16 @@ scal = coo.X + coo.Y + coo.Z
 tempf = CA.SimpleFieldOnNodesReal(ma0, "TEMP_R", ["TEMP"], prol_zero=True)
 tempf.setComponentValues("TEMP", scal)
 
+# issue36291
+vale_prev = tempf[0, "TEMP"]
+vale_ref = 16.329246472586494
+test.assertAlmostEqual(vale_prev, vale_ref)
+tempf[0, "TEMP"] = -123.0
+test.assertAlmostEqual(tempf[0, "TEMP"], -123)
+tempf[0, 0] = vale_prev
+test.assertAlmostEqual(tempf[0, "TEMP"], vale_ref)
+test.assertAlmostEqual(tempf[0, 0], vale_ref)
+
 # Conversion into FieldOnNodes
 vec_ini = tempf.toFieldOnNodes()
 
