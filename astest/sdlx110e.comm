@@ -1,0 +1,397 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# SDLX110E : CALC_MISS, TYPE_RESU='FICHIER_TEMPS' (methode Laplace-temps)
+#   E1 : reference (COEF_MULT=1, DECOMP_IMPE='PRODUIT', AMOR_HYST='DANS_MATR_AMOR',
+#        EXCIT_SOL/NOM_CHAM='DEPL', TYPE_FICHIER_TEMPS='ASCII')
+#   E2 : COEF_MULT=0.5
+#   E3 : MATR_GENE/DECOMP_IMPE='SANS_PRODUIT'
+#   E4 : MATR_GENE/AMOR_HYST='DANS_IMPEDANCE' avec MATR_MASS et MATR_RIGI,
+#        amortissement hysteretique du sol de 0.05
+#   E5 : EXCIT_SOL/NOM_CHAM='ACCE'
+#   E6 : EXCIT_SOL/NOM_CHAM='VITE'
+
+from math import pi
+
+import numpy as np
+
+DEBUT(CODE="OUI")
+
+# Valeurs de non-regression
+VALE_CALC = {
+    "E1_AMOR": 0.49999985678362957,
+    "E1_MASS": 0.5,
+    "E2_FZ": 18669460.0,
+    "E3_FZ": 18739320.0,
+    "E4_FZ": 18865450.0,
+    "E5_C_T0": 2.506447e17,
+    "E5_C_T05": 1.408692e18,
+    "E6_M_T0": 7356346000.0,
+}
+
+# ----------------------------------------------------------------------------
+# Modele de structure (identique a sdlx110a)
+# ----------------------------------------------------------------------------
+
+MAIL = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+
+MAIL = DEFI_GROUP(reuse=MAIL, MAILLAGE=MAIL, CREA_GROUP_NO=_F(NOM="NO_RADIER", GROUP_MA="RADIER"))
+
+MODELE = AFFE_MODELE(
+    MAILLAGE=MAIL,
+    AFFE=(
+        _F(GROUP_MA="RADIER", PHENOMENE="MECANIQUE", MODELISATION="DKT"),
+        _F(GROUP_MA=("SEG_SUP", "M_MASSE"), PHENOMENE="MECANIQUE", MODELISATION="DIS_TR"),
+    ),
+)
+
+MAT_RAD = DEFI_MATERIAU(ELAS=_F(E=3.0e10, NU=0.2, RHO=2500.0))
+
+CHMAT = AFFE_MATERIAU(MAILLAGE=MAIL, AFFE=_F(GROUP_MA="RADIER", MATER=MAT_RAD))
+
+# kx = ky = m*(2*pi*3)**2 (3 Hz), kz = m*(2*pi*8)**2 (8 Hz)
+CARA = AFFE_CARA_ELEM(
+    MODELE=MODELE,
+    COQUE=_F(GROUP_MA="RADIER", EPAIS=0.5, VECTEUR=(1.0, 0.0, 0.0)),
+    DISCRET=(
+        _F(
+            GROUP_MA="SEG_SUP",
+            CARA="K_TR_D_L",
+            REPERE="GLOBAL",
+            VALE=(3.553e7, 3.553e7, 2.527e8, 1.0e12, 1.0e12, 1.0e12),
+        ),
+        _F(
+            GROUP_MA="M_MASSE",
+            CARA="M_TR_D_N",
+            VALE=(1.0e5, 1.0e3, 1.0e3, 1.0e3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+        ),
+    ),
+)
+
+# Radier rigide, interface bloquee en P_RAD
+CHAR_RIG = AFFE_CHAR_MECA(
+    MODELE=MODELE,
+    LIAISON_SOLIDE=_F(GROUP_NO="NO_RADIER"),
+    DDL_IMPO=_F(GROUP_NO="P_RAD", DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0),
+)
+
+RIGI_EL = CALC_MATR_ELEM(
+    OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, CHARGE=CHAR_RIG
+)
+
+MASS_EL = CALC_MATR_ELEM(
+    OPTION="MASS_MECA", MODELE=MODELE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, CHARGE=CHAR_RIG
+)
+
+NUME = NUME_DDL(MATR_RIGI=RIGI_EL)
+
+RIGI = ASSE_MATRICE(MATR_ELEM=RIGI_EL, NUME_DDL=NUME)
+
+MASS = ASSE_MATRICE(MATR_ELEM=MASS_EL, NUME_DDL=NUME)
+
+# ----------------------------------------------------------------------------
+# Base de Craig-Bampton : modes dynamiques en tete, puis modes statiques
+# ----------------------------------------------------------------------------
+
+MODE_STA = MODE_STATIQUE(
+    MATR_RIGI=RIGI, MODE_STAT=_F(GROUP_NO="P_RAD", AVEC_CMP=("DX", "DY", "DZ", "DRX", "DRY", "DRZ"))
+)
+
+MODE_PRO = CALC_MODES(
+    MATR_RIGI=RIGI, MATR_MASS=MASS, OPTION="PLUS_PETITE", CALC_FREQ=_F(NMAX_FREQ=3)
+)
+
+BASE = DEFI_BASE_MODALE(
+    RITZ=(_F(MODE_MECA=MODE_PRO, NMAX_MODE=3), _F(MODE_INTF=MODE_STA, NMAX_MODE=6)),
+    NUME_REF=NUME,
+    ORTHO="NON",
+)
+
+NUME_GEN = NUME_DDL_GENE(BASE=BASE, STOCKAGE="PLEIN")
+
+# ----------------------------------------------------------------------------
+# Sol homogene : Vs = 250 m/s, G = 1.25e8 Pa ; gamme de frequences Miss
+# ----------------------------------------------------------------------------
+
+SOL = dict(E=3.125e8, NU=0.25, RHO=2000.0)
+FREQ_MISS = dict(FREQ_MIN=0.2, FREQ_MAX=10.2, FREQ_PAS=1.0)
+
+# ----------------------------------------------------------------------------
+# Signal de Ricker, coherent en deplacement, vitesse et acceleration
+# f0 = 2 Hz, t0 = 1 s, A = 0.0127 m (pic d'acceleration 1 m/s2)
+# ----------------------------------------------------------------------------
+
+RICK = dict(AMPL=0.0127, ALPHA=(pi * 2.0) ** 2, T0=1.0)
+
+# Pas de 0.02 s : FFT jusqu'a 25 Hz, au-dela de la gamme Miss (10.2 Hz)
+L_INST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=3.0, PAS=0.02))
+
+DEPL_F = FORMULE(VALE="AMPL*exp(-ALPHA*(INST-T0)**2)", NOM_PARA="INST", **RICK)
+
+VITE_F = FORMULE(VALE="-2.*ALPHA*AMPL*(INST-T0)*exp(-ALPHA*(INST-T0)**2)", NOM_PARA="INST", **RICK)
+
+ACCE_F = FORMULE(
+    VALE="2.*ALPHA*AMPL*(2.*ALPHA*(INST-T0)**2-1.)*exp(-ALPHA*(INST-T0)**2)",
+    NOM_PARA="INST",
+    **RICK,
+)
+
+DEPL = CALC_FONC_INTERP(FONCTION=DEPL_F, LIST_PARA=L_INST, NOM_PARA="INST", NOM_RESU="DEPL")
+
+VITE = CALC_FONC_INTERP(FONCTION=VITE_F, LIST_PARA=L_INST, NOM_PARA="INST", NOM_RESU="VITE")
+
+ACCE = CALC_FONC_INTERP(FONCTION=ACCE_F, LIST_PARA=L_INST, NOM_PARA="INST", NOM_RESU="ACCE")
+
+# ----------------------------------------------------------------------------
+# Outils de post-traitement
+# ----------------------------------------------------------------------------
+
+
+def valeur(fonc, x):
+    """Valeur (reelle ou complexe) d'une fonction en x, par interpolation lineaire."""
+    vals = fonc.Valeurs()
+    absc = list(vals[0])
+    if len(vals) == 3:
+        ordo = [complex(re, im) for re, im in zip(vals[1], vals[2])]
+    else:
+        ordo = list(vals[1])
+    for k in range(len(absc) - 1):
+        if absc[k] <= x <= absc[k + 1]:
+            t = (x - absc[k]) / (absc[k + 1] - absc[k])
+            return (1.0 - t) * ordo[k] + t * ordo[k + 1]
+    raise ValueError("x = %g hors de [%g, %g]" % (x, absc[0], absc[-1]))
+
+
+def max_abs(fonc):
+    """Maximum du module d'une fonction (reelle ou complexe)."""
+    vals = fonc.Valeurs()
+    if len(vals) == 3:
+        return max(abs(complex(re, im)) for re, im in zip(vals[1], vals[2]))
+    return max(abs(v) for v in vals[1])
+
+
+def tester(para, vale, vale_refe, reference, precision, critere="RELATIF"):
+    """Range une valeur dans une table et la teste avec TEST_TABLE."""
+    tab = CREA_TABLE(LISTE=_F(PARA=para, LISTE_R=[vale]))
+    TEST_TABLE(
+        TABLE=tab,
+        NOM_PARA=para,
+        VALE_CALC=VALE_CALC[para],
+        VALE_REFE=vale_refe,
+        REFERENCE=reference,
+        PRECISION=precision,
+        CRITERE=critere,
+    )
+
+
+def non_regression(para, vale):
+    """Test de non-regression seul."""
+    tab = CREA_TABLE(LISTE=_F(PARA=para, LISTE_R=[vale]))
+    TEST_TABLE(TABLE=tab, NOM_PARA=para, VALE_CALC=VALE_CALC[para])
+
+
+# Rang des modes statiques dans MODE_STA (noyaux temporels de Miss)
+RANG = {"DX": 0, "DY": 1, "DZ": 2, "DRX": 3, "DRY": 4, "DRZ": 5}
+
+
+def extraire(matr):
+    """Termes diagonaux du bloc statique de la matrice d'impedance."""
+    if hasattr(matr, "toNumpy"):
+        mat = matr.toNumpy()
+    else:
+        mat = matr.EXTR_MATR()
+    if isinstance(mat, tuple):
+        mat = mat[0]
+    mat = np.asarray(mat)
+    return {cmp: mat[rang, rang] for cmp, rang in RANG.items()}
+
+
+# ----------------------------------------------------------------------------
+# Matrices generalisees de la structure
+# ----------------------------------------------------------------------------
+
+# Amortissement de Rayleigh C = a*M + b*K, 2 % a 3 Hz et 8 Hz
+W1, W2, XI = 2.0 * pi * 3.0, 2.0 * pi * 8.0, 0.02
+AMOR = COMB_MATR_ASSE(
+    COMB_R=(
+        _F(MATR_ASSE=MASS, COEF_R=2.0 * XI * W1 * W2 / (W1 + W2)),
+        _F(MATR_ASSE=RIGI, COEF_R=2.0 * XI / (W1 + W2)),
+    )
+)
+
+# Les noyaux temporels de Miss portent sur les modes d'interface seulement
+# (6 modes statiques) : MATR_GENE et la relecture des fichiers utilisent donc
+# une numerotation generalisee sur MODE_STA.
+NUME_STA = NUME_DDL_GENE(BASE=MODE_STA, STOCKAGE="PLEIN")
+
+MASS_G = PROJ_MATR_BASE(BASE=MODE_STA, NUME_DDL_GENE=NUME_STA, MATR_ASSE=MASS)
+
+RIGI_G = PROJ_MATR_BASE(BASE=MODE_STA, NUME_DDL_GENE=NUME_STA, MATR_ASSE=RIGI)
+
+AMOR_G = PROJ_MATR_BASE(BASE=MODE_STA, NUME_DDL_GENE=NUME_STA, MATR_ASSE=AMOR)
+
+# ----------------------------------------------------------------------------
+# Sol homogene decrit par une table
+# ----------------------------------------------------------------------------
+
+
+def table_sol(amor_hyst):
+    """Demi-espace homogene (proprietes de SOL) pour Miss."""
+    return DEFI_SOL_MISS(
+        TITRE="SOL HOMOGENE",
+        MATERIAU=(_F(AMOR_HYST=amor_hyst, **SOL), _F(AMOR_HYST=amor_hyst, **SOL)),
+        COUCHE=(
+            _F(EPAIS=5.0, NUME_MATE=1, RECEPTEUR="OUI", SOURCE="OUI"),
+            _F(SUBSTRATUM="OUI", NUME_MATE=2),
+        ),
+    )
+
+
+TAB_SOL = table_sol(0.02)
+TAB_SOL_H = table_sol(0.05)
+
+# ----------------------------------------------------------------------------
+# Calculs Laplace-temps
+# ----------------------------------------------------------------------------
+
+MATR_GENE_E1 = dict(
+    DECOMP_IMPE="PRODUIT",
+    AMOR_HYST="DANS_MATR_AMOR",
+    MATR_MASS=MASS_G,
+    MATR_RIGI=RIGI_G,
+    MATR_AMOR=AMOR_G,
+)
+
+
+def unites(num):
+    """Unites logiques RIGI, AMOR, MASS et FORC de l'appel num."""
+    base = 40 + 4 * (num - 1)
+    return {"RIGI": base, "AMOR": base + 1, "MASS": base + 2, "FORC": base + 3}
+
+
+def laplace_temps(
+    num,
+    coef_mult=1.0,
+    matr_gene=None,
+    amor_hyst=None,
+    nom_cham="DEPL",
+    impe=("RIGI", "AMOR", "MASS"),
+):
+    """Appel FICHIER_TEMPS ; les variantes ne different de E1 que par un parametre."""
+    unite = unites(num)
+    signal = {"DEPL": DEPL, "VITE": VITE, "ACCE": ACCE}[nom_cham]
+    table_sol = TAB_SOL_H if amor_hyst else TAB_SOL
+    CALC_MISS(
+        TYPE_RESU="FICHIER_TEMPS",
+        BASE_MODALE=BASE,
+        MATR_RIGI=RIGI,
+        MATR_MASS=MASS,
+        GROUP_MA_INTERF="RADIER",
+        SURF="OUI",
+        TABLE_SOL=table_sol,
+        PARAMETRE=_F(FREQ_IMAG=0.1, Z0=0.0, AUTO="OUI"),
+        INST_FIN=2.0,
+        PAS_INST=0.025,
+        COEF_SURECH=1.0,
+        COEF_MULT=coef_mult,
+        TYPE_FICHIER_TEMPS="ASCII",
+        MATR_GENE=_F(**(matr_gene or MATR_GENE_E1)),
+        EXCIT_SOL=_F(
+            UNITE_RESU_FORC=unite["FORC"],
+            NOM_CHAM=nom_cham,
+            CHAM_X=signal,
+            CHAM_Y=signal,
+            CHAM_Z=signal,
+        ),
+        **{"UNITE_RESU_" + cle: unite[cle] for cle in impe},
+    )
+
+
+laplace_temps(1)
+laplace_temps(2, coef_mult=0.5)
+laplace_temps(3, matr_gene=dict(MATR_GENE_E1, DECOMP_IMPE="SANS_PRODUIT"))
+laplace_temps(
+    4,
+    matr_gene=dict(
+        DECOMP_IMPE="PRODUIT", AMOR_HYST="DANS_IMPEDANCE", MATR_MASS=MASS_G, MATR_RIGI=RIGI_G
+    ),
+    amor_hyst=0.05,
+    impe=("RIGI", "MASS"),
+)
+laplace_temps(5, nom_cham="ACCE")
+laplace_temps(6, nom_cham="VITE")
+
+# ----------------------------------------------------------------------------
+# Relecture des fichiers
+# ----------------------------------------------------------------------------
+
+
+def kzz(num, cle, inst=0.0):
+    """Terme vertical (mode statique DZ) du noyau temporel cle a l'instant inst."""
+    matr = LIRE_IMPE_MISS(
+        BASE=MODE_STA,
+        NUME_DDL_GENE=NUME_STA,
+        UNITE_RESU_IMPE=unites(num)[cle],
+        INST_EXTR=inst,
+        TYPE="ASCII",
+    )
+    return extraire(matr)["DZ"].real
+
+
+def fz_max(num):
+    """Maximum de |Fz| (mode statique DZ) dans le fichier des forces temporelles.
+
+    Format : 'nb_inst dt', puis pour chaque instant : t et les NB_MODE valeurs.
+    """
+    with open("fort.%d" % unites(num)["FORC"]) as fichier:
+        mots = [float(mot) for mot in fichier.read().split()]
+    nb_mode = len(RANG)
+    valeurs = mots[2:]
+    return max(abs(valeurs[k + 1 + RANG["DZ"]]) for k in range(0, len(valeurs), nb_mode + 1))
+
+
+# ----------------------------------------------------------------------------
+# E.1 : COEF_MULT = 0.5 divise par deux les noyaux ecrits.
+# Les fichiers contiennent Z(t).Kg, Z(t).Cg et Z(t).Mg ; projetee sur les modes
+# statiques (corps rigide), Kg est nulle : le fichier RIGI n'est pas teste.
+# ----------------------------------------------------------------------------
+
+for cle in ("AMOR", "MASS"):
+    tester("E1_" + cle, kzz(2, cle) / kzz(1, cle), 0.5, "ANALYTIQUE", 1.0e-6)
+
+# ----------------------------------------------------------------------------
+# E.2 / E.3 : signaux coherents en acceleration et en vitesse.
+# E.4 : EXCIT_SOL/CHAM_Z (couvert par E1, E5, E6), force non nulle
+# ----------------------------------------------------------------------------
+
+FZ1 = fz_max(1)
+tester("E2_FZ", fz_max(5), FZ1, "AUTRE_ASTER", 0.02)
+tester("E3_FZ", fz_max(6), FZ1, "AUTRE_ASTER", 0.02)
+non_regression("E4_FZ", FZ1)
+
+# ----------------------------------------------------------------------------
+# E.5 : DECOMP_IMPE='SANS_PRODUIT'
+# E.6 : AMOR_HYST='DANS_IMPEDANCE'
+# ----------------------------------------------------------------------------
+
+non_regression("E5_C_T0", kzz(3, "AMOR"))
+non_regression("E5_C_T05", kzz(3, "AMOR", 0.5))
+non_regression("E6_M_T0", kzz(4, "MASS"))
+
+FIN()
