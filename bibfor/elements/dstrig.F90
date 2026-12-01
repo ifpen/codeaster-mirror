@@ -83,7 +83,7 @@ subroutine dstrig(plateCara, plateOrie, &
     real(kind=8) :: kmf12(6, 3), kmf12a(36)
     real(kind=8) :: enerth, excent, un, zero
     real(kind=8) :: qsi, eta, carat3(21)
-    aster_logical :: coupmf, exce, ismultic
+    aster_logical :: coupmf, exce, ismultic, indith
 !     ------------------------------------------------------------------
     real(kind=8) :: ctor
     data perm/1, 4, 7, 2, 5, 8, 3, 6, 9/
@@ -364,15 +364,16 @@ subroutine dstrig(plateCara, plateOrie, &
         call utpvgl(3, 6, pgl, zr(jdepg), depl)
         call dxtloe(flex, memb, mefl, ctor, coupmf, &
                     depl, ener)
-        ! call bsthpl(plateCara, plateOrie, &
-        !             jvGeom, nomte, xyzl, &
-        !             bsigth)
-        ! if (indith) then
-        !     do i = 1, 18
-        !         enerth = enerth+depl(i)*bsigth(i)
-        !     end do
-        !     ener(1) = ener(1)-enerth
-        ! end if
+        call bsthpl(plateCara, plateOrie, indith)
+        if (indith) then
+!           on interdit pour le moment
+            call utmess('F', 'PLATE1_2')
+            !     enerTher = 0.d0
+            !     do i = 1, 24
+            !         enerTher = enerTher+depl(i)*bsigth(i)
+            !     end do
+            !     ener(1) = ener(1)-enerTher
+        end if
     end if
 !
 end subroutine

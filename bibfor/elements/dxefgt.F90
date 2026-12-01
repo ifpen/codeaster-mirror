@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 subroutine dxefgt(plateCara, plateOrie, &
-                  sigmTher)
+                  sigmTher, indith_)
 !
     use plate_type
     implicit none
@@ -32,6 +32,7 @@ subroutine dxefgt(plateCara, plateOrie, &
     type(plateCara_Para), intent(in) :: plateCara
     type(plateOrie_Para), intent(in) :: plateOrie
     real(kind=8), intent(out) :: sigmTher(32)
+    aster_logical, intent(out), optional :: indith_
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -50,13 +51,21 @@ subroutine dxefgt(plateCara, plateOrie, &
     real(kind=8) :: df(3, 3), dm(3, 3), dmf(3, 3)
     real(kind=8) :: tempMidKpg, tempSupKpg, tempInfKpg
     character(len=8), parameter :: fami = "RIGI"
-    integer(kind=8) :: kpg, indith, iretRefe, iretMid, iretInf, iretSup
-    real(kind=8) :: coe1, coe2, epais, tempRefe
+    integer(kind=8) :: kpg, iretRefe, iretMid, iretInf, iretSup
+    real(kind=8) :: coe1, coe2, epais, tempRefe, rbid
+    aster_logical :: indith
 !
 ! --------------------------------------------------------------------------------------------------
 !
     call elrefe_info(fami=fami, npg=npg)
     sigmTher = 0.d0
+
+! - S'IL N'Y A PAS DE TEMPERATURE, IL N'Y A RIEN A CALCULER :
+    call rcvarc(' ', 'TEMP', '+', fami, 1, 1, rbid, iretMid)
+    if (iretMid .ne. 0) then
+        indith = ASTER_FALSE
+        goto 30
+    end if
 
 ! - RECUPERATION DE LA TEMPERATURE DE REFERENCE
     call rcvarc(' ', 'TEMP', 'REF', fami, 1, 1, tempRefe, iretRefe)
@@ -67,11 +76,12 @@ subroutine dxefgt(plateCara, plateOrie, &
                 df, dm, dmf, &
                 indith)
 
-! - Get plate properties
-    epais = plateCara%thick
-    nbLayer = plateCara%nbLayer
+    if (indith) then
 
-    if (indith .ne. -1) then
+! - Get plate properties
+        epais = plateCara%thick
+        nbLayer = plateCara%nbLayer
+!
         kpgMid = (3*nbLayer+1)/2
         kpgSup = npgh*nbLayer
 
@@ -102,4 +112,8 @@ subroutine dxefgt(plateCara, plateOrie, &
             end if
         end do
     end if
+30  continue
+!
+    if (present(indith_)) indith_ = indith
+
 end subroutine

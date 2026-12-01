@@ -23,6 +23,9 @@ cata_msg = {
     1: _(
         """On ne sait pas calculer l'option %(k1)s avec une élasticité de type %(k2)s pour cet élément."""
     ),
+    2: _(
+        """Le calcul de l'option EPOT_ELEM sur les éléments de plaque n'est pas autorisé avec un coefficient de dilatation thermique non nul."""
+    ),
     4: _(
         """Problème dans le calcul de l'option FORC_NODA / REAC_NODA :
 Le nombre de sous-point du champ de contrainte contenu dans la structure de données n'est pas cohérent avec ce qui a été défini dans AFFE_CARA_ELEM.

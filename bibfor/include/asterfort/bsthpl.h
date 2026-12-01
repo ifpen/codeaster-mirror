@@ -19,14 +19,10 @@
 !
 interface
     subroutine bsthpl(plateCara, plateOrie, &
-                      jvGeom, nomte, xyzl, &
-                      bsigth)
+                      indith)
         use plate_type
         type(plateOrie_Para), intent(in) :: plateOrie
         type(plateCara_Para), intent(in) :: plateCara
-        integer(kind=8), intent(in) :: jvGeom
-        character(len=16), intent(in) :: nomte
-        real(kind=8), intent(in) :: xyzl(3, *)
-        real(kind=8), intent(out) :: bsigth(24)
+        aster_logical, intent(out) :: indith
     end subroutine bsthpl
 end interface

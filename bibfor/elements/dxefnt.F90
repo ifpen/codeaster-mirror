@@ -53,9 +53,10 @@ subroutine dxefnt(plateCara, plateOrie, &
     real(kind=8) :: df(3, 3), dm(3, 3), dmf(3, 3)
     real(kind=8) :: tempSup(4), tempInf(4), tempMid(4), rbid
     integer(kind=8) :: nbLayer, kpgMid, kpgSup
-    integer(kind=8) :: indith, ino, iretRefe, iretInf, iretSup, iretMid
+    integer(kind=8) :: ino, iretRefe, iretInf, iretSup, iretMid
     integer(kind=8) :: jvMaterc, nno
     real(kind=8) :: coe1, coe2, epais, tempRefe
+    aster_logical :: indith
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -103,7 +104,7 @@ subroutine dxefnt(plateCara, plateOrie, &
                     'NOEU', nno, &
                     df, dm, dmf, &
                     indith)
-        if (indith .ne. -1) then
+        if (indith) then
             if (iretMid+iretInf+iretSup .eq. 0) then
                 if (iretRefe .eq. 1) then
                     call utmess('F', 'COMPOR5_43')

@@ -66,7 +66,7 @@ subroutine t3grig(plateCara, plateOrie, &
     real(kind=8) :: mefl(54)
     real(kind=8) :: enerTher, carat3(25)
     real(kind=8) :: qsi, eta
-    aster_logical :: coupmf
+    aster_logical :: coupmf, indith
     integer(kind=8) :: jvDisp, k
     real(kind=8) :: ctor, excent
     real(kind=8) :: aire
@@ -142,16 +142,16 @@ subroutine t3grig(plateCara, plateOrie, &
         call utpvgl(3, 6, pgl, zr(jvDisp), depl)
         call dxtloe(flex, memb, mefl, ctor, coupmf, &
                     depl, ener)
-        ! call bsthpl(plateCara, plateOrie, &
-        !             jvGeom, nomte, xyzl, &
-        !             bsigth)
-        ! if (indith) then
-        !     enerTher = 0.d0
-        !     do i = 1, 18
-        !         enerTher = enerTher+depl(i)*bsigth(i)
-        !     end do
-        !     ener(1) = ener(1)-enerTher
-        ! end if
+        call bsthpl(plateCara, plateOrie, indith)
+        if (indith) then
+!           on interdit pour le moment
+            call utmess('F', 'PLATE1_2')
+            !     enerTher = 0.d0
+            !     do i = 1, 24
+            !         enerTher = enerTher+depl(i)*bsigth(i)
+            !     end do
+            !     ener(1) = ener(1)-enerTher
+        end if
     end if
 !
     if (present(matrRigi_)) then

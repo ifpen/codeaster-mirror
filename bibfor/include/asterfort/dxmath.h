@@ -15,6 +15,7 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
+#include "asterf_types.h"
 !
 interface
     subroutine dxmath(plateCara, plateOrie, &
@@ -27,6 +28,6 @@ interface
         character(len=*), intent(in) :: famiZ
         integer(kind=8), intent(in) :: npg
         real(kind=8), intent(out) :: df(3, 3), dm(3, 3), dmf(3, 3)
-        integer(kind=8), intent(out) :: indith
+        aster_logical, intent(out) :: indith
     end subroutine dxmath
 end interface

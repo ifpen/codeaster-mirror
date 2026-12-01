@@ -46,6 +46,7 @@ subroutine dkqrig(plateCara, plateOrie, &
 #include "asterfort/r8inir.h"
 #include "asterfort/utbtab.h"
 #include "asterfort/utctab.h"
+#include "asterfort/utmess.h"
 #include "asterfort/utpvgl.h"
 #include "blas/dcopy.h"
 #include "blas/dscal.h"
@@ -74,7 +75,7 @@ subroutine dkqrig(plateCara, plateOrie, &
     real(kind=8) :: xab1(3, 12), depl(24), caraq4(25), jacob(5)
     real(kind=8) :: qsi, eta
     real(kind=8) :: flex(144), memb(64), mefl(96)
-    real(kind=8) :: bsigth(24), excent, ctor
+    real(kind=8) :: excent, ctor
     aster_logical :: coupmf, exce
     integer(kind=8) :: j, ii, jj, irot
     integer(kind=8), parameter :: npgmx = 9
@@ -83,7 +84,7 @@ subroutine dkqrig(plateCara, plateOrie, &
     real(kind=8) :: dArea, gam, epais, fact, gm(3, 4)
     real(kind=8) :: gmemb(4, 4), btgmemb(8, 4), gmefl(4, 12)
     real(kind=8) :: bxb(12, 12)
-    aster_logical :: dri
+    aster_logical :: dri, indith
     blas_int :: b_incx, b_incy, b_n
     real(kind=8) :: matrRigi(300), ener(3)
 !
@@ -107,7 +108,6 @@ subroutine dkqrig(plateCara, plateOrie, &
     jacob = 0.0
     qsi = 0.d0
     eta = 0.0
-    bsigth = 0.d0
     excent = 0.d0
     ctor = 0.0
     dArea = 0.d0
@@ -353,16 +353,16 @@ subroutine dkqrig(plateCara, plateOrie, &
         else
             ASSERT(ASTER_FALSE)
         end if
-        ! call bsthpl(plateCara, plateOrie, &
-        !             jvGeom, nomte, xyzl, &
-        !             bsigth)
-        ! if (indith) then
-        !     enerTher = 0.d0
-        !     do i = 1, 24
-        !         enerTher = enerTher+depl(i)*bsigth(i)
-        !     end do
-        !     ener(1) = ener(1)-enerTher
-        ! end if
+        call bsthpl(plateCara, plateOrie, indith)
+        if (indith) then
+!           on interdit pour le moment
+            call utmess('F', 'PLATE1_2')
+            !     enerTher = 0.d0
+            !     do i = 1, 24
+            !         enerTher = enerTher+depl(i)*bsigth(i)
+            !     end do
+            !     ener(1) = ener(1)-enerTher
+        end if
     end if
 !
     if (present(matrRigi_)) then
