@@ -22,6 +22,7 @@
 #  - MODELISATION AVEC DES ELEMENTS 'TUYAU'
 #  - CALCUL DE LA PLUS GRANDE FREQUENCE PROPRE
 #    AVEC L'OPTION 'PLUS_GRANDE'
+#  - CAS LIBRE (SANS DDL DE LAGRANGE) : FICHE #36285
 # ---------------------------------------------------------------------
 DEBUT(CODE="OUI", IGNORE_ALARM=("ALGELINE3_58",))
 
@@ -126,6 +127,33 @@ TEST_RESU(
             VALE_REFE=306258.55923755554,
         ),
     )
+)
+
+# ---------------------------------------------------------------------
+#                        CAS LIBRE (FICHE #36285)
+# ---------------------------------------------------------------------
+ASSEMBLAGE(
+    MODELE=MODELE,
+    CHAM_MATER=AFF_MAT,
+    CARA_ELEM=CARELEM,
+    NUME_DDL=CO("NUM_L"),
+    MATR_ASSE=(
+        _F(MATRICE=CO("MATRL"), OPTION="RIGI_MECA"),
+        _F(MATRICE=CO("MATML"), OPTION="MASS_MECA"),
+    ),
+)
+
+MODE_PGL = CALC_MODES(
+    MATR_RIGI=MATRL,
+    VERI_MODE=_F(SEUIL=1e-02, STURM="NON"),
+    OPTION="PLUS_GRANDE",
+    MATR_MASS=MATML,
+    SOLVEUR_MODAL=_F(METHODE="TRI_DIAG"),
+)
+
+# Test de non-regression sur la plus grande fréquence propre du cas libre
+TEST_RESU(
+    RESU=_F(RESULTAT=MODE_PGL, PARA="FREQ", CRITERE="RELATIF", NUME_ORDRE=1, VALE_CALC=3.06258e05)
 )
 
 #
