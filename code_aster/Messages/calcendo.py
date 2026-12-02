@@ -86,6 +86,11 @@ cata_msg = {
  CALC_ENDO ne peut être utilisé qu'avec un critère de convergence de type RESI_REFE_RELA.
 """
     ),
+    12: _(
+        """
+ La liste d'instants fournie n'est pas strictement croissante.
+"""
+    ),
     13: _(
         """
 CALC_ENDO a traité la variable de commande %(k1)s comme %(k2)s .
@@ -140,6 +145,12 @@ Ratio %(k1)s sur seuil de stabilité : %(r2)f
         """
 Erreur de syntaxe dans CALC_ENDO
 ARCHIVAGE_VISC et RESULTAT sous ENDO_VISC doivent être tous les deux définis ou indéfinis.
+"""
+    ),
+    23: _(
+        """
+Le critère de stabilisation des contraintes visqueuses n'est pas vérifié à la fin de la séquence de chargement fictive.
+Augmenter le nombre maximal de séquences de stabilisation par séquence de chargement fictive.
 """
     ),
 }

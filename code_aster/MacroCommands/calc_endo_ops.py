@@ -18,7 +18,7 @@
 # --------------------------------------------------------------------
 
 from libaster import Formula, Function, Function2D, MechanicalDirichletBC, MechanicalLoadFunction
-from numpy import array, isclose, where
+from numpy import array, isclose, where, diff
 
 from ..CodeCommands import (
     AFFE_MATERIAU,
@@ -221,10 +221,18 @@ class CalcEndoVarc:
                 UTMESS("F", "CALCENDO_7")
 
             field_init = transient.interpolateField(
-                self.name, t_init, left=evol.getLeftExtension(), right=evol.getRightExtension()
+                self.name,
+                t_init,
+                left=evol.getLeftExtension(),
+                right=evol.getRightExtension(),
+                prec=1e-12,
             )
             field_comp = transient.interpolateField(
-                self.name, t_comp, left=evol.getLeftExtension(), right=evol.getRightExtension()
+                self.name,
+                t_comp,
+                left=evol.getLeftExtension(),
+                right=evol.getRightExtension(),
+                prec=1e-12,
             )
 
             ramp_varc = CREA_RESU(
@@ -321,7 +329,6 @@ class CalcEndo:
         self.kwds = args.copy()
         if "OBSERVATION" not in args:
             self.kwds["OBSERVATION"] = ()
-
         self.visc_list_inst = self.kwds["ENDO_VISC"]["LIST_INST"]
         self.crit_stab_visc = self.kwds["ENDO_VISC"]["PREC_STAB"]
         self.arret = self.kwds["ENDO_VISC"]["ARRET"]
@@ -415,6 +422,8 @@ class CalcEndo:
         """Create list of physical load sequences and list of physical timestep for archivage"""
 
         full_user_list = self.kwds["INCREMENT"]["LIST_INST"].getValues()
+        if not all(diff(full_user_list) > 1e-16):
+            UTMESS("F", "CALCENDO_12")
         self.user_list_inst = full_user_list
 
         if "NUME_INST_FIN" in self.kwds["INCREMENT"] or "INST_FIN" in self.kwds["INCREMENT"]:
@@ -572,7 +581,9 @@ class CalcEndo:
                     else:
                         strx_init = None
                     init_state.set_init_state(depl_init, sief_init, vari_init, strx_init)
-                    index_init = where(isclose(array(self.user_list_inst), t_init))[0][0]
+                    index_init = where(isclose(array(self.user_list_inst), t_init, atol=1e-16))[0][
+                        0
+                    ]
                     self.user_list_inst = self.user_list_inst[index_init:]
             else:
                 if "DEPL" in self.kwds["ETAT_INIT"]:
@@ -666,9 +677,12 @@ class CalcEndo:
 
         self.stab = crit == len(self.obs_stab_visc)
 
-        if self.arret == "NON" and current_inst == self.t_fin:
-            self.stab = True
-            UTMESS("A", "CALCENDO_6")
+        if current_inst == self.t_fin:
+            if self.arret == "NON":
+                self.stab = True
+                UTMESS("A", "CALCENDO_6")
+            else:
+                UTMESS("F", "CALCENDO_23")
 
     def compute_ramp(self, state_init, visc_mat_field, visc_excit):
         """Non linear computation during the ramp part of the load sequence
