@@ -311,10 +311,10 @@ class ConvergenceManager(ContextMixin):
             if instance.get_keyword("CONTACT", "ALGO_RESO_GEOM") == "NEWTON":
                 instance.setdefault("RESI_GEOM", instance.get_keyword("CONTACT", "RESI_GEOM"))
             elif instance.get_keyword("CONTACT", "ALGO_RESO_GEOM") == "POINT_FIXE":
-                if instance.get_keyword("CONTACT", "REAC_GEOM") == "AUTOMATIQUE":
-                    instance.setdefault("RESI_GEOM", instance.get_keyword("CONTACT", "RESI_GEOM"))
-                else:
-                    instance.setdefault("RESI_GEOM", ConvergenceManager.undef)
+                # RESI_GEOM is not a criterion of the Newton iterations: for
+                # REAC_GEOM="AUTOMATIQUE", it is checked at the end of each
+                # fixed-point iteration (see NewtonSolver.solve)
+                instance.setdefault("RESI_GEOM", ConvergenceManager.undef)
         return instance
 
     def __init__(self):
@@ -583,6 +583,34 @@ class ConvergenceManager(ContextMixin):
             resi_geom.value = ConvergenceManager.undef
         else:
             resi_geom.value = displ_delta.norm("NORM_INFINITY", ["DX", "DY", "DZ"]) / diag
+
+    @profile
+    def evalFixedPointGeometricResidual(self, displ_step, displ_pairing):
+        """Evaluate the geometric residual of the contact fixed-point loop.
+
+        Relative difference between the configuration used for the pairing
+        and the converged configuration:
+        ||dU - dU_pairing||_inf / ||dU||_inf on DX, DY, DZ, where dU is the
+        displacement since the beginning of the step.
+
+        Arguments:
+            displ_step (FieldOnNodesReal): displacement since the beginning of
+                the step (converged).
+            displ_pairing (FieldOnNodesReal): displacement since the beginning
+                of the step used for the last pairing.
+
+        Returns:
+            float: geometric residual or *undef* if it can not be evaluated.
+        """
+        cmps = ["DX", "DY", "DZ"]
+        diff = displ_step - displ_pairing
+        num = diff.norm("NORM_INFINITY", cmps)
+        den = displ_step.norm("NORM_INFINITY", cmps)
+        tiny = self._tiny_value(get_abs=True)
+        if den < tiny:
+            # the structure does not move during the step
+            return 0.0 if num < tiny else ConvergenceManager.undef
+        return num / den
 
     def _trigger_check_resi_glob_maxi(self):
         name = "RESI_GLOB_RELA"

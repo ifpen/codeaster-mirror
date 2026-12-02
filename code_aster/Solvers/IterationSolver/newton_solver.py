@@ -41,7 +41,7 @@ class NewtonSolver(BaseIterationSolver, EventSource):
     _eventid = EventId.IterationSolver
     _data = _converg = _line_search = None
     _use_scaling = None
-    _fixed_point_contact_iter = None
+    _fixed_point_contact_iter = _displ_pairing = None
     __setattr__ = no_new_attributes(object.__setattr__)
 
     @classmethod
@@ -102,31 +102,71 @@ class NewtonSolver(BaseIterationSolver, EventSource):
             # make unavailable the current tangent matrix
             self.current_matrix = None
 
-    def _get_nb_fixed_point_iter(self):
-        """Return the number of fixed-point iterations on the contact geometry.
-
-        Each fixed-point iteration re-pairs the contact zones (first Newton
-        iteration) then runs a complete Newton resolution limited by
-        ITER_GLOB_MAXI.
-        Only POINT_FIXE + REAC_GEOM="CONTROLE" uses several iterations
-        (NB_ITER_GEOM); without contact, or for any other contact
-        algorithm, there is one single Newton resolution, as before.
+    def _get_reac_geom(self):
+        """Return the REAC_GEOM option of the contact fixed-point.
 
         Returns:
-            int: number of fixed-point iterations (>= 1).
+            str|None: "AUTOMATIQUE", "CONTROLE", "SANS"... or *None* if there
+            is no contact or if the contact does not use ALGO_RESO_GEOM="POINT_FIXE".
         """
         if (
             self.contact
             and self._converg.get_keyword("CONTACT", "ALGO_RESO_GEOM") == "POINT_FIXE"
-            and self._converg.get_keyword("CONTACT", "REAC_GEOM") == "CONTROLE"
         ):
+            return self._converg.get_keyword("CONTACT", "REAC_GEOM")
+        return None
+
+    def _get_nb_fixed_point_iter(self):
+        """Return the (maximum) number of fixed-point iterations on the contact geometry.
+
+        Each fixed-point iteration re-pairs the contact zones (first Newton
+        iteration) then runs a complete Newton resolution limited by
+        ITER_GLOB_MAXI.
+
+        - POINT_FIXE + "CONTROLE": exactly NB_ITER_GEOM iterations,
+        - POINT_FIXE + "AUTOMATIQUE": at most ITER_GEOM_MAXI iterations, stopped
+          as soon as the geometric criterion is verified,
+        - otherwise (no contact, NEWTON, "SANS"): one single Newton resolution.
+
+        Returns:
+            int: number of fixed-point iterations (>= 1).
+        """
+        reac_geom = self._get_reac_geom()
+        if reac_geom == "CONTROLE":
             return max(1, self._converg.get_keyword("CONTACT", "NB_ITER_GEOM"))
+        if reac_geom == "AUTOMATIQUE":
+            return max(1, self._converg.get_keyword("CONTACT", "ITER_GEOM_MAXI"))
         return 1
+
+    def _is_geometry_converged(self):
+        """Check the geometric criterion at the end of a fixed-point iteration.
+
+        Only for POINT_FIXE + "AUTOMATIQUE": the configuration used for the
+        last pairing must differ from the converged configuration by less
+        than RESI_GEOM (relative to the displacement since the beginning of
+        the step).
+
+        Returns:
+            bool: *True* if the fixed-point loop can be stopped, *False* otherwise
+            (always *False* if REAC_GEOM is not "AUTOMATIQUE").
+        """
+        if self._get_reac_geom() != "AUTOMATIQUE":
+            return False
+        resi_geom = self._converg.evalFixedPointGeometricResidual(
+            self.state.deltaU, self._displ_pairing
+        )
+        refe = self._converg.get_keyword("CONTACT", "RESI_GEOM")
+        logger.info(
+            "<POINT_FIXE> Geometric residual: %s (RESI_GEOM = %s)", resi_geom, refe
+        )
+        return resi_geom is not ConvergenceManager.undef and resi_geom <= refe
 
     @profile
     def solve(self, current_matrix, callback=None):
         """Solve a step.
 
+        Loop of fixed-point iterations on the contact geometry, each one
+        being a complete Newton resolution.
         Without contact fixed-point (most cases), this is one Newton resolution.
 
         Raises:
@@ -150,6 +190,12 @@ class NewtonSolver(BaseIterationSolver, EventSource):
             else:
                 first_incr = 0
             self._solve_newton(first_incr, callback)
+            if self._is_geometry_converged():
+                break
+        else:
+            # "AUTOMATIQUE": ITER_GEOM_MAXI reached without geometric convergence
+            if self._get_reac_geom() == "AUTOMATIQUE":
+                raise ConvergenceError("MECANONLINE9_7")
 
         self.oper.finalize()
         self._resetMatrix()
@@ -293,25 +339,14 @@ class NewtonSolver(BaseIterationSolver, EventSource):
             if self._converg.get_keyword("CONTACT", "ALGO_RESO_GEOM") == "NEWTON":
                 self.contact.update(self.state)
                 self.contact.pairing()
-            else:
-                update_fixed_point = (
-                    self._converg.isPrediction() or self._fixed_point_internal_loop_criterion()
-                )
-                if update_fixed_point:
-                    logger.info("<POINT_FIXE> Contact pairing is performed")
-                    self.contact.update(self.state)
-                    self.contact.pairing()
-
-    def _fixed_point_internal_loop_criterion(self):
-        """Test criterion for end of fixed point iteration (contact)"""
-        if self._converg.get_keyword("CONTACT", "REAC_GEOM") == "AUTOMATIQUE":
-            return self._converg._param.get("RESI_GEOM").isConverged()
-        if self._converg.get_keyword("CONTACT", "REAC_GEOM") == "CONTROLE":
-            # pairing only at the beginning of each fixed-point iteration (see solve)
-            return False
-        if self._converg.get_keyword("CONTACT", "REAC_GEOM") == "SANS":
-            return False
-        return False
+            elif self._converg.isPrediction():
+                # POINT_FIXE: pairing only at the first Newton iteration of each
+                # fixed-point iteration (see solve)
+                logger.info("<POINT_FIXE> Contact pairing is performed")
+                self.contact.update(self.state)
+                self.contact.pairing()
+                # configuration used for the pairing (for the geometric criterion)
+                self._displ_pairing = self.state.deltaU.copy()
 
     def notifyObservers(self, matrix_type):
         """Notify observers about the convergence.
