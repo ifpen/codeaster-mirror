@@ -19,7 +19,7 @@
 !
 interface
     subroutine alfint(chmatz   , imate, mate_namz, tdef   , para_namz,&
-                      mate_nume, prec , func_name, l_ther)
+                      mate_nume, prec , func_name, l_ther, base_)
         character(len=*), intent(in) :: chmatz
         integer(kind=8), intent(in) :: imate
         character(len=*), intent(in) :: mate_namz
@@ -28,6 +28,7 @@ interface
         integer(kind=8), intent(in) :: mate_nume
         real(kind=8), intent(in) :: prec
         character(len=19), intent(inout) :: func_name
+        character(len=1), intent(in), optional :: base_
         aster_logical, intent(in) :: l_ther
     end subroutine alfint
 end interface
