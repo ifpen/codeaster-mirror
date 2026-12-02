@@ -149,7 +149,6 @@ for i, (vrefe, vcalc) in enumerate(zip(REFE, CALC)):
     TEST_TABLE(
         REFERENCE="ANALYTIQUE",
         PRECISION=1.0e-2,
-        TOLE_MACHINE=1.0e-06,
         VALE_CALC=vcalc,
         VALE_REFE=vrefe,
         NOM_PARA="DX",
