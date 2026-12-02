@@ -241,8 +241,10 @@ class GenericElementaryVector : public BaseElementaryVector {
      * @brief Add elementary term
      */
     void addElementaryTerm( const std::shared_ptr< ElementaryTerm< ValueType > > &elemTerm ) {
-        _elemComp->addElementaryTerm( elemTerm->getName() );
-        _elemTerm.push_back( elemTerm );
+        if ( elemTerm && elemTerm->exists() ) {
+            _elemComp->addElementaryTerm( elemTerm->getName() );
+            _elemTerm.push_back( elemTerm );
+        }
     };
 
     /**
@@ -250,9 +252,11 @@ class GenericElementaryVector : public BaseElementaryVector {
      */
     void addElementaryTerm( const std::shared_ptr< ElementaryTerm< ValueType > > &elemTerm,
                             const ASTERINTEGER iload ) {
-        CALLO_CORICHWRITE( elemTerm->getName(), &iload );
-        _elemComp->addElementaryTerm( elemTerm->getName() );
-        _elemTerm.push_back( elemTerm );
+        if ( elemTerm && elemTerm->exists() ) {
+            CALLO_CORICHWRITE( elemTerm->getName(), &iload );
+            _elemComp->addElementaryTerm( elemTerm->getName() );
+            _elemTerm.push_back( elemTerm );
+        }
     };
 
     /**

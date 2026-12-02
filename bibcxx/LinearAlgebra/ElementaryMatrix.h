@@ -147,9 +147,11 @@ class ElementaryMatrix : public BaseElementaryMatrix {
      * @brief Add elementary term
      */
     void addElementaryTerm( const std::shared_ptr< ElementaryTerm< ValueType > > &elemTerm ) {
-        this->checkMesh( elemTerm->getMesh() );
-        _elemComp->addElementaryTerm( elemTerm->getName() );
-        _elemTerm.push_back( elemTerm );
+        if ( elemTerm && elemTerm->exists() ) {
+            this->checkMesh( elemTerm->getMesh() );
+            _elemComp->addElementaryTerm( elemTerm->getName() );
+            _elemTerm.push_back( elemTerm );
+        }
     };
 
     /**

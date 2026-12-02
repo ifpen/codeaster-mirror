@@ -741,8 +741,7 @@ FieldOnNodesRealPtr DiscreteComputation::getContactForces(
             // no term on a proc without contact element (as for an empty FED)
             const auto term = transfertToParallelFEDesc(
                 calcul->getOutputElementaryTermReal( "PVECTCR" ), pCFED );
-            if ( term->exists() )
-                elemVect->addElementaryTerm( term );
+            elemVect->addElementaryTerm( term );
         } else {
 #endif
             elemVect->addElementaryTerm( calcul->getOutputElementaryTermReal( "PVECTCR" ) );
@@ -756,8 +755,7 @@ FieldOnNodesRealPtr DiscreteComputation::getContactForces(
             // no term on a proc without contact element (as for an empty FED)
             const auto term = transfertToParallelFEDesc(
                 calcul->getOutputElementaryTermReal( "PVECTFR" ), pCFED );
-            if ( term->exists() )
-                elemVect->addElementaryTerm( term );
+            elemVect->addElementaryTerm( term );
         } else {
 #endif
             elemVect->addElementaryTerm( calcul->getOutputElementaryTermReal( "PVECTFR" ) );
