@@ -115,8 +115,9 @@ h5py = { version = ">=3.13.0", build = "*openmpi*" }
 libmed = { version = ">=4.2,<5", build = "*openmpi*" }
 libptscotch = ">7"
 metis = ">=5.1.0,<6"
-mfront = "<5.0"
-mgis = "<3.0"
+mfront = ">=5.1.0,<6"
+mgis = ">=3.1.0,<4"
+miss3d = ">=6.7,<6.8"
 mumps-mpi = ">5.4,<5.9"
 parmetis = ">=4.0.3,<5"
 petsc = ">=3.24,<4"
