@@ -236,12 +236,7 @@ _TT_1 = CREA_TABLE(
 )
 #
 TEST_TABLE(
-    TABLE=_TT_1,
-    NOM_PARA="DZ",
-    TYPE_TEST="MAX",
-    CRITERE="RELATIF",
-    VALE_CALC=-0.010769824220746516,
-    TOLE_MACHINE=1.0000000000000002e-06,
+    TABLE=_TT_1, NOM_PARA="DZ", TYPE_TEST="MAX", CRITERE="RELATIF", VALE_CALC=-0.010769824220746516
 )
 # -----------------------------------------------------------------------------
 # -----------------------------------------------------------------------------
@@ -280,12 +275,7 @@ _TT_2 = CREA_TABLE(
 
 #
 TEST_TABLE(
-    TABLE=_TT_2,
-    NOM_PARA="DZ",
-    TYPE_TEST="MAX",
-    CRITERE="RELATIF",
-    VALE_CALC=-0.01548030937355706,
-    TOLE_MACHINE=1.0000000000000002e-06,
+    TABLE=_TT_2, NOM_PARA="DZ", TYPE_TEST="MAX", CRITERE="RELATIF", VALE_CALC=-0.01548030937355706
 )
 
 # ---------------------------------------------------------------------------------------
@@ -328,11 +318,6 @@ _TT_3 = CREA_TABLE(
 )
 #
 TEST_TABLE(
-    TABLE=_TT_3,
-    NOM_PARA="DZ",
-    TYPE_TEST="MAX",
-    CRITERE="RELATIF",
-    VALE_CALC=-0.02625013359430438,
-    TOLE_MACHINE=1.0000000000000002e-06,
+    TABLE=_TT_3, NOM_PARA="DZ", TYPE_TEST="MAX", CRITERE="RELATIF", VALE_CALC=-0.02625013359430438
 )
 FIN()

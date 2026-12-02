@@ -78,7 +78,6 @@ def TEST_ECART(ch_param2, label_cal, N_pas, Ncal, ch_param, R_SI, prec_ecart, pr
                 NOM_PARA=ch_err,
                 TYPE_TEST="MAX",
                 VALE_CALC=0.0,
-                TOLE_MACHINE=prec_ecart[j],
                 VALE_REFE=0.0,
                 CRITERE="ABSOLU",
                 PRECISION=prec_ecart[j],

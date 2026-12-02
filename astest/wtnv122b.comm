@@ -327,13 +327,7 @@ TEST_RESU(
             VALE_CALC=-4.80000e5,
         ),
         _F(
-            INST=20.0,
-            RESULTAT=U1,
-            NOM_CHAM="DEPL",
-            GROUP_NO="NO8",
-            NOM_CMP="PRE1",
-            TOLE_MACHINE=1.0e-5,
-            VALE_CALC=9.0e4,
+            INST=20.0, RESULTAT=U1, NOM_CHAM="DEPL", GROUP_NO="NO8", NOM_CMP="PRE1", VALE_CALC=9.0e4
         ),
     )
 )
