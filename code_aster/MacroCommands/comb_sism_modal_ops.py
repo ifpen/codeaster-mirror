@@ -203,6 +203,7 @@ def filter_ordre_freq(list_para, increment):
         l_nume_ordre_filtered = l_nume_ordre
         l_freq_filtered = l_freq
         l_nume_mode_filtered = l_nume_mode
+        l_gene_masses_filtered = l_gene_masses
     else:
         # selecting mode by nume_mode
         nume_mode = nume_mode if nume_mode is not None else []
@@ -225,13 +226,15 @@ def filter_ordre_freq(list_para, increment):
             borne_inf, borne_sup = -1, -1
         # filtered order modes
         l_nume_ordre_filtered, l_freq_filtered, l_nume_mode_filtered = [], [], []
+        l_gene_masses_filtered = []
         # Filtration des ordres
-        for i_ordre, f, i_mode in zip(l_nume_ordre, l_freq, l_nume_mode):
+        for i_ordre, f, i_mode, mass in zip(l_nume_ordre, l_freq, l_nume_mode, l_gene_masses):
             is_in_interval = np.any((borne_inf <= f) & (f <= borne_sup))
             if i_ordre in nume_ordre or i_mode in nume_mode or is_in_interval:
                 l_nume_ordre_filtered.append(i_ordre)
                 l_freq_filtered.append(f)
                 l_nume_mode_filtered.append(i_mode)
+                l_gene_masses_filtered.append(mass)
 
     # Sort outputs in frequency increasing order
     _, _, argsort_freq = zip(*sorted(zip(l_freq_filtered, l_nume_ordre_filtered, count())))
@@ -239,7 +242,7 @@ def filter_ordre_freq(list_para, increment):
     freqs = np.array(l_freq_filtered)[argsort_freq]
     nume_ordres = np.array(l_nume_ordre_filtered)[argsort_freq]
     nume_modes = np.array(l_nume_mode_filtered)[argsort_freq]
-    gene_masses = np.array(l_gene_masses)[argsort_freq]
+    gene_masses = np.array(l_gene_masses_filtered)[argsort_freq]
 
     return freqs, nume_ordres, nume_modes, gene_masses
 
@@ -882,7 +885,7 @@ class BaseRunner:
             UTMESS("F", "SEISME_10", valk=self._option)
             # pseudo-mode
             R_c = (phi_ps * w_r - pr_wr2_phi) * s_r_freq_cut
-        if self._option == "ACCE_ABSOLU":
+        elif self._option == "ACCE_ABSOLU":
             phi_ps = pseudo_mode.getField("DEPL", index_pseudo_mode).getValues()
             # this component is zero because this correction is automatic for mono-appui
             R_c = np.zeros(np.shape(phi_ps))
@@ -948,6 +951,7 @@ class BaseRunner:
                 # envelope spectra at cutting frequency
                 S_r_freq_cut = [
                     spectre["nappe"](self._amors[-1], self._freq_coup) * spectre["coefficient"]
+                    for spectre in spectres[direction]
                 ]
                 spectre = spectres[direction][S_r_freq_cut.index(max(S_r_freq_cut))]
 
@@ -1006,10 +1010,9 @@ class BaseRunner:
             if self._option == "ACCE_ABSOLU":
                 # field of unit value for acce_absolu
                 acce_unitaire = self._mode_meca.getField("DEPL", 1).copy()
+                acce_unitaire.setValues(0.0)
                 acce_unitaire.setValues({f"D{direction}": 1.0}, [])
-                s_r_freq_cut = (
-                    spectre["nappe"](self._amors[-1], self._freq_coup) * spectre["coefficient"]
-                )
+                s_r_freq_cut = self._s_r_freq_cut(spectre)
 
                 R_tt = (acce_unitaire.getValues() - pr_wr2_phi) * s_r_freq_cut
                 # add to combined modale responses in square
@@ -1480,6 +1483,7 @@ class MultiAppuiRunner(BaseRunner):
 
                     # unit field
                     acce_unitaire = self._mode_meca.getField("DEPL", 1).copy()
+                    acce_unitaire.setValues(0.0)
                     acce_unitaire.setValues({f"D{direction}": 1.0}, [])
                     # recalculate pr_wr2_phi for acce_absolu
                     pr_wr2_phi_all = fact_partici[:, None] * self._phis
