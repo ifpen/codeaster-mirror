@@ -17,88 +17,53 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-#
 
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
-#
-#
-# MODELISATION : COQUE_3D
-#
-# MAILLAGE     : MEC3TR7H
-#
 
-MA1 = LIRE_MAILLAGE(FORMAT="MED")
+mesh = LIRE_MAILLAGE(FORMAT="MED")
 
-MA1 = DEFI_GROUP(reuse=MA1, MAILLAGE=MA1, CREA_GROUP_MA=_F(NOM="TOUT", TOUT="OUI"))
+mesh = DEFI_GROUP(reuse=mesh, MAILLAGE=mesh, CREA_GROUP_MA=_F(NOM="TOUT", TOUT="OUI"))
 
-#
-#
-
-MO1 = AFFE_MODELE(MAILLAGE=MA1, AFFE=_F(TOUT="OUI", MODELISATION="COQUE_3D", PHENOMENE="MECANIQUE"))
-
-#
-
-MAT = DEFI_MATERIAU(ELAS=_F(E=12.0e6, NU=0.3, ALPHA=0.0))
-
-#
-
-CHMAT1 = AFFE_MATERIAU(MAILLAGE=MA1, AFFE=_F(TOUT="OUI", MATER=MAT))
-
-#
-#
-
-CHA1 = AFFE_CHAR_MECA(
-    MODELE=MO1, DDL_IMPO=_F(GROUP_NO="G_41", DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0)
+model = AFFE_MODELE(
+    MAILLAGE=mesh, AFFE=_F(TOUT="OUI", MODELISATION="COQUE_3D", PHENOMENE="MECANIQUE")
 )
 
-#
+caraElem = AFFE_CARA_ELEM(MODELE=model, COQUE=_F(GROUP_MA="TOUT", EPAIS=0.1, COEF_RIGI_DRZ=1.0e-4))
 
-CHA2 = AFFE_CHAR_MECA(MODELE=MO1, FORCE_COQUE=_F(TOUT="OUI", PRES=1.0))
+materProp = DEFI_MATERIAU(ELAS=_F(E=12.0e6, NU=0.3, ALPHA=0.0))
 
-#
+materField = AFFE_MATERIAU(MAILLAGE=mesh, AFFE=_F(TOUT="OUI", MATER=materProp))
 
-CARA1 = AFFE_CARA_ELEM(MODELE=MO1, COQUE=_F(GROUP_MA="TOUT", EPAIS=0.1, COEF_RIGI_DRZ=1.0e-4))
+bcClamp = AFFE_CHAR_MECA(
+    MODELE=model, DDL_IMPO=_F(GROUP_NO="G_41", DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0)
+)
 
-#
-#
-########################################################################
-#
-#
+presFunc = FORMULE(VALE="XF-XF+1.0", NOM_PARA=("XF"))
 
-L_INST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=22.0, NOMBRE=10))
+loadPres = AFFE_CHAR_MECA_F(MODELE=model, FORCE_COQUE=_F(TOUT="OUI", PRES=presFunc))
 
-#
 
-D_FONC = DEFI_FONCTION(NOM_PARA="INST", VALE=(0.0, 0.0, 1000.0, 1000.0))
+timeList = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=22.0, NOMBRE=10))
 
-#
-#
+ramp = DEFI_FONCTION(NOM_PARA="INST", VALE=(0.0, 0.0, 1000.0, 1000.0))
 
-NONLI = STAT_NON_LINE(
-    MODELE=MO1,
-    CHAM_MATER=CHMAT1,
-    CARA_ELEM=CARA1,
-    EXCIT=(_F(CHARGE=CHA1), _F(CHARGE=CHA2, FONC_MULT=D_FONC, TYPE_CHARGE="SUIV")),
+resuNonLine = STAT_NON_LINE(
+    MODELE=model,
+    CHAM_MATER=materField,
+    CARA_ELEM=caraElem,
+    EXCIT=(_F(CHARGE=bcClamp), _F(CHARGE=loadPres, FONC_MULT=ramp, TYPE_CHARGE="SUIV")),
     COMPORTEMENT=_F(RELATION="ELAS", DEFORMATION="GROT_GDEP"),
     CONVERGENCE=_F(ITER_GLOB_MAXI=50),
-    INCREMENT=_F(LIST_INST=L_INST),
+    INCREMENT=_F(LIST_INST=timeList),
     NEWTON=_F(REAC_ITER=1, MATRICE="TANGENTE"),
 )
 
-#
-# # #
-# # # TESTS COMPARATIFS AVEC LE LOGICIEL SAMCEF
-# # #
-########################################################################
-#
-#   PAS DE CHARGE NUMERO 11
-#
 
 TEST_RESU(
     RESU=_F(
         INST=11.0,
-        RESULTAT=NONLI,
+        RESULTAT=resuNonLine,
         NOM_CHAM="DEPL",
         GROUP_NO="NO000083",
         NOM_CMP="DX",
@@ -110,12 +75,11 @@ TEST_RESU(
     )
 )
 
-#
 
 TEST_RESU(
     RESU=_F(
         INST=11.0,
-        RESULTAT=NONLI,
+        RESULTAT=resuNonLine,
         NOM_CHAM="DEPL",
         GROUP_NO="NO000083",
         NOM_CMP="DZ",
@@ -127,12 +91,10 @@ TEST_RESU(
     )
 )
 
-#
-
 TEST_RESU(
     RESU=_F(
         INST=11.0,
-        RESULTAT=NONLI,
+        RESULTAT=resuNonLine,
         NOM_CHAM="DEPL",
         GROUP_NO="NO000083",
         NOM_CMP="DRY",
@@ -144,15 +106,10 @@ TEST_RESU(
     )
 )
 
-#
-#
-#   DERNIER PAS DE CHARGE
-#
-
 TEST_RESU(
     RESU=_F(
         INST=22.0,
-        RESULTAT=NONLI,
+        RESULTAT=resuNonLine,
         NOM_CHAM="DEPL",
         GROUP_NO="NO000083",
         NOM_CMP="DX",
@@ -164,12 +121,10 @@ TEST_RESU(
     )
 )
 
-#
-
 TEST_RESU(
     RESU=_F(
         INST=22.0,
-        RESULTAT=NONLI,
+        RESULTAT=resuNonLine,
         NOM_CHAM="DEPL",
         GROUP_NO="NO000083",
         NOM_CMP="DZ",
@@ -181,12 +136,10 @@ TEST_RESU(
     )
 )
 
-#
-
 TEST_RESU(
     RESU=_F(
         INST=22.0,
-        RESULTAT=NONLI,
+        RESULTAT=resuNonLine,
         NOM_CHAM="DEPL",
         GROUP_NO="NO000083",
         NOM_CMP="DRY",
@@ -198,6 +151,4 @@ TEST_RESU(
     )
 )
 
-#
 FIN()
-#

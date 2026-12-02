@@ -61,8 +61,10 @@ subroutine te0486(option, nomte)
 !
 ! --------------------------------------------------------------------------------------------------
 !
-    integer(kind=8), parameter :: nbPara = 4
-    character(len=8), parameter :: paraName(nbPara) = (/"X   ", "Y   ", "Z   ", "INST"/)
+    integer(kind=8), parameter :: nbPara = 7
+    character(len=8), parameter :: paraName(nbPara) = (/"X   ", "Y   ", "Z   ", &
+                                                        "XF  ", "YF  ", "ZF  ", &
+                                                        "INST"/)
     real(kind=8) :: paraVale(nbPara)
     integer(kind=8) :: nno
     integer(kind=8) :: jvGeom, jvDispM, jvDispP, jvPres, jpres
@@ -147,12 +149,18 @@ subroutine te0486(option, nomte)
     else if (option(10:16) .eq. '_SFCO3D') then
         call jevech('PFFCO3D', 'L', ifco3d)
         call jevech('PINSTR', 'L', itemps)
-        paraVale(4) = zr(itemps)
+        paraVale(7) = zr(itemps)
         lFrameLocal = zk8(ifco3d-1+7) .eq. 'LOCAL_PR'
         do in = 0, nb2-1
             paraVale(1) = zr(jvGeom+3*in)
             paraVale(2) = zr(jvGeom+3*in+1)
             paraVale(3) = zr(jvGeom+3*in+2)
+            paraVale(4:6) = 0.d0
+            if (in .le. nb1-1) then
+                paraVale(4) = geom_reac(3*in+1)
+                paraVale(5) = geom_reac(3*in+2)
+                paraVale(6) = geom_reac(3*in+3)
+            end if
             if (lFrameLocal) then
                 call fointe('FM', zk8(ifco3d+2), nbPara, paraName, paraVale, &
                             pr, ierz)
@@ -177,11 +185,14 @@ subroutine te0486(option, nomte)
 
     else if (option(10:16) .eq. '_PRSU_F') then
         call jevech('PINSTR', 'L', itemps)
-        paraVale(4) = zr(itemps)
+        paraVale(7) = zr(itemps)
         do j = 0, nb1-1
             paraVale(1) = zr(jvGeom+3*j)
             paraVale(2) = zr(jvGeom+3*j+1)
             paraVale(3) = zr(jvGeom+3*j+2)
+            paraVale(4) = geom_reac(3*j+1)
+            paraVale(5) = geom_reac(3*j+2)
+            paraVale(6) = geom_reac(3*j+3)
             call fointe('FM', zk8(jpres), nbPara, paraName, paraVale, &
                         pr, ierz)
             if (ierz .ne. 0) then
