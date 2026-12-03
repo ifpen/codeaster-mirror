@@ -216,7 +216,7 @@ result_full = CALC_META(
     ETAT_INIT=_F(META_INIT_ELNO=PHASINIT),
     COMPORTEMENT=_F(RELATION="ACIER", TOUT="OUI", LOI_META="WAECKEL"),
     REVENU=_F(RELATION="ACIER_REVENU", TOUT="OUI", LOI_META="JMA"),
-    OPTION=("META_ELNO"),
+    OPTION=("META_ELNO", "DURT_ELNO"),
 )
 
 ####################################################################################
@@ -248,7 +248,7 @@ result = CALC_META(
     ETAT_INIT=_F(META_INIT_ELNO=PHASINIT),
     COMPORTEMENT=_F(RELATION="ACIER", TOUT="OUI", LOI_META="WAECKEL"),
     REVENU=_F(RELATION="ACIER_REVENU", TOUT="OUI", LOI_META="JMA"),
-    OPTION=("META_ELNO",),
+    OPTION=("META_ELNO", "DURT_ELNO"),
 )
 
 # Prépartion de l'état initial du prochain CALC_META()
@@ -284,28 +284,28 @@ result_reprise1 = CREA_RESU(
 )
 #
 # Creation d'un resultat pour la reprise avec CALC_META(), resultat contenant les instants 2.0 et 3.0
-result_new = CREA_RESU(
+result_restart = CREA_RESU(
     OPERATION="ASSE",
     TYPE_RESU="EVOL_THER",
     ASSE=(_F(RESULTAT=result_reprise0), _F(RESULTAT=result_reprise1), _F(RESULTAT=result_reprise)),
 )
 #
 # Reprise de 3.0 à 7.0
-result_new = CALC_META(
-    reuse=result_new,
-    RESULTAT=result_new,
+result_restart = CALC_META(
+    reuse=result_restart,
+    RESULTAT=result_restart,
     MODELE=thermalModel,
     CHAM_MATER=materialField,
-    ETAT_INIT=_F(EVOL_THER=result_new, INST_INIT=3.0),
+    ETAT_INIT=_F(EVOL_THER=result_restart, INST_INIT=3.0),
     COMPORTEMENT=_F(RELATION="ACIER", TOUT="OUI", LOI_META="WAECKEL"),
     REVENU=_F(RELATION="ACIER_REVENU", TOUT="OUI", LOI_META="JMA"),
-    OPTION=("META_ELNO"),
+    OPTION=("META_ELNO", "DURT_ELNO"),
 )
 #
 ####################################################################################
 #                                   Vérification
 ####################################################################################
-phases_restart = result_new.getField("META_ELNO", para="INST", value=7.0)
+phases_restart = result_restart.getField("META_ELNO", para="INST", value=7.0)
 phases_full = result_full.getField("META_ELNO", para="INST", value=7.0)
 #
 # Pour la reprise
@@ -401,4 +401,124 @@ test.assertEqual(abs(value_V12_restart - value_V12_full), 0.0)
 #
 test.printSummary()
 #
+####################################################################################################
+#
+#### Tests avec revenu
+#
+####################################################################################################
+
+metaWithTempering = result_full.getField("META_ELNO", para="INST", value=L_inst0[-1])
+
+ferriteWith = 0.7
+bainiteBaseWith = 0.2700333803022067
+martensiteBaseWith = 0.0
+bainiteTemperWith = 0.029966619697793316
+martensiteTemperWith = 0.0
+austeniteWith = 0.0
+
+TEST_RESU(
+    CHAM_ELEM=(
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V1",
+            POINT=1,
+            VALE_CALC=ferriteWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V3",
+            POINT=1,
+            VALE_CALC=bainiteBaseWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V3",
+            POINT=2,
+            VALE_CALC=bainiteBaseWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V3",
+            POINT=3,
+            VALE_CALC=bainiteBaseWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V3",
+            POINT=4,
+            VALE_CALC=bainiteBaseWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V3",
+            POINT=5,
+            VALE_CALC=bainiteBaseWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V3",
+            POINT=6,
+            VALE_CALC=bainiteBaseWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V3",
+            POINT=7,
+            VALE_CALC=bainiteBaseWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V3",
+            POINT=8,
+            VALE_CALC=bainiteBaseWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V5",
+            POINT=1,
+            VALE_CALC=martensiteBaseWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V7",
+            POINT=1,
+            VALE_CALC=austeniteWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V4",
+            POINT=1,
+            VALE_CALC=bainiteTemperWith,
+        ),
+        _F(
+            CHAM_GD=metaWithTempering,
+            GROUP_MA="CellToTest",
+            NOM_CMP="V6",
+            POINT=1,
+            VALE_CALC=martensiteTemperWith,
+        ),
+    )
+)
+
+hardness = 230.0
+
+hardnessField = result.getField("DURT_ELNO", para="INST", value=L_inst0[-1])
+TEST_RESU(
+    CHAM_ELEM=(
+        _F(CHAM_GD=hardnessField, GROUP_MA="CellToTest", NOM_CMP="HV", POINT=1, VALE_CALC=hardness),
+    )
+)
+
 FIN()
