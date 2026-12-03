@@ -2,7 +2,7 @@
  * @file ContactZoneInterface.cxx
  * @brief Interface python de ContactZone
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -27,7 +27,7 @@
 
 void exportMeshPairingToPython( py::module_ &mod ) {
 
-    py::class_< MeshPairing, MeshPairingPtr, DSWithCppPickling > class_( mod, "MeshPairing", R"(
+    py::class_< MeshPairing, MeshPairingPtr, DataStructure > class_( mod, "MeshPairing", R"(
 Object to create a pairing operator between two meshed surfaces.)" );
     py::enum_< CoordinatesSpace >( mod, "CoordinatesSpace", R"(
 Type of coordinates: Slave or Global.)" )

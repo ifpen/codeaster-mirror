@@ -3,7 +3,7 @@
  * @brief Definition of elementary vectors
  * @author Nicolas Sellenet
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -37,7 +37,7 @@
  * @class BaseElementaryVector
  * @brief Base class for sd_vect_elem
  */
-class BaseElementaryVector : public DSWithCppPickling {
+class BaseElementaryVector : public DataStructure {
   protected:
     /** @brief Flag for empty datastructure (either built or empty)*/
     bool _isBuilt;
@@ -48,7 +48,7 @@ class BaseElementaryVector : public DSWithCppPickling {
   public:
     /** @brief Constructor with a name */
     BaseElementaryVector( const std::string name, const std::string type, const ModelPtr model )
-        : DSWithCppPickling( name, 19, type ),
+        : DataStructure( name, 19, type ),
           _isBuilt( false ),
           _elemComp( std::make_shared< ElementaryCompute >( getName() ) ) {
         if ( model ) {

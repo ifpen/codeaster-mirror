@@ -5,7 +5,7 @@
  * @file MeshPairing.h
  * @brief Header of MeshPairing class
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -33,7 +33,7 @@
 #include "Meshes/MeshEnum.h"
 #include "Supervis/ResultNaming.h"
 
-class MeshPairing : public DSWithCppPickling {
+class MeshPairing : public DataStructure {
   private:
     /** @brief Mesh */
     BaseMeshPtr _mesh;

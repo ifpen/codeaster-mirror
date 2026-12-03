@@ -2,7 +2,7 @@
  * @file ContactNew.cxx
  * @brief Implementation de Contact
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -36,7 +36,7 @@
 using VectorLongIter = VectorLong::iterator;
 
 ContactNew::ContactNew( const std::string name, const ModelPtr model, const std::string type )
-    : DSWithCppPickling( name, 8, type ), _model( model ), _FEDesc( nullptr ), _verbosity( 1 ) {};
+    : DataStructure( name, 8, type ), _model( model ), _FEDesc( nullptr ), _verbosity( 1 ) {};
 
 /** @brief restricted constructor (Set) and method (Get) to support pickling */
 ContactNew::ContactNew( const py::tuple &tup )
@@ -45,9 +45,6 @@ ContactNew::ContactNew( const py::tuple &tup )
     _FEDesc = tup[++i].cast< FiniteElementDescriptorPtr >();
     _zones = tup[++i].cast< std::vector< ContactZonePtr > >();
     _verbosity = tup[++i].cast< ASTERINTEGER >();
-    // _FEDesc =
-    //     std::make_shared< FiniteElementDescriptor >( getName() + ".CONT.LIGRE", _model->getMesh()
-    //     );
 }
 py::tuple ContactNew::_getState() const {
     return py::make_tuple( getName(), _model, _FEDesc, _zones, _verbosity );

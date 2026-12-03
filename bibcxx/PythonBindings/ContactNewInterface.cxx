@@ -2,7 +2,7 @@
  * @file ContactNewInterface.cxx
  * @brief Interface python de ContactNew
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -26,7 +26,7 @@
 
 void exportContactNewToPython( py::module_ &mod ) {
 
-    py::class_< ContactNew, ContactNewPtr, DSWithCppPickling >( mod, "ContactNew" )
+    py::class_< ContactNew, ContactNewPtr, DataStructure >( mod, "ContactNew" )
         .def( py::init( &initFactoryPtr< ContactNew, std::string, ModelPtr > ) )
         .def( py::init( &initFactoryPtr< ContactNew, ModelPtr > ) )
         .def( py::init( &initFactoryPtr< ContactNew, const py::tuple & > ) )

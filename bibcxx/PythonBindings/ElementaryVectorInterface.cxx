@@ -3,7 +3,7 @@
  * @brief Interface python de ElementaryVector
  * @author Nicolas Sellenet
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -21,8 +21,6 @@
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* person_in_charge: nicolas.sellenet at edf.fr */
-
 #include "PythonBindings/ElementaryVectorInterface.h"
 
 #include "aster_pybind.h"
@@ -32,7 +30,7 @@
 
 void exportElementaryVectorToPython( py::module_ &mod ) {
 
-    py::class_< BaseElementaryVector, BaseElementaryVectorPtr, DSWithCppPickling >(
+    py::class_< BaseElementaryVector, BaseElementaryVectorPtr, DataStructure >(
         mod, "BaseElementaryVector" )
         .def( py::init(
             &initFactoryPtr< BaseElementaryVector, std::string, std::string, ModelPtr > ) )

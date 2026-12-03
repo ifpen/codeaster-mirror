@@ -1,7 +1,7 @@
 #pragma once
 
 /**
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -39,7 +39,9 @@ static std::shared_ptr< DSType > initFactoryPtr( Args... args ) {
 };
 
 /** @brief Defines pickling functions */
-/* If the object is a DataStructure, it must inherit from DSWithCppPickling.
+/* The object must define `py::tuple _getState() const` and a constructor from a `py::tuple`.
+ * For a DataStructure, the serializer detects that `__getstate__` is defined in C++ and
+ * passes the state as argument to the constructor.
  */
 template < typename DSType >
 static auto define_pickling() {

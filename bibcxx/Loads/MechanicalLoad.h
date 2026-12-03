@@ -44,7 +44,7 @@
  * @author Nicolas Sellenet
  */
 template < class ConstantFieldOnCellsType >
-class MechanicalLoad : public DSWithCppPickling, public ListOfTables {
+class MechanicalLoad : public DataStructure, public ListOfTables {
 
   protected:
     /** @brief Vecteur Jeveux '.TYPE' */
@@ -89,7 +89,7 @@ class MechanicalLoad : public DSWithCppPickling, public ListOfTables {
      */
     MechanicalLoad( const std::string name, const ModelPtr &currentModel,
                     const FiniteElementDescriptorPtr fed = nullptr )
-        : DSWithCppPickling( name, 8, "CHAR_MECA" ),
+        : DataStructure( name, 8, "CHAR_MECA" ),
           ListOfTables( name ),
           _mecaLoadDesc( std::make_shared< MechanicalLoadDescription< ConstantFieldOnCellsType > >(
               getName() + ".CHME", currentModel, fed ) ),
