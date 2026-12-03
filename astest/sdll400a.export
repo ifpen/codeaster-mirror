@@ -7,3 +7,4 @@ P testlist submit verification sequential
 
 F comm sdll400a.comm D 1
 F mail sdll400a.mail D 20
+F mail sdll400a.mmed D 21
