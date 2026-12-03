@@ -190,9 +190,9 @@ PHASINIT = CREA_CHAMP(
     ),
 )
 ####################################################################################
-#                     CALCUL META SUR TOUS LES INSTANTS
+#                     CALCUL MÉTALLURGIQUE SUR TOUS LES INSTANTS
 ####################################################################################
-# pour comparer on lance le calc_meta sur tout, de 0.0 à 7.0 secondes
+# 1 - CALC_META() sur tout les instants (0.0 à 7.0)
 result_full = CREA_RESU(
     OPERATION="AFFE",
     TYPE_RESU="EVOL_THER",
@@ -220,8 +220,12 @@ result_full = CALC_META(
 )
 
 ####################################################################################
-#                           CALCUL META AVEC REPRISE
+#                           CALCUL MÉTALLURGIQUE AVEC REPRISE
 ####################################################################################
+# 2 - CALC_META() de 0.0 à 3.0
+#     Reprise de 3.0 à 7.0
+#     Vérification du résultat vis-à-vis de 1
+#
 # V1 : FERRITE
 # V2 : PERLITE
 # V3 : BAINITE
@@ -235,7 +239,7 @@ result_full = CALC_META(
 # V11 : TEMP_MARTENSITE
 # V12 : CYCL_THER
 #
-# Calcul meta de 0.0 à 3.0
+# Calcul métallurgique de 0.0 à 3.0
 result = CALC_META(
     reuse=result,
     MODELE=thermalModel,
@@ -247,6 +251,7 @@ result = CALC_META(
     OPTION=("META_ELNO", "DURT_ELNO"),
 )
 
+# Prépartion de l'état initial du prochain CALC_META()
 tempField0 = result.getField("TEMP", para="INST", value=2.0)
 metaField0 = result.getField("META_ELNO", para="INST", value=2.0)
 
@@ -277,14 +282,14 @@ result_reprise1 = CREA_RESU(
     TYPE_RESU="EVOL_THER",
     AFFE=_F(CHAM_GD=metaField1, MODELE=thermalModel, INST=3.0, NOM_CHAM="META_ELNO"),
 )
-
-# Creation d un resultat pour reprise de calc_meta, resultat avec instant 2.0 et 3.0
+#
+# Creation d'un resultat pour la reprise avec CALC_META(), resultat contenant les instants 2.0 et 3.0
 result_new = CREA_RESU(
     OPERATION="ASSE",
     TYPE_RESU="EVOL_THER",
     ASSE=(_F(RESULTAT=result_reprise0), _F(RESULTAT=result_reprise1), _F(RESULTAT=result_reprise)),
 )
-
+#
 # Reprise de 3.0 à 7.0
 result_new = CALC_META(
     reuse=result_new,
