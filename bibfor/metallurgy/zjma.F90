@@ -74,7 +74,7 @@ subroutine zjma(metaSteelPara, &
 ! - Get temperatures
     tempPgPrev = infoTemper(1)
     tempPgCurr = metaIn(STEEL_TEMP)
-    tempPgIncr = abs(tempPgCurr-tempPgPrev)
+    tempPgIncr = tempPgCurr-tempPgPrev
 
 ! - Get internal state variables without tempering
     ZBainBrut = metaIn(PBAINITE)
