@@ -84,7 +84,7 @@ def options(self):
         dest="with_data",
         action="store",
         default=None,
-        help="location of the data repository (default: ../data)",
+        help="location of the data repository (default: ../data), 'no' to be disabled",
     )
     group.add_option(
         "--disable-memory-stats",
@@ -224,6 +224,8 @@ def configure_data(self):
     opts = self.options
     self.start_msg("Checking for 'data' repository")
     self.env.data_path = None
+    if opts.with_data == "no":
+        return self.end_msg("disabled", "YELLOW")
 
     default = osp.join(self.path.parent.parent.abspath(), "data")
     data_path = osp.abspath(opts.with_data or default)
