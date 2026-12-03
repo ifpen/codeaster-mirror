@@ -39,7 +39,7 @@
  * noeuds
  * @author Nicolas Sellenet
  */
-class ConnectionMesh : public BaseMesh, public DSWithCppPickling {
+class ConnectionMesh : public BaseMesh {
   private:
     /** @brief Base ParallelMesh */
     ParallelMeshPtr _pMesh;

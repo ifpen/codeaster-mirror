@@ -26,7 +26,7 @@
 
 void exportContactNewToPython( py::module_ &mod ) {
 
-    py::class_< ContactNew, ContactNewPtr, DataStructure, DSWithCppPickling >( mod, "ContactNew" )
+    py::class_< ContactNew, ContactNewPtr, DataStructure >( mod, "ContactNew" )
         .def( py::init( &initFactoryPtr< ContactNew, std::string, ModelPtr > ) )
         .def( py::init( &initFactoryPtr< ContactNew, ModelPtr > ) )
         .def( py::init( &initFactoryPtr< ContactNew, const py::tuple & > ) )
