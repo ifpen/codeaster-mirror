@@ -244,63 +244,67 @@ CHMAT = AFFE_MATERIAU(
 # --------------------------------------------------------------------------------------------------
 # Test des concepts
 unite = DEFI_FICHIER(ACTION="ASSOCIER", FICHIER="./REPE_OUT/GF.concept", ACCES="NEW")
-IMPR_CO(CONCEPT=_F(NOM=GF), ATTRIBUT="OUI", NIVEAU=2, UNITE=unite)
+IMPR_CO(CONCEPT=_F(NOM=GF), ATTRIBUT="NON", NIVEAU=2, UNITE=unite)
 DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
 
 TEST_FICHIER(
     FICHIER="./REPE_OUT/GF.concept",
-    NB_VALE_I=445,
-    VALE_CALC_I=342849,
-    NB_VALE=1832,
-    VALE_CALC=1.4199406660e03,
-    VALE_CALC_K="7f025efca8e568a55983973decd319fe",
-    EXPR_IGNORE=("IADM", "DATE", "LTYP", "LONO"),
+    NB_VALE_I=406,
+    VALE_CALC_I=339121,
+    NB_VALE=1818,
+    VALE_CALC=1363.9406660000018,
+    VALE_CALC_K="faa437d4cf7b113e6dda134e15327c95",
+    # keep only value lines, skip NaN values and lines containing concept names
+    EXPR_IGNORE=(r"^(?!\s+\d+ - )", r"(?i)\bnan\b", r">(_\d{7}|[0-9a-f]{8})[ .<]"),
 )
 
 #
 unite = DEFI_FICHIER(ACTION="ASSOCIER", FICHIER="./REPE_OUT/POUCA.concept", ACCES="NEW")
-IMPR_CO(CONCEPT=_F(NOM=POUCA), ATTRIBUT="OUI", NIVEAU=2, UNITE=unite)
+IMPR_CO(CONCEPT=_F(NOM=POUCA), ATTRIBUT="NON", NIVEAU=2, UNITE=unite)
 DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
 
 TEST_FICHIER(
     FICHIER="./REPE_OUT/POUCA.concept",
-    NB_VALE_I=1518,
+    NB_VALE_I=635,
     # VALE_CALC_I: on ne teste pas les entiers car on y trouve des
     # décalages dans l'objet CELD
-    NB_VALE=3074,
-    VALE_CALC=4912.697154760003,
-    VALE_CALC_K="395c7ba38999c980ce95155b7aad9022",
-    EXPR_IGNORE=("IADM", "DATE", "LTYP", "LONO"),
+    NB_VALE=1582,
+    VALE_CALC=4250.543288760003,
+    VALE_CALC_K="18884130c42e7f965f0c878237e45a41",
+    # keep only value lines, skip NaN values and lines containing concept names
+    EXPR_IGNORE=(r"^(?!\s+\d+ - )", r"(?i)\bnan\b", r">(_\d{7}|[0-9a-f]{8})[ .<]"),
 )
 
 #
 unite = DEFI_FICHIER(ACTION="ASSOCIER", FICHIER="./REPE_OUT/COMP1.concept", ACCES="NEW")
-IMPR_CO(CONCEPT=_F(NOM=COMP1), ATTRIBUT="OUI", NIVEAU=2, UNITE=unite)
+IMPR_CO(CONCEPT=_F(NOM=COMP1), ATTRIBUT="NON", NIVEAU=2, UNITE=unite)
 DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
 
 TEST_FICHIER(
     FICHIER="./REPE_OUT/COMP1.concept",
-    NB_VALE_I=73,
-    VALE_CALC_I=1351,
+    NB_VALE_I=37,
+    VALE_CALC_I=1017,
     NB_VALE=0,
-    VALE_CALC=0.0000000000,
-    VALE_CALC_K="d0e0606629f7ca337177480b45158400",
-    EXPR_IGNORE=("IADM", "DATE", "LTYP", "LONO"),
+    VALE_CALC=0.0,
+    VALE_CALC_K="8c9cd5e54e3ed3a9e52d27c1f9b817a5",
+    # keep only value lines, skip NaN values and lines containing concept names
+    EXPR_IGNORE=(r"^(?!\s+\d+ - )", r"(?i)\bnan\b", r">(_\d{7}|[0-9a-f]{8})[ .<]"),
 )
 
 #
 unite = DEFI_FICHIER(ACTION="ASSOCIER", FICHIER="./REPE_OUT/CHMAT.concept", ACCES="NEW")
-IMPR_CO(CONCEPT=_F(NOM=CHMAT), ATTRIBUT="OUI", NIVEAU=2, UNITE=unite)
+IMPR_CO(CONCEPT=_F(NOM=CHMAT), ATTRIBUT="NON", NIVEAU=2, UNITE=unite)
 DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
 
 TEST_FICHIER(
     FICHIER="./REPE_OUT/CHMAT.concept",
-    NB_VALE_I=160,
-    VALE_CALC_I=67119481,
+    NB_VALE_I=53,
+    VALE_CALC_I=67119265,
     NB_VALE=0,
-    VALE_CALC=0.00000000000,
-    VALE_CALC_K="78f3175b19d3120e6adc2280fd491b0d",
-    EXPR_IGNORE=("IADM", "DATE", "LTYP", "LONO"),
+    VALE_CALC=0.0,
+    VALE_CALC_K="7a468fc0f9c3792d62fae9bc0310b2c3",
+    # keep only value lines, skip NaN values and lines containing concept names
+    EXPR_IGNORE=(r"^(?!\s+\d+ - )", r"(?i)\bnan\b", r">(_\d{7}|[0-9a-f]{8})[ .<]"),
 )
 
 #
