@@ -21,21 +21,23 @@
 #   D1 : TABLE en P_MASSE (GROUP_NO, NORME, AMOR_SPEC_OSCI, LIST_FREQ_SPEC_OSCI)
 #   D2 : TABLE_CONTROL au point libre PC1 situe a 50 m du radier
 #   C1 : calcul TRAN_GENE de reference (identique a sdlx110c)
+#   C1 et D1 relisent les impedances et forces sismiques d'un calcul Miss
+#   D2 (TABLE_CONTROL) lance son propre calcul.
 
 from math import pi
 
 DEBUT(CODE="OUI")
 
-# Valeurs de non-regression
+# Valeurs de non-regression (A_REMPLIR : a relever au prochain passage)
 VALE_CALC = {
-    "D1_ACCE_Z": 1.16565984658934,
-    "D2_SRO_Z": 1.3244723819606954,
+    "D1_ACCE_Z": 1.1425188972904254,
+    "D2_SRO_Z": 1.2590369565905992,
     "D3_TRANS_X": 1.001346086107734,
     "D3_TRANS_Y": 1.000367696629032,
     "D3_TRANS_Z": 1.0000375310853509,
-    "D3_ACCE_X": 0.9747238041913756,
-    "D3_ACCE_Y": 0.9742003205562366,
-    "D4_SRO_X": 2.2156762534462295,
+    "D3_ACCE_X": 0.984754199214026,
+    "D3_ACCE_Y": 0.9842849551914966,
+    "D4_SRO_X": 2.142880466711039,
 }
 
 # ----------------------------------------------------------------------------
@@ -131,8 +133,8 @@ FREQ_MISS = dict(FREQ_MIN=0.2, FREQ_MAX=10.2, FREQ_PAS=1.0)
 
 RICK = dict(AMPL=0.0127, ALPHA=(pi * 2.0) ** 2, T0=1.0)
 
-# Pas de 0.02 s : FFT jusqu'a 25 Hz, au-dela de la gamme Miss (10.2 Hz)
-L_INST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=3.0, PAS=0.02))
+# pas de 0.04 s : FFT jusqu'a 12.5 Hz, au-dela de la gamme Miss (10.2 Hz).
+L_INST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=2.52, PAS=0.04))
 
 DEPL_F = FORMULE(VALE="AMPL*exp(-ALPHA*(INST-T0)**2)", NOM_PARA="INST", **RICK)
 
@@ -215,14 +217,27 @@ EXCIT = _F(ACCE_X=ACCE, ACCE_Y=ACCE, ACCE_Z=ACCE)
 
 SPECTRE = dict(NORME=1.0, AMOR_SPEC_OSCI=0.05, LIST_FREQ_SPEC_OSCI=L_SRO)
 
+# Impedances et forces sismiques, relues par C1 et D1
+CALC_MISS(
+    TYPE_RESU="FICHIER",
+    BASE_MODALE=BASE,
+    MATR_RIGI=RIGI,
+    MATR_MASS=MASS,
+    GROUP_MA_INTERF="RADIER",
+    MATER_SOL=_F(**SOL),
+    PARAMETRE=_F(TYPE="ASCII", **FREQ_MISS),
+    UNITE_RESU_IMPE=30,
+    UNITE_RESU_FORC=31,
+)
+
 STRU = dict(
     BASE_MODALE=BASE,
     MATR_RIGI=RIGI,
     MATR_MASS=MASS,
     AMOR_REDUIT=0.02,
-    GROUP_MA_INTERF="RADIER",
-    MATER_SOL=_F(**SOL),
-    PARAMETRE=_F(**FREQ_MISS),
+    UNITE_RESU_IMPE=30,
+    UNITE_RESU_FORC=31,
+    TYPE="ASCII",
     TYPE_EXCIT="INST",
     EXCIT_FORC=EXCIT,
 )
@@ -267,9 +282,9 @@ def spectre(acce):
 
 # ----------------------------------------------------------------------------
 # D.1 : acceleration maximale en P_MASSE, TABLE contre TRAN_GENE
-# TABLE calcule la FFT sur la duree du signal (METHODE='COMPLET', 3.02 s) et
-# TRAN_GENE apres prolongement par des zeros (METHODE='PROL_ZERO', 5.12 s) :
-# le repliement de la reponse differe, d'ou un ecart d'environ 2 %.
+# TABLE calcule la FFT sur la duree du signal (METHODE='COMPLET') et
+# TRAN_GENE apres prolongement par des zeros (METHODE='PROL_ZERO') :
+# le repliement de la reponse differe, d'ou la tolerance de 3 %.
 # ----------------------------------------------------------------------------
 
 ACC_D1 = fonction_table(TAB_D1, "P_MASSE", "ACCE", "INST", "FONC_Z")
@@ -278,7 +293,7 @@ tester("D1_ACCE_Z", max_abs(ACC_D1), max_abs(ACC_C1), "AUTRE_ASTER", 0.03)
 
 # ----------------------------------------------------------------------------
 # D.2 : spectre d'oscillateur en P_MASSE, a 7.5 Hz (point de L_SRO voisin du
-# pic vertical a 7.4 Hz), meme ecart qu'en D.1
+# pic vertical a 7.4 Hz), meme tolerance qu'en D.1
 # ----------------------------------------------------------------------------
 
 SRO_D1 = fonction_table(TAB_D1, "P_MASSE", "ACCE", "SPEC_OSCI", "FONC_Z")

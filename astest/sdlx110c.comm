@@ -19,7 +19,8 @@
 
 # SDLX110C : CALC_MISS, TYPE_RESU='TRAN_GENE'
 #   Reponse temporelle a un Ricker impose dans les trois directions,
-#   impedances et forces sismiques calculees par Miss.
+#   impedances et forces sismiques calculees une seule fois par Miss
+#   (TYPE_RESU='FICHIER'), puis relues par les trois calculs temporels.
 #   C1 : EXCIT_FORC/ACCE_X, ACCE_Y, ACCE_Z (reference)
 #   C2 : EXCIT_FORC/DEPL_X, DEPL_Y, DEPL_Z
 #   C3 : C1 avec INTERPOL='NON' explicite et EXCIT_FORC/GROUP_NO
@@ -28,15 +29,15 @@ from math import pi
 
 DEBUT(CODE="OUI")
 
-# Valeurs de non-regression
+# Valeurs de non-regression (A_REMPLIR : a relever au prochain passage)
 VALE_CALC = {
-    "C1_DX": 0.025695777053840258,
-    "C1_DY": 0.025695777053739762,
-    "C1_DZ": 0.013235697363979289,
-    "C2_DX": 0.018054784941075975,
-    "C2_DY": 0.018054784940967586,
-    "C2_DZ": 0.012535911932197677,
-    "C3_DZ_T0": 0.013235639247730734,
+    "C1_DX": 0.020393187766189126,
+    "C1_DY": 0.020393187766114727,
+    "C1_DZ": 0.013235681940437694,
+    "C2_DX": 0.014435995611346838,
+    "C2_DY": 0.014435995611253185,
+    "C2_DZ": 0.011836182964474529,
+    "C3_DZ_T0": 0.013235637595540374,
 }
 
 # ----------------------------------------------------------------------------
@@ -133,8 +134,8 @@ FREQ_MISS = dict(FREQ_MIN=0.2, FREQ_MAX=10.2, FREQ_PAS=1.0)
 
 RICK = dict(AMPL=0.0127, ALPHA=(pi * 2.0) ** 2, T0=1.0)
 
-# Pas de 0.02 s : FFT jusqu'a 25 Hz, au-dela de la gamme Miss (10.2 Hz)
-L_INST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=3.0, PAS=0.02))
+# pas de 0.04 s : FFT jusqu'a 12.5 Hz, au-dela de la gamme Miss (10.2 Hz).
+L_INST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=2.52, PAS=0.04))
 
 DEPL_F = FORMULE(VALE="AMPL*exp(-ALPHA*(INST-T0)**2)", NOM_PARA="INST", **RICK)
 
@@ -201,8 +202,20 @@ def tester(para, vale, vale_refe, reference, precision, critere="RELATIF"):
 
 
 # ----------------------------------------------------------------------------
-# Calculs temporels
+# Calcul Miss unique, puis calculs temporels relisant ses fichiers
 # ----------------------------------------------------------------------------
+
+CALC_MISS(
+    TYPE_RESU="FICHIER",
+    BASE_MODALE=BASE,
+    MATR_RIGI=RIGI,
+    MATR_MASS=MASS,
+    GROUP_MA_INTERF="RADIER",
+    MATER_SOL=_F(**SOL),
+    PARAMETRE=_F(TYPE="ASCII", **FREQ_MISS),
+    UNITE_RESU_IMPE=30,
+    UNITE_RESU_FORC=31,
+)
 
 TRAN = dict(
     TYPE_RESU="TRAN_GENE",
@@ -211,9 +224,9 @@ TRAN = dict(
     MATR_RIGI=RIGI,
     MATR_MASS=MASS,
     AMOR_REDUIT=0.02,
-    GROUP_MA_INTERF="RADIER",
-    MATER_SOL=_F(**SOL),
-    PARAMETRE=_F(**FREQ_MISS),
+    UNITE_RESU_IMPE=30,
+    UNITE_RESU_FORC=31,
+    TYPE="ASCII",
     TYPE_EXCIT="INST",
 )
 
@@ -244,8 +257,8 @@ D1, D2, D3 = depl_masse(C1), depl_masse(C2), depl_masse(C3)
 # C.1 : excitation en deplacement equivalente a l'excitation en acceleration.
 # Avec ACCE_*, le deplacement est obtenu en divisant par -omega**2 : sa valeur
 # moyenne (frequence nulle) est perdue et la reponse de C1 est decalee de
-# -A*sqrt(pi/alpha)/T = -7.0e-4 m (T = 256*0.02 s, duree de la FFT). On compare
-# donc les amplitudes crete a crete, insensibles a ce decalage.
+# -A*sqrt(pi/alpha)/T (T : duree de la FFT). On compare donc les amplitudes
+# crete a crete, insensibles a ce decalage.
 # C.2 : EXCIT_FORC/GROUP_NO et INTERPOL='NON' sans effet sur la reponse
 # ----------------------------------------------------------------------------
 

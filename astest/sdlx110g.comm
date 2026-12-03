@@ -71,6 +71,7 @@ MAT_RAD = DEFI_MATERIAU(ELAS=_F(E=3.0e10, NU=0.2, RHO=2500.0))
 
 CHMAT = AFFE_MATERIAU(MAILLAGE=MAIL, AFFE=_F(GROUP_MA="INTERF", MATER=MAT_RAD))
 
+# kx = ky = m*(2*pi*3)**2 (3 Hz), kz = m*(2*pi*8)**2 (8 Hz)
 # VECTEUR non colineaire aux normales du radier et des parois
 CARA = AFFE_CARA_ELEM(
     MODELE=MODELE,
@@ -136,7 +137,9 @@ NUME_GEN = NUME_DDL_GENE(BASE=BASE, STOCKAGE="PLEIN")
 # ----------------------------------------------------------------------------
 
 SOL = dict(E=3.125e8, NU=0.25, RHO=2000.0)
-FREQ_MISS = dict(FREQ_MIN=0.2, FREQ_MAX=10.2, FREQ_PAS=1.0)
+
+# Miss ne calcule que les trois frequences testees
+FREQS = (0.2, 5.2, 10.2)
 
 
 TAB_SOL = DEFI_SOL_MISS(
@@ -252,19 +255,19 @@ ENTERRE = dict(
 )
 
 CALC_MISS(
-    PARAMETRE=_F(AUTO="OUI", OPTION_RFIC="NON", TYPE="ASCII", **FREQ_MISS),
+    PARAMETRE=_F(AUTO="OUI", OPTION_RFIC="NON", TYPE="ASCII", FREQ=FREQS),
     UNITE_RESU_IMPE=30,
     **ENTERRE,
 )
 
 CALC_MISS(
-    PARAMETRE=_F(AUTO="OUI", OPTION_RFIC="OUI", TYPE="ASCII", **FREQ_MISS),
+    PARAMETRE=_F(AUTO="OUI", OPTION_RFIC="OUI", TYPE="ASCII", FREQ=FREQS),
     UNITE_RESU_IMPE=32,
     **ENTERRE,
 )
 
 CALC_MISS(
-    PARAMETRE=_F(AUTO="NON", TYPE="ASCII", **FREQ_MISS, **PARA_G2), UNITE_RESU_IMPE=34, **ENTERRE
+    PARAMETRE=_F(AUTO="NON", TYPE="ASCII", FREQ=FREQS, **PARA_G2), UNITE_RESU_IMPE=34, **ENTERRE
 )
 
 # ----------------------------------------------------------------------------
@@ -281,7 +284,6 @@ def impedances(unite, freq):
     )
 
 
-FREQS = (0.2, 5.2, 10.2)
 G1, G2, G3 = [{f: impedances(u, f) for f in FREQS} for u in (30, 32, 34)]
 
 # ----------------------------------------------------------------------------

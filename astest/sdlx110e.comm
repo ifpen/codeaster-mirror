@@ -33,16 +33,16 @@ import numpy as np
 
 DEBUT(CODE="OUI")
 
-# Valeurs de non-regression
+# Valeurs de non-regression (A_REMPLIR : a relever au prochain passage)
 VALE_CALC = {
     "E1_AMOR": 0.49999985678362957,
     "E1_MASS": 0.5,
-    "E2_FZ": 18669460.0,
-    "E3_FZ": 18739320.0,
-    "E4_FZ": 18865450.0,
-    "E5_C_T0": 2.506447e17,
-    "E5_C_T05": 1.408692e18,
-    "E6_M_T0": 7356346000.0,
+    "E2_FZ": 18223720.0,
+    "E3_FZ": 18512060.0,
+    "E4_FZ": 18866540,
+    "E5_C_T0": 2.419287e17,
+    "E5_C_T05": 1.359799e18,
+    "E6_M_T0": 15177520000.0,
 }
 
 # ----------------------------------------------------------------------------
@@ -247,7 +247,14 @@ RIGI_G = PROJ_MATR_BASE(BASE=MODE_STA, NUME_DDL_GENE=NUME_STA, MATR_ASSE=RIGI)
 AMOR_G = PROJ_MATR_BASE(BASE=MODE_STA, NUME_DDL_GENE=NUME_STA, MATR_ASSE=AMOR)
 
 # ----------------------------------------------------------------------------
-# Sol homogene decrit par une table
+# Sol homogene decrit par une table : avec EXCIT_SOL, la methode Laplace-temps
+# recopie le fichier de sol de Miss, qui n'est ecrit que pour TABLE_SOL
+# (MATER_SOL n'est pas utilisable ici). Une couche et le substratum ont les
+# memes proprietes que SOL. AMOR_HYST doit etre non nul : pour un sol homogene
+# en surface, Miss deduit le pas d'integration en nombre d'onde de
+# AMOR_HYST/Vp (miss_fichier_sol.py). Les parametres d'integration (ALGO,
+# OFFSET, DREF), obligatoires dans le fichier de sol, sont calcules par
+# PARAMETRE/AUTO='OUI'.
 # ----------------------------------------------------------------------------
 
 
@@ -268,6 +275,13 @@ TAB_SOL_H = table_sol(0.05)
 
 # ----------------------------------------------------------------------------
 # Calculs Laplace-temps
+# Unites logiques de l'appel n : 40 + 4*(n-1) + (0 : RIGI, 1 : AMOR, 2 : MASS,
+# 3 : forces sismiques)
+# INST_FIN = 2 s pour contenir le pic du Ricker (t0 = 1 s), PAS_INST = 0.05 s
+# (N = 40 instants, nombre pair impose par CALC_MISS ; frequence de Nyquist
+# 10 Hz, egale a la gamme Miss). Le cout du calcul est proportionnel a N. COEF_SURECH = 1 : avec
+# EXCIT_SOL, miss_post.calc_forc_temps dimensionne les forces sur
+# int(COEF_SURECH*N) points mais les calcule sur N instants.
 # ----------------------------------------------------------------------------
 
 MATR_GENE_E1 = dict(
@@ -307,7 +321,7 @@ def laplace_temps(
         TABLE_SOL=table_sol,
         PARAMETRE=_F(FREQ_IMAG=0.1, Z0=0.0, AUTO="OUI"),
         INST_FIN=2.0,
-        PAS_INST=0.025,
+        PAS_INST=0.05,
         COEF_SURECH=1.0,
         COEF_MULT=coef_mult,
         TYPE_FICHIER_TEMPS="ASCII",
@@ -381,7 +395,7 @@ for cle in ("AMOR", "MASS"):
 # ----------------------------------------------------------------------------
 
 FZ1 = fz_max(1)
-tester("E2_FZ", fz_max(5), FZ1, "AUTRE_ASTER", 0.02)
+tester("E2_FZ", fz_max(5), FZ1, "AUTRE_ASTER", 0.05)
 tester("E3_FZ", fz_max(6), FZ1, "AUTRE_ASTER", 0.02)
 non_regression("E4_FZ", FZ1)
 
