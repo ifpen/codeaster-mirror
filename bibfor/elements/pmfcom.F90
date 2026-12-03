@@ -252,7 +252,7 @@ subroutine pmfcom(kpg, debsp, option, compor, crit, &
             call verift(fami, kpg, ksp, 'T', icdmat, materi_=materi, epsth_=depsth, &
                         temp_prev_=tempm, temp_curr_=tempp)
             depsm = ddefp(fib)-depsth
-            call nm1vil('RIGI', kpg, fib, icdmat, materi, &
+            call nm1vil('RIGI', kpg, ksp, icdmat, materi, &
                         crit, instam, instap, tempm, tempp, &
                         tref, depsm, contm(fib), varim(ivari), option, &
                         defam(1), defap(1), angmas, sigf(fib), varip(ivari), &
