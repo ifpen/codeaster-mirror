@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -22,7 +22,6 @@ subroutine fluendo3d(xmat, sig0, sigf, deps, nstrs, &
                      iso, mfr, end3d, fl3d, local, &
                      ndim, nmatbe2, iteflumax, sech, matrEndo, &
                      matdech)
-! person_in_charge: etienne.grimal@edf.fr
 !=====================================================================
 !
     implicit none
@@ -76,7 +75,7 @@ subroutine fluendo3d(xmat, sig0, sigf, deps, nstrs, &
     real(kind=8) :: dth00, dth1, dther, dtmaxi, dtmaxik, dtmaxim, dvrgi, dvw, ekdc
     real(kind=8) :: epc0, epc00, epleqc, epleqc0, epleqc00, vrgi
     real(kind=8) :: epleqc01, epser, epsklim1, epsklim2, epsm00, inputVR6(6, 16)
-    real(kind=8) :: ept, ept00, ept1, epsklim, hyd00, inputR(25)
+    real(kind=8) :: ept, ept00, ept1, epsklim, hyd00, inputR(26)
     real(kind=8) :: pg0, rc00, rc1, reduc1, ref00, ref1, rt00, rt1, outputR(12)
     real(kind=8) :: tauk00, tauk1, taum00, teta, treps, trepspg, gfr, epeqpc, errgf
     real(kind=8) :: vrgi00, vrgi1, vrgi2, vw, vw1, vw2, we0s
