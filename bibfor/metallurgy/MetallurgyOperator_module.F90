@@ -415,13 +415,25 @@ contains
 ! ----- Local
         aster_logical, parameter :: forTemper = ASTER_FALSE
         character(len=24) :: resultField
+        character(len=24), parameter :: metaConv = "&&SMEVOL.PHAS_META4"
         integer(kind=8) :: iStore, jvPara, iret
         character(len=24) :: metaIn, metaOut
         integer(kind=8) :: numeStore_0, numeStore_1, numeStore_2
         character(len=24) :: temp_0, temp_1, temp_2
         real(kind=8) :: time_0, time_1, time_2
+        character(len=8) :: resultInit
+        integer(kind=8) :: nbRet
+        aster_logical :: restart, firststep
 !   ------------------------------------------------------------------------------------------------
 !
+
+! ----- Restart detection
+        call getvid('ETAT_INIT', 'EVOL_THER', iocc=1, scal=resultInit, nbret=nbRet)
+        restart = ASTER_FALSE
+        if (nbRet .gt. 0) then
+            restart = ASTER_TRUE
+        end if
+        firststep = ASTER_TRUE
 
 ! ----- Main loop to compute
         do iStore = 1, metaParaOperator%nbStore-2
@@ -438,6 +450,14 @@ contains
             call rsexch('F', metaParaOperator%resultName, 'TEMP', numeStore_1, temp_1, iret)
             call rsexch('F', metaParaOperator%resultName, 'META_ELNO', numeStore_1, metaIn, iret)
             call rsexch('F', metaParaOperator%resultName, 'TEMP', numeStore_2, temp_2, iret)
+
+! --------- if restart : REVENU -> WAECKEL
+            if (restart .and. firststep) then
+                call copisd('CHAM_ELEM_S', 'V', metaParaOperator%comporMeta, metaConv)
+                call metaCompTransfField(metaParaOperator, metaIn, metaConv)
+                metaIn = metaConv
+            end if
+            firststep = ASTER_FALSE
 
 ! --------- Get times
             call rsadpa(metaParaOperator%resultName, 'L', 1, 'INST', numeStore_0, 0, sjv=jvPara)
@@ -471,6 +491,10 @@ contains
         end do
 
 ! ----- Cleaning
+        if (restart) then
+            call detrsd('CHAMP_GD', metaConv)
+            call detrsd('CHAM_ELEM_S', metaConv)
+        end if
         call jedetr('&&SMEVOL_FTRC')
         call jedetr('&&SMEVOL_TRC')
 !
@@ -498,24 +522,37 @@ contains
         integer(kind=8) :: numeStore_1, numeStore_2, numeStoreInit
         character(len=24) :: temp_1, temp_2
         real(kind=8) :: time_1, time_2, timeInit
+        character(len=8) :: resultInit
+        integer(kind=8) :: numeFieldInit, nbRet
+        character(len=24) :: metaInit
 !   ------------------------------------------------------------------------------------------------
 !
+! ----- Restart detection
+        numeFieldInit = 0
+        call getvid('ETAT_INIT', 'EVOL_THER', iocc=1, scal=resultInit, nbret=nbRet)
+        if (nbRet .gt. 0) then
+            call metaGetInitialState(metaParaOperator%resultName, metaInit, numeFieldInit)
+        end if
 
-! ----- Initializations on first field
-        numeStoreInit = metaParaOperator%listStore(1)
-        call copisd('CHAM_ELEM_S', 'V', metaParaOperator%comporMetaTemper, metaOutInit)
-        call rsexch('F', metaParaOperator%resultName, 'META_ELNO', numeStoreInit, metaIn, iret)
-        call rsadpa(metaParaOperator%resultName, 'L', 1, 'INST', numeStoreInit, 0, sjv=jvPara)
-        timeInit = zr(jvPara)
-        call metaCompTransfField(metaParaOperator, metaIn, metaOutInit)
-        call copisd('CHAMP_GD', 'G', metaOutInit, metaIn)
-        call utmess('I', 'ARCHIVAGE_6', sk='META_ELNO', si=numeStoreInit, sr=timeInit)
+! ----- If not in restart case restart: WAECKEL -> REVENU
+        if (nbRet .eq. 0) then
+            numeStoreInit = metaParaOperator%listStore(1)
+            call copisd('CHAM_ELEM_S', 'V', metaParaOperator%comporMetaTemper, metaOutInit)
+            call rsexch('F', metaParaOperator%resultName, 'META_ELNO', numeStoreInit, metaIn, iret)
+            call rsadpa(metaParaOperator%resultName, 'L', 1, 'INST', numeStoreInit, 0, sjv=jvPara)
+            timeInit = zr(jvPara)
+            call metaCompTransfField(metaParaOperator, metaIn, metaOutInit)
+            call copisd('CHAMP_GD', 'G', metaOutInit, metaIn)
+            call utmess('I', 'ARCHIVAGE_6', sk='META_ELNO', si=numeStoreInit, sr=timeInit)
+        end if
 
 ! ----- Main loop to compute
         do iStore = 1, metaParaOperator%nbStore-1
 
 ! --------- Compute tempering from time 1 to time 2
             numeStore_1 = metaParaOperator%listStore(iStore)
+            ! Skip times before restart
+            if (numeFieldInit .ne. 0 .and. numeStore_1 .lt. numeFieldInit) cycle
             numeStore_2 = metaParaOperator%listStore(iStore+1)
 
 ! --------- Get fields (temperature)
