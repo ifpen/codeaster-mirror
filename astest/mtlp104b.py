@@ -216,7 +216,7 @@ result_full = CALC_META(
     ETAT_INIT=_F(META_INIT_ELNO=PHASINIT),
     COMPORTEMENT=_F(RELATION="ACIER", TOUT="OUI", LOI_META="WAECKEL"),
     REVENU=_F(RELATION="ACIER_REVENU", TOUT="OUI", LOI_META="JMA"),
-    OPTION=("META_ELNO", "DURT_ELNO"),
+    OPTION=("META_ELNO"),
 )
 
 ####################################################################################
@@ -248,7 +248,7 @@ result = CALC_META(
     ETAT_INIT=_F(META_INIT_ELNO=PHASINIT),
     COMPORTEMENT=_F(RELATION="ACIER", TOUT="OUI", LOI_META="WAECKEL"),
     REVENU=_F(RELATION="ACIER_REVENU", TOUT="OUI", LOI_META="JMA"),
-    OPTION=("META_ELNO", "DURT_ELNO"),
+    OPTION=("META_ELNO",),
 )
 
 # Prépartion de l'état initial du prochain CALC_META()
@@ -299,7 +299,7 @@ result_new = CALC_META(
     ETAT_INIT=_F(EVOL_THER=result_new, INST_INIT=3.0),
     COMPORTEMENT=_F(RELATION="ACIER", TOUT="OUI", LOI_META="WAECKEL"),
     REVENU=_F(RELATION="ACIER_REVENU", TOUT="OUI", LOI_META="JMA"),
-    OPTION=("META_ELNO", "DURT_ELNO"),
+    OPTION=("META_ELNO"),
 )
 #
 ####################################################################################
