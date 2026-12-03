@@ -212,8 +212,8 @@ Returns:
         )",
               py::arg( "fed" ), py::arg( "option" ), py::arg( "parameter" ) )
         // -----------------------------------------------------------------------------------------
-        .def( float() * py::self )
-        .def( py::self *= float() )
+        .def( double() * py::self )
+        .def( py::self *= double() )
         .def( py::self -= py::self )
         .def( py::self += py::self )
         .def( py::self + py::self )
@@ -355,8 +355,8 @@ Arguments:
         .def( "getUpperValues", &AssemblyMatrixDisplacementComplex::getUpperValues )
         .def( "getLowerValues", &AssemblyMatrixDisplacementComplex::getLowerValues )
         // -----------------------------------------------------------------------------------------
-        .def( float() * py::self )
-        .def( py::self *= float() )
+        .def( double() * py::self )
+        .def( py::self *= double() )
         .def( -py::self )
         .def(
             "__mul__", +[]( const AssemblyMatrixDisplacementComplex &M,
@@ -580,8 +580,8 @@ Returns:
         )",
               py::arg( "fed" ), py::arg( "option" ), py::arg( "parameter" ) )
         // -----------------------------------------------------------------------------------------
-        .def( float() * py::self )
-        .def( py::self *= float() )
+        .def( double() * py::self )
+        .def( py::self *= double() )
         .def( py::self -= py::self )
         .def( py::self += py::self )
         .def( py::self + py::self )
@@ -786,8 +786,8 @@ Arguments:
         )" )
         .def( "copy", &AssemblyMatrixPressureReal::copy )
         // -----------------------------------------------------------------------------------------
-        .def( float() * py::self )
-        .def( py::self *= float() )
+        .def( double() * py::self )
+        .def( py::self *= double() )
         .def( py::self -= py::self )
         .def( py::self += py::self )
         .def( py::self + py::self )
@@ -904,8 +904,8 @@ Arguments:
         .def( "getUpperValues", &AssemblyMatrixPressureComplex::getUpperValues )
         .def( "getLowerValues", &AssemblyMatrixPressureComplex::getLowerValues )
         // -----------------------------------------------------------------------------------------
-        .def( float() * py::self )
-        .def( py::self *= float() )
+        .def( double() * py::self )
+        .def( py::self *= double() )
         .def( py::self -= py::self )
         .def( py::self += py::self )
         .def( py::self + py::self )

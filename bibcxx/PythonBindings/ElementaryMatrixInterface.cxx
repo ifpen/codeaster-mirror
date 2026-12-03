@@ -41,7 +41,7 @@ void exportElementaryMatrixToPython( py::module_ &mod ) {
         .def( py::init( &initFactoryPtr< ElementaryMatrixDisplacementReal, std::string > ) )
         .def(
             py::init( &initFactoryPtr< ElementaryMatrixDisplacementReal, ModelPtr, std::string > ) )
-        .def( py::self *= float() )
+        .def( py::self *= double() )
         .def( "build", &ElementaryMatrixDisplacementReal::build )
         .def( "getMesh", &ElementaryMatrixDisplacementReal::getMesh )
         .def( "getFiniteElementDescriptors",
@@ -84,7 +84,7 @@ void exportElementaryMatrixToPython( py::module_ &mod ) {
         .def( py::init( &initFactoryPtr< ElementaryMatrixTemperatureReal, std::string > ) )
         .def(
             py::init( &initFactoryPtr< ElementaryMatrixTemperatureReal, ModelPtr, std::string > ) )
-        .def( py::self *= float() )
+        .def( py::self *= double() )
         .def( "getMesh", &ElementaryMatrixTemperatureReal::getMesh )
         .def( "build", &ElementaryMatrixTemperatureReal::build )
         .def( "getFiniteElementDescriptors",
