@@ -19,7 +19,6 @@
 
 import numpy as np
 from scipy.optimize import fsolve
-from ...Messages import UTMESS
 
 
 class sectionELU:
@@ -72,11 +71,6 @@ class sectionELU:
         self.M = M
         self.Nrd = Nrd
         self.Mrd = Mrd
-
-        if self.marge < 0:
-            UTMESS("A", "VERIFERRAILLAGE_17")
-            self.N = Nrd
-            self.M = Mrd
 
         if self.code == 1:
             # Propriétés béton
@@ -387,43 +381,35 @@ class sectionELU:
         epsilon = [-1, -1, -1]
         sigma = [-1, -1, -1]
 
-        # On élimine les cas ou la classe du béton dépasse 50 MPa. Les valeurs retournées sont égales a -1
-        if self.code == 2:
-            if self.fck * self.unite_pa > 50:
-                UTMESS("A", "VERIFERRAILLAGE_16")
-            elif self.marge == 2.0:
-                UTMESS("A", "VERIFERRAILLAGE_11")
-            else:
+        # On calcule la profondeur de l'axez neutre et la courbure
+        x, curv = self.compute_x_and_curv_ELU(X0)
 
-                # On calcule la profondeur de l'axez neutre et la courbure
-                x, curv = self.compute_x_and_curv_ELU(X0)
+        # On calcule la hauteur comprimée
+        hc = max(0, min(x, self.h))
 
-                # On calcule la hauteur comprimée
-                hc = max(0, min(x, self.h))
+        # On calcule els déformations
+        epsilon = self.epsilon(x, curv)
 
-                # On calcule els déformations
-                epsilon = self.epsilon(x, curv)
+        # On calcule les tensions
+        sigma_concrete = self.fcd * (1 - (1 - epsilon[0] / self.epsilon_c2) ** 2)
+        if epsilon[0] >= self.epsilon_c2:
+            sigma_concrete = self.fcd
 
-                # On calcule les tensions
-                sigma_concrete = self.fcd * (1 - (1 - epsilon[0] / self.epsilon_c2) ** 2)
-                if epsilon[0] >= self.epsilon_c2:
-                    sigma_concrete = self.fcd
+        sigma_steel_inf = self.Es * epsilon[1]
+        if abs(epsilon[1]) > self.epsilon_yd:
+            sigma_steel_inf = np.sign(epsilon[1]) * self.fyd
 
-                sigma_steel_inf = self.Es * epsilon[1]
-                if abs(epsilon[1]) > self.epsilon_yd:
-                    sigma_steel_inf = np.sign(epsilon[1]) * self.fyd
+        sigma_steel_sup = self.Es * epsilon[2]
+        if abs(epsilon[2]) > self.epsilon_yd:
+            sigma_steel_sup = np.sign(epsilon[2]) * self.fyd
 
-                sigma_steel_sup = self.Es * epsilon[2]
-                if abs(epsilon[2]) > self.epsilon_yd:
-                    sigma_steel_sup = np.sign(epsilon[2]) * self.fyd
+        sigma = [sigma_concrete, sigma_steel_inf, sigma_steel_sup]
 
-                sigma = [sigma_concrete, sigma_steel_inf, sigma_steel_sup]
-
-                if self.M < 0:
-                    hc = max(0, min(x, self.h))
-                    curv = -curv
-                    sigma[1], sigma[2] = sigma[2], sigma[1]
-                    epsilon[1], epsilon[2] = epsilon[2], epsilon[1]
+        if self.M < 0:
+            hc = max(0, min(x, self.h))
+            curv = -curv
+            sigma[1], sigma[2] = sigma[2], sigma[1]
+            epsilon[1], epsilon[2] = epsilon[2], epsilon[1]
 
         return [hc, epsilon, sigma]
 
@@ -467,11 +453,6 @@ class sectionELS:
         self.Nrd = Nrd
         self.Mrd = Mrd
 
-        if self.marge < 0:
-            UTMESS("A", "VERIFERRAILLAGE_17")
-            self.N = Nrd
-            self.M = Mrd
-
         # Propriétés section
         dinf = self.h - self.cinf
         dsup = self.h - self.csup
@@ -512,6 +493,9 @@ class sectionELS:
         # On calcule la profondeur de l'axez neutre et la courbure
         x, curv = self.compute_x_and_curv_ELS()
 
+        if x == -1.0 and curv == -1.0:
+            return [-1, [-1, -1, -1], [-1, -1, -1]]
+
         # On calcule la hauteur comprimée
         hc = max(0, min(x, self.h))
 
@@ -522,40 +506,38 @@ class sectionELS:
 
             # On calcule les tensions
             sigma_concrete_sup = self.Es / self.n * epsilon[0]
-            sigma_concrete_inf = self.Es / self.n * epsilon[1]
-            sigma_steel_inf = self.Es * epsilon[2]
-            sigma_steel_sup = self.Es * epsilon[3]
+            sigma_steel_inf = self.Es * epsilon[1]
+            sigma_steel_sup = self.Es * epsilon[2]
 
         else:
+            Astot = self.Asinf + self.Assup
             # On calcule les tensions
             if np.sign(self.N) == -1:
+                if Astot <= 0:
+                    return [-1, [-1, -1, -1], [-1, -1, -1]]
                 # Traction uniforme
                 sigma_concrete_sup = 0
-                sigma_concrete_inf = 0
-                sigma_steel_inf = self.N / 2 / self.Asinf
-                sigma_steel_sup = self.N / 2 / self.Assup
+                sigma_steel_inf = self.N / Astot
+                sigma_steel_sup = sigma_steel_inf
             else:
                 # Compression uniforme
-                Astot = self.Asinf + self.Assup
                 sigma_concrete_sup = self.N / (self.h * self.b + self.n * Astot)
-                sigma_concrete_inf = self.N / (self.h * self.b + self.n * Astot)
                 sigma_steel_inf = self.n * sigma_concrete_sup
                 sigma_steel_sup = self.n * sigma_concrete_sup
 
             # On calcule les déformations
-            epsilon = [0, 0, 0, 0, 0]
+            epsilon = [0, 0, 0]
             epsilon[0] = sigma_concrete_sup / self.Es * self.n
-            epsilon[1] = sigma_concrete_inf / self.Es * self.n
-            epsilon[2] = sigma_steel_inf / self.Es
-            epsilon[3] = sigma_steel_sup / self.Es
+            epsilon[1] = sigma_steel_inf / self.Es
+            epsilon[2] = sigma_steel_sup / self.Es
 
-        sigma = [sigma_concrete_sup, sigma_concrete_inf, sigma_steel_inf, sigma_steel_sup]
+        sigma = [sigma_concrete_sup, sigma_steel_inf, sigma_steel_sup]
 
         if self.M < 0:
             hc = max(0, min(x, self.h))
             curv = -curv
-            sigma[2], sigma[3] = sigma[3], sigma[2]
-            epsilon[2], epsilon[3] = epsilon[3], epsilon[2]
+            sigma[1], sigma[2] = sigma[2], sigma[1]
+            epsilon[1], epsilon[2] = epsilon[2], epsilon[1]
 
         return [hc, epsilon, sigma]
 
@@ -621,7 +603,6 @@ class sectionELS:
             x = x[0] if len(x) == 1 else None
 
             if x is not None:
-
                 curv = (
                     self.N
                     / (self.Es / self.n)
@@ -689,9 +670,13 @@ class sectionELS:
                         + self.n * self.Asinf * (self.d - x) ** 2
                         + self.n * self.Assup * (self.dp - x) ** 2
                     )
-                    curv = abs(self.M) / I / self.Es * self.n
+
+                    if I == 0.0:
+                        return [-1, -1]
+                    else:
+                        curv = abs(self.M) / I / self.Es * self.n
                 else:
-                    UTMESS("A", "VERIFERRAILLAGE_19")
+                    return [-1, -1]
 
         return [x, curv]
 
@@ -713,5 +698,4 @@ class sectionELS:
         epsilon_inf = -curv * (self.d - x)
         epsilon_sup = -curv * (self.dp - x)
         epsilon_concrete_sup = max(0, x * curv)
-        epsilon_concrete_inf = max(0, -curv * (self.h - x))
-        return [epsilon_concrete_sup, epsilon_concrete_inf, epsilon_inf, epsilon_sup]
+        return [epsilon_concrete_sup, epsilon_inf, epsilon_sup]
