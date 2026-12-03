@@ -299,15 +299,6 @@ Subclasses of :py:class:`~code_aster.Objects.DataStructure`
 
 
 ********************************************************************************
-:py:class:`~code_aster.Objects.DSWithCppPickling` object
-********************************************************************************
-
-.. autoclass:: code_aster.Objects.DSWithCppPickling
-   :show-inheritance:
-   :members:
-
-
-********************************************************************************
 :py:class:`~code_aster.Objects.DataField` object
 ********************************************************************************
 
@@ -1610,4 +1601,3 @@ Subclasses of :py:class:`~code_aster.Objects.DataStructure`
 .. autoclass:: code_aster.Objects.XfemCrack
    :show-inheritance:
    :members:
-

@@ -2,7 +2,7 @@
  * @file ContactZoneInterface.cxx
  * @brief Interface python de ContactZone
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -26,8 +26,8 @@
 
 void exportContactZoneToPython( py::module_ &mod ) {
 
-    py::class_< ContactZone, ContactZone::ContactZonePtr, DSWithCppPickling >( mod, "ContactZone",
-                                                                               R"(
+    py::class_< ContactZone, ContactZone::ContactZonePtr, DataStructure >( mod, "ContactZone",
+                                                                           R"(
 Object to define a zone of contact.)" )
         .def( py::init( &initFactoryPtr< ContactZone, std::string > ) )
         .def( py::init( &initFactoryPtr< ContactZone > ) )

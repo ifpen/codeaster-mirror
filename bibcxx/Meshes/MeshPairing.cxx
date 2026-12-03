@@ -2,7 +2,7 @@
  * @file MeshPairing.cxx
  * @brief Implementation of MeshPairing class
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -29,7 +29,7 @@
 #include "Utilities/Tools.h"
 
 MeshPairing::MeshPairing( const std::string name )
-    : DSWithCppPickling( name, 13, "MESH_PAIRING" ),
+    : DataStructure( name, 13, "MESH_PAIRING" ),
       _mesh( nullptr ),
       _masterInverseConnectivity( JeveuxCollectionLong( getName() + ".CM" ) ),
       _slaveInverseConnectivity( JeveuxCollectionLong( getName() + ".CS" ) ),

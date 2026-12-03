@@ -258,24 +258,6 @@ class DataStructure:
         """str: Name of the user variable that holds this object."""
 
 
-# class DSWithCppPickling in libaster
-
-
-class DSWithCppPickling(DataStructure):
-    pass
-
-    # Method resolution order:
-    #     DSWithCppPickling
-    #     DataStructure
-    #     pybind11_builtins.pybind11_object
-    #     builtins.object
-
-    # Methods defined here:
-
-    def __init__(self, /, *args, **kwargs):
-        """Initialize self.  See help(type(self)) for accurate signature."""
-
-
 # built-in function debugJeveuxContent in libaster
 
 
@@ -6455,12 +6437,11 @@ class PairingParameter:
 # class ContactNew in libaster
 
 
-class ContactNew(DSWithCppPickling):
+class ContactNew(DataStructure):
     pass
 
     # Method resolution order:
     #     ContactNew
-    #     DSWithCppPickling
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
@@ -6582,7 +6563,6 @@ class FrictionNew(ContactNew):
     # Method resolution order:
     #     FrictionNew
     #     ContactNew
-    #     DSWithCppPickling
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
@@ -6609,12 +6589,12 @@ class FrictionNew(ContactNew):
 # class ContactZone in libaster
 
 
-class ContactZone(DSWithCppPickling):
+class ContactZone(DataStructure):
     """Object to define a zone of contact."""
 
     # Method resolution order:
     #     ContactZone
-    #     DSWithCppPickling
+    #     DataStructure
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
@@ -6796,12 +6776,11 @@ class ContactZone(DSWithCppPickling):
 # class MeshPairing in libaster
 
 
-class MeshPairing(DSWithCppPickling):
+class MeshPairing(DataStructure):
     """Object to create a pairing operator between two meshed surfaces."""
 
     # Method resolution order:
     #     MeshPairing
-    #     DSWithCppPickling
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
@@ -8735,12 +8714,11 @@ class ElementaryMatrixPressureComplex(BaseElementaryMatrix):
 # class BaseElementaryVector in libaster
 
 
-class BaseElementaryVector(DSWithCppPickling):
+class BaseElementaryVector(DataStructure):
     pass
 
     # Method resolution order:
     #     BaseElementaryVector
-    #     DSWithCppPickling
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
@@ -8777,7 +8755,6 @@ class ElementaryVectorReal(BaseElementaryVector):
     # Method resolution order:
     #     ElementaryVectorReal
     #     BaseElementaryVector
-    #     DSWithCppPickling
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
@@ -8838,7 +8815,6 @@ class ElementaryVectorComplex(BaseElementaryVector):
     # Method resolution order:
     #     ElementaryVectorComplex
     #     BaseElementaryVector
-    #     DSWithCppPickling
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
@@ -8897,7 +8873,6 @@ class ElementaryVectorDisplacementReal(ElementaryVectorReal):
     #     ElementaryVectorDisplacementReal
     #     ElementaryVectorReal
     #     BaseElementaryVector
-    #     DSWithCppPickling
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
@@ -8933,7 +8908,6 @@ class ElementaryVectorTemperatureReal(ElementaryVectorReal):
     #     ElementaryVectorTemperatureReal
     #     ElementaryVectorReal
     #     BaseElementaryVector
-    #     DSWithCppPickling
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
@@ -8969,7 +8943,6 @@ class ElementaryVectorPressureComplex(ElementaryVectorComplex):
     #     ElementaryVectorPressureComplex
     #     ElementaryVectorComplex
     #     BaseElementaryVector
-    #     DSWithCppPickling
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
@@ -16003,7 +15976,6 @@ class ParallelContactNew(ContactNew):
     # Method resolution order:
     #     ParallelContactNew
     #     ContactNew
-    #     DSWithCppPickling
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
@@ -16041,7 +16013,6 @@ class ParallelFrictionNew(ParallelContactNew):
     #     ParallelFrictionNew
     #     ParallelContactNew
     #     ContactNew
-    #     DSWithCppPickling
     #     DataStructure
     #     pybind11_builtins.pybind11_object
     #     builtins.object
