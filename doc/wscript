@@ -216,7 +216,7 @@ def run_autodoc(task):
     elem1 = task.inputs[1].abspath()
     shutil.copyfile(elem1, osp.join(tgt, "elem.1"))
     # remove previously existing files
-    for res in task.outputs[0].ant_glob("*.rst"):
+    for res in task.outputs[0].ant_glob("*.rst") + task.outputs[0].ant_glob("allds*"):
         os.remove(res.abspath())
 
     env = os.environ.copy()
@@ -224,7 +224,7 @@ def run_autodoc(task):
 
     os.makedirs(tgt, exist_ok=True)
     exec_pyaster(task.generator.bld, script, args=[], cwd=task.cwd, env=env)
-    for res in task.outputs[0].ant_glob("*.rst"):
+    for res in task.outputs[0].ant_glob("*.rst") + task.outputs[0].ant_glob("allds*"):
         result = res.get_src().abspath()
         Logs.info(f"copying {result}...")
         shutil.copyfile(res.abspath(), result)
