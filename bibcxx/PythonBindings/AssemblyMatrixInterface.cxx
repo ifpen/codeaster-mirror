@@ -3,7 +3,7 @@
  * @brief Interface python de AssemblyMatrix
  * @author Nicolas Sellenet
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -20,7 +20,6 @@
  *   You should have received a copy of the GNU General Public License
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
-/* person_in_charge: nicolas.sellenet at edf.fr */
 
 #include "PythonBindings/AssemblyMatrixInterface.h"
 
@@ -176,8 +175,8 @@ Arguments:
         .def( "getUpperValues", &AssemblyMatrixDisplacementReal::getUpperValues )
         .def( "getLowerValues", &AssemblyMatrixDisplacementReal::getLowerValues )
         // -----------------------------------------------------------------------------------------
-        .def( float() * py::self )
-        .def( py::self *= float() )
+        .def( double() * py::self )
+        .def( py::self *= double() )
         .def( py::self -= py::self )
         .def( py::self += py::self )
         .def( py::self + py::self )
@@ -319,8 +318,8 @@ Arguments:
         .def( "getUpperValues", &AssemblyMatrixDisplacementComplex::getUpperValues )
         .def( "getLowerValues", &AssemblyMatrixDisplacementComplex::getLowerValues )
         // -----------------------------------------------------------------------------------------
-        .def( float() * py::self )
-        .def( py::self *= float() )
+        .def( double() * py::self )
+        .def( py::self *= double() )
         .def( -py::self )
         .def(
             "__mul__", +[]( const AssemblyMatrixDisplacementComplex &M,
@@ -470,8 +469,8 @@ Arguments:
         .def( "getUpperValues", &AssemblyMatrixTemperatureReal::getUpperValues )
         .def( "getLowerValues", &AssemblyMatrixTemperatureReal::getLowerValues )
         // -----------------------------------------------------------------------------------------
-        .def( float() * py::self )
-        .def( py::self *= float() )
+        .def( double() * py::self )
+        .def( py::self *= double() )
         .def( py::self -= py::self )
         .def( py::self += py::self )
         .def( py::self + py::self )
@@ -676,8 +675,8 @@ Arguments:
         )" )
         .def( "copy", &AssemblyMatrixPressureReal::copy )
         // -----------------------------------------------------------------------------------------
-        .def( float() * py::self )
-        .def( py::self *= float() )
+        .def( double() * py::self )
+        .def( py::self *= double() )
         .def( py::self -= py::self )
         .def( py::self += py::self )
         .def( py::self + py::self )
@@ -794,8 +793,8 @@ Arguments:
         .def( "getUpperValues", &AssemblyMatrixPressureComplex::getUpperValues )
         .def( "getLowerValues", &AssemblyMatrixPressureComplex::getLowerValues )
         // -----------------------------------------------------------------------------------------
-        .def( float() * py::self )
-        .def( py::self *= float() )
+        .def( double() * py::self )
+        .def( py::self *= double() )
         .def( py::self -= py::self )
         .def( py::self += py::self )
         .def( py::self + py::self )
