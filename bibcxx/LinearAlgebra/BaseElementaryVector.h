@@ -37,7 +37,7 @@
  * @class BaseElementaryVector
  * @brief Base class for sd_vect_elem
  */
-class BaseElementaryVector : public DataStructure, public DSWithCppPickling {
+class BaseElementaryVector : public DataStructure {
   protected:
     /** @brief Flag for empty datastructure (either built or empty)*/
     bool _isBuilt;

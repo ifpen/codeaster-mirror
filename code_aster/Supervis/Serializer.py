@@ -48,7 +48,7 @@ from io import IOBase
 import libaster
 import numpy
 
-from ..Objects import DataStructure, DSWithCppPickling, ResultNaming
+from ..Objects import DataStructure, ResultNaming
 from ..Utilities import (
     # DEBUG,
     MPI,
@@ -377,7 +377,9 @@ class PicklingHelper:
 
     @classmethod
     def reducer(cls, obj):
-        use_cpp = isinstance(obj, DSWithCppPickling)
+        # pickling is defined in C++ (by 'define_pickling') if '__getstate__'
+        # is not a pure Python function
+        use_cpp = not isinstance(type(obj).__getstate__, types.FunctionType)
         logger.debug("+ reducing (c++: %s) %s '%s'...", use_cpp, type(obj).__name__, obj.getName())
         initargs = obj.__getinitargs__()
         state = obj.__getstate__()

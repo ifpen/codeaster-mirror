@@ -120,15 +120,6 @@ Documentation of all other types.
 
 
 ********************************************************************************
-:py:class:`~code_aster.Objects.DSWithCppPickling` object
-********************************************************************************
-
-.. autoclass:: code_aster.Objects.DSWithCppPickling
-   :show-inheritance:
-   :members:
-
-
-********************************************************************************
 :py:class:`~code_aster.Objects.DiscreteComputation` object
 ********************************************************************************
 

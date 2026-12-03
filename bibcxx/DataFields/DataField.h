@@ -32,7 +32,7 @@
  * @brief class which describe a field of data
  * @author Nicolas Sellenet
  */
-class DataField : public DataStructure, public DSWithCppPickling {
+class DataField : public DataStructure {
   private:
   public:
     /**

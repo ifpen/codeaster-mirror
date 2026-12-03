@@ -29,8 +29,8 @@ void exportConnectionMeshToPython( py::module_ &mod ) {
 
 #ifdef ASTER_HAVE_MPI
 
-    py::class_< ConnectionMesh, ConnectionMesh::ConnectionMeshPtr, BaseMesh, DSWithCppPickling >(
-        mod, "ConnectionMesh" )
+    py::class_< ConnectionMesh, ConnectionMesh::ConnectionMeshPtr, BaseMesh >( mod,
+                                                                               "ConnectionMesh" )
         .def( py::init(
             &initFactoryPtr< ConnectionMesh, ParallelMeshPtr, VectorString, VectorString > ) )
         .def( py::init( &initFactoryPtr< ConnectionMesh, std::string, ParallelMeshPtr, VectorString,

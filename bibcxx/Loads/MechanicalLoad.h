@@ -45,7 +45,7 @@
  * @author Nicolas Sellenet
  */
 template < class ConstantFieldOnCellsType >
-class MechanicalLoad : public DataStructure, public DSWithCppPickling, public ListOfTables {
+class MechanicalLoad : public DataStructure, public ListOfTables {
 
   protected:
     /** @brief Vecteur Jeveux '.TYPE' */

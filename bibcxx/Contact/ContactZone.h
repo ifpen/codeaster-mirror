@@ -33,7 +33,7 @@
 #include "Modeling/Model.h"
 #include "Supervis/ResultNaming.h"
 
-class ContactZone : public DataStructure, public DSWithCppPickling {
+class ContactZone : public DataStructure {
   private:
     /** @brief Model */
     ModelPtr _model;
