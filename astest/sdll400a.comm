@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -35,227 +35,224 @@ MATR = DEFI_MATERIAU(ELAS=_F(E=2.07e11, NU=0.3e0, RHO=7850.0e0))
 #
 CHMAT = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(TOUT="OUI", MATER=MATR))
 
-#
-# --- DEFINITION DES CARACTERISTIQUES ELEMENTAIRES ---------------------
-#
-CAREL = AFFE_CARA_ELEM(
-    MODELE=MO,
-    POUTRE=_F(
-        GROUP_MA="TOUT",
-        SECTION="GENERALE",
-        CARA=("A", "IY", "IZ", "EY", "EZ", "JX"),
-        VALE=(6.117e-3, 5.022e-5, 5.022e-5, 0.0e0, -0.2215e0, 1.28e-7),
-    ),
+### LIRE MAILLAGE SECTION
+MA = LIRE_MAILLAGE(FORMAT="ASTER")
+
+TAB_PL = MACR_CARA_POUTRE(
+    UNITE=21, FORMAT="MED", GROUP_MA_BORD="LPOU", GROUP_NO="N1", NOM="SECTIONU", QUADRANT=1, INFO=2
 )
+
+# Verification des valeurs issues de MACR_CARA_POUTRE
+A = 2.91375e-04
+IY = 3.21716e-08
+IZ = 4.26707e-07
+AY = 1.89498
+AZ = 4.62793
+EY = 0.0
+EZ = -1.84955e-02
+JX = 2.77792e-10
+
+TEST_TABLE(TABLE=TAB_PL, NOM_PARA="A", VALE_CALC=A)
+
+TEST_TABLE(TABLE=TAB_PL, NOM_PARA="IY", VALE_CALC=IY)
+
+TEST_TABLE(TABLE=TAB_PL, NOM_PARA="IZ", VALE_CALC=IZ)
+
+TEST_TABLE(TABLE=TAB_PL, NOM_PARA="AY", VALE_CALC=AY)
+
+TEST_TABLE(TABLE=TAB_PL, NOM_PARA="AZ", VALE_CALC=AZ)
+
+TEST_TABLE(TABLE=TAB_PL, NOM_PARA="EY", VALE_CALC=EY)
+
+TEST_TABLE(TABLE=TAB_PL, NOM_PARA="EZ", VALE_CALC=EZ)
+
+TEST_TABLE(TABLE=TAB_PL, NOM_PARA="JX", VALE_CALC=JX)
+
+
+# Caractéristique en fonction du repère
+CaraAE = ["A", "IY", "IZ", "AY", "AZ", "EY", "EZ", "JX"]
+ValAE_000 = [A, IY, IZ, AY, AZ, EY, EZ, JX]
+ValAE_090 = [A, IZ, IY, AZ, AY, -EZ, EY, JX]
+ValAE_180 = [A, IY, IZ, AY, AZ, EY, -EZ, JX]
+ValAE_270 = [A, IZ, IY, AZ, AY, EZ, EY, JX]
+
+CMP_test_000 = ["VY", "MT", "MFZ"]
+coef_test_000 = [1, 1, 1]
+
+CMP_test_090 = ["VZ", "MT", "MFY"]
+coef_test_090 = [1, 1, -1]
+
+CMP_test_180 = ["VY", "MT", "MFZ"]
+coef_test_180 = [-1, 1, -1]
+
+CMP_test_270 = ["VZ", "MT", "MFY"]
+coef_test_270 = [-1, 1, 1]
+
+#  Toutes ces combinaisons doivent donner la même chose
+Cara_Vale = {
+    0: [CaraAE, ValAE_000, CMP_test_000, coef_test_000],
+    -90: [CaraAE, ValAE_090, CMP_test_090, coef_test_090],
+    -180: [CaraAE, ValAE_180, CMP_test_180, coef_test_180],
+    -270: [CaraAE, ValAE_270, CMP_test_270, coef_test_270],
+}
 
 #
 # --- CONDITIONS APPUYE-APPUYE NOEUDS N1 N2 ET PROBLEME PLAN 2D --------
 #
-CHARG = AFFE_CHAR_MECA(
-    MODELE=MO,
-    DDL_IMPO=(
-        _F(TOUT="OUI", DZ=0.0, DRY=0.0),
-        _F(GROUP_NO="N1", DX=0.0),
-        _F(GROUP_NO="N2", DX=0.0),
-    ),
-    LIAISON_DDL=(
-        _F(GROUP_NO=("N1", "N1"), DDL=("DY", "DRX"), COEF_MULT=(1.0, -0.2215e0), COEF_IMPO=0.0),
-        _F(GROUP_NO=("N2", "N2"), DDL=("DY", "DRX"), COEF_MULT=(1.0, -0.2215e0), COEF_IMPO=0.0),
-    ),
-)
+CHARG = AFFE_CHAR_MECA(MODELE=MO, DDL_IMPO=_F(GROUP_NO="N1", BLOCAGE=("DEPLACEMENT", "ROTATION")))
 
-#
-# --- MATRICE DE RAIDEUR  EXPRIMEE SUR L'AXE DE TORSION -----------------
-#
-MELK = CALC_MATR_ELEM(
-    MODELE=MO, CHARGE=CHARG, OPTION="RIGI_MECA", CHAM_MATER=CHMAT, CARA_ELEM=CAREL
-)
+for AngleVrille in Cara_Vale.keys():
+    #
+    cara = Cara_Vale[AngleVrille][0]
+    vale = Cara_Vale[AngleVrille][1]
+    #
 
-#
-# --- MATRICE DE MASSE EXPRIMEE SUR L'AXE DE TORSION -------------------
-#
-MELM = CALC_MATR_ELEM(
-    MODELE=MO, CHARGE=CHARG, OPTION="MASS_MECA", CHAM_MATER=CHMAT, CARA_ELEM=CAREL
-)
-
-#
-# --- ASSEMBLAGE -------------------------------------------------------
-#
-NUMP = NUME_DDL(MATR_RIGI=MELK)
-
-#
-MATASSK = ASSE_MATRICE(MATR_ELEM=MELK, NUME_DDL=NUMP)
-
-#
-MATASSM = ASSE_MATRICE(MATR_ELEM=MELM, NUME_DDL=NUMP)
-
-#
-# --- CALCUL DES MODES PROPRES, IL Y A UN MODE RIGIDE ------------------
-#
-MODES = CALC_MODES(
-    MATR_RIGI=MATASSK,
-    OPTION="CENTRE",
-    CALC_FREQ=_F(NMAX_FREQ=10, FREQ=10.0),
-    MATR_MASS=MATASSM,
-    SOLVEUR_MODAL=_F(MODE_RIGIDE="NON", METHODE="TRI_DIAG"),
-)
-
-
-#
-# TEST_RESU
-#
-# REFERENCE : CODE CAILLOU
-#
-# MODES PROPRES
-#
-TEST_RESU(
-    RESU=_F(
-        NUME_ORDRE=2,
-        PARA="FREQ",
-        RESULTAT=MODES,
-        VALE_REFE=3.79432,
-        VALE_CALC=3.7966934136972,
-        PRECISION=1.0e-3,
-        REFERENCE="SOURCE_EXTERNE",
-        CRITERE="RELATIF",
+    #
+    # --- DEFINITION DES CARACTERISTIQUES ELEMENTAIRES ---------------------
+    #
+    CAREL = AFFE_CARA_ELEM(
+        MODELE=MO,
+        POUTRE=_F(GROUP_MA=("Poutre"), SECTION="GENERALE", CARA=cara, VALE=vale, NOM_SEC="U100"),
+        ORIENTATION=_F(GROUP_MA="Poutre", CARA="ANGL_VRIL", VALE=AngleVrille),
     )
-)
 
-#
-TEST_RESU(
-    RESU=_F(
-        NUME_ORDRE=3,
-        PARA="FREQ",
-        RESULTAT=MODES,
-        VALE_CALC=7.451391005,
-        VALE_REFE=7.4334,
-        REFERENCE="SOURCE_EXTERNE",
-        CRITERE="RELATIF",
-        PRECISION=3.0e-3,
+    #
+    # --- MATRICE DE RAIDEUR  EXPRIMEE SUR L'AXE DE TORSION -----------------
+    #
+    MELK = CALC_MATR_ELEM(
+        MODELE=MO, CHARGE=CHARG, OPTION="RIGI_MECA", CHAM_MATER=CHMAT, CARA_ELEM=CAREL
     )
-)
 
-#
-TEST_RESU(
-    RESU=_F(
-        NUME_ORDRE=4,
-        PARA="FREQ",
-        RESULTAT=MODES,
-        VALE_CALC=11.510857283,
-        VALE_REFE=11.445,
-        REFERENCE="SOURCE_EXTERNE",
-        CRITERE="RELATIF",
-        PRECISION=6.0e-3,
+    #
+    # --- MATRICE DE MASSE EXPRIMEE SUR L'AXE DE TORSION -------------------
+    #
+    MELM = CALC_MATR_ELEM(
+        MODELE=MO, CHARGE=CHARG, OPTION="MASS_MECA", CHAM_MATER=CHMAT, CARA_ELEM=CAREL
     )
-)
 
-#
-TEST_RESU(
-    RESU=_F(
-        NUME_ORDRE=5,
-        PARA="FREQ",
-        RESULTAT=MODES,
-        VALE_CALC=15.502793726,
-        VALE_REFE=15.3439,
-        REFERENCE="SOURCE_EXTERNE",
-        CRITERE="RELATIF",
-        PRECISION=0.010999999999999999,
-    )
-)
+    #
+    # --- ASSEMBLAGE -------------------------------------------------------
+    #
+    NUMP = NUME_DDL(MATR_RIGI=MELK)
 
-#
-TEST_RESU(
-    RESU=_F(
-        NUME_ORDRE=6,
-        PARA="FREQ",
-        RESULTAT=MODES,
-        VALE_CALC=19.806054061,
-        VALE_REFE=19.476600000000001,
-        REFERENCE="SOURCE_EXTERNE",
-        CRITERE="RELATIF",
-        PRECISION=0.017000000000000001,
-    )
-)
+    #
+    MATASSK = ASSE_MATRICE(MATR_ELEM=MELK, NUME_DDL=NUMP)
+    #
+    MATASSM = ASSE_MATRICE(MATR_ELEM=MELM, NUME_DDL=NUMP)
 
-#
-#
-# TEST_RESU
-#
-# REFERENCE : DYNAMIC ANALYSIS OF A CHANNEL BEAM DUE
-#             TO A MOVING LOAD. J.
-#             OF SOUND AND VIBRATION,
-#            VOL. 188, N 3, PP 337-345, 1995.
-#
-# MODES PROPRES
-#
-TEST_RESU(
-    RESU=_F(
-        NUME_ORDRE=2,
-        PARA="FREQ",
-        RESULTAT=MODES,
-        VALE_REFE=3.7970,
-        VALE_CALC=3.7966934136972,
-        PRECISION=1.0e-3,
-        REFERENCE="SOURCE_EXTERNE",
-        CRITERE="RELATIF",
+    # --------------------------------------------------------------------------- CALCUL MODAL
+    RIGI = CALC_MATR_ELEM(
+        MODELE=MO, CHARGE=(CHARG,), CARA_ELEM=CAREL, CHAM_MATER=CHMAT, OPTION="RIGI_MECA"
     )
-)
+    #
+    NUM = NUME_DDL(MATR_RIGI=RIGI)
+    #
+    ASSEMBLAGE(
+        MODELE=MO,
+        CARA_ELEM=CAREL,
+        CHARGE=(CHARG,),
+        CHAM_MATER=CHMAT,
+        NUME_DDL=NUM,
+        MATR_ASSE=(
+            _F(MATRICE=CO("MATASSR1"), OPTION="RIGI_MECA"),
+            _F(MATRICE=CO("MATASSM1"), OPTION="MASS_MECA"),
+        ),
+    )
+    #
+    MODES = CALC_MODES(
+        MATR_RIGI=MATASSR1,
+        CARA_ELEM=CAREL,
+        CHAM_MATER=CHMAT,
+        MATR_MASS=MATASSM1,
+        SOLVEUR_MODAL=_F(COEF_DIM_ESPACE=8),
+        NORM_MODE=_F(NORME="MASS_GENE"),
+        OPTION="CENTRE",
+        CALC_FREQ=_F(NMAX_FREQ=5, FREQ=1.0),
+        TITRE="Mode %d" % AngleVrille,
+    )
+    #
+    MODES = CALC_CHAMP(
+        reuse=MODES,
+        RESULTAT=MODES,
+        CHAM_MATER=CHMAT,
+        CARA_ELEM=CAREL,
+        CONTRAINTE=("EFGE_ELNO",),
+        TITRE="Mode EFGE_ELNO %d" % AngleVrille,
+    )
 
-#
-TEST_RESU(
-    RESU=_F(
-        NUME_ORDRE=3,
-        PARA="FREQ",
-        RESULTAT=MODES,
-        VALE_CALC=7.451391005,
-        VALE_REFE=7.788,
-        REFERENCE="SOURCE_EXTERNE",
-        CRITERE="RELATIF",
-        PRECISION=0.043999999999999997,
+    TEST_RESU(
+        RESU=_F(
+            NUME_ORDRE=1,
+            PARA="FREQ",
+            RESULTAT=MODES,
+            VALE_CALC=2.36558638293816e01,
+            CRITERE="RELATIF",
+        )
     )
-)
 
-#
-TEST_RESU(
-    RESU=_F(
-        NUME_ORDRE=4,
-        PARA="FREQ",
-        RESULTAT=MODES,
-        VALE_CALC=11.510857283,
-        VALE_REFE=11.74,
-        REFERENCE="SOURCE_EXTERNE",
-        CRITERE="RELATIF",
-        PRECISION=0.02,
+    #
+    TEST_RESU(
+        RESU=_F(
+            NUME_ORDRE=2,
+            PARA="FREQ",
+            RESULTAT=MODES,
+            VALE_CALC=5.36795618092949e01,
+            CRITERE="RELATIF",
+        )
     )
-)
 
-#
-TEST_RESU(
-    RESU=_F(
-        NUME_ORDRE=5,
-        PARA="FREQ",
-        RESULTAT=MODES,
-        VALE_CALC=15.502793726,
-        VALE_REFE=15.68,
-        REFERENCE="SOURCE_EXTERNE",
-        CRITERE="RELATIF",
-        PRECISION=0.012,
+    #
+    TEST_RESU(
+        RESU=_F(
+            NUME_ORDRE=3,
+            PARA="FREQ",
+            RESULTAT=MODES,
+            VALE_CALC=7.12247964304210e01,
+            CRITERE="RELATIF",
+        )
     )
-)
 
-#
-TEST_RESU(
-    RESU=_F(
-        NUME_ORDRE=6,
-        PARA="FREQ",
-        RESULTAT=MODES,
-        VALE_CALC=19.806054061,
-        VALE_REFE=19.620000000000001,
-        REFERENCE="SOURCE_EXTERNE",
-        CRITERE="RELATIF",
-        PRECISION=1.0e-2,
+    cmp = Cara_Vale[AngleVrille][2]
+    coef = Cara_Vale[AngleVrille][3]
+
+    TEST_RESU(
+        RESU=_F(
+            NUME_ORDRE=1,
+            NOM_CHAM="EFGE_ELNO",
+            GROUP_MA="M1",
+            GROUP_NO="N1",
+            NOM_CMP=cmp[0],
+            RESULTAT=MODES,
+            VALE_CALC=1.11141169165186e04 * coef[0],
+            CRITERE="RELATIF",
+        )
     )
-)
+
+    TEST_RESU(
+        RESU=_F(
+            NUME_ORDRE=1,
+            NOM_CHAM="EFGE_ELNO",
+            GROUP_MA="M1",
+            GROUP_NO="N1",
+            NOM_CMP=cmp[1],
+            RESULTAT=MODES,
+            VALE_CALC=9.34728153619101e02 * coef[1],
+            CRITERE="RELATIF",
+        )
+    )
+
+    TEST_RESU(
+        RESU=_F(
+            NUME_ORDRE=1,
+            NOM_CHAM="EFGE_ELNO",
+            GROUP_MA="M1",
+            GROUP_NO="N1",
+            NOM_CMP=cmp[2],
+            RESULTAT=MODES,
+            VALE_CALC=5.31578886410660e03 * coef[2],
+            CRITERE="RELATIF",
+        )
+    )
 
 #
 FIN()
