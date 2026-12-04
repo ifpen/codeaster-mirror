@@ -246,14 +246,14 @@ subroutine ptma01(kanl, itype, m, ist, rho, &
                     m(ip(10)+10) = m(ip(4)+4)
                     m(ip(10)+4) = m(ip(10)+4)+(ez*ez+ey*ey)*zcont/c006
 ! V TX
-                    m(ip(4)+2) = -ez*zcont*c007/c020
+                    m(ip(4)+2) = ez*zcont*c007/c020
                     m(ip(10)+8) = m(ip(4)+2)
-                    m(ip(10)+2) = -ez*zcont*c003/c020
+                    m(ip(10)+2) = ez*zcont*c003/c020
                     m(ip(8)+4) = m(ip(10)+2)
 ! TX TZ
-                    m(ip(6)+4) = -ez*zcont*xl/c020
+                    m(ip(6)+4) = ez*zcont*xl/c020
                     m(ip(12)+10) = -m(ip(6)+4)
-                    m(ip(12)+4) = ez*zcont*xl/c030
+                    m(ip(12)+4) = -ez*zcont*xl/c030
                     m(ip(10)+6) = -m(ip(12)+4)
 ! W TX
                     m(ip(4)+3) = -ey*zcont*c007/c020
