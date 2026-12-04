@@ -504,6 +504,12 @@ subroutine calcop(option, listOptJvZ, resultIn, resultOut, listStoreJv, &
                     call getLigrel(option, model, resultOut, jvBase, postCompRest, &
                                    ligrel)
 
+! ----------------- No cells on this subdomain (parallel mesh): nothing to compute
+                    if (ligrel .eq. ' ') then
+                        ligrelSave = ligrel
+                        cycle
+                    end if
+
 ! ----------------- Some checks
                     call checkOption(optionEff, ligrel, resultType)
 
