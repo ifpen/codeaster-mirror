@@ -73,7 +73,10 @@ def C_TEST_REFERENCE(keyword, max=1):  # COMMUN#
         opts["TOLE_MACHINE"] = SIMP(statut="f", typ="R", max=2)
         opts["CRITERE"] = SIMP(statut="f", typ="TXM", max=2, into=("RELATIF", "ABSOLU"))
     if un_parmi:
-        opts["regles"] = UN_PARMI(*["VALE_CALC" + t for t in types])
+        # VALE_CALC is required for verification testcases and forbidden for
+        # validation ones: checked by the commands (see 'check_vale_calc')
+        calc = ["VALE_CALC" + t for t in types]
+        opts["regles"] = (EXCLUS(*calc), AU_MOINS_UN(*(calc + ["REFERENCE"])))
         opts_ref["regles"] = UN_PARMI(*["VALE_REFE" + t for t in types])
     if reference:
         opts["b_reference"] = BLOC(

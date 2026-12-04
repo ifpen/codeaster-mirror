@@ -107,17 +107,30 @@ Dans le cas contraire, le test de non régression est ignoré.
 
 """
     ),
-    19: {
-        "message": _(
-            """Attention: Il s'agit d'un test de validation, on ne vérifie
-pas la non régression."""
-        ),
-        "flags": "DECORATED",
-    },
     20: _("""  Le groupe de maille %(k1)s contient %(i1)d mailles, il en faut une au maximum """),
     21: _(
         """
 Valeur de TYPE_TEST non supportée en mode parallèle distribué : '%(k1)s'
+"""
+    ),
+    22: _(
+        """
+%(k1)s, occurrence %(i1)d :
+    Il s'agit d'un test de vérification, la valeur de non régression est obligatoire.
+
+Conseil :
+    Renseignez VALE_CALC (ou VALE_CALC_I, VALE_CALC_C, VALE_CALC_K selon le type).
+"""
+    ),
+    23: _(
+        """
+%(k1)s, occurrence %(i1)d :
+    Il s'agit d'un test de validation, la valeur de non régression ne doit pas être
+    renseignée.
+
+Conseil :
+    Supprimez VALE_CALC (ou VALE_CALC_I, VALE_CALC_C, VALE_CALC_K selon le type)
+    et testez uniquement par rapport à une valeur de référence (REFERENCE, VALE_REFE).
 """
     ),
 }

@@ -19,12 +19,22 @@
 
 
 from ..Supervis import ExecuteCommand
+from ..Supervis.TestResult import check_vale_calc
 
 
 class TestTable(ExecuteCommand):
     """Command TEST_TABLE"""
 
     command_name = "TEST_TABLE"
+
+    def adapt_syntax(self, keywords):
+        """Check that VALE_CALC* is present for verification testcases
+        and absent for validation testcases.
+
+        Arguments:
+            keywords (dict): Keywords arguments of user's keywords.
+        """
+        check_vale_calc(self.command_name, keywords)
 
 
 TEST_TABLE = TestTable.run

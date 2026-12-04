@@ -27,7 +27,6 @@ import aster
 from ..Cata.Syntax import _F
 from ..CodeCommands import CALC_FONCTION
 from ..Messages import UTMESS
-from ..Supervis.TestResult import TestResult
 from ..Utilities import is_complex, is_sequence, is_str
 
 epsi = 1e-15
@@ -121,7 +120,6 @@ def TesterValeur(nomPara, valPu, valRef, res, epsi, crit, sSigne):
         if isTestOk:
             testOk = " OK "
         curEps = epsi * 100
-        pourcent = "%"
     else:
         isTestOk = abs(res - vtc) <= epsi
         if is_complex(res) or is_complex(vtc):
@@ -313,9 +311,6 @@ def AfficherResultat(dicoValeur, nomPara, ref, legende, crit, res, valPu, txt, l
         "erreur": str(errr) + pourcent + (16 - len(str(errr) + pourcent)) * " ",
         "tole": str(curEpsr) + pourcent + (16 - len(str(curEpsr) + pourcent)) * " ",
     }
-    if ref == "NON_REGRESSION" and not TestResult.isVerif():
-        current["testOk"] = "  - "
-        current["tole"] = "-"
     txt.append(ligne_fct_4 % current)
 
 
@@ -382,7 +377,10 @@ def test_fonction_ops(self, **args):
             if not is_sequence(valpu):
                 valpu = [valpu]
 
-            valref = get_valref(lafonc, dres, "CALC")
+            lcalc = dres["VALE_CALC"] is not None or dres["VALE_CALC_C"] is not None
+            assert lcalc or other_ref, "VALE_CALC or REFERENCE is required"
+            if lcalc:
+                valref = get_valref(lafonc, dres, "CALC")
             if other_ref:
                 valoth = get_valref(lafonc, dres, "REFE")
                 epsoth = dres["PRECISION"]
@@ -585,19 +583,29 @@ def test_fonction_ops(self, **args):
                     txt.append(ligne_fct_2 % current)
 
             # Test des valeurs calculees
-            curDict = TesterValeur(nomLastPara, valLastPara, valref, res, epsi, crit, ssigne)
+            if lcalc:
+                curDict = TesterValeur(nomLastPara, valLastPara, valref, res, epsi, crit, ssigne)
             if other_ref:
                 DictRef = TesterValeur(nomLastPara, valLastPara, valoth, res, epsoth, crit, ssigne)
 
             if ier != 0:
                 txt.append("NOOK PB INTERPOLATION. VOIR MESSAGE CI-DESSUS")
             else:
-                AfficherResultat(
-                    curDict, nomLastPara, "NON_REGRESSION", legende, crit, res, valLastPara, txt
-                )
+                if lcalc:
+                    AfficherResultat(
+                        curDict, nomLastPara, "NON_REGRESSION", legende, crit, res, valLastPara, txt
+                    )
                 if other_ref:
                     AfficherResultat(
-                        DictRef, nomLastPara, ref, legende, crit, res, valLastPara, txt, label=False
+                        DictRef,
+                        nomLastPara,
+                        ref,
+                        legende,
+                        crit,
+                        res,
+                        valLastPara,
+                        txt,
+                        label=not lcalc,
                     )
             txt.append(" ")
 
@@ -609,7 +617,6 @@ def test_fonction_ops(self, **args):
             dres = attr
             # Lecture des mots-cles simples
             ref = dres["REFERENCE"]
-            ver = None
             fonction = dres["FONCTION"]
             fctProl = fonction.getProperties()
             typeFct = fctProl[0]
