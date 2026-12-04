@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -18,7 +18,7 @@
 # --------------------------------------------------------------------
 
 """
-Calcul de proprietés homo
+CALC_MATE_HOMO: computation of homogeneous material parameters on a VER.
 """
 
 from ...Messages import ASSERT
@@ -27,14 +27,23 @@ from .mate_homo_utilities import setup_calcul
 from .mate_homo_mesh import prepare_mesh_syme, check_meshdim, check_meshpara
 from .mate_homo_massif import calc_tabpara_massif, calc_corr_massif_syme
 from .mate_homo_plaque import calc_tabpara_plaque, calc_corr_plaque_syme
-from .mate_homo_plaque_ct import calc_corr_plaque_ct
-from .syme_utilities import SymmetryManager
+from .mate_homo_plaque_ct import calc_corr_plaque_ct, calc_tabpara_plaque_ct
 
 
 def mate_homo_ops(self, **kwargs):
     """
-    Main function for homogeneus parameter computation.
+    Main function of CALC_MATE_HOMO.
 
+    The VER mesh is checked and prepared (for a plate, upper half of the VER, mid-plane z=0),
+    the material fields and the mixing law result are set up, then the corrector fields are
+    computed and post-processed according to TYPE_HOMO. The values of the command variable are
+    used as pseudo-time values.
+
+    Args:
+        **kwargs: Keywords of the command.
+
+    Returns:
+        Table: Table of the homogeneous parameters, one row per value of the command variable.
     """
     meshin = check_meshpara(kwargs.get("MAILLAGE"))
     ls_affe = kwargs.get("AFFE")
@@ -52,14 +61,7 @@ def mate_homo_ops(self, **kwargs):
     mm_user = meshin.createMedCouplingMesh()
     assert check_meshdim(mm_user[0])
 
-    if type_homo.startswith("PLAQUE"):
-        point = [0, 0, 0]
-        pmanager_z = SymmetryManager(point, "Z")
-        mm_homo, _, _ = pmanager_z.build_symmetry_mesh(mm_user)
-    else:
-        mm_homo = mm_user
-
-    mesh, group_tout, volume_ver, ep_ver = prepare_mesh_syme(mm_homo, affe_groups, affe_all)
+    mesh, group_tout, volume_ver, ep_ver = prepare_mesh_syme(mm_user, affe_groups, affe_all)
 
     DEPLMATE, MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc = setup_calcul(
         mesh, (group_tout,), ls_affe, varc_name, varc_values
@@ -81,17 +83,9 @@ def mate_homo_ops(self, **kwargs):
         )
 
     elif type_homo.startswith("PLAQUE"):
-
-        if type_homo in ("PLAQUE",):
-            elas_fields, ther_fields = calc_corr_plaque_syme(
-                MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, (group_tout,)
-            )
-        elif type_homo in ("PLAQUE_CT_MINDLIN", "PLAQUE_CT_TOURATIER"):
-            elas_fields, ther_fields = calc_corr_plaque_ct(
-                MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, (group_tout,), ep_ver, type_homo
-            )
-        else:
-            ASSERT(False)
+        elas_fields, ther_fields = calc_corr_plaque_syme(
+            MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, (group_tout,)
+        )
 
         C_hom, D_hom, G_hom, tabpara = calc_tabpara_plaque(
             type_homo,
@@ -104,6 +98,16 @@ def mate_homo_ops(self, **kwargs):
             **elas_fields,
             **ther_fields,
         )
+
+        if type_homo in ("PLAQUE_CT",):
+            elas_fields_ct = calc_corr_plaque_ct(MODME, CHMATME, L_INST, D_hom, **elas_fields)
+
+            G_hom, tabpara = calc_tabpara_plaque_ct(
+                tabpara, volume_ver, (group_tout,), ep_ver, **elas_fields_ct
+            )
+
+            elas_fields["CORR_MECA31_CT"] = elas_fields_ct["CORR_MECA31_CT"]
+            elas_fields["CORR_MECA23_CT"] = elas_fields_ct["CORR_MECA23_CT"]
 
     else:
         ASSERT(False)

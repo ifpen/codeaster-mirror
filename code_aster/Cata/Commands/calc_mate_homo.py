@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -17,7 +17,6 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-# person_in_charge: francesco.bettonte at edf.fr
 
 from ..Commons import *
 from ..Language.DataStructure import *
@@ -57,9 +56,7 @@ CALC_MATE_HOMO = MACRO(
         NOM_VARC=SIMP(statut="o", typ="TXM", into=("TEMP", "IRRA")),
         VALE=SIMP(statut="o", typ="R", min=1, max="**"),
     ),
-    TYPE_HOMO=SIMP(
-        statut="o", typ="TXM", into=("MASSIF", "PLAQUE", "PLAQUE_CT_MINDLIN", "PLAQUE_CT_TOURATIER")
-    ),
+    TYPE_HOMO=SIMP(statut="o", typ="TXM", into=("MASSIF", "PLAQUE", "PLAQUE_CT")),
     INFO=SIMP(statut="f", typ="I", defaut=1, into=(1, 2)),
     CORR_MECA=SIMP(statut="f", typ=CO, validators=NoRepeat()),
     b_corr_massif=BLOC(

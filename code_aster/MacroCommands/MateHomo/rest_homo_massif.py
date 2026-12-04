@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -24,20 +24,18 @@ from ...Objects import SimpleFieldOnNodesReal, ThermalResult, ElasticResult
 
 
 def createLocalTherResult(rmanager, resuglob):
-    """Create the local relocalised thermal solution on the VER mesh.
+    """
+    Create the local relocalised thermal solution on the VER mesh.
 
-    The local result is build by combining the global (homogeneus) solution
-    at point P0 with the corrector fields.
-    Point P0 is a point on the global mesh where the center of the VER is located.
+    The local result is built by combining the global (homogeneous) solution at point P0
+    (POSITION) with the corrector fields. The VER mesh is translated to P0 if TRANSLATION='OUI'.
 
     Args:
         rmanager (RelocManager): Object containing user's settings and correctors.
-        resuglob (ThermalResult): The global solution.
-
+        resuglob (ThermalResult): The global thermal solution.
 
     Returns:
-        resuloc (ThermalResult): The local thermal solution.
-
+        ThermalResult: The local thermal solution.
     """
     ASSERT(resuglob is not None)
     ASSERT(isinstance(resuglob, ThermalResult))
@@ -76,22 +74,20 @@ def createLocalTherResult(rmanager, resuglob):
 
 
 def createLocalElasResult(rmanager, resuglob):
-    """Create the local relocalised elastic solution on the VER mesh.
+    """
+    Create the local relocalised elastic solution on the VER mesh.
 
-    The local result is built by combining the global (homogeneus) solution
-    at point P0 with the corrector fields.
-    Point P0 is a point on the global mesh where the center of the VER is located.
+    The local result is built by combining the global (homogeneous) solution at point P0
+    (POSITION) with the corrector fields. The VER mesh is translated to P0 if TRANSLATION='OUI'.
 
-    The internal pressure must be given by user.
+    The internal pressure in the cavities is given by the user (PRESSION, zero by default).
 
     Args:
         rmanager (RelocManager): Object containing user's settings and correctors.
         resuglob (ElasticResult): The global elastic solution.
 
-
     Returns:
-        resuloc (ElasticResult): The local elastic solution.
-
+        ElasticResult: The local elastic solution.
     """
     ASSERT(resuglob is not None)
     ASSERT(isinstance(resuglob, ElasticResult))

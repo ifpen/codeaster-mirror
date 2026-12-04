@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -72,6 +72,7 @@ subroutine pmfcom(kpg, debsp, option, compor, crit, &
 #include "asterfort/rcexistvarc.h"
 #include "asterfort/rcvalb.h"
 #include "asterfort/utmess.h"
+#include "asterfort/verift.h"
 !
 #include "jeveux.h"
 !
@@ -248,10 +249,10 @@ subroutine pmfcom(kpg, debsp, option, compor, crit, &
         do fib = 1, nf
             ivari = nbvalc*(fib-1)+1
             ksp = debsp-1+fib
-            call paeldt(kpg, ksp, fami, 'T', icdmat, materi, em, ep, nu, depsth, &
-                        tmoins=tempm, tplus=tempp, trefer=tref)
+            call verift(fami, kpg, ksp, 'T', icdmat, materi_=materi, epsth_=depsth, &
+                        temp_prev_=tempm, temp_curr_=tempp)
             depsm = ddefp(fib)-depsth
-            call nm1vil('RIGI', kpg, fib, icdmat, materi, &
+            call nm1vil('RIGI', kpg, ksp, icdmat, materi, &
                         crit, instam, instap, tempm, tempp, &
                         tref, depsm, contm(fib), varim(ivari), option, &
                         defam(1), defap(1), angmas, sigf(fib), varip(ivari), &

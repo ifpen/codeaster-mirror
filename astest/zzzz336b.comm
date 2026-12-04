@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -636,6 +636,87 @@ TEST_RESU(
             VALE_CALC=0.0,
             VALE_REFE=0.0,
             CRITERE="ABSOLU",
+        ),
+    )
+)
+
+
+# GRAN_IRRA_LOG SUR LES FIBRES DU SECOND GROUPE, MODULE D'YOUNG FONCTION DE LA TEMPERATURE.
+# SANS FLUAGE NI IRRADIATION : SIXX = -E(T).ALPHA.T, AVEC LA TEMPERATURE DE LA FIBRE
+
+E_TEMP = DEFI_FONCTION(NOM_PARA="TEMP", VALE=(0.0, 2.0e11, 100.0, 1.0e11))
+ALPHA_A = DEFI_CONSTANTE(VALE=2.0e-5)
+NU_A = DEFI_CONSTANTE(VALE=0.3)
+
+ACIER_GI = DEFI_MATERIAU(
+    ELAS_FO=_F(E=E_TEMP, NU=NU_A, ALPHA=ALPHA_A, TEMP_DEF_ALPHA=0.0),
+    GRAN_IRRA_LOG=_F(A=0.0, B=0.0, C=0.0, CSTE_TPS=1.0, ENER_ACT=0.0),
+)
+
+COMPF4 = DEFI_COMPOR(
+    GEOM_FIBRE=GF,
+    MATER_SECT=BETON,
+    MULTIFIBRE=(
+        _F(GROUP_FIBRE="SBET", MATER=BETON, RELATION="ELAS"),
+        _F(GROUP_FIBRE="SACI", MATER=ACIER_GI, RELATION="GRAN_IRRA_LOG"),
+    ),
+)
+
+IRRA0 = CREA_CHAMP(
+    OPERATION="AFFE",
+    TYPE_CHAM="NOEU_IRRA_R",
+    MAILLAGE=MAPOU,
+    AFFE=_F(TOUT="OUI", NOM_CMP="IRRA", VALE=0.0),
+)
+
+CHMA_PO4 = AFFE_MATERIAU(
+    MAILLAGE=MAPOU,
+    AFFE=(_F(GROUP_MA="POUTRE", MATER=(BETON, ACIER_GI)),),
+    AFFE_VARC=(
+        _F(TOUT="OUI", NOM_VARC="TEMP", EVOL=RESU_SP2, VALE_REF=0.0),
+        _F(TOUT="OUI", NOM_VARC="IRRA", CHAM_GD=IRRA0),
+    ),
+    AFFE_COMPOR=_F(GROUP_MA="POUTRE", COMPOR=COMPF4),
+)
+
+U_POU4 = STAT_NON_LINE(
+    MODELE=MOPOU,
+    CARA_ELEM=POUCA,
+    CHAM_MATER=CHMA_PO4,
+    EXCIT=(_F(CHARGE=CL_POU3),),
+    COMPORTEMENT=_F(GROUP_MA=("POUTRE",), RELATION="MULTIFIBRE"),
+    INCREMENT=_F(LIST_INST=LINST),
+)
+
+TEST_RESU(
+    RESU=(
+        _F(
+            INST=2.0,
+            REFERENCE="ANALYTIQUE",
+            RESULTAT=U_POU4,
+            NOM_CHAM="SIEF_ELGA",
+            GROUP_MA="M10",
+            POINT=1,
+            SOUS_POINT=1,
+            NOM_CMP="SIXX",
+            VALE_CALC=-2.400000000e07,
+            VALE_REFE=-2.400000000e07,
+            CRITERE="ABSOLU",
+            PRECISION=1.0e-4,
+        ),
+        _F(
+            INST=2.0,
+            REFERENCE="ANALYTIQUE",
+            RESULTAT=U_POU4,
+            NOM_CHAM="SIEF_ELGA",
+            GROUP_MA="M10",
+            POINT=1,
+            SOUS_POINT=9,
+            NOM_CMP="SIXX",
+            VALE_CALC=-1.280000000e08,
+            VALE_REFE=-1.280000000e08,
+            CRITERE="ABSOLU",
+            PRECISION=1.0e-4,
         ),
     )
 )

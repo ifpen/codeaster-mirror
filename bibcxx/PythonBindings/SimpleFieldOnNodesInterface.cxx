@@ -52,12 +52,11 @@ void exportSimpleFieldOnNodesToPython( py::module_ &mod ) {
             } )
         .def(
             "__setitem__", +[]( SimpleFieldOnNodesReal &v, const PairLong &i,
-                                ASTERDOUBLE f ) { return v.operator()( i.first, i.second ) = f; } )
+                                ASTERDOUBLE f ) { v.operator()( i.first, i.second ) = f; } )
         .def(
             "__setitem__",
-            +[]( SimpleFieldOnNodesReal &v, const std::pair< ASTERINTEGER, std::string > &i ) {
-                return v.operator()( i.first, i.second );
-            } )
+            +[]( SimpleFieldOnNodesReal &v, const std::pair< ASTERINTEGER, std::string > &i,
+                 ASTERDOUBLE f ) { v.operator()( i.first, i.second ) = f; } )
         .def( "allocate", &SimpleFieldOnNodesReal::allocate,
               R"(
             Allocate the field.
@@ -264,7 +263,7 @@ Returns:
                                 const PairLong &i ) { return v.operator()( i.first, i.second ); } )
         .def(
             "__setitem__", +[]( SimpleFieldOnNodesComplex &v, const PairLong &i,
-                                ASTERCOMPLEX f ) { return v.operator()( i.first, i.second ) = f; } )
+                                ASTERCOMPLEX f ) { v.operator()( i.first, i.second ) = f; } )
         .def( "setMesh", &SimpleFieldOnNodesComplex::setMesh,
               R"(
             Set mesh.

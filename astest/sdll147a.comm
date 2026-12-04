@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -492,8 +492,7 @@ TEST_RESU(
         RESULTAT=REPGUP,
         NOM_CHAM="ACCE_ABSOLU",
         NOM_CMP="DRY",
-        # VALE_CALC=0.0962842143496,
-        VALE_CALC=0.09628712297429251,
+        VALE_CALC=0.0962842143496,
     )
 )
 
@@ -625,8 +624,7 @@ TEST_RESU(
         RESULTAT=REPGUP,
         NOM_CHAM="ACCE_ABSOLU",
         NOM_CMP="DRY",
-        # VALE_CALC=0.0118246724141,
-        VALE_CALC=0.011824589985400867,
+        VALE_CALC=0.0118246724141,
     )
 )
 

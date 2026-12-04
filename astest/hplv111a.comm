@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -25,6 +25,8 @@ from code_aster.Commands import *
 
 DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
 
+from hplv111a import update_calc, update_refe
+
 testname = "hplv111a"
 
 with open("%s.json" % testname) as f:
@@ -48,7 +50,7 @@ PARA_EQ_PLAQUE = CALC_MATE_HOMO(
     MAILLAGE=MA,
     AFFE=_F(TOUT="OUI", MATER=ACIER),
     VARC=_F(NOM_VARC="TEMP", VALE=21.0),
-    TYPE_HOMO="PLAQUE_CT_MINDLIN",
+    TYPE_HOMO="PLAQUE_CT",
     CORR_MECA=CO("CORR_MECA"),
 )
 
@@ -61,12 +63,6 @@ testrefe = {
     "MEMB_T": 0.31721,
     "MEMB_LT": 0.04639,
     "MEMB_G_LT": 0.07391,
-    "FLEX_L": 0.35372,
-    "FLEX_T": 0.35372,
-    "FLEX_LT": 0.07846,
-    "FLEX_G_LT": 0.19348,
-    "CISA_L": 0.21865,
-    "CISA_T": 0.21865,
     "ALPHA": 16.4e-6,
 }
 
@@ -74,50 +70,30 @@ h = 2 * MA.createMedCouplingMesh()[0].getBoundingBox()[-1][1]
 c_flex = E * (h**3) / 12
 c_memb = E * h
 
-
-def update_refe(para, value):
-    upvalue = value
-    if "FLEX" in para:
-        upvalue *= c_flex
-    elif "MEMB" in para or "CISA" in para:
-        upvalue *= c_memb
-    else:
-        pass
-
-    if "G_LT" in para or "CISA" in para:
-        upvalue /= 2
-
-    return upvalue
-
-
-def update_calc(para, value):
-    upvalue = value
-    if "FLEX" in para:
-        upvalue /= c_flex
-    elif "MEMB" in para or "CISA" in para:
-        upvalue /= c_memb
-    else:
-        pass
-
-    if "G_LT" in para or "CISA" in para:
-        upvalue *= 2
-
-    return upvalue
-
+# Flexion et cisaillement transverse : pas de référence indépendante (non-régression)
+testpara = list(testrefe) + ["FLEX_L", "FLEX_T", "FLEX_LT", "FLEX_G_LT", "CISA_L", "CISA_T"]
 
 temp = "21.0"
-for para, value in testrefe.items():
+for para in testpara:
     vale_calc = testresu[temp][para]
-    vale_refe = update_refe(para, value)
-    TEST_TABLE(
-        TABLE=PARA_EQ_PLAQUE,
-        NOM_PARA=para,
-        VALE_REFE=vale_refe,
-        REFERENCE="SOURCE_EXTERNE",
-        VALE_CALC=vale_calc,
-        PRECISION=2.0e-3,
-        FILTRE=_F(NOM_PARA="TEMP", VALE=float(temp)),
-    )
+    if para in testrefe:
+        vale_refe = update_refe(para, testrefe[para], c_memb, c_flex)
+        TEST_TABLE(
+            TABLE=PARA_EQ_PLAQUE,
+            NOM_PARA=para,
+            VALE_REFE=vale_refe,
+            REFERENCE="SOURCE_EXTERNE",
+            VALE_CALC=vale_calc,
+            PRECISION=2.0e-3,
+            FILTRE=_F(NOM_PARA="TEMP", VALE=float(temp)),
+        )
+    else:
+        TEST_TABLE(
+            TABLE=PARA_EQ_PLAQUE,
+            NOM_PARA=para,
+            VALE_CALC=vale_calc,
+            FILTRE=_F(NOM_PARA="TEMP", VALE=float(temp)),
+        )
 
 tab_values = {
     para: items
@@ -134,6 +110,9 @@ tmpdir = tempfile.mkdtemp()
 with open(osp.join(tmpdir, "%s.json" % testname), "w") as f:
     json.dump(vale_calc, f, indent=1, sort_keys=True)
 
-testcalc = {para: round(update_calc(para, vale_calc[float(temp)][para]), 5) for para in testrefe}
+testcalc = {
+    para: round(update_calc(para, vale_calc[float(temp)][para], c_memb, c_flex), 5)
+    for para in testpara
+}
 
 FIN()

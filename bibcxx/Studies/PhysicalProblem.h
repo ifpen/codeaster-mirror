@@ -5,7 +5,7 @@
  * @file PhysicalProblem.h
  * @brief Fichier entete de la classe PhysicalProblem
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -51,6 +51,9 @@ class PhysicalProblem {
 
     /** @brief Material field */
     MaterialFieldPtr _materialField;
+
+    /** @brief Coded material */
+    CodedMaterialPtr _codedMaterial;
 
     /** @brief List of loads */
     ListOfLoadsPtr _listOfLoads;
@@ -110,7 +113,7 @@ class PhysicalProblem {
     ElementaryCharacteristicsPtr getElementaryCharacteristics() const { return _elemChara; };
 
     /** @brief Get material parameters*/
-    CodedMaterialPtr getCodedMaterial() const;
+    CodedMaterialPtr getCodedMaterial();
 
     /** @brief Get list of loads */
     ListOfLoadsPtr getListOfLoads() const { return _listOfLoads; };

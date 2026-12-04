@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -62,21 +62,22 @@ PARAPLAQUE = [
 
 def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls_group_ma):
     """
-    Compute the elastic correctors for PLAQUE (Plate) case.
+    Compute the elastic correctors for the PLAQUE (Love-Kirchhoff plate) case.
 
-    Thermal homogenization is not implemented yet; this function performs 6
-    MECA_STATIQUE.
+    Thermal homogenization is not implemented yet; this function performs 8 MECA_STATIQUE: two
+    dilatation correctors (membrane and flexion) and three membrane and three flexion
+    correctors.
 
-    The computation of the homogeneous parameters for several temperature values
-    is done by considering the temperature as a pseudo-time value.
+    The computation of the homogeneous parameters for several values of the command variable is
+    done by considering these values as pseudo-time values.
 
     Args:
         MODME (Model): Mechanical model.
         CHMATME (MaterialField): Mechanical material field.
         MODTH (Model): Thermal model.
         CHMATTH (MaterialField): Thermal material field.
-        L_INST (list[float]): List of pseudo-time values (homogenization
-            temperature values).
+        L_INST (ListOfFloats): List of pseudo-time values (values of the command variable).
+        alpha_calc (list[dict]): Dilatation coefficients ALPHA as functions of pseudo-time.
         ls_group_ma (list[str]): List of groups where properties are prescribed.
 
     Returns:
@@ -84,23 +85,47 @@ def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
         ThermalResultDict: Dictionary of thermal correctors. Empty.
     """
 
-    SYME_MECA_XX = AFFE_CHAR_CINE(
+    SYME_MECA_XX_mm = AFFE_CHAR_CINE(
         MODELE=MODME,
         MECA_IMPO=(
-            _F(GROUP_NO="lock_rigi", DZ=0.0),
             _F(GROUP_MA="face_xmin", DX=0.0),
             _F(GROUP_MA="face_ymin", DY=0.0),
+            _F(GROUP_MA="face_zmin", DZ=0.0),
             _F(GROUP_MA="face_xmax", DX=0.0),
             _F(GROUP_MA="face_ymax", DY=0.0),
         ),
     )
 
-    ANTI_MECA_12 = AFFE_CHAR_CINE(
+    ANTI_MECA_12_mm = AFFE_CHAR_CINE(
+        MODELE=MODME,
+        MECA_IMPO=(
+            _F(GROUP_MA="face_xmin", DY=0.0),
+            _F(GROUP_MA="face_ymin", DX=0.0),
+            _F(GROUP_MA="face_zmin", DZ=0.0),
+            _F(GROUP_MA="face_xmax", DY=0.0),
+            _F(GROUP_MA="face_ymax", DX=0.0),
+        ),
+    )
+
+    SYME_MECA_XX_ff = AFFE_CHAR_CINE(
+        MODELE=MODME,
+        MECA_IMPO=(
+            _F(GROUP_NO="lock_rigi", DZ=0.0),
+            _F(GROUP_MA="face_xmin", DX=0.0),
+            _F(GROUP_MA="face_ymin", DY=0.0),
+            _F(GROUP_MA="face_zmin", DX=0.0, DY=0.0),
+            _F(GROUP_MA="face_xmax", DX=0.0),
+            _F(GROUP_MA="face_ymax", DY=0.0),
+        ),
+    )
+
+    ANTI_MECA_12_ff = AFFE_CHAR_CINE(
         MODELE=MODME,
         MECA_IMPO=(
             _F(GROUP_NO="lock_rigi", DZ=0.0),
             _F(GROUP_MA="face_xmin", DY=0.0),
             _F(GROUP_MA="face_ymin", DX=0.0),
+            _F(GROUP_MA="face_zmin", DX=0.0, DY=0.0),
             _F(GROUP_MA="face_xmax", DY=0.0),
             _F(GROUP_MA="face_ymax", DX=0.0),
         ),
@@ -181,7 +206,7 @@ def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
         MODELE=MODME,
         CHAM_MATER=CHMATME,
         LIST_INST=L_INST,
-        EXCIT=(_F(CHARGE=CHARDIL_mm), _F(CHARGE=SYME_MECA_XX)),
+        EXCIT=(_F(CHARGE=CHARDIL_mm), _F(CHARGE=SYME_MECA_XX_mm)),
         OPTION="SANS",
     )
 
@@ -189,7 +214,7 @@ def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
         MODELE=MODME,
         CHAM_MATER=CHMATME,
         LIST_INST=L_INST,
-        EXCIT=(_F(CHARGE=CHARDIL_ff), _F(CHARGE=SYME_MECA_XX)),
+        EXCIT=(_F(CHARGE=CHARDIL_ff), _F(CHARGE=SYME_MECA_XX_ff)),
         OPTION="SANS",
     )
 
@@ -200,7 +225,7 @@ def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
         MODELE=MODME,
         CHAM_MATER=CHMATME,
         LIST_INST=L_INST,
-        EXCIT=(_F(CHARGE=CHAR11_mm), _F(CHARGE=SYME_MECA_XX)),
+        EXCIT=(_F(CHARGE=CHAR11_mm), _F(CHARGE=SYME_MECA_XX_mm)),
         OPTION="SANS",
     )
 
@@ -208,7 +233,7 @@ def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
         MODELE=MODME,
         CHAM_MATER=CHMATME,
         LIST_INST=L_INST,
-        EXCIT=(_F(CHARGE=CHAR22_mm), _F(CHARGE=SYME_MECA_XX)),
+        EXCIT=(_F(CHARGE=CHAR22_mm), _F(CHARGE=SYME_MECA_XX_mm)),
         OPTION="SANS",
     )
 
@@ -216,7 +241,7 @@ def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
         MODELE=MODME,
         CHAM_MATER=CHMATME,
         LIST_INST=L_INST,
-        EXCIT=(_F(CHARGE=CHAR12_mm), _F(CHARGE=ANTI_MECA_12)),
+        EXCIT=(_F(CHARGE=CHAR12_mm), _F(CHARGE=ANTI_MECA_12_mm)),
         OPTION="SANS",
     )
 
@@ -224,7 +249,7 @@ def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
         MODELE=MODME,
         CHAM_MATER=CHMATME,
         LIST_INST=L_INST,
-        EXCIT=(_F(CHARGE=CHAR11_ff), _F(CHARGE=SYME_MECA_XX)),
+        EXCIT=(_F(CHARGE=CHAR11_ff), _F(CHARGE=SYME_MECA_XX_ff)),
         OPTION="SANS",
     )
 
@@ -232,7 +257,7 @@ def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
         MODELE=MODME,
         CHAM_MATER=CHMATME,
         LIST_INST=L_INST,
-        EXCIT=(_F(CHARGE=CHAR22_ff), _F(CHARGE=SYME_MECA_XX)),
+        EXCIT=(_F(CHARGE=CHAR22_ff), _F(CHARGE=SYME_MECA_XX_ff)),
         OPTION="SANS",
     )
 
@@ -240,39 +265,34 @@ def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
         MODELE=MODME,
         CHAM_MATER=CHMATME,
         LIST_INST=L_INST,
-        EXCIT=(_F(CHARGE=CHAR12_ff), _F(CHARGE=ANTI_MECA_12)),
+        EXCIT=(_F(CHARGE=CHAR12_ff), _F(CHARGE=ANTI_MECA_12_ff)),
         OPTION="SANS",
     )
 
     return elas_fields, ther_fields
 
 
-def calc_loimel_plaque(DEPLMATE, ep_ver, type_homo, ls_group_tout):
+def calc_loimel_plaque(DEPLMATE, ls_group_tout):
     """
-    Compute the average value of material parameters on the VER mesh.
+    Compute the integrals of material parameters on the VER mesh (mixing laws).
 
-    This function calculates the average values of various material parameters
-    on the Volume Element Representative (VER) mesh using a pseudo-result
-    obtained with a 0-load boundary condition. It leverages existing operators
-    (CALC_CHAMP and POST_ELEM) to perform the calculations.
+    The material parameters are evaluated at each pseudo-time value with the mechanical result
+    with blocked displacements (CALC_CHAMP, MATE_ELGA) and integrated on the solid (POST_ELEM).
 
     List of computed parameters:
-    - LAME_1: First Lamé coefficient
-    - LAME_2: Second Lamé coefficient
-    - ALPHA_3K: Compression modulus
+    - LAME1_mm, LAME2_mm, ALPHA3K_mm: First and second Lamé coefficients, product of the
+      dilatation coefficient with 3 times the bulk modulus (membrane)
+    - LAME1_ff, LAME2_ff, ALPHA3K_ff: Same parameters weighted by Z**2 (flexion)
     - RHO: Density
     - RHO_CP: Product of density with specific heat
     - LAMBDA_THER: Thermal conductivity
 
     Args:
-        DEPLMATE (ElasticResult): Mechanical result from the 0-load boundary condition.
+        DEPLMATE (ElasticResult): Mechanical result with blocked displacements.
         ls_group_tout (list[str]): List of groups where properties are prescribed.
-        ep_ver (float): Plate thickness.
-        type_homo (str): Name of the homogeneization type
 
     Returns:
-        dict: A dictionary containing the average properties values as a
-            function of pseudo-time (temperature).
+        dict: The integrals of the parameters, as lists over the pseudo-time values.
     """
 
     LAME_1_mm = FORMULE(NOM_PARA=("E", "NU"), VALE="E*NU/((1+NU)*(1-2*NU))")
@@ -281,33 +301,14 @@ def calc_loimel_plaque(DEPLMATE, ep_ver, type_homo, ls_group_tout):
 
     LAME_1_ff = FORMULE(NOM_PARA=("E", "NU", "Z"), VALE="Z**2 * E*NU/((1+NU)*(1-2*NU))")
     LAME_2_ff = FORMULE(NOM_PARA=("E", "NU", "Z"), VALE="Z**2 * E/(2*(1+NU))")
-    ALPHA_3K_ff = FORMULE(NOM_PARA=("E", "NU", "ALPHA"), VALE="Z**2 * ALPHA*E/(1-2*NU)")
-
-    if type_homo in ("PLAQUE_CT_TOURATIER",):
-        LAME_2_ct = FORMULE(
-            NOM_PARA=("E", "NU", "Z"), VALE="((pi/2)*cos(pi*(Z/h)))**2 * E/(2*(1+NU))", h=ep_ver
-        )
-    elif type_homo in ("PLAQUE_CT_MINDLIN",):
-        LAME_2_ct = FORMULE(NOM_PARA=("E", "NU", "Z"), VALE="1.0 * E/(2*(1+NU))")
-    elif type_homo in ("PLAQUE",):
-        LAME_2_ct = FORMULE(NOM_PARA=("E", "NU", "Z"), VALE="0.0 * E/(2*(1+NU))")
-    else:
-        ASSERT(False)
+    ALPHA_3K_ff = FORMULE(NOM_PARA=("E", "NU", "ALPHA", "Z"), VALE="Z**2 * ALPHA*E/(1-2*NU)")
 
     RESUMATE = CALC_CHAMP(
         RESULTAT=DEPLMATE,
         GROUP_MA=ls_group_tout,
         PROPRIETES=("MATE_ELGA",),
         CHAM_UTIL=_F(
-            FORMULE=(
-                LAME_1_mm,
-                LAME_2_mm,
-                ALPHA_3K_mm,
-                LAME_1_ff,
-                LAME_2_ff,
-                ALPHA_3K_ff,
-                LAME_2_ct,
-            ),
+            FORMULE=(LAME_1_mm, LAME_2_mm, ALPHA_3K_mm, LAME_1_ff, LAME_2_ff, ALPHA_3K_ff),
             NOM_CHAM="MATE_ELGA",
             NUME_CHAM_RESU=1,
         ),
@@ -329,7 +330,7 @@ def calc_loimel_plaque(DEPLMATE, ep_ver, type_homo, ls_group_tout):
         MODELE=RESUMATE.getModel(),
         INTEGRALE=_F(
             GROUP_MA=ls_group_tout,
-            NOM_CMP=("X1", "X2", "X3", "X4", "X5", "X6", "X7"),
+            NOM_CMP=("X1", "X2", "X3", "X4", "X5", "X6"),
             NOM_CHAM="UT01_ELGA",
             TYPE_MAILLE="3D",
         ),
@@ -357,8 +358,8 @@ def calc_loimel_plaque(DEPLMATE, ep_ver, type_homo, ls_group_tout):
         LAME_INTE.EXTR_TABLE().values()["INTE_%s" % key] for key in ("X1", "X4")
     ]
 
-    out["LAME2_mm"], out["LAME2_ff"], out["LAME2_ct"] = [
-        LAME_INTE.EXTR_TABLE().values()["INTE_%s" % key] for key in ("X2", "X5", "X7")
+    out["LAME2_mm"], out["LAME2_ff"] = [
+        LAME_INTE.EXTR_TABLE().values()["INTE_%s" % key] for key in ("X2", "X5")
     ]
 
     out["ALPHA3K_mm"], out["ALPHA3K_ff"] = [
@@ -387,13 +388,13 @@ def calc_tabpara_plaque(
         type_homo (str): Name of the homogeneization type
         DEPLMATE (ElasticResult): Mechanical result from the 0-load boundary
             condition.
-        volume_ver (float): Volume of the Volume Element Representative (VER).
+        volume_ver (float): Volume of the half VER, cavities included.
         ls_group_ma (list[str]): List of groups where properties are prescribed.
         varc_name (str): Name of the command variable (e.g., TEMP for
             temperature, IRRA for irradiation).
         ls_varc (list[float]): List of values for the command variable at which
             parameters are computed.
-        ep_ver (float): Plate thickness.
+        ep_ver (float): Thickness of the half VER.
         **fields (ElasticResultDict, ThermalResultDict): Corrector fields for
             mechanical and thermal analyses.
 
@@ -416,8 +417,6 @@ def calc_tabpara_plaque(
     CORR_MECA11_FLEX = fields["CORR_MECA11_FLEX"]
     CORR_MECA22_FLEX = fields["CORR_MECA22_FLEX"]
     CORR_MECA12_FLEX = fields["CORR_MECA12_FLEX"]
-    CORR_MECA31_CT = fields.get("CORR_MECA31_CT")
-    CORR_MECA23_CT = fields.get("CORR_MECA23_CT")
     CORR_DILA_mm = fields["CORR_DILA_MEMB"]
     CORR_DILA_ff = fields["CORR_DILA_FLEX"]
 
@@ -426,7 +425,7 @@ def calc_tabpara_plaque(
     ASSERT(len(insts_meca) == len(ls_varc))
 
     dictpara = utilities.create_empty_dictpara([varc_name] + PARAPLAQUE)
-    loimel = calc_loimel_plaque(DEPLMATE, ep_ver, type_homo, ls_group_ma)
+    loimel = calc_loimel_plaque(DEPLMATE, ls_group_ma)
     h = ep_ver
     tda = utilities.get_temp_def_alpha_result(DEPLMATE)
     ls_C_hom = {}
@@ -451,30 +450,10 @@ def calc_tabpara_plaque(
             CORR_MECA12_MEMB, CORR_MECA12_MEMB, inst_meca, ls_group_ma
         )
 
-        C1111_hom = (h / volume_ver) * ((lambda_meca_mm + 2 * mu_meca_mm) - work_meca_11_11_mm)
-        C2222_hom = (h / volume_ver) * ((lambda_meca_mm + 2 * mu_meca_mm) - work_meca_22_22_mm)
-        C1122_hom = (h / volume_ver) * (lambda_meca_mm - work_meca_11_22_mm)
-        C1212_hom = (h / volume_ver) * (mu_meca_mm - work_meca_12_12_mm)
-
-        # CISAILLEMENT TRANSVERSE
-        if CORR_MECA31_CT and CORR_MECA23_CT:
-            mu_meca_ct = loimel["LAME2_ct"][i]
-
-            work_meca_31_31_ct = utilities.cross_work(
-                CORR_MECA31_CT, CORR_MECA31_CT, inst_meca, ls_group_ma
-            )
-            work_meca_23_23_ct = utilities.cross_work(
-                CORR_MECA23_CT, CORR_MECA23_CT, inst_meca, ls_group_ma
-            )
-
-            G11_hom = (h / volume_ver) * (mu_meca_ct - work_meca_31_31_ct)
-            G22_hom = (h / volume_ver) * (mu_meca_ct - work_meca_23_23_ct)
-
-        else:
-            work_meca_31_31_ct = 0.0
-            work_meca_23_23_ct = 0.0
-            G11_hom = 0.0
-            G22_hom = 0.0
+        C1111_hom = (2 * h / volume_ver) * ((lambda_meca_mm + 2 * mu_meca_mm) - work_meca_11_11_mm)
+        C2222_hom = (2 * h / volume_ver) * ((lambda_meca_mm + 2 * mu_meca_mm) - work_meca_22_22_mm)
+        C1122_hom = (2 * h / volume_ver) * (lambda_meca_mm - work_meca_11_22_mm)
+        C1212_hom = (2 * h / volume_ver) * (mu_meca_mm - work_meca_12_12_mm)
 
         # FLEXION
         lambda_meca_ff = loimel["LAME1_ff"][i]
@@ -493,10 +472,14 @@ def calc_tabpara_plaque(
             CORR_MECA12_FLEX, CORR_MECA12_FLEX, inst_meca, ls_group_ma
         )
 
-        D1111_hom = (h / volume_ver) * ((lambda_meca_ff + 2 * mu_meca_ff) - work_meca_11_11_ff)
-        D2222_hom = (h / volume_ver) * ((lambda_meca_ff + 2 * mu_meca_ff) - work_meca_22_22_ff)
-        D1122_hom = (h / volume_ver) * (lambda_meca_ff - work_meca_11_22_ff)
-        D1212_hom = (h / volume_ver) * (mu_meca_ff - work_meca_12_12_ff)
+        D1111_hom = (2 * h / volume_ver) * ((lambda_meca_ff + 2 * mu_meca_ff) - work_meca_11_11_ff)
+        D2222_hom = (2 * h / volume_ver) * ((lambda_meca_ff + 2 * mu_meca_ff) - work_meca_22_22_ff)
+        D1122_hom = (2 * h / volume_ver) * (lambda_meca_ff - work_meca_11_22_ff)
+        D1212_hom = (2 * h / volume_ver) * (mu_meca_ff - work_meca_12_12_ff)
+
+        # CISAILLEMENT TRANSVERSE (voir PLAQUE_CT)
+        G11_hom = 0.0
+        G22_hom = 0.0
 
         # DILATATION
         work_dila_11_mm = utilities.cross_work(
@@ -507,8 +490,8 @@ def calc_tabpara_plaque(
         )
 
         alpha_3k_meca_mm = loimel["ALPHA3K_mm"][i]
-        Bdil_11_mm = (h / volume_ver) * (alpha_3k_meca_mm - work_dila_11_mm)
-        Bdil_22_mm = (h / volume_ver) * (alpha_3k_meca_mm - work_dila_22_mm)
+        Bdil_11_mm = (2 * h / volume_ver) * (alpha_3k_meca_mm - work_dila_11_mm)
+        Bdil_22_mm = (2 * h / volume_ver) * (alpha_3k_meca_mm - work_dila_22_mm)
 
         work_dila_11_ff = utilities.cross_work(
             CORR_MECA11_FLEX, CORR_DILA_ff, inst_meca, ls_group_ma
@@ -518,8 +501,8 @@ def calc_tabpara_plaque(
         )
 
         alpha_3k_meca_ff = loimel["ALPHA3K_ff"][i]
-        Bdil_11_ff = (h / volume_ver) * (alpha_3k_meca_ff - work_dila_11_ff)
-        Bdil_22_ff = (h / volume_ver) * (alpha_3k_meca_ff - work_dila_22_ff)
+        Bdil_11_ff = (2 * h / volume_ver) * (alpha_3k_meca_ff - work_dila_11_ff)
+        Bdil_22_ff = (2 * h / volume_ver) * (alpha_3k_meca_ff - work_dila_22_ff)
 
         # fmt: off
         C_hom = np.array([[C1111_hom, C1122_hom, 0         ],
@@ -559,9 +542,6 @@ def calc_tabpara_plaque(
         logger.debug(f"<HOMO-WORK-MEMB><V {inst_meca}>: MECA_22_22 {work_meca_22_22_mm}")
         logger.debug(f"<HOMO-WORK-MEMB><V {inst_meca}>: MECA_11_22 {work_meca_11_22_mm}")
         logger.debug(f"<HOMO-WORK-MEMB><V {inst_meca}>: MECA_12_12 {work_meca_12_12_mm}")
-
-        logger.debug(f"<HOMO-WORK-CT><V {inst_meca}>: MECA_31 {work_meca_31_31_ct}")
-        logger.debug(f"<HOMO-WORK-CT><V {inst_meca}>: MECA_23 {work_meca_23_23_ct}")
 
         logger.debug(f"<HOMO-WORK-FLEX><V {inst_meca}>: DILA_11 {work_dila_11_ff}")
         logger.debug(f"<HOMO-WORK-FLEX><V {inst_meca}>: DILA_22 {work_dila_22_ff}")

@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -336,30 +336,26 @@ def calc_corr_massif_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
 
 def calc_loimel_massif(DEPLMATE, ls_group_tout):
     """
-    Compute the average value of material parameters on the VER mesh.
+    Compute the integrals of material parameters on the VER mesh (mixing laws).
 
-    This function calculates the average values of various material parameters
-    on the VER mesh using a pseudo-result obtained with a 0-load boundary
-    condition. It leverages existing operators (CALC_CHAMP and POST_ELEM) to
-    perform the calculations.
+    The material parameters are evaluated at each pseudo-time value with the mechanical result
+    with blocked displacements (CALC_CHAMP, MATE_ELGA) and integrated on the solid (POST_ELEM).
+    The values are divided by the volume of the VER (cavities included) in `calc_tabpara_massif`.
 
     List of computed parameters:
-    - LAME_1: First Lamé coefficient
-    - LAME_2: Second Lamé coefficient
-    - ALPHA_3K: Compression modulus
+    - LAME1: First Lamé coefficient
+    - LAME2: Second Lamé coefficient (shear modulus)
+    - ALPHA3K: Product of the dilatation coefficient with 3 times the bulk modulus
     - RHO: Density
     - RHO_CP: Product of density with specific heat
     - LAMBDA_THER: Thermal conductivity
 
     Args:
-        DEPLMATE (ElasticResult): Mechanical result from the 0-load boundary
-            condition.
-        ls_group_tout (list[str]): List of groups where properties are
-            prescribed.
+        DEPLMATE (ElasticResult): Mechanical result with blocked displacements.
+        ls_group_tout (list[str]): List of groups where properties are prescribed.
 
     Returns:
-        dict: A dictionary containing the average properties values as a
-            function of pseudo-time (temperature).
+        dict: The integrals of the parameters, as lists over the pseudo-time values.
     """
 
     LAME_1 = FORMULE(NOM_PARA=("E", "NU"), VALE="E*NU/((1+NU)*(1-2*NU))")
@@ -436,7 +432,7 @@ def calc_tabpara_massif(DEPLMATE, volume_ver, ls_group_ma, varc_name, ls_varc, *
     Args:
         DEPLMATE (ElasticResult): Mechanical result from the 0-load boundary
             condition.
-        volume_ver (float): Volume of the Volume Element Representative (VER).
+        volume_ver (float): Volume of the Representative Volume Element (VER), cavities included.
         ls_group_ma (list[str]): List of groups where properties are prescribed.
         varc_name (str): Name of the command variable (e.g., TEMP for
             temperature, IRRA for irradiation).
@@ -568,18 +564,18 @@ def calc_tabpara_massif(DEPLMATE, volume_ver, ls_group_ma, varc_name, ls_varc, *
 
         logger.debug(f"<HOMO-WORK><V {inst_ther}>: THER_11 {work_ther_11}")
         logger.debug(f"<HOMO-WORK><V {inst_ther}>: THER_22 {work_ther_22}")
-        logger.debug(f"<HOMO-WORK><V {inst_ther}>: THER_22 {work_ther_33}")
+        logger.debug(f"<HOMO-WORK><V {inst_ther}>: THER_33 {work_ther_33}")
 
         logger.debug(f"<HOMO-WORK><V {inst_meca}>: DILA_11 {work_dila_11}")
         logger.debug(f"<HOMO-WORK><V {inst_meca}>: DILA_22 {work_dila_22}")
-        logger.debug(f"<HOMO-WORK><V {inst_meca}>: DILA_22 {work_dila_33}")
+        logger.debug(f"<HOMO-WORK><V {inst_meca}>: DILA_33 {work_dila_33}")
 
         logger.debug(f"<HOMO-WORK><V {inst_meca}>: MECA_11_11 {work_meca_11_11}")
         logger.debug(f"<HOMO-WORK><V {inst_meca}>: MECA_22_22 {work_meca_22_22}")
         logger.debug(f"<HOMO-WORK><V {inst_meca}>: MECA_33_33 {work_meca_33_33}")
 
         logger.debug(f"<HOMO-WORK><V {inst_meca}>: MECA_11_22 {work_meca_11_22}")
-        logger.debug(f"<HOMO-WORK><V {inst_meca}>: MECA_22_33 {work_meca_22_33}")
+        logger.debug(f"<HOMO-WORK><V {inst_meca}>: MECA_11_33 {work_meca_11_33}")
         logger.debug(f"<HOMO-WORK><V {inst_meca}>: MECA_22_33 {work_meca_22_33}")
 
         logger.debug(f"<HOMO-WORK><V {inst_meca}>: MECA_12_12 {work_meca_12_12}")

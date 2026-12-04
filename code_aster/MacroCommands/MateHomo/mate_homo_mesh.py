@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -27,21 +27,22 @@ def prepare_mesh_syme(meshin, affe_groups, affe_all):
     """
     Prepare a new mesh for homogenisation computations.
 
-    This function retains only the 3D part of the original mesh and its 3D
-    groups. It creates a volume group 'BODY' from the list of user material
-    prescriptions. Additionally, face groups are created as groups on the
-    bounding box.
+    Only the 3D part of the original mesh and its 3D groups are kept. A volume group 'BODY' is
+    created from the list of user material prescriptions. The face groups 'face_xmin', ...,
+    'face_zmax' are created on the bounding box, the group 'face_int' on the rest of the skin
+    (walls of the cavities, if any), and node groups are created for the boundary conditions
+    of the correctors (see `rebuild_with_groups`).
 
     Args:
-        meshin (Mesh): The user-provided VER mesh.
-        affe_groups (list): List of material prescriptions from the user
-            command.
+        meshin (MEDFileUMesh): The user-provided VER mesh.
+        affe_groups (list[str]): Groups of cells given in the material prescriptions.
         affe_all (bool): True if TOUT='OUI' is used.
+
     Returns:
         Mesh: The internal VER mesh.
         str: The name of the volume group created.
-        DataArrayInt: The volume of the VER mesh.
-        DataArrayInt: The thickness of the mesh along plate direction.
+        float: The volume of the VER, cavities included.
+        float: The thickness of the VER mesh along the Z axis (plate direction).
     """
 
     ASSERT(len(affe_groups) > 0 or affe_all)
@@ -59,10 +60,10 @@ def prepare_mesh_syme(meshin, affe_groups, affe_all):
             if grp not in meshin.getGroupsOnSpecifiedLev(0):
                 UTMESS("F", "HOMO1_4", valk=grp)
 
-        intersection = mc.DataArrayInt.BuildIntersection(
-            [meshin.getGroupArr(0, grp) for grp in affe_groups if len(affe_groups) > 1]
-        )
-        if not len(intersection) == 0:
+        # the groups are disjoint if and only if no cell is counted twice
+        group_arrs = [meshin.getGroupArr(0, grp) for grp in affe_groups]
+        union = mc.DataArrayInt.BuildUnion(group_arrs)
+        if sum(len(arr) for arr in group_arrs) != len(union):
             UTMESS("F", "HOMO1_5")
 
         for grp in affe_groups:
@@ -100,16 +101,14 @@ def prepare_mesh_syme(meshin, affe_groups, affe_all):
 
 def get_mesh_size(mcmesh):
     """
-    Calculate some mesh properties.
+    Calculate the size of the bounding box of a mesh.
 
     Args:
-    -----
-        mcmesh (MEDFileUMesh) : Input mesh
+        mcmesh (MEDFileUMesh): Input mesh.
 
     Returns:
-    --------
-        volume_ver (float): Total volume of the bounding box of the mesh object.
-        ep_ver (float) : Thickness along the Z-axis.
+        float: Volume of the bounding box of the mesh (volume of the VER, cavities included).
+        float: Thickness of the bounding box along the Z axis.
     """
 
     m0 = mcmesh[0]
@@ -129,7 +128,16 @@ def get_mesh_size(mcmesh):
 
 def check_meshpara(mesh):
     """
-    Check the type of mesh and raise an error if the mesh is parallel.
+    Check the type of the user mesh.
+
+    An error is raised if the mesh is parallel (HOMO1_19), an alarm is emitted if the mesh is
+    not quadratic (HOMO1_21).
+
+    Args:
+        mesh (Mesh): The user-provided VER mesh.
+
+    Returns:
+        Mesh: The input mesh.
     """
     if mesh.isParallel():
         UTMESS("F", "HOMO1_19", valk=mesh.getName())
@@ -143,17 +151,17 @@ def check_meshdim(m0):
     """
     Perform dimensional checks on the input user mesh.
 
-    This function ensures that the mesh meets specific dimensional criteria:
-    - The mesh must consist of a single zone.
-    - The mesh must have a dimension of 3.
-    - The mesh must be in a 3-dimensional space.
-    - The minimum bounding box coordinates must be within a specified tolerance.
+    The mesh must:
+    - consist of a single connected zone (HOMO1_1),
+    - have a dimension of 3 (HOMO1_2) in a 3-dimensional space (HOMO1_3),
+    - have the minimum of its bounding box at the cartesian origin, within a tolerance
+      (HOMO1_15).
 
     Args:
-        m0 (Mesh): The input user mesh to be checked.
+        m0 (MEDCouplingUMesh): The input user mesh to be checked.
 
     Returns:
-        bool: True if all checks pass, otherwise raises an error.
+        bool: True if all checks pass, otherwise an error is raised.
     """
 
     nb_zones = len(m0.partitionBySpreadZone())
@@ -177,22 +185,22 @@ def check_meshdim(m0):
 
 def rebuild_with_groups(m0, l0groups):
     """
-    Rebuild the mesh while preserving 3D groups and creating new 2D and 1D
-    groups.
+    Rebuild the mesh while preserving 3D groups and creating new 2D and 0D groups.
 
-    This function computes the skin of the mesh, sets groups at different
-    levels, and creates face and node groups based on the bounding box of the
-    mesh.
+    The 3D cells are oriented, the skin of the mesh is computed and the following groups are
+    created:
+    - face groups 'face_xmin', ..., 'face_zmax' on the faces of the bounding box,
+    - face group 'face_int' on the rest of the skin (walls of the cavities, if any),
+    - node groups on the edges of the faces z=zmin and z=zmax ('edges_face_zmin',
+      'edges_face_zmax'), on these faces without their edges ('face_zmin_no_edges',
+      'face_zmax_no_edges'), and a node 'lock_rigi' to block the rigid body motions.
 
     Args:
-        m0 (Mesh): The original 3D mesh.
-        l0groups (list): List of 3D groups to be preserved in the new mesh.
+        m0 (MEDCouplingUMesh): The original 3D mesh.
+        l0groups (list[DataArrayInt]): List of 3D groups to be preserved in the new mesh.
 
     Returns:
-        tuple: A tuple containing:
-            float: The volume of the VER mesh.
-            dict: The thickness in each direction (x, y, z).
-            MEDFileUMesh: The new mesh with preserved and newly created groups.
+        MEDFileUMesh: The new mesh with preserved and newly created groups.
     """
 
     try:

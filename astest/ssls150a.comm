@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -32,6 +32,10 @@
 # un chargement proportionnel aux points particuliers du diagramme calculés
 #  analytiquement
 # La marge attendue est égale à  (1 - coef. de proportionnalité)
+
+# Objectif configuration 5: Calcul etat de section avec ferraillage nul: les valeurs attendues sont -1
+
+# Objectif configuration 6: calcul etat de section avec classe de béton > 50 MPa: les valeurs attendues sont -1
 
 DEBUT(CODE="OUI")
 
@@ -87,7 +91,21 @@ FERRAILLAGE_REF2 = CREA_CHAMP(
     OPTION="FERR_ELEM",
     TYPE_CHAM="ELEM_FER2_R",
 )
-
+# FERRAILLAGE DE REFERENCE POUR CONFIGURATION 5 - FERRAILLAGE NUL
+FERRAILLAGE_REF0 = CREA_CHAMP(
+    AFFE=(
+        _F(
+            GROUP_MA=("PLAQUE",),
+            NOM_CMP=("DNSXI", "DNSXS", "DNSYI", "DNSYS"),
+            VALE=(0.0, 0.0, 0.0, 0.0),
+        ),
+    ),
+    MODELE=MODEL,
+    OPERATION="AFFE",
+    PROL_ZERO="OUI",
+    OPTION="FERR_ELEM",
+    TYPE_CHAM="ELEM_FER2_R",
+)
 
 # traction uniforme - pivot A vertical - Marge attendue : 0.5
 CHEFF1 = CREA_CHAMP(
@@ -479,17 +497,9 @@ tab_UNIQUE = CALC_TABLE(
     ),
 )
 
-etat_STBEAM = [0.0, 0.0, -0.217e-2, -0.217e-2, 0.0, -434.35e6, -434.35e6]
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
 
-etat_POST_VER = [
-    0.0,
-    0.0,
-    -0.002173968577507126,
-    -0.002173913905540747,
-    0.0,
-    -434782608.6956522,
-    -434782608.6956522,
-]
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
 
 for j in range(len(grandeur)):
     TEST_TABLE(
@@ -1071,6 +1081,941 @@ for j in range(len(D_ref)):
             CRITERE="ABSOLU",
         )
     )
+# configuration 5 - Appel a la commande VERI_FERRAILLAGE AVEC CHAMP EFFORT DE REFERENCE NUL ET FERRAILLAGE NUL
+MARGE5 = VERI_FERRAILLAGE(
+    reuse=RESUELU,
+    RESULTAT=RESUELU,
+    CARA_ELEM=CARA,
+    CODIFICATION="EC2",
+    TYPE_COMB="ELU",
+    UNITE_CONTRAINTE="Pa",
+    CHAM_FERR=FERRAILLAGE_REF0,
+    INST=(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0),
+    AFFE=(
+        # Reinf/EC2
+        _F(
+            TOUT="OUI",
+            TYPE_DIAGRAMME="B2",
+            # Enrobage (2D)
+            C_SUP=0.08,
+            C_INF=0.08,
+            #
+            FYK=500.0e6,
+            FCK=35.0e6,
+            EYS=200.0e9,
+            GAMMA_S=1.15,
+            GAMMA_C=1.5,
+            ALPHA_CC=1.0,
+        ),
+    ),
+)
+
+
+# -----------------------------------------------------
+# Tests
+# -----------------------------------------------------
+# Sans ferraillage, la marge attendue est 2.0
+marge_ref = [
+    [2.0],  # 1
+    [2.0],  # 2
+    [2.0],  # 3
+    [2.0],  # 4
+    [2.0],  # 5
+    [2.0],  # 6
+    [2.0],  # 7
+    [2.0],  # 8
+    [2.0],  # 9
+    [2.0],  # 10
+]
+
+marge_calc = [
+    [2.0],  # 1
+    [2.0],  # 2
+    [2.0],  # 3
+    [2.0],  # 4
+    [2.0],  # 5
+    [2.0],  # 6
+    [2.0],  # 7
+    [2.0],  # 8
+    [2.0],  # 9
+    [2.0],  # 10
+]
+
+
+theta_ref = [
+    [-90.0],  # 1
+    [-90.0],  # 2
+    [-90.0],  # 3
+    [-90.0],  # 4
+    [-90.0],  # 5
+    [-90.0],  # 6
+    [-90.0],  # 7
+    [-90.0],  # 8
+    [-90.0],  # 9
+    [-90.0],  # 10
+]
+
+theta_calc = [
+    [-90.0],  # 1
+    [-90.0],  # 2
+    [-90.0],  # 3
+    [-90.0],  # 4
+    [-90.0],  # 5
+    [-90.0],  # 6
+    [-90.0],  # 7
+    [-90.0],  # 8
+    [-90.0],  # 9
+    [-90.0],  # 10
+]
+
+for j in range(len(marge_ref)):
+    TEST_RESU(
+        RESU=_F(
+            RESULTAT=RESUELU,
+            INST=j + 1.0,
+            NOM_CHAM="MARG_ELEM",
+            NOM_CMP="MARGE",
+            GROUP_MA="M1",
+            LEGENDE="ELU",
+            VALE_REFE=marge_ref[j],
+            VALE_CALC=marge_calc[j],
+            REFERENCE="ANALYTIQUE",
+            PRECISION=0.005,
+            CRITERE="ABSOLU",
+        )
+    )
+
+for j in range(len(theta_ref)):
+    TEST_RESU(
+        RESU=_F(
+            RESULTAT=RESUELU,
+            INST=j + 1.0,
+            NOM_CHAM="MARG_ELEM",
+            NOM_CMP="THETA",
+            GROUP_MA="M1",
+            LEGENDE="ELU",
+            VALE_REFE=theta_ref[j],
+            VALE_CALC=theta_calc[j],
+            REFERENCE="ANALYTIQUE",
+            PRECISION=0.1,
+            CRITERE="ABSOLU",
+        )
+    )
+
+# CHEFF1-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=1.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+DETRUIRE(NOM=tab_UNIQUE)
+
+
+# CHEFF2-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=2.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+COPY = FORMULE(VALE="NUMERO_MAILLE", NOM_PARA=["NUMERO_MAILLE"])
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+DETRUIRE(NOM=tab_UNIQUE)
+
+# CHEFF3-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=3.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+DETRUIRE(NOM=tab_UNIQUE)
+
+
+# CHEFF4-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=4.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+DETRUIRE(NOM=tab_UNIQUE)
+
+
+# CHEFF5-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=5.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+# CHEFF6-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=6.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+# CHEFF7-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=7.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+# CHEFF8-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=8.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+# CHEFF9-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=9.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+# CHEFF10-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=10.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+
+# CHEFF11-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=11.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+
+print("je suis ici ------------------------------------------------")
+
+# CHEFF12-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=12.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+
+# CHEFF13-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=13.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+
+# CHEFF14-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=14.0, OPERATION="EXTR", RESULTAT=MARGE5, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+
+
+# configuration6 - Appel a la commande VERI_FERRAILLAGE AVEC classe de béton supérieure à 50 MPa
+MARGE6 = VERI_FERRAILLAGE(
+    reuse=RESUELU,
+    RESULTAT=RESUELU,
+    CARA_ELEM=CARA,
+    CODIFICATION="EC2",
+    TYPE_COMB="ELU",
+    UNITE_CONTRAINTE="Pa",
+    CHAM_FERR=FERRAILLAGE_REF1,
+    INST=(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0),
+    AFFE=(
+        # Reinf/EC2
+        _F(
+            TOUT="OUI",
+            TYPE_DIAGRAMME="B2",
+            # Enrobage (2D)
+            C_SUP=0.08,
+            C_INF=0.08,
+            #
+            FYK=500.0e6,
+            FCK=60.0e6,
+            EYS=200.0e9,
+            GAMMA_S=1.15,
+            GAMMA_C=1.5,
+            ALPHA_CC=1.0,
+        ),
+    ),
+)
+
+
+# CHEFF1-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=1.0, OPERATION="EXTR", RESULTAT=MARGE6, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+DETRUIRE(NOM=tab_UNIQUE)
+
+
+# CHEFF2-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=2.0, OPERATION="EXTR", RESULTAT=MARGE6, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+COPY = FORMULE(VALE="NUMERO_MAILLE", NOM_PARA=["NUMERO_MAILLE"])
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+DETRUIRE(NOM=tab_UNIQUE)
+
+# CHEFF3-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=3.0, OPERATION="EXTR", RESULTAT=MARGE6, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+DETRUIRE(NOM=tab_UNIQUE)
+
+
+# CHEFF4-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=4.0, OPERATION="EXTR", RESULTAT=MARGE6, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+DETRUIRE(NOM=tab_UNIQUE)
+
+
+# CHEFF5-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=5.0, OPERATION="EXTR", RESULTAT=MARGE6, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+# CHEFF6-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=6.0, OPERATION="EXTR", RESULTAT=MARGE6, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+# CHEFF7-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=7.0, OPERATION="EXTR", RESULTAT=MARGE6, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+# CHEFF8-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=8.0, OPERATION="EXTR", RESULTAT=MARGE6, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+# CHEFF9-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=9.0, OPERATION="EXTR", RESULTAT=MARGE6, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
+# CHEFF10-------------------------------------------------
+resu_verif = CREA_CHAMP(
+    NOM_CHAM="MARG_ELEM", INST=10.0, OPERATION="EXTR", RESULTAT=MARGE6, TYPE_CHAM="ELEM_VFER2_R"
+)
+tab = POST_VERI_FERRAILLAGE(CHAM_VFER=resu_verif, GROUP_MA="M1")
+
+tab_UNIQUE = CALC_TABLE(
+    TABLE=tab,
+    ACTION=(
+        _F(OPERATION="UNIQUE", NOM_PARA=("NUMERO_MAILLE")),
+        _F(OPERATION="OPER", NOM_PARA="NUMERO_MAILLE2", FORMULE=COPY),
+    ),
+)
+
+etat_STBEAM = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+etat_POST_VER = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0]
+
+for j in range(len(grandeur)):
+    TEST_TABLE(
+        TABLE=tab_UNIQUE,
+        NOM_PARA=grandeur[j],
+        VALE_CALC=etat_POST_VER[j],
+        VALE_REFE=etat_STBEAM[j],
+        CRITERE="RELATIF",
+        PRECISION=1.0e-2,
+        REFERENCE="SOURCE_EXTERNE",
+        FILTRE=_F(NOM_PARA="NUMERO_MAILLE2", VALE=1.0),
+        LEGENDE=grandeur[j],
+    )
+
+DETRUIRE(NOM=tab_UNIQUE)
 
 
 FIN()

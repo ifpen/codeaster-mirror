@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -15,7 +15,6 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-! person_in_charge: j-pierre.lefebvre at edf.fr
 !
 subroutine matcod(chmat, indmat, nbmat, imate, igrp, &
                   basename, codi, l_ther, base_)
@@ -117,6 +116,7 @@ subroutine matcod(chmat, indmat, nbmat, imate, igrp, &
     character(len=8) :: nopara, nommat
     character(len=19) :: ch19, chma, listr, fon19
     character(len=1) :: base
+    aster_logical :: condition
 ! ----------------------------------------------------------------------
 ! PARAMETER ASSOCIE AU MATERIAU CODE
 !
@@ -263,34 +263,33 @@ subroutine matcod(chmat, indmat, nbmat, imate, igrp, &
 
             do l = 0, zi(kk)-1
                 ch19 = zk16(zi(kk+5)+l)
-                if (ch19 .eq. 'TEMP_DEF_ALPHA') then
-                    tdef = zr(zi(kk+1)+l)
+                if (ch19 .ne. 'TEMP_DEF_ALPHA') cycle
+
+                tdef = zr(zi(kk+1)+l)
 !
-!                   boucle sur les fonctions :
-!                   ------------------------
-                    do m = 0, zi(kk+4)-1
-                        ch19 = zk16(zi(kk+5)+zi(kk)+zi(kk+2)+zi(kk+4)+m)
-                        nopara = zk16(zi(kk+5)+zi(kk)+zi(kk+2)+m) (1:8)
-                        if (nopara(1:5) .eq. 'ALPHA' .or. nopara .eq. 'F_ALPHA ' .or. &
-                            nopara .eq. 'C_ALPHA ') then
-!
-!                           interpolation des coefficients de dilatation alpha
-!                           en tenant compte de la temperature de definition tdef :
-!                           -----------------------------------------------------
-                            if (chmat .ne. '&chpoint') then
-                                call alfint(chmat, imate, nommat, tdef, nopara, &
-                                            k, prec, ch19, l_ther)
-                                zk16(zi(kk+5)+zi(kk)+zi(kk+2)+zi(kk+4)+m) = ch19(1:16)
-                            end if
-                        end if
-                    end do
-                end if
+!               boucle sur les fonctions :
+!               ------------------------
+                do m = 0, zi(kk+4)-1
+                    ch19 = zk16(zi(kk+5)+zi(kk)+zi(kk+2)+zi(kk+4)+m)
+                    nopara = zk16(zi(kk+5)+zi(kk)+zi(kk+2)+m) (1:8)
+                    condition = nopara(1:5) .eq. 'ALPHA' &
+                                .or. nopara .eq. 'F_ALPHA ' &
+                                .or. nopara .eq. 'C_ALPHA '
+!                   interpolation des coefficients de dilatation alpha
+!                   en tenant compte de la temperature de definition tdef :
+!                   -----------------------------------------------------
+                    if (condition .and. (chmat .ne. '&chpoint')) then
+                        call alfint(chmat, imate, nommat, tdef, nopara, &
+                                    k, prec, ch19, l_ther, base)
+                        zk16(zi(kk+5)+zi(kk)+zi(kk+2)+zi(kk+4)+m) = ch19(1:16)
+                    end if
+                end do
             end do
 
 !          -- boucle sur les coefficients fonction/table/lisv :
 !          -----------------------------------------------------------
-            do l = 0, zi(kk+4)-1
-                ch19 = zk16(zi(kk+5)+zi(kk)+zi(kk+2)+zi(kk+4)+l)
+            do m = 0, zi(kk+4)-1
+                ch19 = zk16(zi(kk+5)+zi(kk)+zi(kk+2)+zi(kk+4)+m)
                 call exisd('FONCTION', ch19(1:8), iretf)
                 call exisd('TABLE', ch19(1:8), irett)
 
@@ -343,11 +342,11 @@ subroutine matcod(chmat, indmat, nbmat, imate, igrp, &
                     call jeveuo(ch19(1:16)//'.LISV_R8', 'L', jlisvr8)
                     call jelira(ch19(1:16)//'.LISV_R8', 'LONMAX', nbreel)
                     call jedetr(ch19(1:16)//'.LISV_VR')
-                    call wkvect(ch19(1:16)//'.LISV_VR', 'V V R', nbreel+1, jlisvr)
+                    call wkvect(ch19(1:16)//'.LISV_VR', base//' V R', nbreel+1, jlisvr)
                     call jeveut(ch19(1:16)//'.LISV_VR', 'E', jlisvr)
                     zr(jlisvr-1+1) = dble(nbreel)
                     call jedetr(ch19(1:16)//'.LISV_IA')
-                    call wkvect(ch19(1:16)//'.LISV_IA', 'V V I', 2, jlisvi)
+                    call wkvect(ch19(1:16)//'.LISV_IA', base//' V I', 2, jlisvi)
                     call jeveut(ch19(1:16)//'.LISV_IA', 'E', jlisvi)
                     zi(jlisvi-1+1) = code
                     zi(jlisvi-1+2) = jlisvr
@@ -368,11 +367,11 @@ subroutine matcod(chmat, indmat, nbmat, imate, igrp, &
                     call jeveuo(ch19(1:16)//'.LISV_FO', 'L', jlisvfo)
                     call jelira(ch19(1:16)//'.LISV_FO', 'LONMAX', nbfonc)
                     call jedetr(ch19(1:16)//'.LISV_VR')
-                    call wkvect(ch19(1:16)//'.LISV_VR', 'V V R', nbfonc+1, jlisvr)
+                    call wkvect(ch19(1:16)//'.LISV_VR', base//' V R', nbfonc+1, jlisvr)
                     call jeveut(ch19(1:16)//'.LISV_VR', 'E', jlisvr)
                     zr(jlisvr-1+1) = dble(nbfonc)
                     call jedetr(ch19(1:16)//'.LISV_IA')
-                    call wkvect(ch19(1:16)//'.LISV_IA', 'V V I', 3+lfct*nbfonc, jlisvi)
+                    call wkvect(ch19(1:16)//'.LISV_IA', base//' V I', 3+lfct*nbfonc, jlisvi)
                     call jeveut(ch19(1:16)//'.LISV_IA', 'E', jlisvi)
                     zi(jlisvi-1+1) = code
                     zi(jlisvi-1+2) = jlisvr

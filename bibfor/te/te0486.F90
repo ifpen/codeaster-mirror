@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -56,6 +56,7 @@ subroutine te0486(option, nomte)
 ! ----------------------------------------------------------------------
     character(len=24) :: valk
 ! ----------------------------------------------------------------------
+    integer(kind=8), parameter :: nbPara = 7
     integer(kind=8) :: ndim, nno, nnos, npg, ipoids, ivf, idfdx, jgano
     integer(kind=8) :: igeom, ium, iup, ipres, jpres
     integer(kind=8) :: ino, lzi, lzr, iadzi, iazk24, iret
@@ -66,10 +67,10 @@ subroutine te0486(option, nomte)
     real(kind=8) :: pres, presno(9), madn(3, 51), nks1(3, 51), nks2(3, 51)
     real(kind=8) :: a1(3), a2(3), anta1(3, 3), anta2(3, 3), surf(3)
     real(kind=8) :: rigns(2601), pr
-    real(kind=8) :: vecta(9, 2, 3), vectn(9, 3), vectpt(9, 2, 3), valpar(7)
+    real(kind=8) :: vecta(9, 2, 3), vectn(9, 3), vectpt(9, 2, 3), valpar(nbPara)
     real(kind=8) :: geom_reac(3*mxnoeu)
     aster_logical :: locapr
-    character(len=8) :: nomail, nompar(7)
+    character(len=8) :: nomail, nompar(nbPara)
 !     ------------------------------------------------------------------
 !
     call jevech('PGEOMER', 'L', igeom)
@@ -178,14 +179,14 @@ subroutine te0486(option, nomte)
         else if (option(10:16) .eq. '_SFCO3D') then
             call jevech('PFFCO3D', 'L', ifco3d)
             call jevech('PINSTR', 'L', itemps)
-            valpar(4) = zr(itemps)
-            nompar(4) = 'INST'
+            valpar(7) = zr(itemps)
+            nompar(7) = 'INST'
             nompar(1) = 'X'
             nompar(2) = 'Y'
             nompar(3) = 'Z'
-            nompar(5) = 'XF'
-            nompar(6) = 'YF'
-            nompar(7) = 'ZF'
+            nompar(4) = 'XF'
+            nompar(5) = 'YF'
+            nompar(6) = 'ZF'
 !
             do i = 1, nb2
                 presno(i) = 0.d0
@@ -197,13 +198,16 @@ subroutine te0486(option, nomte)
                 valpar(1) = zr(igeom+3*in)
                 valpar(2) = zr(igeom+3*in+1)
                 valpar(3) = zr(igeom+3*in+2)
-                valpar(5) = geom_reac(3*in+1)
-                valpar(6) = geom_reac(3*in+2)
-                valpar(7) = geom_reac(3*in+3)
+                valpar(4:6) = 0.d0
+                if (in .le. nb1-1) then
+                    valpar(5) = geom_reac(3*in+1)
+                    valpar(6) = geom_reac(3*in+2)
+                    valpar(7) = geom_reac(3*in+3)
+                end if
 !
                 if (locapr) then
 
-                    call fointe('FM', zk8(ifco3d+2), 4, nompar, valpar, &
+                    call fointe('FM', zk8(ifco3d+2), nbPara, nompar, valpar, &
                                 pr, ierz)
                     presno(in+1) = pr
                     if (ierz .ne. 0) then
@@ -211,7 +215,7 @@ subroutine te0486(option, nomte)
                     end if
                 else
                     do i = 1, 6
-                        call fointe('FM', zk8(ifco3d-1+i), 4, nompar, valpar, &
+                        call fointe('FM', zk8(ifco3d-1+i), nbPara, nompar, valpar, &
                                     pr, ierz)
                         if (abs(pr) .gt. r8prem()) call utmess('F', 'CHARGES_11')
                     end do
@@ -228,16 +232,22 @@ subroutine te0486(option, nomte)
 !
         else if (option(10:16) .eq. '_PRSU_F') then
             call jevech('PINSTR', 'L', itemps)
-            valpar(4) = zr(itemps)
-            nompar(4) = 'INST'
+            valpar(7) = zr(itemps)
+            nompar(7) = 'INST'
             nompar(1) = 'X'
             nompar(2) = 'Y'
             nompar(3) = 'Z'
+            nompar(4) = 'XF'
+            nompar(5) = 'YF'
+            nompar(6) = 'ZF'
             do j = 0, nb1-1
                 valpar(1) = zr(igeom+3*j)
                 valpar(2) = zr(igeom+3*j+1)
                 valpar(3) = zr(igeom+3*j+2)
-                call fointe('FM', zk8(jpres), 4, nompar, valpar, &
+                valpar(4) = geom_reac(3*j+1)
+                valpar(5) = geom_reac(3*j+2)
+                valpar(6) = geom_reac(3*j+3)
+                call fointe('FM', zk8(jpres), nbPara, nompar, valpar, &
                             pr, ierz)
                 if (ierz .ne. 0) then
                     call utmess('F', 'ELEMENTS4_1')

@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -41,7 +41,10 @@ from . import HomoType
 
 class RelocManager:
     """
-    Main class to manage relocalisation tasks
+    Main class to manage relocalisation tasks.
+
+    It holds the user's settings, the corrector fields and the VER mesh, and extracts the
+    global solution at point P0.
     """
 
     _x0 = _y0 = _z0 = _shift = None
@@ -196,6 +199,11 @@ class RelocManager:
     def _setup_temp_ref(self, affe):
         """
         Sets the reference temperature (TEMP_DEF_ALPHA) from given materials.
+
+        All materials must have the same TEMP_DEF_ALPHA (HOMO1_14).
+
+        Args:
+            affe (list[dict]): Material prescriptions (AFFE keyword).
         """
 
         stda = set()
@@ -212,11 +220,11 @@ class RelocManager:
 
     def _make_full_correctors(self):
         """
-        Build the full field of correctors.
+        Build the full field of correctors (COMPLET='OUI').
 
-        CALC_MATE_HOMO computes the corrector fields on a symmetric and periodic mesh.
-        When performing relocalisation it is possible to build the full corrector field.
-
+        CALC_MATE_HOMO computes the corrector fields on 1/8 of the VER, using its symmetries. The
+        full corrector fields are obtained by symmetry with respect to the planes x=0, y=0 and z=0
+        (see `BuildFullSymmetryMassif`).
         """
         assert not self._full
         astermesh = None
@@ -268,11 +276,11 @@ class RelocManager:
         self._full = True
 
     def getCorrectorMesh(self):
-        """Assert that VER mesh is unique and get it from correctors.
+        """
+        Get the VER mesh from the correctors and assert that it is unique.
 
-        Returns
-        -------
-            mesh (Mesh) : The VER mesh.
+        Returns:
+            Mesh: The VER mesh.
         """
         mmeca = None
         mther = None
@@ -294,14 +302,13 @@ class RelocManager:
         return check_meshpara(mesh)
 
     def _createVerMesh(self):
-        """Internal function. Creates the VER mesh used for field localisation.
+        """
+        Internal function. Creates the VER mesh used for field localisation.
 
-        When used to build the local result, VER mesh must be on the cartesian origin.
-        This function checks this condition and if successul creates a new mesh shifted.
+        The mesh of the correctors is translated by `shift` (to P0 if TRANSLATION='OUI').
 
-        Returns
-        -------
-            mesh (Mesh) : The VER mesh for field localisation.
+        Returns:
+            Mesh: The VER mesh for field localisation.
         """
         ASSERT(self._meshver is None)
         mcmesh = self.getCorrectorMesh().createMedCouplingMesh()
@@ -318,18 +325,17 @@ class RelocManager:
         self.setEvolTP0Function([1.0], [self.temp_ref], ext=True)
 
     def getReducedIndexes(self, resu):
-        """Get the reduced list of storage indexes from a result.
+        """
+        Get the reduced list of storage indexes from a result.
 
-        The reduced list of time is eventually given by user.
-        If present, returns the associated list of storage indexes
-        Otherwise returns the full list of NUME_ORDRE
+        If a list of times is given by the user (INST), returns the associated storage indexes,
+        otherwise returns the full list of storage indexes.
 
         Args:
-            resu (ElasticResult | ThermalResult): Result datastructure
+            resu (ElasticResult | ThermalResult): Result datastructure.
 
         Returns:
-            idx (list[int]): List of storage indexes.
-
+            list[int]: List of storage indexes.
         """
         acpara = resu.getAccessParameters()
         ASSERT("INST" in acpara)
@@ -368,18 +374,18 @@ class RelocManager:
         self._fevol_tp0 = evol
 
     def getOneArrayCorrector(self, name, value):
-        """Return the corrector field values as numpy ndarray.
+        """
+        Return the corrector field values as numpy ndarray.
 
-        Result is interpolated at the specified parameter value.
-        The parameter is temperature, which is used as pseudo-time.
+        The corrector is interpolated at the specified value of temperature, which is used as
+        pseudo-time.
 
         Args:
             name (str): The corrector field name (e.g. CORR_MECA11).
             value (float): Temperature value for field interpolation.
 
         Returns:
-            array (np.ndarray): The corrector field values.
-
+            np.ndarray: The corrector field values.
         """
         ASSERT(self.corr_meca is not None)
         resu = self.corr_meca.get(name)
@@ -400,16 +406,18 @@ class RelocManager:
         return array
 
     def getElasticBulkArrays(self, value):
-        """Return the elastic bulk corrector field values as list of ndarrays.
+        """
+        Return the elastic bulk corrector field values as list of ndarrays.
 
-        Result is interpolated at the specified parameter value.
-        The parameter is temperature, which is used as pseudo-time.
+        The correctors are interpolated at the specified value of temperature, which is used as
+        pseudo-time.
 
         Args:
             value (float): Value of temperature for interpolation.
 
         Returns:
-            arrays (list[np.ndarray]): List of corrector fields values.
+            tuple[np.ndarray]: Values of CORR_MECA11, CORR_MECA22, CORR_MECA33, CORR_MECA12,
+                CORR_MECA23, CORR_MECA31, CORR_DILA and CORR_PINT (zero without cavities).
         """
 
         ASSERT(self.type_homo == HomoType.Bulk)
@@ -433,16 +441,17 @@ class RelocManager:
         return arrays
 
     def getThermalBulkArrays(self, value):
-        """Return the thermal bulk corrector field values as list of ndarrays.
+        """
+        Return the thermal bulk corrector field values as list of ndarrays.
 
-        Result is interpolated at the specified parameter value.
-        The parameter is temperature, which is used as pseudo-time.
+        The correctors are interpolated at the specified value of temperature, which is used as
+        pseudo-time.
 
         Args:
             value (float): Value of temperature for interpolation.
 
         Returns:
-            arrays (list[np.ndarray]): List of corrector fields values.
+            tuple[np.ndarray]: Values of CORR_THER11, CORR_THER22 and CORR_THER33.
         """
 
         ASSERT(self.type_homo == HomoType.Bulk)
@@ -456,18 +465,17 @@ class RelocManager:
         return arrays
 
     def getP0ElasGlobalEvol(self, resu):
-        """Extract the evolution of the elastic global solution at point P0.
+        """
+        Extract the evolution of the elastic global solution at point P0.
 
-        The global solution is the result of a computation using homogeneus parameters.
-        Return arrays are intented to be function of time.
+        The global solution is the result of a computation using homogeneous parameters.
 
         Args:
             resu (ElasticResult): The global solution.
 
         Returns:
-            dp0 (dict): Displacement of point P0 (DEPL).
-            epsip0 (dict): Strain of point P0 (EPSI_NOEU).
-
+            dict: Displacement of point P0 (DEPL) for each storage index.
+            dict: Total strain of point P0 (EPSI_NOEU) for each storage index.
         """
 
         ASSERT(isinstance(resu, ElasticResult))
@@ -501,18 +509,17 @@ class RelocManager:
         return dp0, epsip0
 
     def getP0TherGlobalEvol(self, resu):
-        """Extract the evolution of the thermal global solution at point P0.
+        """
+        Extract the evolution of the thermal global solution at point P0.
 
-        The global solution is the result of a computation using homogeneus parameters.
-        Return arrays are intented to be function of time.
+        The global solution is the result of a computation using homogeneous parameters.
 
         Args:
             resu (ThermalResult): The global solution.
 
         Returns:
-            tp0 (dict): Temperature of point P0 (TEMP).
-            gratp0 (dict): Temperature gradient of point P0 (GRAT_NOEU).
-
+            dict: Temperature of point P0 (TEMP) for each storage index.
+            dict: Temperature gradient of point P0 (GRAT_NOEU) for each storage index.
         """
         ASSERT(isinstance(resu, ThermalResult))
 

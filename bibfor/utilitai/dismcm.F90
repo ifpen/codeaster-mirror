@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -225,15 +225,6 @@ subroutine dismcm(questi, nomobz, repi, repkz, ierd)
             end do
 140         continue
         end do
-!
-!
-!     -- CETTE QUESTION N'EXISTE PLUS. IL NE FAUT PAS L'UTILISER.
-!        JE LA CONSERVE JUSTE LE TEMPS DE FAIRE MA RESTIT LA MEME
-!        SEMAINE QUE SEBASTIEN MEUNIER QUI MODIFIE VECTME.F
-    else if (questi .eq. 'ELAS_F_TEMP') then
-!     --------------------------------------
-        repk = '???'
-        repi = -99999
 !
 !
     else if (questi == 'ELAS_FO' .or. questi == 'NU_FO') then

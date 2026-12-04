@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -84,24 +84,34 @@ class SymmetryManager:
         self._dir = axis
         self._x0, self._y0, self._z0 = point
 
-    def sign(self, fieldname):
+    def sign(self, fieldname, nbcmp=3):
         """
         Returns the sign vector.
 
-        Corrector fields might be symmetric or anti-symmetric. This method determines
-        the sign vector based on the field name, which indicates how the field should
-        be mirrored. A non-zero value in the sign vector implies a sign change on the
-        projected component value.
+        The symmetric part of a field is obtained by the reflection v - 2 (v.n) n, where n is the
+        sign vector: the components for which n is non-zero change sign. For a vector field
+        (elastic corrector), n is the normal to the symmetry plane or to another axis plane,
+        depending on the parity of the corrector given by its name. For a scalar field (thermal
+        corrector), n is [-1] for an odd field and [0] for an even field: the corrector associated
+        to a unit temperature gradient along an axis (CORR_THER11 for X, CORR_THER22 for Y,
+        CORR_THER33 for Z) is odd with respect to the plane normal to this axis (T=0 is prescribed
+        on this plane), and even with respect to the others.
 
         Args:
             fieldname (str): The corrector field name as produced by CALC_MATE_HOMO.
+            nbcmp (int): Number of components of the field (1 or 3).
 
         Returns:
-            list[int]: Sign vector as a list of three integers.
+            list[int]: Sign vector as a list of `nbcmp` integers.
         """
 
         assert self._dir is not None
-        if any(x in fieldname for x in ["11", "22", "33", "DI", "PI"]):
+        assert nbcmp in (1, 3)
+        if nbcmp == 1:
+            odd = {"X": "11", "Y": "22", "Z": "33"}[self._dir]
+            ret = [-1] if odd in fieldname else [0]
+
+        elif any(x in fieldname for x in ["11", "22", "33", "DI", "PI"]):
             ret = self._axis[self._dir]
 
         elif "12" in fieldname:
@@ -271,13 +281,14 @@ class SymmetryManager:
                 field_type = field_type_list[0]
                 with f1ts:
                     curr_field = f1ts.field(meshin)
-                    vect_proj = self.sign(curr_field.getName())
                     values_field = curr_field.getArray()
+                    nbcmp = values_field.getNumberOfComponents()
                     f1ts_merged = type(f1ts).New()
                     if field_type == medc.ON_NODES:
                         values_sym_part = values_field[point_ids_to_keep_sym]
-                        if values_sym_part.getNumberOfComponents() == 3:
-                            normvec1 = medc.DataArrayDouble(len(values_sym_part), 3)
+                        if nbcmp in (1, 3):
+                            vect_proj = self.sign(curr_field.getName(), nbcmp)
+                            normvec1 = medc.DataArrayDouble(len(values_sym_part), nbcmp)
                             normvec1[:, :] = vect_proj
                             values_sym_part = +1 * (
                                 values_sym_part
@@ -285,7 +296,7 @@ class SymmetryManager:
                             )
 
                             values_common = values_field[point_ids_to_merge]
-                            normvec2 = medc.DataArrayDouble(len(values_common), 3)
+                            normvec2 = medc.DataArrayDouble(len(values_common), nbcmp)
                             normvec2[:, :] = vect_proj
                             vtest = medc.DataArrayDouble.Dot(values_common, normvec2)
                             vtest.abs()

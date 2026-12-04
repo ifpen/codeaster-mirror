@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -28,7 +28,6 @@ subroutine nmcore_swap(sderro, nume_inst, load_norm, load_mini, last_resi_conv, 
 #include "asterfort/SetResi.h"
 #include "asterfort/nmcrel.h"
 !
-! person_in_charge: mickael.abbas at edf.fr
 !
     character(len=24), intent(in) :: sderro
     integer(kind=8), intent(in) :: nume_inst
@@ -97,7 +96,9 @@ subroutine nmcore_swap(sderro, nume_inst, load_norm, load_mini, last_resi_conv, 
                     l_rela = .false._1
                     l_maxi = .true._1
                     l_swap_rela_maxi = .true._1
-                    resi_glob_maxi = last_resi_conv
+                    ! the last converged residual may be at round-off level (step converged
+                    ! at iteration 0): keep the absolute value of the relative criterion
+                    resi_glob_maxi = max(last_resi_conv, resi_glob_rela*load_mini)
                 end if
             end if
             if (l_swap_comp_rela) then

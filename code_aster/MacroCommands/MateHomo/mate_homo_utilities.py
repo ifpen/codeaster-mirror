@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -43,10 +43,10 @@ def create_empty_dictpara(ls_para):
     Init empty result table.
 
     Args:
-        para (list[str]): List of output parameters.
+        ls_para (list[str]): List of output parameters.
 
     Returns:
-        OrderedDict: Output table.
+        OrderedDict: Output table, with an empty list for each parameter.
     """
 
     tabpara = OrderedDict()
@@ -59,11 +59,9 @@ def get_temp_def_alpha_material(mate, missing=DEFAULT_TEMP_REF):
     """
     Retrieve the TEMP_DEF_ALPHA parameter from a material datastructure.
 
-    If not found, returns the default value of 20°C.
-
     Args:
         mate (Material): The input datastructure.
-        missing (float): The default value if parameter is missing.
+        missing (float): The value returned if the parameter is missing (default: 20°C).
 
     Returns:
         float: The parameter value.
@@ -82,11 +80,14 @@ def get_temp_def_alpha_material(mate, missing=DEFAULT_TEMP_REF):
 
 def get_temp_def_alpha_result(result, missing=DEFAULT_TEMP_REF):
     """
-    Retrieve the TEMP_DEF_ALPHA parameter from a result datastructure.
+    Retrieve the TEMP_DEF_ALPHA parameter from the materials of a result datastructure.
+
+    The value of the first material that defines TEMP_DEF_ALPHA is returned.
 
     Args:
-        mate (Material): The input datastructure.
-        missing (float): The default value if parameter is missing.
+        result (Result): The input datastructure.
+        missing (float): The value returned if no material defines the parameter
+            (default: 20°C).
 
     Returns:
         float: The parameter value.
@@ -104,29 +105,28 @@ def get_temp_def_alpha_result(result, missing=DEFAULT_TEMP_REF):
 
 def parse_mater_groups(ls_affe, varc_name, ls_group_tout):
     """
-    Returns the appropriate material fields prescription to compute the
-    homogeneous parameters.
+    Returns the material prescriptions used to compute the homogeneous parameters.
 
-    This function processes the material prescriptions provided by the user to
-    prepare them for homogenization computations. It handles the following tasks:
-    1. Ignores the ALPHA and RHO_CP parameters for multiple temperature values to
-       ensure accurate homogenization.
-    2. Converts the command variable to a pseudo-TEMP if it is not already TEMP.
-    3. Converts the TOUT='OUI' prescription to GROUP_MA='BODY' to standardize the
-       input.
+    The material prescriptions provided by the user are checked and converted:
+    1. ELAS and THER (or THER_NL) are required, with the parameters E, NU and LAMBDA. The
+       optional parameters RHO, ALPHA and RHO_CP must be defined for all materials or for none
+       (HOMO1_12), and TEMP_DEF_ALPHA must be the same for all materials (HOMO1_14).
+    2. The parameters must be given as functions (DEFI_CONSTANTE or function of the command
+       variable): their parameter is converted to TEMP if the command variable is not TEMP.
+    3. The TOUT='OUI' prescription is converted to GROUP_MA=`ls_group_tout`.
+
+    Two prescriptions are returned: one with all the parameters, for the mixing laws, and one
+    with ALPHA and RHO_CP set to zero, for the corrector computation (the dilatation is applied
+    by specific loads, see `prepare_alpha_loads`).
 
     Args:
-        ls_affe (list): List of material prescriptions from the user command.
-            These prescriptions define the material properties and their variations
-            with respect to temperature or other variables.
-        varc_name (str): Name of the command variable (TEMP | IRRA). This variable
-            indicates the type of parameter variation (e.g., temperature or
-            irradiation).
+        ls_affe (list[dict]): List of material prescriptions from the user command.
+        varc_name (str): Name of the command variable (TEMP | IRRA).
         ls_group_tout (list[str]): List of groups where properties are prescribed.
 
     Returns:
-        affe_mate (dict): Modified material prescription for material averaging.
-        affe_calc (dict): Modified material prescription for corrector computation.
+        list[dict]: Material prescription for the mixing laws.
+        list[dict]: Material prescription for the corrector computation.
     """
 
     # material properties are accessed without "_FO" suffix
@@ -139,6 +139,7 @@ def parse_mater_groups(ls_affe, varc_name, ls_group_tout):
 
     f_zero = DEFI_CONSTANTE(VALE=0.0)
     ls_temp_def_alpha = []
+    ls_optional_defined = []
 
     for item in ls_affe:
         mater = item["MATER"]
@@ -174,12 +175,9 @@ def parse_mater_groups(ls_affe, varc_name, ls_group_tout):
         ls_temp_def_alpha.append(temp_def_alpha_current_mat)
 
         for key, lspara in parse_list.items():
-            missing_in_at_least_one = []
             for p in lspara:
                 func = mater.getFunction(key, p)
                 if func:
-                    if p in missing_in_at_least_one:
-                        UTMESS("F", "HOMO1_12", valk=p)
                     f_para[p] = func
                 else:
                     try:
@@ -187,7 +185,7 @@ def parse_mater_groups(ls_affe, varc_name, ls_group_tout):
                         UTMESS("F", "HOMO1_13", valk=p)
                     except RuntimeError:
                         pass
-                missing_in_at_least_one.append(p)
+        ls_optional_defined.append([p in f_para for p in optional_elas + optional_ther])
 
         check_list = mandatory_elas + mandatory_ther
         for p in check_list:
@@ -238,6 +236,11 @@ def parse_mater_groups(ls_affe, varc_name, ls_group_tout):
 
         affe_mod_mate.append(new_item_mate)
 
+    # optional parameters must be defined for all materials or for none
+    for p, defined in zip(optional_elas + optional_ther, zip(*ls_optional_defined)):
+        if any(defined) and not all(defined):
+            UTMESS("F", "HOMO1_12", valk=p)
+
     if len(set(ls_temp_def_alpha)) > 1:
         UTMESS("F", "HOMO1_14", valk=("TEMP_DEF_ALPHA",))
 
@@ -246,25 +249,20 @@ def parse_mater_groups(ls_affe, varc_name, ls_group_tout):
 
 def prepare_alpha_loads(ls_affe_mod_mate, varc_values):
     """
-    Modifies the ALPHA function parameters.
+    Converts the ALPHA functions into functions of pseudo-time.
 
-    This function converts the prescribed ALPHA function of temperature into
-    functions of time. These modified functions are used for the computation of
-    the dilatation corrector fields, which are essential for accurately modeling
-    thermal expansion behavior.
+    The prescribed ALPHA function of temperature is evaluated at the values of the command
+    variable, which are used as pseudo-time values. These functions are used by the loads of the
+    dilatation correctors.
 
     Args:
-        ls_affe_mod_mate (list[dict]): Modified material prescription for material
-            averaging. This list contains dictionaries with material properties
-            that have been adjusted for homogenization.
-        varc_values (list[float]): List of temperatures at which parameters are
-            computed. These values are used to create the time-dependent ALPHA
-            functions.
+        ls_affe_mod_mate (list[dict]): Material prescription for the mixing laws (see
+            `parse_mater_groups`).
+        varc_values (list[float]): List of values of the command variable (pseudo-time values).
 
     Returns:
-        list[dict]: Modified ALPHA functions as a list of dictionaries. Each
-            dictionary contains the group name and the corresponding ALPHA function
-            of time.
+        list[dict]: For each prescription, the group of cells ("GROUP_MA") and the ALPHA
+            function of pseudo-time ("FONC_ALPHA_TIME").
     """
 
     ls_alpha_calc = []
@@ -288,55 +286,31 @@ def setup_calcul(mesh, ls_group_tout, ls_affe, varc_name, varc_values):
     """
     Sets up the computation of homogeneous parameters.
 
-    This function prepares the necessary components for the computation of
-    homogeneous parameters based on the specified type of homogenization
-    (either MASSIF or PLAQUE). It processes the material prescriptions provided
-    by the user, sets up the mechanical and thermal models, and computes the
-    dilatation coefficients as functions of pseudo-time (temperature).
-
     The function performs the following tasks:
-    1. Processes the material prescriptions to handle different temperature
-       values and converts command variables to pseudo-TEMP if necessary.
-    2. Sets up the mechanical model and material field for the computation of
-       mechanical properties.
-    3. Sets up the thermal model and material field for the computation of
-       thermal properties.
-    4. Computes the dilatation coefficients (ALPHA) as functions of pseudo-time,
-       which correspond to the specified temperature values.
+    1. Processes the material prescriptions (see `parse_mater_groups`).
+    2. Computes the dilatation coefficients ALPHA as functions of pseudo-time.
+    3. Creates the mechanical and thermal models and material fields, with the command
+       variable TEMP whose values are the pseudo-time values.
+    4. Computes a mechanical result with all displacements blocked, used to evaluate the
+       material parameters at each pseudo-time value for the mixing laws.
 
     Args:
-        type_homo (str): Type of homogenization (MASSIF | PLAQUE). Determines the
-            type of homogenization to be performed.
         mesh (Mesh): The VER mesh used for the computation.
         ls_group_tout (list[str]): List of groups where properties are prescribed.
-            These groups define the regions of the mesh where material properties
-            are applied.
-        ls_affe (list): List of material prescriptions from the user command.
-            These prescriptions define the material properties and their
-            variations with respect to temperature or other variables.
-        varc_name (str): Name of the command variable (TEMP | IRRA). This variable
-            indicates the type of parameter variation (e.g., temperature or
-            irradiation).
-        varc_values (list[float]): List of temperatures at which parameters are
-            computed. These values define the pseudo-time steps for the
-            homogenization process.
+        ls_affe (list[dict]): List of material prescriptions from the user command.
+        varc_name (str): Name of the command variable (TEMP | IRRA).
+        varc_values (list[float]): List of values of the command variable at which parameters
+            are computed (pseudo-time values).
 
     Returns:
-        ElasticResult: Mechanical result from 0-load boundary condition. This
-            result contains the computed mechanical properties of the material
-            under the specified conditions.
-        Model: Mechanical model used for the computation of mechanical properties.
-        MaterialField: Mechanical material field containing the material
-            properties for the mechanical model.
-        Model: Thermal model used for the computation of thermal properties.
-        MaterialField: Thermal material field containing the material properties
-            for the thermal model.
-        ListOfFloats: List of pseudo-time values (homogenization temperature
-            values). These values correspond to the specified temperature values
-            and are used as time steps in the homogenization process.
-        list: List of dilatation coefficients (ALPHA) as functions of pseudo-time
-            (temperature). These coefficients describe the thermal expansion
-            behavior of the material at different temperatures.
+        ElasticResult: Mechanical result with blocked displacements, for the mixing laws.
+        Model: Mechanical model.
+        MaterialField: Mechanical material field for the corrector computation.
+        Model: Thermal model.
+        MaterialField: Thermal material field for the corrector computation.
+        ListOfFloats: List of pseudo-time values.
+        list[dict]: Dilatation coefficients ALPHA as functions of pseudo-time (see
+            `prepare_alpha_loads`).
     """
 
     ls_affe_mod_mate, ls_affe_mod_calc = parse_mater_groups(ls_affe, varc_name, ls_group_tout)
@@ -411,26 +385,23 @@ def setup_calcul(mesh, ls_group_tout, ls_affe, varc_name, varc_values):
 
 def cross_work(RESU1, RESU2, INST, ls_group_tout):
     """
-    Computes the cross work value of correctors using the potential energy.
+    Computes the cross work of two correctors using the potential energy.
 
-    This function calculates the cross work value of correctors based on their
-    potential energy. The cross work value is determined using the following
-    formulas:
-    - If X == Y: W = 2 * EPOT(X)
-    - If X != Y: W = EPOT(X + Y) - EPOT(X) - EPOT(Y)
+    The cross work is the bilinear form a(X, Y) of the elastic or thermal problem, computed from
+    the potential energy EPOT(X) = a(X, X) / 2 given by POST_ELEM:
+    - If X is Y: W = 2 * EPOT(X)
+    - Otherwise: W = EPOT(X + Y) - EPOT(X) - EPOT(Y)
 
-    Note: These formulas depend on the choice of boundary conditions (BC) for
-    correctors (PRE_EPSI).
+    Note: The potential energy of the correctors is the strain energy of the total field (with
+    the macroscopic strain or temperature gradient prescribed by PRE_EPSI or PRE_GRAD_TEMP), so
+    these formulas depend on the boundary conditions chosen for the correctors.
 
     Args:
-        RESU1 (Result): The first result data structure, either elastic or
-            thermal.
-        RESU2 (Result): The second result data structure, either elastic or
-            thermal.
-        INST (float): The pseudo-time (temperature) value for the work
-            computation.
-        ls_group_tout (list[str]): List of groups where properties are
-            prescribed.
+        RESU1 (ElasticResult | ThermalResult): The first corrector.
+        RESU2 (ElasticResult | ThermalResult): The second corrector, of the same type and on the
+            same model and material field.
+        INST (float): The pseudo-time value for the work computation.
+        ls_group_tout (list[str]): List of groups where properties are prescribed.
 
     Returns:
         float: The cross work value.
