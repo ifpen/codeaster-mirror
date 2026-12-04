@@ -66,7 +66,7 @@ subroutine trchno(ific, nocc)
     character(len=33) :: nonoeu
     character(len=24) :: travr, travi, travc, travrr, travir, travcr, nogrno
     character(len=200) :: lign1, lign2
-    aster_logical :: lref, l_parallel_mesh
+    aster_logical :: lref, lcalc, l_parallel_mesh
     character(len=8), pointer :: nom_cmp(:) => null()
     aster_logical :: skip
     real(kind=8) :: ordgrd
@@ -127,6 +127,8 @@ subroutine trchno(ific, nocc)
 !
         skip = .false.
         ordgrd = 1.d0
+        typres = ' '
+        lcalc = (n1+n2+n3) .ne. 0
         if (n1 .ne. 0) then
             nref = -n1
             typres = 'R'
@@ -159,31 +161,32 @@ subroutine trchno(ific, nocc)
             call getvis('CHAM_NO', 'VALE_REFE_I', iocc=iocc, nbval=0, nbret=n2r)
             call getvc8('CHAM_NO', 'VALE_REFE_C', iocc=iocc, nbval=0, nbret=n3r)
             if (n1r .ne. 0) then
-                ASSERT((n1r .eq. n1))
+                ASSERT(.not. lcalc .or. n1r .eq. n1)
                 nref = -n1r
+                if (.not. lcalc) typres = 'R'
                 call jedetr(travrr)
                 call wkvect(travrr, 'V V R', nref, irefrr)
                 call getvr8('CHAM_NO', 'VALE_REFE', iocc=iocc, nbval=nref, vect=zr(irefrr), &
                             nbret=iret)
             else if (n2r .ne. 0) then
-                ASSERT((n2r .eq. n2))
+                ASSERT(.not. lcalc .or. n2r .eq. n2)
                 nref = -n2r
+                if (.not. lcalc) typres = 'I'
                 call jedetr(travir)
                 call wkvect(travir, 'V V I', nref, irefir)
                 call getvis('CHAM_NO', 'VALE_REFE_I', iocc=iocc, nbval=nref, vect=zi(irefir), &
                             nbret=iret)
             else if (n3r .ne. 0) then
-                ASSERT((n3r .eq. n3))
+                ASSERT(.not. lcalc .or. n3r .eq. n3)
                 nref = -n3r
+                if (.not. lcalc) typres = 'C'
                 call jedetr(travcr)
                 call wkvect(travcr, 'V V C', nref, irefcr)
                 call getvc8('CHAM_NO', 'VALE_REFE_C', iocc=iocc, nbval=nref, vect=zc(irefcr), &
                             nbret=iret)
             end if
         end if
-        if (skip .and. .not. lref) then
-            call utmess('I', 'TEST0_11')
-        end if
+        ASSERT(lcalc .or. lref)
         if (skip .and. .not. lref) then
             call utmess('I', 'TEST0_11')
         end if
@@ -240,13 +243,15 @@ subroutine trchno(ific, nocc)
                     tbref(2) = tbtxt(2)
                     tbtxt(1) = 'NON_REGRESSION'
                 end if
-                call tresu_champ_all(cham19, typtes, typres, nref, tbtxt, &
-                                     zi(irefi), zr(irefr), zc(irefc), epsi, crit, &
-                                     .true._1, ssigne, ignore=skip, compare=ordgrd)
+                if (lcalc) then
+                    call tresu_champ_all(cham19, typtes, typres, nref, tbtxt, &
+                                         zi(irefi), zr(irefr), zc(irefc), epsi, crit, &
+                                         .true._1, ssigne, ignore=skip, compare=ordgrd)
+                end if
                 if (lref) then
                     call tresu_champ_all(cham19, typtes, typres, nref, tbref, &
                                          zi(irefir), zr(irefrr), zc(irefcr), epsir, crit, &
-                                         .false._1, ssigne)
+                                         .not. lcalc, ssigne)
                 end if
 !
             else
@@ -259,15 +264,17 @@ subroutine trchno(ific, nocc)
                     tbref(2) = tbtxt(2)
                     tbtxt(1) = 'NON_REGRESSION'
                 end if
-                call tresu_champ_cmp(cham19, typtes, typres, nref, tbtxt, &
-                                     zi(irefi), zr(irefr), zc(irefc), epsi, lign1, &
-                                     lign2, crit, ific, nbcmp, nom_cmp, &
-                                     .true._1, ssigne, ignore=skip, compare=ordgrd)
+                if (lcalc) then
+                    call tresu_champ_cmp(cham19, typtes, typres, nref, tbtxt, &
+                                         zi(irefi), zr(irefr), zc(irefc), epsi, lign1, &
+                                         lign2, crit, ific, nbcmp, nom_cmp, &
+                                         .true._1, ssigne, ignore=skip, compare=ordgrd)
+                end if
                 if (lref) then
                     call tresu_champ_cmp(cham19, typtes, typres, nref, tbref, &
                                          zi(irefir), zr(irefrr), zc(irefcr), epsir, lign1, &
                                          lign2, crit, ific, nbcmp, nom_cmp, &
-                                         .false._1, ssigne)
+                                         .not. lcalc, ssigne)
                 end if
                 AS_DEALLOCATE(vk8=nom_cmp)
             end if
@@ -323,13 +330,15 @@ subroutine trchno(ific, nocc)
                 tbref(2) = tbtxt(2)
                 tbtxt(1) = 'NON_REGRESSION'
             end if
-            call tresu_champ_no(cham19, nonoeu, noddl, nref, tbtxt, &
-                                zi(irefi), zr(irefr), zc(irefc), typres, epsi, &
-                                crit, .true._1, ssigne, ignore=skip, compare=ordgrd)
+            if (lcalc) then
+                call tresu_champ_no(cham19, nonoeu, noddl, nref, tbtxt, &
+                                    zi(irefi), zr(irefr), zc(irefc), typres, epsi, &
+                                    crit, .true._1, ssigne, ignore=skip, compare=ordgrd)
+            end if
             if (lref) then
                 call tresu_champ_no(cham19, nonoeu, noddl, nref, tbref, &
                                     zi(irefir), zr(irefrr), zc(irefcr), typres, epsir, &
-                                    crit, .false._1, ssigne)
+                                    crit,.not. lcalc, ssigne)
             end if
         end if
         write (ific, *) ' '

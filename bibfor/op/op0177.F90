@@ -79,7 +79,7 @@ subroutine op0177()
     character(len=24) :: travr, travi, travc, travrr, travir, travcr, travk, travkr
     character(len=80) :: valk
     character(len=200) :: lign1, lign2
-    aster_logical :: lref
+    aster_logical :: lref, lcalc
     aster_logical :: skip
     real(kind=8) :: ordgrd
 !     ------------------------------------------------------------------
@@ -130,6 +130,8 @@ subroutine op0177()
     irefk = 0
     skip = .false.
     ordgrd = 1.d0
+    typr = ' '
+    lcalc = (n1+n2+n3+nk) .ne. 0
     if (n1 .ne. 0) then
         nref = -n1
         typr = 'R'
@@ -149,8 +151,7 @@ subroutine op0177()
         call jedetr(travc)
         call wkvect(travc, 'V V C', nref, irefc)
         call getvc8(' ', 'VALE_CALC_C', nbval=nref, vect=zc(irefc))
-    else
-        ASSERT(nk .ne. 0)
+    else if (nk .ne. 0) then
         nref = -nk
         typr = 'K'
         call jedetr(travk)
@@ -159,6 +160,7 @@ subroutine op0177()
     end if
 ! ----------------------------------------------------------------------
     lref = .false.
+    nkr = 0
     call getvr8(' ', 'PRECISION', scal=epsir, nbret=iret)
     if (iret .ne. 0) then
         lref = .true.
@@ -172,32 +174,37 @@ subroutine op0177()
         irefcr = 0
         irefkr = 0
         if (n1r .ne. 0) then
-            ASSERT((n1r .eq. n1))
+            ASSERT(.not. lcalc .or. n1r .eq. n1)
             nref = -n1r
+            if (.not. lcalc) typr = 'R'
             call jedetr(travrr)
             call wkvect(travrr, 'V V R', nref, irefrr)
             call getvr8(' ', 'VALE_REFE', nbval=nref, vect=zr(irefrr))
         else if (n2r .ne. 0) then
-            ASSERT((n2r .eq. n2))
+            ASSERT(.not. lcalc .or. n2r .eq. n2)
             nref = -n2r
+            if (.not. lcalc) typr = 'I'
             call jedetr(travir)
             call wkvect(travir, 'V V I', nref, irefir)
             call getvis(' ', 'VALE_REFE_I', nbval=nref, vect=zi(irefir))
         else if (n3r .ne. 0) then
-            ASSERT((n3r .eq. n3))
+            ASSERT(.not. lcalc .or. n3r .eq. n3)
             nref = -n3r
+            if (.not. lcalc) typr = 'C'
             call jedetr(travcr)
             call wkvect(travcr, 'V V C', nref, irefcr)
             call getvc8(' ', 'VALE_REFE_C', nbval=nref, vect=zc(irefcr))
         else
             ASSERT(nkr .ne. 0)
-            ASSERT(nkr .eq. nk)
+            ASSERT(.not. lcalc .or. nkr .eq. nk)
             nref = -nkr
+            if (.not. lcalc) typr = 'K'
             call jedetr(travkr)
             call wkvect(travkr, 'V V K80', nref, irefkr)
             call getvtx(' ', 'VALE_REFE_K', nbval=nref, vect=zk80(irefkr))
         end if
     end if
+    ASSERT(lcalc .or. lref)
     if (skip .and. .not. lref) then
         call utmess('I', 'TEST0_11')
     end if
@@ -270,13 +277,15 @@ subroutine op0177()
                                                                 nl22)
         end if
 !
-        call tresu_tabl(newtab, para, typtes, typr, tbtxt, &
-                        zi(irefi), zr(irefr), zc(irefc), epsi, crit, &
-                        .true._1, ssigne, ignore=skip, compare=ordgrd)
+        if (lcalc) then
+            call tresu_tabl(newtab, para, typtes, typr, tbtxt, &
+                            zi(irefi), zr(irefr), zc(irefc), epsi, crit, &
+                            .true._1, ssigne, ignore=skip, compare=ordgrd)
+        end if
         if (lref) then
             call tresu_tabl(newtab, para, typtes, typr, tbref, &
                             zi(irefir), zr(irefrr), zc(irefcr), epsir, crit, &
-                            .false._1, ssigne)
+                            .not. lcalc, ssigne)
         end if
     else
 !
@@ -319,20 +328,24 @@ subroutine op0177()
             call utmess('F', 'CALCULEL6_8', sk=ctype)
         end if
 !
-        if (nk .ne. 0) then
+        if ((nk+nkr) .ne. 0) then
 !       cas des chaînes de caractères
-            call tresu_str(tbtxt, zk80(irefk), valk, ific, .true._1)
+            if (lcalc) then
+                call tresu_str(tbtxt, zk80(irefk), valk, ific, .true._1)
+            end if
             if (lref) then
-                call tresu_str(tbtxt, zk80(irefkr), valk, ific, .false._1)
+                call tresu_str(tbref, zk80(irefkr), valk, ific,.not. lcalc)
             end if
         else
 !       cas des réels, entiers, complexes
-            call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, typr, nref, &
-                                 crit, epsi, ssigne, zr(irefr), valr, &
-                                 zi(irefi), vali, zc(irefc), valc, ignore=skip, &
-                                 compare=ordgrd)
+            if (lcalc) then
+                call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, typr, nref, &
+                                     crit, epsi, ssigne, zr(irefr), valr, &
+                                     zi(irefi), vali, zc(irefc), valc, ignore=skip, &
+                                     compare=ordgrd)
+            end if
             if (lref) then
-                call tresu_print_all(tbref(1), tbref(2), .false._1, typr, nref, &
+                call tresu_print_all(tbref(1), tbref(2),.not. lcalc, typr, nref, &
                                      crit, epsir, ssigne, zr(irefrr), valr, &
                                      zi(irefir), vali, zc(irefcr), valc)
             end if

@@ -38,7 +38,7 @@ subroutine trmail(ific, nocc)
     character(len=8) :: crit
     character(len=16) :: tbtxt(2), tbref(2)
     character(len=8) :: nommai
-    aster_logical :: lref
+    aster_logical :: lref, lcalc
 !     ------------------------------------------------------------------
 !
     do iocc = 1, nocc
@@ -61,15 +61,19 @@ subroutine trmail(ific, nocc)
         write (ific, *) '     ', nommai
 !
         call getvis('MAILLAGE', 'VALE_CALC_I', iocc=iocc, scal=refi, nbret=n2)
-        if (n2 .eq. 1) then
+        lcalc = n2 .eq. 1
+        if (lref) then
+            call getvis('MAILLAGE', 'VALE_REFE_I', iocc=iocc, scal=refir, nbret=n2r)
+            ASSERT(.not. lcalc .or. n2 .eq. n2r)
+        end if
+        ASSERT(lcalc .or. lref)
+        if (lcalc) then
             call tresu_mail(nommai, tbtxt, refi, iocc, epsi, &
                             crit, .true._1, ssigne)
-            if (lref) then
-                call getvis('MAILLAGE', 'VALE_REFE_I', iocc=iocc, scal=refir, nbret=n2r)
-                ASSERT(n2 .eq. n2r)
-                call tresu_mail(nommai, tbref, refir, iocc, epsir, &
-                                crit, .false._1, ssigne)
-            end if
+        end if
+        if (lref) then
+            call tresu_mail(nommai, tbref, refir, iocc, epsir, &
+                            crit,.not. lcalc, ssigne)
         end if
         write (ific, *) ' '
     end do
