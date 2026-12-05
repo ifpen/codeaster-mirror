@@ -24,6 +24,7 @@
 
 #include "Supervis/CommandSyntax.h"
 
+#include "aster_pybind.h"
 #include "shared_vars.h"
 
 #include "Utilities/CapyConvertibleValue.h"

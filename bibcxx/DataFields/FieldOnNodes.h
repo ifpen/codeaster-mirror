@@ -242,12 +242,9 @@ class FieldOnNodes : public DataField, private AllowedFieldType< ValueType > {
     };
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    FieldOnNodes( const py::tuple &tup )
-        : FieldOnNodes( tup[0].cast< std::string >(), tup[1].cast< EquationNumberingPtr >() ) {
-        this->updateValuePointers();
-    };
+    FieldOnNodes( const py::tuple &tup );
 
-    py::tuple _getState() const { return py::make_tuple( getName(), getDescription() ); };
+    py::tuple _getState() const;
 
     /**
      * @brief Wrap of copy constructor

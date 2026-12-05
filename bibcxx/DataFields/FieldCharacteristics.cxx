@@ -25,6 +25,8 @@
 
 #include "aster_fort_utils.h"
 
+#include "Utilities/Tools.h"
+
 #include <stdexcept>
 
 FieldCharacteristics::FieldCharacteristics( const std::string &fieldName,

@@ -22,6 +22,8 @@
  */
 #include "CrackShape.h"
 
+#include "aster_pybind.h"
+
 CrackShape::CrackShape() { _shape = Shape::NoShape; };
 
 py::tuple CrackShape::_getState() const {

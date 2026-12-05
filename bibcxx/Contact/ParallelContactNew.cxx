@@ -25,6 +25,7 @@
 #include "aster_fort_jeveux.h"
 #include "aster_fort_mesh.h"
 #include "aster_fort_utils.h"
+#include "aster_pybind.h"
 
 #include "Meshes/ConnectionMesh.h"
 #include "Messages/Messages.h"

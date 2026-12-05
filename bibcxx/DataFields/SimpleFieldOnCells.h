@@ -272,12 +272,9 @@ class SimpleFieldOnCells : public DataField {
     }
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    SimpleFieldOnCells( const py::tuple &tup )
-        : SimpleFieldOnCells( tup[0].cast< std::string >(), tup[1].cast< BaseMeshPtr >() ) {
-        build();
-    };
+    SimpleFieldOnCells( const py::tuple &tup );
 
-    py::tuple _getState() const { return py::make_tuple( getName(), getMesh() ); };
+    py::tuple _getState() const;
 
     BaseMeshPtr getMesh() const { return _mesh; };
 

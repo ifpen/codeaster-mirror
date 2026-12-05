@@ -25,6 +25,8 @@
 
 #include "aster_fort_utils.h"
 
+#include "Utilities/Tools.h"
+
 std::string DataField::getFieldType() const {
     const std::string questi1( "TYPE_CHAMP" );
     const std::string typeco( "CHAMP" );

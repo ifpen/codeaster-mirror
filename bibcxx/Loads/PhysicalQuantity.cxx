@@ -23,6 +23,8 @@
 
 #include "Loads/PhysicalQuantity.h"
 
+#include "aster_pybind.h"
+
 #include "Utilities/Tools.h"
 
 #include <algorithm>
@@ -136,6 +138,19 @@ const std::string PhysicalQuantityTraits< HydraulicFlux >::name = "HydraulicFlux
 const PhysicalQuantityEnum PhysicalQuantityTraits< HydraulicFlux >::type = HydraulicFlux;
 const std::set< PhysicalQuantityComponent > PhysicalQuantityTraits< HydraulicFlux >::components(
     HydraulicFluxComponents, HydraulicFluxComponents + nbHydraulicFluxComponents );
+
+/* Pickling support */
+template < class ValueType, PhysicalQuantityEnum PhysicalQuantityType >
+PhysicalQuantity< ValueType, PhysicalQuantityType >::PhysicalQuantity( const py::tuple &tup )
+    : PhysicalQuantity() {
+    _compAndVal = tup[0].cast< MapOfCompAndVal >();
+    _values = tup[1].cast< std::vector< ValueType > >();
+};
+
+template < class ValueType, PhysicalQuantityEnum PhysicalQuantityType >
+py::tuple PhysicalQuantity< ValueType, PhysicalQuantityType >::_getState() const {
+    return py::make_tuple( _compAndVal, _values );
+};
 
 // Explicit instantiations (declared as extern template in the header)
 template class PhysicalQuantity< ASTERDOUBLE, Force >;

@@ -157,12 +157,9 @@ class SimpleFieldOnNodes : public DataField {
     }
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    SimpleFieldOnNodes( const py::tuple &tup )
-        : SimpleFieldOnNodes( tup[0].cast< std::string >(), tup[1].cast< BaseMeshPtr >() ) {
-        build();
-    };
+    SimpleFieldOnNodes( const py::tuple &tup );
 
-    py::tuple _getState() const { return py::make_tuple( getName(), getMesh() ); };
+    py::tuple _getState() const;
 
     BaseMeshPtr getMesh() const { return _mesh; };
 

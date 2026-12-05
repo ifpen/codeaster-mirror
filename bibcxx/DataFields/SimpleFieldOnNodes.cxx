@@ -22,3 +22,24 @@
  */
 
 #include "DataFields/SimpleFieldOnNodes.h"
+
+#include "aster_pybind.h"
+
+/* Pickling support */
+template < class ValueType >
+SimpleFieldOnNodes< ValueType >::SimpleFieldOnNodes( const py::tuple &tup )
+    : SimpleFieldOnNodes( tup[0].cast< std::string >(), tup[1].cast< BaseMeshPtr >() ) {
+    build();
+};
+
+template < class ValueType >
+py::tuple SimpleFieldOnNodes< ValueType >::_getState() const {
+    return py::make_tuple( getName(), getMesh() );
+};
+
+template SimpleFieldOnNodes< ASTERDOUBLE >::SimpleFieldOnNodes( const py::tuple &tup );
+template py::tuple SimpleFieldOnNodes< ASTERDOUBLE >::_getState() const;
+template SimpleFieldOnNodes< long >::SimpleFieldOnNodes( const py::tuple &tup );
+template py::tuple SimpleFieldOnNodes< long >::_getState() const;
+template SimpleFieldOnNodes< ASTERCOMPLEX >::SimpleFieldOnNodes( const py::tuple &tup );
+template py::tuple SimpleFieldOnNodes< ASTERCOMPLEX >::_getState() const;

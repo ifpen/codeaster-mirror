@@ -60,7 +60,7 @@ class BaseElementaryVector : public DataStructure {
     BaseElementaryVector( const ModelPtr model )
         : BaseElementaryVector( ResultNaming::getNewResultName(), "VECT_ELEM", model ) {};
 
-    py::tuple _getState() const { return py::make_tuple( this->getName(), this->getModel() ); };
+    py::tuple _getState() const;
 
   public:
     /**

@@ -24,6 +24,7 @@
 
 #include "aster_fort_ds.h"
 #include "aster_fort_mesh.h"
+#include "aster_pybind.h"
 
 #include "Messages/Messages.h"
 #include "Utilities/Tools.h"

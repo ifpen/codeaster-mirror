@@ -22,3 +22,31 @@
  */
 
 #include "DataFields/ConstantFieldOnCells.h"
+
+#include "aster_pybind.h"
+
+/* Pickling support */
+template < class ValueType >
+ConstantFieldOnCells< ValueType >::ConstantFieldOnCells( const py::tuple &tup )
+    : ConstantFieldOnCells( tup[0].cast< std::string >(), tup[1].cast< BaseMeshPtr >(),
+                            tup[2].cast< FiniteElementDescriptorPtr >() ) {
+    this->updateValuePointers();
+};
+
+template < class ValueType >
+py::tuple ConstantFieldOnCells< ValueType >::_getState() const {
+    return py::make_tuple( getName(), getMesh(), getFiniteElementDescriptor() );
+};
+
+template ConstantFieldOnCells< ASTERDOUBLE >::ConstantFieldOnCells( const py::tuple &tup );
+template py::tuple ConstantFieldOnCells< ASTERDOUBLE >::_getState() const;
+template ConstantFieldOnCells< ASTERINTEGER >::ConstantFieldOnCells( const py::tuple &tup );
+template py::tuple ConstantFieldOnCells< ASTERINTEGER >::_getState() const;
+template ConstantFieldOnCells< ASTERCOMPLEX >::ConstantFieldOnCells( const py::tuple &tup );
+template py::tuple ConstantFieldOnCells< ASTERCOMPLEX >::_getState() const;
+template ConstantFieldOnCells< JeveuxChar8 >::ConstantFieldOnCells( const py::tuple &tup );
+template py::tuple ConstantFieldOnCells< JeveuxChar8 >::_getState() const;
+template ConstantFieldOnCells< JeveuxChar16 >::ConstantFieldOnCells( const py::tuple &tup );
+template py::tuple ConstantFieldOnCells< JeveuxChar16 >::_getState() const;
+template ConstantFieldOnCells< JeveuxChar24 >::ConstantFieldOnCells( const py::tuple &tup );
+template py::tuple ConstantFieldOnCells< JeveuxChar24 >::_getState() const;

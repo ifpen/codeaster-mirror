@@ -22,6 +22,13 @@
 
 #include "LinearAlgebra/ElementaryVector.h"
 
+#include "aster_pybind.h"
+
+/* Pickling support */
+template < typename ValueType, PhysicalQuantityEnum PhysicalQuantity >
+ElementaryVector< ValueType, PhysicalQuantity >::ElementaryVector( const py::tuple &tup )
+    : ElementaryVector( tup[0].cast< std::string >(), tup[1].cast< ModelPtr >() ) {};
+
 // Explicit instantiations (declared as extern template in the header)
 template class ElementaryVector< ASTERDOUBLE, Displacement >;
 template class ElementaryVector< ASTERDOUBLE, Temperature >;

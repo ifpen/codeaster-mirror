@@ -44,11 +44,10 @@ class ContactComputation {
     ContactComputation( const ContactNewPtr contact ) : _contact( contact ) {};
 
     /** @brief Restricted constructor (Set) to support pickling */
-    ContactComputation( const py::tuple &tup )
-        : ContactComputation( tup[0].cast< ContactNewPtr >() ) {};
+    ContactComputation( const py::tuple &tup );
 
     /** @brief Method (Get) to support pickling */
-    py::tuple _getState() const { return py::make_tuple( _contact ); };
+    py::tuple _getState() const;
 
     /** @brief Compute contact mortar matrix  */
     ElementaryMatrixDisplacementRealPtr contactMortarMatrix() const;

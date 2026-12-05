@@ -51,8 +51,7 @@ class ElementaryVector : public GenericElementaryVector< ValueType > {
     ElementaryVector() : ElementaryVector( nullptr ) {};
 
     // /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    ElementaryVector( const py::tuple &tup )
-        : ElementaryVector( tup[0].cast< std::string >(), tup[1].cast< ModelPtr >() ) {};
+    ElementaryVector( const py::tuple &tup );
 };
 
 /** @typedef Elementary vector for displacement-double */

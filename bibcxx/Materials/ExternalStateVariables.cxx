@@ -23,6 +23,8 @@
 
 #include "Materials/ExternalStateVariables.h"
 
+#include "aster_pybind.h"
+
 EvolutionParameter::EvolutionParameter( const TransientResultPtr &result,
                                         const std::string fieldName )
     : _transientResult( result ),

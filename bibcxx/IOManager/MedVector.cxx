@@ -22,3 +22,27 @@
  */
 
 #include "IOManager/MedVector.h"
+
+#include "aster_pybind.h"
+
+/* Pickling support */
+template < typename TypeName >
+MedVector< TypeName >::MedVector( const py::tuple &tup ) : MedVector() {
+    _vector = tup[0].cast< decltype( _vector ) >();
+    _cumSize = tup[1].cast< decltype( _cumSize ) >();
+    _cmps = tup[2].cast< decltype( _cmps ) >();
+    _cmpNb = tup[3].cast< int >();
+    _cmpName = tup[4].cast< decltype( _cmpName ) >();
+};
+
+template MedVector< double >::MedVector( const py::tuple &tup );
+template MedVector< long int >::MedVector( const py::tuple &tup );
+
+/* Pickling support */
+template < typename TypeName >
+py::tuple MedVector< TypeName >::_getState() const {
+    return py::make_tuple( _vector, _cumSize, _cmps, _cmpNb, _cmpName );
+};
+
+template py::tuple MedVector< double >::_getState() const;
+template py::tuple MedVector< long int >::_getState() const;

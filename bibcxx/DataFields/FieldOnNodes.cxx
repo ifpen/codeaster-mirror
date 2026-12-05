@@ -23,6 +23,8 @@
 
 #include "DataFields/FieldOnNodes.h"
 
+#include "aster_pybind.h"
+
 template <>
 FieldOnNodesReal FieldOnNodesReal::transform( py::object &func ) const {
     if ( !PyCallable_Check( func.ptr() ) )
@@ -74,3 +76,24 @@ FieldOnNodesComplex FieldOnNodesComplex::transform( py::object &func ) const {
     }
     return tmp;
 };
+
+/* Pickling support */
+template < class ValueType >
+FieldOnNodes< ValueType >::FieldOnNodes( const py::tuple &tup )
+    : FieldOnNodes( tup[0].cast< std::string >(), tup[1].cast< EquationNumberingPtr >() ) {
+    this->updateValuePointers();
+};
+
+template < class ValueType >
+py::tuple FieldOnNodes< ValueType >::_getState() const {
+    return py::make_tuple( getName(), getDescription() );
+};
+
+template FieldOnNodes< ASTERDOUBLE >::FieldOnNodes( const py::tuple &tup );
+template py::tuple FieldOnNodes< ASTERDOUBLE >::_getState() const;
+template FieldOnNodes< ASTERINTEGER >::FieldOnNodes( const py::tuple &tup );
+template py::tuple FieldOnNodes< ASTERINTEGER >::_getState() const;
+template FieldOnNodes< ASTERCOMPLEX >::FieldOnNodes( const py::tuple &tup );
+template py::tuple FieldOnNodes< ASTERCOMPLEX >::_getState() const;
+template FieldOnNodes< JeveuxChar8 >::FieldOnNodes( const py::tuple &tup );
+template py::tuple FieldOnNodes< JeveuxChar8 >::_getState() const;

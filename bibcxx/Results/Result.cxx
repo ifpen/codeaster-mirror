@@ -27,6 +27,7 @@
 #include "aster_fort_jeveux.h"
 #include "aster_fort_superv.h"
 #include "aster_fort_utils.h"
+#include "aster_pybind.h"
 
 #include "Messages/Messages.h"
 #include "ParallelUtilities/AsterMPI.h"

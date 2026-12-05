@@ -23,6 +23,8 @@
 
 #include "Modeling/ModelingUtilities.h"
 
+#include "aster_pybind.h"
+
 #include "Modeling/AuthorizedModelings.h"
 
 py::dict getModelings() {

@@ -25,6 +25,8 @@
 
 #include "astercxx.h"
 
+#include "aster_pytypes.h"
+
 /**
  * @class Node
  * @brief Node of a mesh
@@ -52,9 +54,8 @@ class Node {
         : _id( id ), _coor( coor ) {};
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    Node( const py::tuple &tup )
-        : Node( tup[0].cast< ASTERINTEGER >(), tup[1].cast< std::array< ASTERDOUBLE, 3 > >() ) {};
-    py::tuple _getState() const { return py::make_tuple( _id, _coor ); };
+    Node( const py::tuple &tup );
+    py::tuple _getState() const;
 
     /**
      * @brief Get _valuesList

@@ -152,13 +152,9 @@ class FieldOnCells : public DataField {
         : FieldOnCells( DataStructureNaming::getNewName(), toCopy ) {};
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    FieldOnCells( const py::tuple &tup )
-        : FieldOnCells( tup[0].cast< std::string >(),
-                        tup[1].cast< FiniteElementDescriptorPtr >() ) {
-        this->updateValuePointers();
-    };
+    FieldOnCells( const py::tuple &tup );
 
-    py::tuple _getState() const { return py::make_tuple( getName(), getDescription() ); };
+    py::tuple _getState() const;
 
     /**
      * @brief Wrap of copy constructor

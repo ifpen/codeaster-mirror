@@ -26,6 +26,7 @@
 #include "Loads/DirichletBC.h"
 
 #include "aster_fort_superv.h"
+#include "aster_pybind.h"
 
 #include "Supervis/CommandSyntax.h"
 #include "Supervis/ResultNaming.h"
