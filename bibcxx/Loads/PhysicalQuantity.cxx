@@ -136,3 +136,20 @@ const std::string PhysicalQuantityTraits< HydraulicFlux >::name = "HydraulicFlux
 const PhysicalQuantityEnum PhysicalQuantityTraits< HydraulicFlux >::type = HydraulicFlux;
 const std::set< PhysicalQuantityComponent > PhysicalQuantityTraits< HydraulicFlux >::components(
     HydraulicFluxComponents, HydraulicFluxComponents + nbHydraulicFluxComponents );
+
+// Explicit instantiations (declared as extern template in the header)
+template class PhysicalQuantity< ASTERDOUBLE, Force >;
+template class PhysicalQuantity< ASTERDOUBLE, StructuralForce >;
+template class PhysicalQuantity< ASTERDOUBLE, LocalBeamForce >;
+template class PhysicalQuantity< ASTERDOUBLE, LocalShellForce >;
+template class PhysicalQuantity< ASTERDOUBLE, Displacement >;
+template class PhysicalQuantity< ASTERDOUBLE, Pressure >;
+template class PhysicalQuantity< ASTERCOMPLEX, Pressure >;
+template class PhysicalQuantity< ASTERDOUBLE, Temperature >;
+template class PhysicalQuantity< FunctionPtr, Temperature >;
+template class PhysicalQuantity< ASTERDOUBLE, Impedance >;
+template class PhysicalQuantity< ASTERCOMPLEX, Impedance >;
+template class PhysicalQuantity< ASTERDOUBLE, NormalSpeed >;
+template class PhysicalQuantity< ASTERCOMPLEX, NormalSpeed >;
+template class PhysicalQuantity< ASTERDOUBLE, HeatFlux >;
+template class PhysicalQuantity< ASTERDOUBLE, HydraulicFlux >;

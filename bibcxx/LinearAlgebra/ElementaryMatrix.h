@@ -204,23 +204,23 @@ class ElementaryMatrix : public BaseElementaryMatrix {
 };
 
 /** @typedef Elementary matrix for displacement-double */
-template class ElementaryMatrix< ASTERDOUBLE, Displacement >;
+extern template class ElementaryMatrix< ASTERDOUBLE, Displacement >;
 using ElementaryMatrixDisplacementReal = ElementaryMatrix< ASTERDOUBLE, Displacement >;
 using ElementaryMatrixDisplacementRealPtr = std::shared_ptr< ElementaryMatrixDisplacementReal >;
 
 /** @typedef Elementary matrix for displacement-complex */
-template class ElementaryMatrix< ASTERCOMPLEX, Displacement >;
+extern template class ElementaryMatrix< ASTERCOMPLEX, Displacement >;
 using ElementaryMatrixDisplacementComplex = ElementaryMatrix< ASTERCOMPLEX, Displacement >;
 using ElementaryMatrixDisplacementComplexPtr =
     std::shared_ptr< ElementaryMatrixDisplacementComplex >;
 
 /** @typedef Elementary matrix for temperature-double */
-template class ElementaryMatrix< ASTERDOUBLE, Temperature >;
+extern template class ElementaryMatrix< ASTERDOUBLE, Temperature >;
 using ElementaryMatrixTemperatureReal = ElementaryMatrix< ASTERDOUBLE, Temperature >;
 using ElementaryMatrixTemperatureRealPtr = std::shared_ptr< ElementaryMatrixTemperatureReal >;
 
 /** @typedef Elementary matrix for pressure-complex */
-template class ElementaryMatrix< ASTERCOMPLEX, Pressure >;
+extern template class ElementaryMatrix< ASTERCOMPLEX, Pressure >;
 using ElementaryMatrixPressureComplex = ElementaryMatrix< ASTERCOMPLEX, Pressure >;
 using ElementaryMatrixPressureComplexPtr = std::shared_ptr< ElementaryMatrixPressureComplex >;
 

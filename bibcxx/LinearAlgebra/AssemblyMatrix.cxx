@@ -138,3 +138,8 @@ template <>
 void AssemblyMatrix< ASTERCOMPLEX, Pressure >::defineSolver() {
     _solver = std::make_shared< LinearSolver >( ljust( getName(), 8 ) + ".SOLVEUR   " );
 }
+
+// Explicit instantiations (declared as extern template in the header)
+template class AssemblyMatrix< ASTERCOMPLEX, Displacement >;
+template class AssemblyMatrix< ASTERCOMPLEX, Temperature >;
+template class AssemblyMatrix< ASTERCOMPLEX, Pressure >;

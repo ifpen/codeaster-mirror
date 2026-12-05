@@ -48,3 +48,25 @@ const std::string LoadTraits< NormalSpeedOnFace >::factorKeyword = "VITE_FACE";
 const std::string LoadTraits< WavePressureOnFace >::factorKeyword = "ONDE_FLUI";
 
 const std::string LoadTraits< THMFlux >::factorKeyword = "FLUX_THM_REP";
+
+// Explicit instantiations (declared as extern template in the header)
+template class UnitaryMechanicalLoadReal< ForceReal, NodalForce >;
+template class UnitaryMechanicalLoadReal< StructuralForceReal, NodalForce >;
+template class UnitaryMechanicalLoadReal< ForceReal, ForceOnFace >;
+template class UnitaryMechanicalLoadReal< ForceReal, ForceOnEdge >;
+template class UnitaryMechanicalLoadReal< StructuralForceReal, ForceOnEdge >;
+template class UnitaryMechanicalLoadReal< ForceReal, LineicForce >;
+template class UnitaryMechanicalLoadReal< ForceReal, InternalForce >;
+template class UnitaryMechanicalLoadReal< StructuralForceReal, ForceOnBeam >;
+template class UnitaryMechanicalLoadReal< LocalBeamForceReal, ForceOnBeam >;
+template class UnitaryMechanicalLoadReal< StructuralForceReal, ForceOnShell >;
+template class UnitaryMechanicalLoadReal< LocalShellForceReal, ForceOnShell >;
+template class UnitaryMechanicalLoadReal< PressureReal, ForceOnShell >;
+template class UnitaryMechanicalLoadReal< PressureReal, PressureOnPipe >;
+template class UnitaryMechanicalLoadReal< DisplacementReal, ImposedDoF >;
+template class UnitaryMechanicalLoadReal< PressureReal, ImposedDoF >;
+template class UnitaryMechanicalLoadReal< PressureReal, DistributedPressure >;
+template class UnitaryMechanicalLoadReal< NormalSpeedReal, NormalSpeedOnFace >;
+template class UnitaryMechanicalLoadReal< PressureReal, WavePressureOnFace >;
+template class UnitaryMechanicalLoadReal< HeatFluxReal, THMFlux >;
+template class UnitaryMechanicalLoadReal< HydraulicFluxReal, THMFlux >;

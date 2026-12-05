@@ -56,16 +56,16 @@ class ElementaryVector : public GenericElementaryVector< ValueType > {
 };
 
 /** @typedef Elementary vector for displacement-double */
-template class ElementaryVector< ASTERDOUBLE, Displacement >;
+extern template class ElementaryVector< ASTERDOUBLE, Displacement >;
 typedef ElementaryVector< ASTERDOUBLE, Displacement > ElementaryVectorDisplacementReal;
 typedef std::shared_ptr< ElementaryVectorDisplacementReal > ElementaryVectorDisplacementRealPtr;
 
 /** @typedef Elementary vector for temperature-double */
-template class ElementaryVector< ASTERDOUBLE, Temperature >;
+extern template class ElementaryVector< ASTERDOUBLE, Temperature >;
 typedef ElementaryVector< ASTERDOUBLE, Temperature > ElementaryVectorTemperatureReal;
 typedef std::shared_ptr< ElementaryVectorTemperatureReal > ElementaryVectorTemperatureRealPtr;
 
 /** @typedef Elementary vector for pressure-complex */
-template class ElementaryVector< ASTERCOMPLEX, Pressure >;
+extern template class ElementaryVector< ASTERCOMPLEX, Pressure >;
 typedef ElementaryVector< ASTERCOMPLEX, Pressure > ElementaryVectorPressureComplex;
 typedef std::shared_ptr< ElementaryVectorPressureComplex > ElementaryVectorPressureComplexPtr;

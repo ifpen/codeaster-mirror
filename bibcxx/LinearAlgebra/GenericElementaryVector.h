@@ -311,11 +311,11 @@ class GenericElementaryVector : public BaseElementaryVector {
 };
 
 /** @typedef GenericElementary vector for double */
-template class GenericElementaryVector< ASTERDOUBLE >;
+extern template class GenericElementaryVector< ASTERDOUBLE >;
 using ElementaryVectorReal = GenericElementaryVector< ASTERDOUBLE >;
 using ElementaryVectorRealPtr = std::shared_ptr< ElementaryVectorReal >;
 
 /** @typedef GenericElementary vector for complex */
-template class GenericElementaryVector< ASTERCOMPLEX >;
+extern template class GenericElementaryVector< ASTERCOMPLEX >;
 using ElementaryVectorComplex = GenericElementaryVector< ASTERCOMPLEX >;
 using ElementaryVectorComplexPtr = std::shared_ptr< ElementaryVectorComplex >;

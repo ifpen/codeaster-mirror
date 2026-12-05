@@ -138,12 +138,12 @@ class GeneralizedResult : public DataStructure, DynamicResultsIndexing {
 };
 
 /** @typedef Définition d'un résultat généralisé à valeurs réelles */
-template class GeneralizedResult< ASTERDOUBLE >;
+extern template class GeneralizedResult< ASTERDOUBLE >;
 typedef GeneralizedResult< ASTERDOUBLE > GeneralizedResultReal;
 typedef std::shared_ptr< GeneralizedResultReal > GeneralizedResultRealPtr;
 
 /** @typedef Définition d'un résultat généralisé à valeurs complexes */
-template class GeneralizedResult< ASTERCOMPLEX >;
+extern template class GeneralizedResult< ASTERCOMPLEX >;
 typedef GeneralizedResult< ASTERCOMPLEX > GeneralizedResultComplex;
 typedef std::shared_ptr< GeneralizedResultComplex > GeneralizedResultComplexPtr;
 

@@ -22,3 +22,9 @@
  */
 
 #include "LinearAlgebra/ElementaryMatrix.h"
+
+// Explicit instantiations (declared as extern template in the header)
+template class ElementaryMatrix< ASTERDOUBLE, Displacement >;
+template class ElementaryMatrix< ASTERCOMPLEX, Displacement >;
+template class ElementaryMatrix< ASTERDOUBLE, Temperature >;
+template class ElementaryMatrix< ASTERCOMPLEX, Pressure >;

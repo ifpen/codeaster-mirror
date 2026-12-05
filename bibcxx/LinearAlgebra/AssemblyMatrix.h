@@ -439,7 +439,9 @@ class AssemblyMatrixEliminatedReal : public AssemblyMatrixDisplacementReal {
 };
 
 /** @typedef Definition d'une matrice assemblee de complexe */
-template class AssemblyMatrix< ASTERCOMPLEX, Displacement >;
+template <>
+void AssemblyMatrix< ASTERCOMPLEX, Displacement >::defineSolver();
+extern template class AssemblyMatrix< ASTERCOMPLEX, Displacement >;
 typedef AssemblyMatrix< ASTERCOMPLEX, Displacement > AssemblyMatrixDisplacementComplex;
 
 /** @typedef Definition d'une matrice assemblee de double temperature */
@@ -467,11 +469,13 @@ void AssemblyMatrix< ASTERDOUBLE, Pressure >::applyDirichletBC( const FieldOnNod
 typedef AssemblyMatrix< ASTERDOUBLE, Pressure > AssemblyMatrixPressureReal;
 
 /** @typedef Definition d'une matrice assemblee de ASTERCOMPLEX temperature */
-template class AssemblyMatrix< ASTERCOMPLEX, Temperature >;
+extern template class AssemblyMatrix< ASTERCOMPLEX, Temperature >;
 typedef AssemblyMatrix< ASTERCOMPLEX, Temperature > AssemblyMatrixTemperatureComplex;
 
 /** @typedef Definition d'une matrice assemblee de ASTERCOMPLEX pression */
-template class AssemblyMatrix< ASTERCOMPLEX, Pressure >;
+template <>
+void AssemblyMatrix< ASTERCOMPLEX, Pressure >::defineSolver();
+extern template class AssemblyMatrix< ASTERCOMPLEX, Pressure >;
 typedef AssemblyMatrix< ASTERCOMPLEX, Pressure > AssemblyMatrixPressureComplex;
 
 typedef std::shared_ptr< AssemblyMatrixDisplacementReal > AssemblyMatrixDisplacementRealPtr;
