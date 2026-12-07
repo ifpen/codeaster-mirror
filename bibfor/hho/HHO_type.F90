@@ -97,8 +97,6 @@ module HHO_type
         real(kind=8)                :: measure = 0.d0
 ! ----- Normale sortante au barycentre
         real(kind=8), dimension(3)  :: normal = 0.d0
-! ----- Axes locaux de la cellule
-        real(kind=8), dimension(3, 2) :: axes = 0.d0
 ! ----- Index locale des noeuds de la face
         integer(kind=8), dimension(9) :: nodes_loc = 0
         integer(kind=8)               :: node_bar_loc = 0
@@ -134,8 +132,6 @@ module HHO_type
         real(kind=8), dimension(3)  :: barycenter = 0.d0
 ! ----- Diametre de la cellule
         real(kind=8)                :: diameter = 0.d0
-! ----- Axes locaux de la cellule
-        real(kind=8), dimension(3, 3) :: axes = 0.d0
 ! ----- Volume ou Surface de la cellule
         real(kind=8)                :: measure = 0.d0
 ! ----- Nombre de faces de la cellule
@@ -434,11 +430,6 @@ contains
         write (6, *) "Measure: ", this%measure
         write (6, *) "Diameter: ", this%diameter
         write (6, *) "Cst Jacobien: ", this%l_jaco_cst
-        write (6, *) "Local axis: "
-        write (6, *) "    a1: ", this%axes(1:3, 1)
-        if (this%ndim > 1) then
-            write (6, *) "    a2: ", this%axes(1:3, 2)
-        end if
 !
     end subroutine
 !
@@ -474,14 +465,6 @@ contains
         write (6, *) "Measure: ", this%measure
         write (6, *) "Diameter: ", this%diameter
         write (6, *) "Cst Jacobien: ", this%l_jaco_cst
-        write (6, *) "Local axis: "
-        write (6, *) "    a1: ", this%axes(1:3, 1)
-        if (this%ndim > 1) then
-            write (6, *) "    a2: ", this%axes(1:3, 2)
-            if (this%ndim > 2) then
-                write (6, *) "    a3: ", this%axes(1:3, 3)
-            end if
-        end if
         write (6, *) "Number of face: ", this%nbfaces
         do iface = 1, this%nbfaces
             write (6, *) "    face", iface, ": "

@@ -34,7 +34,7 @@ DDL_THER = LocatedComponents(
 )
 
 CHHOBS = LocatedComponents(
-    phys=PHY.N3600R, type="ELNO", diff=True, components=(("EN1", ("X[21]",)), ("EN2", ()))
+    phys=PHY.N3600R, type="ELNO", diff=True, components=(("EN1", ("X[27]",)), ("EN2", ()))
 )
 
 TEMPHHO = LocatedComponents(phys=PHY.TEMP_R, type="ELNO", components=("TEMP",))

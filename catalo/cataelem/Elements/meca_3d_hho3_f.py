@@ -39,7 +39,7 @@ DDL_MECA = LocatedComponents(
 )
 
 CHHOBS = LocatedComponents(
-    phys=PHY.N3600R, type="ELNO", diff=True, components=(("EN1", ("X[55]",)), ("EN2", ()))
+    phys=PHY.N3600R, type="ELNO", diff=True, components=(("EN1", ("X[61]",)), ("EN2", ()))
 )
 
 

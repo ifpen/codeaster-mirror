@@ -49,7 +49,7 @@ CHHOBS = LocatedComponents(
     phys=PHY.N3600R,
     type="ELNO",
     diff=True,
-    components=(("EN1", ("X[21]",)), ("EN2", ()), ("EN3", ("X[210]"))),
+    components=(("EN1", ("X[27]",)), ("EN2", ()), ("EN3", ("X[219]"))),
 )
 
 

@@ -50,7 +50,7 @@ CHHOBS = LocatedComponents(
     phys=PHY.N3600R,
     type="ELNO",
     diff=True,
-    components=(("EN1", ("X[10]",)), ("EN2", ()), ("EN3", ("X[120]"))),
+    components=(("EN1", ("X[12]",)), ("EN2", ()), ("EN3", ("X[124]"))),
 )
 
 MVECTTR = ArrayOfComponents(phys=PHY.VTEM_R, locatedComponents=DDL_THER)
