@@ -154,7 +154,7 @@ class ConstantFieldOnCells : public DataField {
     void fortranAddValues( const ASTERINTEGER &code, const std::string &grp,
                            const std::string &mode, const ASTERINTEGER &nma,
                            const JeveuxVectorLong &limanu, const JeveuxVectorChar8 &component,
-                           JeveuxVector< ValueType > &values ) {
+                           const JeveuxVector< ValueType > &values ) {
         if ( ( code == -1 || code == -3 ) && !_FEDesc )
             throw std::runtime_error(
                 "Build of ConstantFieldOnCells impossible, FiniteElementDescriptor is missing" );
