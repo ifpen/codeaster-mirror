@@ -33,10 +33,6 @@ subroutine bsthpl(plateCara, plateOrie, &
 !
     type(plateOrie_Para), intent(in) :: plateOrie
     type(plateCara_Para), intent(in) :: plateCara
-    ! integer(kind=8), intent(in) :: jvGeom
-    ! character(len=16), intent(in) :: nomte
-    ! real(kind=8), intent(in) :: xyzl(3, *)
-    ! real(kind=8), intent(out) :: bsigth(24)
     aster_logical, intent(out) :: indith
 !
 ! --------------------------------------------------------------------------------------------------
@@ -44,27 +40,16 @@ subroutine bsthpl(plateCara, plateOrie, &
 !      CALCUL DU BSIGMA POUR LES CONTRAINTES THERMIQUES
 !      (I.E. BT*D*ALPHA(T-TREF)) POUR LES ELEMENTS
 !                                DE PLAQUE (DKT,DKQ,DST,DSQ,Q4G)
-!      a reprendre si on active la prise en compte de l'energie thermique
 !
 ! --------------------------------------------------------------------------------------------------
 !
-    ! real(kind=8), parameter :: zero = 0.d0
     real(kind=8) :: sigmTher(32)
-    ! real(kind=8) :: pgl(3, 3)
 !
 ! --------------------------------------------------------------------------------------------------
 !
-    ! bsigth = zero
-    ! ASSERT(jvGeom .ne. 0)
 
 ! - CALCUL DES EFFORTS GENERALISES D'ORIGNIE THERMIQUE AUX POINTS D'INTEGRATION
     call dxefgt(plateCara, plateOrie, &
                 sigmTher, indith)
-
-! - CALCUL DE BT*SIGTH
-    ! call dxbsig(plateCara, plateOrie, &
-    !             nomte, 'FORC_NODA', &
-    !             xyzl, pgl, sigmTher, &
-    !             bsigth)
 !
 end subroutine

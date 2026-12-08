@@ -357,11 +357,6 @@ subroutine dkqrig(plateCara, plateOrie, &
         if (indith) then
 !           on interdit pour le moment
             call utmess('F', 'PLATE1_2')
-            !     enerTher = 0.d0
-            !     do i = 1, 24
-            !         enerTher = enerTher+depl(i)*bsigth(i)
-            !     end do
-            !     ener(1) = ener(1)-enerTher
         end if
     end if
 !
