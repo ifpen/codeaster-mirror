@@ -18,7 +18,7 @@
 ! aslint: disable=W0413
 !
 subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
-                    temp0, temp1, temp2, &
+                    temp1, temp2, &
                     deltaTime01, deltaTime12, &
                     metaPrev, metaCurr)
 !
@@ -35,7 +35,7 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 !
     type(META_SteelParameters), intent(in) :: metaSteelPara
     integer(kind=8), intent(in) :: nbPhase, nbVari
-    real(kind=8), intent(in) :: temp0, temp1, temp2
+    real(kind=8), intent(in) :: temp1, temp2
     real(kind=8), intent(in) :: deltaTime01, deltaTime12
     real(kind=8), intent(in) :: metaPrev(nbVari)
     real(kind=8), intent(out) :: metaCurr(nbVari)
@@ -49,7 +49,6 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 ! In  metaSteelPara       : material parameters for metallurgy of steel
 ! In  nbPhase             : number of phases
 ! In  nbVari              : number of internal state variables
-! In  temp0               : temperature at time N-1
 ! In  temp1               : temperature at time N
 ! In  temp2               : temperature at time N+1
 ! In  deltaTime01         : increment of time [N-1, N]
