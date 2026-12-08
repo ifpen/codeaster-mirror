@@ -466,11 +466,6 @@ subroutine dsqrig(nomte, xyzl, option, pgl, rig, &
         if (indith) then
 !           on interdit pour le moment
             call utmess('F', 'PLATE1_16')
-            ! enerth = 0.d0
-            ! do i = 1, 24
-            !     enerth = enerth+depl(i)*bsigth(i)
-            ! end do
-            ! ener(1) = ener(1)-enerth
         end if
     end if
 !

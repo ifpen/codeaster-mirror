@@ -33,20 +33,18 @@ subroutine bsthpl(nomte, indith)
 !                                DE PLAQUE (DKT,DKQ,DST,DSQ,Q4G)
 !     ------------------------------------------------------------------
 !     IN  NOMTE  : NOM DU TYPE D'ELEMENT
-!     A reprendre si on active la prise en compte de l'energie thermique.
 !     OUT INDITH : LOGICAL = .TRUE.  TEMPERATURE ET DILATATION THERMIQUE
 !                          = .FALSE. SINON
 !     ------------------------------------------------------------------
     integer(kind=8) :: jgeom
     real(kind=8) :: pgl(3, 3), sigth(32)
-    ! real(kind=8) :: xyzl(3, 4), bsigth(24)
+    ! real(kind=8) :: xyzl(3, 4)
     ! integer(kind=8) :: nno
 !     ------------------------------------------------------------------
 !
 ! --- INITIALISATIONS :
 !     ---------------
     indith = ASTER_FALSE
-    ! bsigth = 0.d0
 !
 !
 ! --- RECUPERATION DES COORDONNEES DES NOEUDS DE L'ELEMENT :
@@ -78,10 +76,6 @@ subroutine bsthpl(nomte, indith)
 !     -------------
     call dxefgt(pgl, sigth, indith)
 !
-! --- CALCUL DE BT*SIGTH :
-!     ------------------
-    ! call dxbsig(nomte, xyzl, pgl, sigth, bsigth, &
-    !             'FORC_NODA')
 !
 !
 end subroutine
