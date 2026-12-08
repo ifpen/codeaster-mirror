@@ -210,6 +210,7 @@ res = STAT_NON_LINE(
     INCREMENT=_F(LIST_INST=listinst),
     MODELE=MOEL,
     NEWTON=_F(MATRICE="TANGENTE", PREDICTION="TANGENTE", REAC_INCR=1, REAC_ITER=1),
+    SOLVEUR=_F(NPREC=9),
 )
 
 # tableau des charges critiques

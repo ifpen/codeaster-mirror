@@ -91,8 +91,7 @@ subroutine lc5090(BEHInteg, &
                            BEHInteg%materPara%schemePara%ksp, &
                            BEHInteg%materPara%jvMaterCode, &
                            sigm(1), epsm(1), deps_meca, vim, &
-                           sig, vi, dsde)
-    codret = 0
+                           sig, vi, dsde, codret)
 
     if (codret .eq. 0) then
         if (lSigm) sigp(1:ndimsi) = sig

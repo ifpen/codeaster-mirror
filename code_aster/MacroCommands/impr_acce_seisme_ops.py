@@ -132,6 +132,13 @@ def calc_grid(gx, gy):
 
 
 # -----------------------------------------------------------------------
+def _remove_tmp_files(chem_fic):
+    """Remove the temporary files of xmgrace (no hardcopy file without gracebat)."""
+    if os.path.exists(chem_fic + ".hardcopy"):
+        os.remove(chem_fic + ".hardcopy")
+    os.remove(chem_fic + ".wrk")
+
+
 def impr_acce_seisme_ops(self, **args):
     """
     Ecriture de la macro IMPR_ACCE_SEISME
@@ -322,8 +329,7 @@ def impr_acce_seisme_ops(self, **args):
 
             DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
 
-            os.remove(chem_fic + ".hardcopy")
-            os.remove(chem_fic + ".wrk")
+            _remove_tmp_files(chem_fic)
 
             # vitesse et deplacement
             __F_VITE[ii] = CALC_FONCTION(INTEGRE=_F(FONCTION=__F_ACCE[ii]))
@@ -403,8 +409,7 @@ def impr_acce_seisme_ops(self, **args):
         )
 
         DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
-        os.remove(chem_fic + ".hardcopy")
-        os.remove(chem_fic + ".wrk")
+        _remove_tmp_files(chem_fic)
 
         # impression de tous les deplacements
 
@@ -432,8 +437,7 @@ def impr_acce_seisme_ops(self, **args):
         )
 
         DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
-        os.remove(chem_fic + ".hardcopy")
-        os.remove(chem_fic + ".wrk")
+        _remove_tmp_files(chem_fic)
 
         # impression nocivite
         vale_refe = []
@@ -517,8 +521,7 @@ def impr_acce_seisme_ops(self, **args):
         )
 
         DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
-        os.remove(chem_fic + ".hardcopy")
-        os.remove(chem_fic + ".wrk")
+        _remove_tmp_files(chem_fic)
 
         # tableau de statistiques
         # moyenne, mediane, valeurs +-1 sigma
@@ -614,8 +617,7 @@ def impr_acce_seisme_ops(self, **args):
         )
 
         DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
-        os.remove(chem_fic + ".hardcopy")
-        os.remove(chem_fic + ".wrk")
+        _remove_tmp_files(chem_fic)
 
         for ii, fonc in enumerate(liste_sro):
             dic = {"FONCTION": fonc, "LEGENDE": "Tirage %i" % (ii + 1), "MARQUEUR": 0}
@@ -642,8 +644,7 @@ def impr_acce_seisme_ops(self, **args):
         )
 
         DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
-        os.remove(chem_fic + ".hardcopy")
-        os.remove(chem_fic + ".wrk")
+        _remove_tmp_files(chem_fic)
 
         # +- sigma
         if SPEC_1_SIGMA:
@@ -727,8 +728,7 @@ def impr_acce_seisme_ops(self, **args):
             )
 
             DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
-            os.remove(chem_fic + ".hardcopy")
-            os.remove(chem_fic + ".wrk")
+            _remove_tmp_files(chem_fic)
 
         if FREQ_MIN:
             # verif :
@@ -806,8 +806,7 @@ def impr_acce_seisme_ops(self, **args):
                 )
 
                 DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
-                os.remove(chem_fic + ".hardcopy")
-                os.remove(chem_fic + ".wrk")
+                _remove_tmp_files(chem_fic)
 
                 UTMESS("I", "SEISME_87", valr=coef_mult)
 
@@ -862,7 +861,6 @@ def impr_acce_seisme_ops(self, **args):
         )
 
         DEFI_FICHIER(ACTION="LIBERER", UNITE=unite)
-        os.remove(chem_fic + ".hardcopy")
-        os.remove(chem_fic + ".wrk")
+        _remove_tmp_files(chem_fic)
 
     return

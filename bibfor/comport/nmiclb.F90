@@ -204,7 +204,7 @@ subroutine nmiclb(materPara, &
                                materPara%schemePara%ksp, &
                                materPara%jvMaterCode, &
                                sigm, epsm, depsm, vim, &
-                               sigp, vip, dsde)
+                               sigp, vip, dsde, codret)
 
     else if (elas) then
 !       Caractéristiques élastiques a t-
