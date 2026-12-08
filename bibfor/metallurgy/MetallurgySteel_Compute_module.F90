@@ -631,10 +631,10 @@ contains
         ASSERT(nbVari .ge. PSTEEL_NB)
         do iPhase = 1, PSTEEL_NB
             if ((metaCurr(iPhase) .gt. -STEEL_MIN_CUT .and. metaCurr(iPhase) .lt. 0.d0) .or. &
-            (metaCurr(iPhase) .gt. 1.d0 .and. metaCurr(iPhase) .lt. 1.d0+STEEL_MIN_CUT)) then
+                (metaCurr(iPhase) .gt. 1.d0 .and. metaCurr(iPhase) .lt. 1.d0+STEEL_MIN_CUT)) then
                 call utmess('A', 'META1_53', si=iPhase, sr=metaCurr(iPhase))
             else if (metaCurr(iPhase) .lt. -STEEL_MIN_CUT .or. &
-                metaCurr(iPhase) .gt. 1.d0+STEEL_MIN_CUT) then
+                     metaCurr(iPhase) .gt. 1.d0+STEEL_MIN_CUT) then
                 call utmess('F', 'META1_52', si=iPhase, sr=metaCurr(iPhase))
             end if
         end do
