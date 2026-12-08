@@ -1,0 +1,345 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# SDLX110A : CALC_MISS, TYPE_RESU='FICHIER'
+# Impedances d'un radier carre rigide 4 m x 4 m pose sur un demi-espace.
+#   A1 : TYPE='ASCII', REPERTOIRE
+#   A2 : TYPE='BINAIRE', PARAMETRE/FREQ
+#   A3 : TYPE='ASCII', MATER_SOL/AMOR_HYST
+
+import os
+
+DEBUT(CODE="OUI")
+
+# ----------------------------------------------------------------------------
+# Modele de structure
+# ----------------------------------------------------------------------------
+
+MAIL = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+
+MAIL = DEFI_GROUP(reuse=MAIL, MAILLAGE=MAIL, CREA_GROUP_NO=_F(NOM="NO_RADIER", GROUP_MA="RADIER"))
+
+MODELE = AFFE_MODELE(
+    MAILLAGE=MAIL,
+    AFFE=(
+        _F(GROUP_MA="RADIER", PHENOMENE="MECANIQUE", MODELISATION="DKT"),
+        _F(GROUP_MA=("SEG_SUP", "M_MASSE"), PHENOMENE="MECANIQUE", MODELISATION="DIS_TR"),
+    ),
+)
+
+MAT_RAD = DEFI_MATERIAU(ELAS=_F(E=3.0e10, NU=0.2, RHO=2500.0))
+
+CHMAT = AFFE_MATERIAU(MAILLAGE=MAIL, AFFE=_F(GROUP_MA="RADIER", MATER=MAT_RAD))
+
+# kx = ky = m*(2*pi*3)**2 (3 Hz), kz = m*(2*pi*8)**2 (8 Hz)
+CARA = AFFE_CARA_ELEM(
+    MODELE=MODELE,
+    COQUE=_F(GROUP_MA="RADIER", EPAIS=0.5, VECTEUR=(1.0, 0.0, 0.0)),
+    DISCRET=(
+        _F(
+            GROUP_MA="SEG_SUP",
+            CARA="K_TR_D_L",
+            REPERE="GLOBAL",
+            VALE=(3.553e7, 3.553e7, 2.527e8, 1.0e12, 1.0e12, 1.0e12),
+        ),
+        _F(
+            GROUP_MA="M_MASSE",
+            CARA="M_TR_D_N",
+            VALE=(1.0e5, 1.0e3, 1.0e3, 1.0e3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+        ),
+    ),
+)
+
+# Radier rigide, interface bloquee en P_RAD
+CHAR_RIG = AFFE_CHAR_MECA(
+    MODELE=MODELE,
+    LIAISON_SOLIDE=_F(GROUP_NO="NO_RADIER"),
+    DDL_IMPO=_F(GROUP_NO="P_RAD", DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0),
+)
+
+RIGI_EL = CALC_MATR_ELEM(
+    OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, CHARGE=CHAR_RIG
+)
+
+MASS_EL = CALC_MATR_ELEM(
+    OPTION="MASS_MECA", MODELE=MODELE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, CHARGE=CHAR_RIG
+)
+
+NUME = NUME_DDL(MATR_RIGI=RIGI_EL)
+
+RIGI = ASSE_MATRICE(MATR_ELEM=RIGI_EL, NUME_DDL=NUME)
+
+MASS = ASSE_MATRICE(MATR_ELEM=MASS_EL, NUME_DDL=NUME)
+
+# ----------------------------------------------------------------------------
+# Base de Craig-Bampton
+# ----------------------------------------------------------------------------
+
+MODE_STA = MODE_STATIQUE(
+    MATR_RIGI=RIGI, MODE_STAT=_F(GROUP_NO="P_RAD", AVEC_CMP=("DX", "DY", "DZ", "DRX", "DRY", "DRZ"))
+)
+
+MODE_PRO = CALC_MODES(
+    MATR_RIGI=RIGI, MATR_MASS=MASS, OPTION="PLUS_PETITE", CALC_FREQ=_F(NMAX_FREQ=3)
+)
+
+TEST_RESU(
+    RESU=(
+        _F(
+            NUME_MODE=1,
+            PARA="FREQ",
+            RESULTAT=MODE_PRO,
+            VALE_CALC=2.999975,
+            VALE_REFE=3.0,
+            REFERENCE="ANALYTIQUE",
+            PRECISION=1.0e-3,
+        ),
+        _F(
+            NUME_MODE=2,
+            PARA="FREQ",
+            RESULTAT=MODE_PRO,
+            VALE_CALC=2.999975,
+            VALE_REFE=3.0,
+            REFERENCE="ANALYTIQUE",
+            PRECISION=1.0e-3,
+        ),
+        _F(
+            NUME_MODE=3,
+            PARA="FREQ",
+            RESULTAT=MODE_PRO,
+            VALE_CALC=8.00060,
+            VALE_REFE=8.0,
+            REFERENCE="ANALYTIQUE",
+            PRECISION=1.0e-3,
+        ),
+    )
+)
+
+
+BASE = DEFI_BASE_MODALE(
+    RITZ=(_F(MODE_MECA=MODE_PRO, NMAX_MODE=3), _F(MODE_INTF=MODE_STA, NMAX_MODE=6)),
+    NUME_REF=NUME,
+    ORTHO="NON",
+)
+
+NUME_GEN = NUME_DDL_GENE(BASE=BASE, STOCKAGE="PLEIN")
+
+# ----------------------------------------------------------------------------
+# Calculs Miss : sol homogene, Vs = 250 m/s, G = 1.25e8 Pa
+# ----------------------------------------------------------------------------
+
+CALC_MISS(
+    TYPE_RESU="FICHIER",
+    BASE_MODALE=BASE,
+    MATR_RIGI=RIGI,
+    MATR_MASS=MASS,
+    GROUP_MA_INTERF="RADIER",
+    MATER_SOL=_F(E=3.125e8, NU=0.25, RHO=2000.0),
+    PARAMETRE=_F(FREQ_MIN=0.2, FREQ_MAX=10.2, FREQ_PAS=1.0, TYPE="ASCII"),
+    REPERTOIRE="./miss_A1",
+    UNITE_RESU_IMPE=30,
+    UNITE_RESU_FORC=31,
+)
+
+CALC_MISS(
+    TYPE_RESU="FICHIER",
+    BASE_MODALE=BASE,
+    MATR_RIGI=RIGI,
+    MATR_MASS=MASS,
+    GROUP_MA_INTERF="RADIER",
+    MATER_SOL=_F(E=3.125e8, NU=0.25, RHO=2000.0),
+    PARAMETRE=_F(FREQ=(0.2, 5.2), TYPE="BINAIRE"),
+    UNITE_RESU_IMPE=32,
+)
+
+CALC_MISS(
+    TYPE_RESU="FICHIER",
+    BASE_MODALE=BASE,
+    MATR_RIGI=RIGI,
+    MATR_MASS=MASS,
+    GROUP_MA_INTERF="RADIER",
+    MATER_SOL=_F(E=3.125e8, NU=0.25, RHO=2000.0, AMOR_HYST=0.05),
+    PARAMETRE=_F(FREQ_MIN=0.2, FREQ_MAX=10.2, FREQ_PAS=1.0, TYPE="ASCII"),
+    UNITE_RESU_IMPE=33,
+)
+
+# ----------------------------------------------------------------------------
+# Relecture des impedances
+# ----------------------------------------------------------------------------
+
+I_A1_02 = LIRE_IMPE_MISS(
+    BASE=BASE, NUME_DDL_GENE=NUME_GEN, UNITE_RESU_IMPE=30, FREQ_EXTR=0.2, TYPE="ASCII"
+)
+
+I_A1_52 = LIRE_IMPE_MISS(
+    BASE=BASE, NUME_DDL_GENE=NUME_GEN, UNITE_RESU_IMPE=30, FREQ_EXTR=5.2, TYPE="ASCII"
+)
+
+I_A2_02 = LIRE_IMPE_MISS(
+    BASE=BASE, NUME_DDL_GENE=NUME_GEN, UNITE_RESU_IMPE=32, FREQ_EXTR=0.2, TYPE="BINAIRE"
+)
+
+I_A2_52 = LIRE_IMPE_MISS(
+    BASE=BASE, NUME_DDL_GENE=NUME_GEN, UNITE_RESU_IMPE=32, FREQ_EXTR=5.2, TYPE="BINAIRE"
+)
+
+I_A3_02 = LIRE_IMPE_MISS(
+    BASE=BASE, NUME_DDL_GENE=NUME_GEN, UNITE_RESU_IMPE=33, FREQ_EXTR=0.2, TYPE="ASCII"
+)
+
+# Rang des modes statiques dans la base (modes 1 a 3 : modes dynamiques)
+RANG = {"DX": 3, "DY": 4, "DZ": 5, "DRX": 6, "DRY": 7, "DRZ": 8}
+
+
+def extraire(matr):
+    """Termes diagonaux du bloc statique de la matrice d'impedance."""
+    if hasattr(matr, "toNumpy"):
+        mat = matr.toNumpy()
+    else:
+        mat = matr.EXTR_MATR()
+
+    return {cmp: mat[rang, rang] for cmp, rang in RANG.items()}
+
+
+R_A1_02 = extraire(I_A1_02)
+R_A1_52 = extraire(I_A1_52)
+R_A2_02 = extraire(I_A2_02)
+R_A2_52 = extraire(I_A2_52)
+R_A3_02 = extraire(I_A3_02)
+
+
+def colonnes(freqs, res):
+    """Colonnes FREQ et impedances pour CREA_TABLE."""
+    return (
+        _F(PARA="FREQ", LISTE_R=freqs),
+        _F(PARA="KX_RE", LISTE_R=[r["DX"].real for r in res]),
+        _F(PARA="KX_IM", LISTE_R=[r["DX"].imag for r in res]),
+        _F(PARA="KZ_RE", LISTE_R=[r["DZ"].real for r in res]),
+        _F(PARA="KZ_IM", LISTE_R=[r["DZ"].imag for r in res]),
+        _F(PARA="KR_RE", LISTE_R=[r["DRX"].real for r in res]),
+    )
+
+
+T_A1 = CREA_TABLE(LISTE=colonnes([0.2, 5.2], [R_A1_02, R_A1_52]))
+T_A2 = CREA_TABLE(LISTE=colonnes([0.2, 5.2], [R_A2_02, R_A2_52]))
+
+# ----------------------------------------------------------------------------
+# A.1 : impedances statiques (f = 0.2 Hz)
+# Reference : cercle equivalent R = sqrt(16/pi), G = 1.25e8 Pa, nu = 0.25
+#   Kz = 4GR/(1-nu), Kx = 8GR/(2-nu), Kr = 8GR**3/(3(1-nu))
+# ----------------------------------------------------------------------------
+
+for para, vale_calc, vale_refe in (
+    ("KZ_RE", 1.5982e9, 1.505e9),
+    ("KX_RE", 1.2806e9, 1.290e9),
+    ("KR_RE", 4.7843e9, 5.110e9),
+):
+    TEST_TABLE(
+        TABLE=T_A1,
+        FILTRE=_F(NOM_PARA="FREQ", VALE=0.2),
+        NOM_PARA=para,
+        VALE_CALC=vale_calc,
+        VALE_REFE=vale_refe,
+        REFERENCE="ANALYTIQUE",
+        PRECISION=0.10,
+    )
+
+# ----------------------------------------------------------------------------
+# A.2 : PARAMETRE/FREQ et TYPE='BINAIRE' (A2 contre A1)
+# PRECISION 1e-4 : le fichier ASCII de A1 comporte 5 chiffres significatifs.
+# ----------------------------------------------------------------------------
+
+VALE_CALC_A2 = {
+    (0.2, "KZ_RE"): 1598183049.5185742,
+    (0.2, "KZ_IM"): 11946849.805547444,
+    (0.2, "KX_RE"): 1280641856.444081,
+    (0.2, "KX_IM"): 7670961.32991196,
+    (5.2, "KZ_RE"): 1585980910.4994874,
+    (5.2, "KZ_IM"): 311613086.52356905,
+    (5.2, "KX_RE"): 1276232948.7716794,
+    (5.2, "KX_IM"): 199907396.5051043,
+}
+
+for freq, res_a1 in ((0.2, R_A1_02), (5.2, R_A1_52)):
+    for para, cmp, partie in (
+        ("KZ_RE", "DZ", "real"),
+        ("KZ_IM", "DZ", "imag"),
+        ("KX_RE", "DX", "real"),
+        ("KX_IM", "DX", "imag"),
+    ):
+        TEST_TABLE(
+            TABLE=T_A2,
+            FILTRE=_F(NOM_PARA="FREQ", VALE=freq),
+            NOM_PARA=para,
+            VALE_CALC=VALE_CALC_A2[(freq, para)],
+            VALE_REFE=getattr(res_a1[cmp], partie),
+            REFERENCE="AUTRE_ASTER",
+            PRECISION=1.0e-4,
+        )
+
+# ----------------------------------------------------------------------------
+# A.3 : MATER_SOL/AMOR_HYST (f = 0.2 Hz)
+# Miss utilise G*(1+i*beta) : l'increment de |Im/Re| de Kz vaut beta = 0.05.
+# ----------------------------------------------------------------------------
+
+
+def tan_perte(z):
+    return abs(z.imag / z.real)
+
+
+T_HYST = CREA_TABLE(
+    LISTE=(
+        _F(PARA="FREQ", LISTE_R=[0.2]),
+        _F(PARA="DZ", LISTE_R=[tan_perte(R_A3_02["DZ"]) - tan_perte(R_A1_02["DZ"])]),
+    )
+)
+
+TEST_TABLE(
+    TABLE=T_HYST,
+    FILTRE=_F(NOM_PARA="FREQ", VALE=0.2),
+    NOM_PARA="DZ",
+    VALE_CALC=0.05001329406433981,
+    VALE_REFE=0.05,
+    REFERENCE="ANALYTIQUE",
+    PRECISION=0.05,
+)
+
+# ----------------------------------------------------------------------------
+# A.4 : REPERTOIRE (le repertoire de travail Miss est conserve et non vide)
+# ----------------------------------------------------------------------------
+
+REP_OK = 0.0
+if os.path.isdir("./miss_A1"):
+    with os.scandir("./miss_A1") as it:
+        if any(True for _ in it):
+            REP_OK = 1.0
+
+T_REP = CREA_TABLE(LISTE=_F(PARA="REP_OK", LISTE_R=[REP_OK]))
+
+TEST_TABLE(
+    TABLE=T_REP,
+    NOM_PARA="REP_OK",
+    VALE_CALC=1.0,
+    VALE_REFE=1.0,
+    REFERENCE="ANALYTIQUE",
+    PRECISION=1.0e-6,
+    CRITERE="ABSOLU",
+)
+
+FIN()

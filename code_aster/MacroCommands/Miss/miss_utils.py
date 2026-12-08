@@ -110,7 +110,7 @@ class MISS_PARAMETER:
         self.set("_hasPC", self.get("GROUP_MA_CONTROL") is not None)
         self.set("_hasSL", self.get("GROUP_MA_SOL_SOL") is not None)
         # unités logiques
-        if self.get("UNITE_RESU_IMPE") is None:
+        if self.get("UNITE_RESU_IMPE") is None and self["TYPE_RESU"] != "CHARGE":
             self.set("_exec_Miss", True)
             typ = FileType.Ascii if self._keywords["TYPE"] == "ASCII" else FileType.Free
             self["UNITE_RESU_IMPE"] = LogicalUnitFile.new_free(typ=typ).unit

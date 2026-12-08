@@ -1,0 +1,379 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# SDLX110B : CALC_MISS, TYPE_RESU='HARM_GENE'
+#   Reponse harmonique de la masse a une force verticale unitaire, impedances
+#   relues dans un fichier Miss (TYPE='ASCII').
+#   B1 : COEF_MULT, LIST_FREQ_CALC/FREQ_MIN-FREQ_MAX-FREQ_PAS
+#   B2 : COEF_MULT_C, LIST_FREQ_CALC/FREQ
+#   B3 : PHAS_DEG, LIST_FREQ_CALC/LIST_FREQ
+#   B4 : FONC_MULT_C, LIST_FREQ_CALC/AUTO='OUI' (TYPE_EXCIT='FREQ')
+#   B5 : PUIS_PULS
+#   B6 : EXCIT_GENE/CHARGE
+#   B7 : MATR_AMOR (Rayleigh) au lieu d'AMOR_REDUIT
+
+from math import pi
+
+DEBUT(CODE="OUI")
+
+# Valeurs de non-regression
+VALE_CALC = {
+    "B1_RE": 4.5862580390050665e-09,
+    "B2_RE_0": 8.646708345804419e-12,
+    "B2_IM_0": 4.5862580390050665e-09,
+    "B3_RE_0": 8.646708345804699e-12,
+    "B3_IM_0": 4.5862580390050665e-09,
+    "B6_RE_0": 4.5862580390050665e-09,
+    "B6_IM_0": -8.646708345804419e-12,
+    "B2_RE_1": 2.082845118128344e-10,
+    "B2_IM_1": 5.616081316804387e-09,
+    "B3_RE_1": 2.0828451181283477e-10,
+    "B3_IM_1": 5.616081316804387e-09,
+    "B6_RE_1": 5.616081316804387e-09,
+    "B6_IM_1": -2.082845118128344e-10,
+    "B2_RE_2": 3.6092462988796264e-08,
+    "B2_IM_2": 3.3243296253596487e-08,
+    "B3_RE_2": 3.6092462988796264e-08,
+    "B3_IM_2": 3.3243296253596487e-08,
+    "B6_RE_2": 3.3243296253596487e-08,
+    "B6_IM_2": -3.6092462988796264e-08,
+    "B4_MOD": 5.619942330204146e-09,
+    "B4_RE": 5.616081316804387e-09,
+    "B4_NB_FREQ": 51.0,
+    "B5_RE": 404.2589962686201,
+    "B7_RE": 4.586254583463278e-09,
+    "B7_MAX": 4.777007714669881e-08,
+    "B8_FREQ": 7.2,
+}
+
+# ----------------------------------------------------------------------------
+# Modele de structure (identique a sdlx110a)
+# ----------------------------------------------------------------------------
+
+MAIL = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+
+MAIL = DEFI_GROUP(reuse=MAIL, MAILLAGE=MAIL, CREA_GROUP_NO=_F(NOM="NO_RADIER", GROUP_MA="RADIER"))
+
+MODELE = AFFE_MODELE(
+    MAILLAGE=MAIL,
+    AFFE=(
+        _F(GROUP_MA="RADIER", PHENOMENE="MECANIQUE", MODELISATION="DKT"),
+        _F(GROUP_MA=("SEG_SUP", "M_MASSE"), PHENOMENE="MECANIQUE", MODELISATION="DIS_TR"),
+    ),
+)
+
+MAT_RAD = DEFI_MATERIAU(ELAS=_F(E=3.0e10, NU=0.2, RHO=2500.0))
+
+CHMAT = AFFE_MATERIAU(MAILLAGE=MAIL, AFFE=_F(GROUP_MA="RADIER", MATER=MAT_RAD))
+
+# kx = ky = m*(2*pi*3)**2 (3 Hz), kz = m*(2*pi*8)**2 (8 Hz)
+CARA = AFFE_CARA_ELEM(
+    MODELE=MODELE,
+    COQUE=_F(GROUP_MA="RADIER", EPAIS=0.5, VECTEUR=(1.0, 0.0, 0.0)),
+    DISCRET=(
+        _F(
+            GROUP_MA="SEG_SUP",
+            CARA="K_TR_D_L",
+            REPERE="GLOBAL",
+            VALE=(3.553e7, 3.553e7, 2.527e8, 1.0e12, 1.0e12, 1.0e12),
+        ),
+        _F(
+            GROUP_MA="M_MASSE",
+            CARA="M_TR_D_N",
+            VALE=(1.0e5, 1.0e3, 1.0e3, 1.0e3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+        ),
+    ),
+)
+
+# Radier rigide, interface bloquee en P_RAD
+CHAR_RIG = AFFE_CHAR_MECA(
+    MODELE=MODELE,
+    LIAISON_SOLIDE=_F(GROUP_NO="NO_RADIER"),
+    DDL_IMPO=_F(GROUP_NO="P_RAD", DX=0.0, DY=0.0, DZ=0.0, DRX=0.0, DRY=0.0, DRZ=0.0),
+)
+
+RIGI_EL = CALC_MATR_ELEM(
+    OPTION="RIGI_MECA", MODELE=MODELE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, CHARGE=CHAR_RIG
+)
+
+MASS_EL = CALC_MATR_ELEM(
+    OPTION="MASS_MECA", MODELE=MODELE, CHAM_MATER=CHMAT, CARA_ELEM=CARA, CHARGE=CHAR_RIG
+)
+
+NUME = NUME_DDL(MATR_RIGI=RIGI_EL)
+
+RIGI = ASSE_MATRICE(MATR_ELEM=RIGI_EL, NUME_DDL=NUME)
+
+MASS = ASSE_MATRICE(MATR_ELEM=MASS_EL, NUME_DDL=NUME)
+
+# ----------------------------------------------------------------------------
+# Base de Craig-Bampton : modes dynamiques en tete, puis modes statiques
+# ----------------------------------------------------------------------------
+
+MODE_STA = MODE_STATIQUE(
+    MATR_RIGI=RIGI, MODE_STAT=_F(GROUP_NO="P_RAD", AVEC_CMP=("DX", "DY", "DZ", "DRX", "DRY", "DRZ"))
+)
+
+MODE_PRO = CALC_MODES(
+    MATR_RIGI=RIGI, MATR_MASS=MASS, OPTION="PLUS_PETITE", CALC_FREQ=_F(NMAX_FREQ=3)
+)
+
+BASE = DEFI_BASE_MODALE(
+    RITZ=(_F(MODE_MECA=MODE_PRO, NMAX_MODE=3), _F(MODE_INTF=MODE_STA, NMAX_MODE=6)),
+    NUME_REF=NUME,
+    ORTHO="NON",
+)
+
+NUME_GEN = NUME_DDL_GENE(BASE=BASE, STOCKAGE="PLEIN")
+
+# ----------------------------------------------------------------------------
+# Sol homogene : Vs = 250 m/s, G = 1.25e8 Pa ; gamme de frequences Miss
+# ----------------------------------------------------------------------------
+
+SOL = dict(E=3.125e8, NU=0.25, RHO=2000.0)
+FREQ_MISS = dict(FREQ_MIN=0.2, FREQ_MAX=10.2, FREQ_PAS=1.0)
+
+# ----------------------------------------------------------------------------
+# Outils de post-traitement
+# ----------------------------------------------------------------------------
+
+
+def valeur(fonc, x):
+    """Valeur (reelle ou complexe) d'une fonction en x, par interpolation lineaire."""
+    vals = fonc.Valeurs()
+    absc = list(vals[0])
+    if len(vals) == 3:
+        ordo = [complex(re, im) for re, im in zip(vals[1], vals[2])]
+    else:
+        ordo = list(vals[1])
+    for k in range(len(absc) - 1):
+        if absc[k] <= x <= absc[k + 1]:
+            t = (x - absc[k]) / (absc[k + 1] - absc[k])
+            return (1.0 - t) * ordo[k] + t * ordo[k + 1]
+    raise ValueError("x = %g hors de [%g, %g]" % (x, absc[0], absc[-1]))
+
+
+def max_abs(fonc):
+    """Maximum du module d'une fonction (reelle ou complexe)."""
+    vals = fonc.Valeurs()
+    if len(vals) == 3:
+        return max(abs(complex(re, im)) for re, im in zip(vals[1], vals[2]))
+    return max(abs(v) for v in vals[1])
+
+
+def tester(para, vale, vale_refe, reference, precision, critere="RELATIF"):
+    """Range une valeur dans une table et la teste avec TEST_TABLE."""
+    tab = CREA_TABLE(LISTE=_F(PARA=para, LISTE_R=[vale]))
+    TEST_TABLE(
+        TABLE=tab,
+        NOM_PARA=para,
+        VALE_CALC=VALE_CALC[para],
+        VALE_REFE=vale_refe,
+        REFERENCE=reference,
+        PRECISION=precision,
+        CRITERE=critere,
+    )
+
+
+def non_regression(para, vale):
+    """Test de non-regression seul."""
+    tab = CREA_TABLE(LISTE=_F(PARA=para, LISTE_R=[vale]))
+    TEST_TABLE(TABLE=tab, NOM_PARA=para, VALE_CALC=VALE_CALC[para])
+
+
+# ----------------------------------------------------------------------------
+# Impedances du sol (fichier relu par tous les calculs harmoniques)
+# ----------------------------------------------------------------------------
+
+CALC_MISS(
+    TYPE_RESU="FICHIER",
+    BASE_MODALE=BASE,
+    MATR_RIGI=RIGI,
+    MATR_MASS=MASS,
+    GROUP_MA_INTERF="RADIER",
+    MATER_SOL=_F(**SOL),
+    PARAMETRE=_F(TYPE="ASCII", **FREQ_MISS),
+    UNITE_RESU_IMPE=30,
+)
+
+# ----------------------------------------------------------------------------
+# Chargement : force verticale unitaire sur la masse
+# ----------------------------------------------------------------------------
+
+CHAR_F = AFFE_CHAR_MECA(MODELE=MODELE, FORCE_NODALE=_F(GROUP_NO="P_MASSE", FZ=1.0))
+
+VEC_EL = CALC_VECT_ELEM(OPTION="CHAR_MECA", CHARGE=CHAR_F, CHAM_MATER=CHMAT, CARA_ELEM=CARA)
+
+VEC_F = ASSE_VECTEUR(VECT_ELEM=VEC_EL, NUME_DDL=NUME)
+
+# Amortissement de Rayleigh C = a*M + b*K, 2 % a 3 Hz et 8 Hz
+W1, W2, XI = 2 * pi * 3, 2 * pi * 8, 0.02
+
+AMOR = COMB_MATR_ASSE(
+    COMB_R=(
+        _F(MATR_ASSE=MASS, COEF_R=2.0 * XI * W1 * W2 / (W1 + W2)),
+        _F(MATR_ASSE=RIGI, COEF_R=2.0 * XI / (W1 + W2)),
+    )
+)
+
+FREQS = [0.2 + k for k in range(11)]
+
+L_FREQ = DEFI_LIST_REEL(VALE=FREQS)
+
+# Avec TYPE_EXCIT='FREQ' et AUTO='OUI', les frequences de calcul sont la
+# premiere moitie des abscisses de FONC_MULT_C : 0.2 a 10.2 Hz par pas de 0.2 Hz
+FONC_UN = DEFI_FONCTION(
+    NOM_PARA="FREQ", VALE_C=[v for k in range(1, 103) for v in (0.2 * k, 1.0, 0.0)]
+)
+
+# ----------------------------------------------------------------------------
+# Calculs harmoniques
+# ----------------------------------------------------------------------------
+
+HARM = dict(
+    TYPE_RESU="HARM_GENE",
+    MODELE=MODELE,
+    BASE_MODALE=BASE,
+    MATR_RIGI=RIGI,
+    MATR_MASS=MASS,
+    UNITE_RESU_IMPE=30,
+    TYPE="ASCII",
+)
+
+LISTE_B1 = _F(AUTO="NON", **FREQ_MISS)
+
+H1 = CALC_MISS(
+    AMOR_REDUIT=0.02,
+    TYPE_EXCIT="INST",
+    LIST_FREQ_CALC=LISTE_B1,
+    EXCIT_GENE=_F(VECT_ASSE=VEC_F, COEF_MULT=1.0),
+    **HARM,
+)
+
+H2 = CALC_MISS(
+    AMOR_REDUIT=0.02,
+    TYPE_EXCIT="INST",
+    LIST_FREQ_CALC=_F(AUTO="NON", FREQ=FREQS),
+    EXCIT_GENE=_F(VECT_ASSE=VEC_F, COEF_MULT_C=("RI", 0.0, 1.0)),
+    **HARM,
+)
+
+H3 = CALC_MISS(
+    AMOR_REDUIT=0.02,
+    TYPE_EXCIT="INST",
+    LIST_FREQ_CALC=_F(AUTO="NON", LIST_FREQ=L_FREQ),
+    EXCIT_GENE=_F(VECT_ASSE=VEC_F, COEF_MULT=1.0, PHAS_DEG=90.0),
+    **HARM,
+)
+
+H4 = CALC_MISS(
+    AMOR_REDUIT=0.02,
+    TYPE_EXCIT="FREQ",
+    LIST_FREQ_CALC=_F(AUTO="OUI"),
+    EXCIT_GENE=_F(VECT_ASSE=VEC_F, FONC_MULT_C=FONC_UN),
+    **HARM,
+)
+
+H5 = CALC_MISS(
+    AMOR_REDUIT=0.02,
+    TYPE_EXCIT="INST",
+    LIST_FREQ_CALC=LISTE_B1,
+    EXCIT_GENE=_F(VECT_ASSE=VEC_F, COEF_MULT=1.0, PUIS_PULS=2),
+    **HARM,
+)
+
+H6 = CALC_MISS(
+    AMOR_REDUIT=0.02,
+    TYPE_EXCIT="INST",
+    LIST_FREQ_CALC=LISTE_B1,
+    EXCIT_GENE=_F(CHARGE=CHAR_F, COEF_MULT=1.0),
+    **HARM,
+)
+
+H7 = CALC_MISS(
+    MATR_AMOR=AMOR,
+    TYPE_EXCIT="INST",
+    LIST_FREQ_CALC=LISTE_B1,
+    EXCIT_GENE=_F(VECT_ASSE=VEC_F, COEF_MULT=1.0),
+    **HARM,
+)
+
+
+def uz_masse(harm):
+    """Deplacement vertical complexe de P_MASSE en fonction de la frequence."""
+    return RECU_FONCTION(RESU_GENE=harm, NOM_CHAM="DEPL", NOM_CMP="DZ", GROUP_NO="P_MASSE")
+
+
+U1, U2, U3, U4, U5, U6, U7 = [uz_masse(h) for h in (H1, H2, H3, H4, H5, H6, H7)]
+
+# ----------------------------------------------------------------------------
+# B.1 : reponse quasi-statique (f = 0.2 Hz)
+# uz = 1/kz + 1/Kz = 1/2.527e8 + 1/1.505e9 = 4.62e-9 m/N
+# ----------------------------------------------------------------------------
+
+tester("B1_RE", valeur(U1, 0.2).real, 4.62e-9, "ANALYTIQUE", 0.05)
+
+# ----------------------------------------------------------------------------
+# B.2 : COEF_MULT_C = i  ->  U2 = i*U1
+# B.3 : PHAS_DEG = 90    ->  U3 = exp(i*pi/2)*U1 = U2 (meme liste que B1)
+# B.6 : EXCIT_GENE/CHARGE -> U6 = U1
+# ----------------------------------------------------------------------------
+
+for id, freq in enumerate((0.2, 3.2, 7.2)):
+    u1, u2, u3, u6 = [valeur(u, freq) for u in (U1, U2, U3, U6)]
+    tester(f"B2_RE_{id}", u2.real, -u1.imag, "AUTRE_ASTER", 1.0e-6)
+    tester(f"B2_IM_{id}", u2.imag, u1.real, "AUTRE_ASTER", 1.0e-6)
+    tester(f"B3_RE_{id}", u3.real, u2.real, "AUTRE_ASTER", 1.0e-6)
+    tester(f"B3_IM_{id}", u3.imag, u2.imag, "AUTRE_ASTER", 1.0e-6)
+    tester(f"B6_RE_{id}", u6.real, u1.real, "AUTRE_ASTER", 1.0e-6)
+    tester(f"B6_IM_{id}", u6.imag, u1.imag, "AUTRE_ASTER", 1.0e-6)
+
+# ----------------------------------------------------------------------------
+# B.4 : FONC_MULT_C = 1 et LIST_FREQ_CALC/AUTO='OUI' -> U4 = U1
+# ----------------------------------------------------------------------------
+
+u1, u4 = valeur(U1, 3.2), valeur(U4, 3.2)
+tester("B4_MOD", abs(u4), abs(u1), "AUTRE_ASTER", 1.0e-3)
+tester("B4_RE", u4.real, u1.real, "AUTRE_ASTER", 1.0e-3)
+non_regression("B4_NB_FREQ", float(len(U4.Valeurs()[0])))
+
+# ----------------------------------------------------------------------------
+# B.5 : PUIS_PULS = 2 -> U5/U1 = (2*pi*f)**2 (multiplication par omega**n, reelle)
+# ----------------------------------------------------------------------------
+
+rapport = valeur(U5, 3.2) / valeur(U1, 3.2)
+tester("B5_RE", rapport.real, (2.0 * pi * 3.2) ** 2, "ANALYTIQUE", 1.0e-6)
+
+# ----------------------------------------------------------------------------
+# B.7 : MATR_AMOR -> U7 = U1 hors resonance (f = 0.2 Hz)
+# ----------------------------------------------------------------------------
+
+tester("B7_RE", valeur(U7, 0.2).real, valeur(U1, 0.2).real, "AUTRE_ASTER", 1.0e-3)
+non_regression("B7_MAX", max_abs(U7))
+
+# ----------------------------------------------------------------------------
+# B.8 : frequence du pic vertical, 8*sqrt(Kz/(Kz+kz)) = 7.40 Hz
+# (a un pas de frequence pres : PRECISION = 1 Hz / 7.4 Hz)
+# ----------------------------------------------------------------------------
+
+absc, re, im = U1.Valeurs()
+modules = [abs(complex(r, i)) for r, i in zip(re, im)]
+tester("B8_FREQ", absc[modules.index(max(modules))], 7.40, "ANALYTIQUE", 0.15)
+
+FIN()
