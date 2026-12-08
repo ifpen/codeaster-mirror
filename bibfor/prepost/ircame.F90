@@ -133,7 +133,7 @@ subroutine ircame(ifi, nochmd, chanom, typech, ligrel, &
     integer(kind=8) :: adcaii, adcaik, ncmpvl, jnocm3
     integer(kind=8) :: iaux, jaux, nrimpr, jtest, nb_cmp_tot, jnocmp, numcmp, cmpt
     integer(kind=8) :: existc, nbcmfi, nbval, nbcmpmax, vnbcmp(1), rang, nbproc, iproc
-    aster_logical :: lgaux, existm
+    aster_logical :: lgaux, existm, lEmptyLoc
     integer(kind=8) :: iCmp
     character(len=8), pointer :: cmpUserName(:) => null()
     character(len=8), pointer :: cmpCataName(:) => null()
@@ -238,23 +238,36 @@ subroutine ircame(ifi, nochmd, chanom, typech, ligrel, &
         end do
     end if
 !
+!   With a single file (ParallelMesh), a process may have no component
+!   (field without any dof on this process): it must take part in the
+!   collective calls anyway, unless the field is empty on all processes.
+    lEmptyLoc = ASTER_FALSE
+    if (lfichUniq) then
+        vnbcmp(1) = ncmprf
+        call asmpi_comm_vect('MPI_MAX', 'I', 1, vi=vnbcmp)
+        lEmptyLoc = ncmprf .eq. 0 .and. vnbcmp(1) .gt. 0
+    end if
+!
     if (ncmprf > 0) then
         AS_ALLOCATE(vk8=cmpCataName, size=ncmprf)
         do iCmp = 1, ncmprf
             cmpCataName(iCmp) = zk8(adsc-1+iCmp)
         end do
-    else
-        ! avoid leaks
-        if (nbCmp > 0) AS_DEALLOCATE(vk8=cmpUserName)
-        goto 998
+        call utlicm(zk8(adsk+1), &
+                    nbcmp, cmpUserName, &
+                    ncmprf, cmpCataName, &
+                    ncmpve, ntlcmp, &
+                    ntncmp, ntucmp)
+        AS_DEALLOCATE(vk8=cmpCataName)
+    else if (lEmptyLoc) then
+        ncmpve = 0
+        call wkvect(ntlcmp, 'V V I', 1, jaux)
+        call wkvect(ntncmp, 'V V K16', 1, jaux)
+        call wkvect(ntucmp, 'V V K16', 1, jaux)
     end if
-    call utlicm(zk8(adsk+1), &
-                nbcmp, cmpUserName, &
-                ncmprf, cmpCataName, &
-                ncmpve, ntlcmp, &
-                ntncmp, ntucmp)
-    AS_DEALLOCATE(vk8=cmpUserName)
-    AS_DEALLOCATE(vk8=cmpCataName)
+    ! avoid leaks
+    if (nbCmp > 0) AS_DEALLOCATE(vk8=cmpUserName)
+    if (ncmprf .eq. 0 .and. .not. lEmptyLoc) goto 998
     if (ncmpve .gt. 200) then
         call utmess('A', 'MED_99', sk=nochmd)
         goto 999
@@ -268,7 +281,7 @@ subroutine ircame(ifi, nochmd, chanom, typech, ligrel, &
         call jeveuo(ntncmp, 'L', jnocm1)
         call jeveuo(ntucmp, 'L', jnocm2)
         call jecreo('&&IRCAME.CMPLOC', 'V N K16')
-        call jeecra('&&IRCAME.CMPLOC', 'NOMMAX', ncmpve)
+        call jeecra('&&IRCAME.CMPLOC', 'NOMMAX', max(ncmpve, 1))
         cmpt = 0
         do icmp1 = 1, ncmpve
             call jecroc(jexnom('&&IRCAME.CMPLOC', zk16(jnocm1+icmp1-1)))
@@ -288,8 +301,8 @@ subroutine ircame(ifi, nochmd, chanom, typech, ligrel, &
         call wkvect('&&IRCAME.TEST', 'V V I', nbproc, jtest)
         call wkvect('&&IRCAME.COUNT', 'V V S', nbproc, vi4=v_count)
         call wkvect('&&IRCAME.DISPL', 'V V S', nbproc+1, vi4=v_displ)
-        call wkvect('&&IRCAME.NOMCMP2', 'V V K16', ncmpve, jnocmp)
-        call wkvect('&&IRCAME.NOMCMP3', 'V V K16', ncmpve, jnocm3)
+        call wkvect('&&IRCAME.NOMCMP2', 'V V K16', max(ncmpve, 1), jnocmp)
+        call wkvect('&&IRCAME.NOMCMP3', 'V V K16', max(ncmpve, 1), jnocm3)
         call asmpi_allgather_i([ncmpve], one4, zi(jtest), one4, world)
         nb_cmp_tot = 0
         do iproc = 0, nbproc-1

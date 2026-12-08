@@ -62,6 +62,7 @@ module postComp_module
 #include "asterfort/gettco.h"
 #include "asterfort/gnomsd.h"
 #include "asterfort/ischar.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/jedetr.h"
 #include "asterfort/jeexin.h"
 #include "asterfort/jelira.h"
@@ -1472,11 +1473,12 @@ contains
         integer(kind=8), pointer :: listCell(:) => null()
         integer(kind=8) :: nbCellSiro
         integer(kind=8), pointer :: listCellSiro(:) => null()
-        aster_logical :: partialMesh, createFED, modelExist
+        aster_logical :: partialMesh, createFED, modelExist, emptyFED
 !   ------------------------------------------------------------------------------------------------
 !
         nbLigr = postCompRest%nbLigr
         createFED = ASTER_FALSE
+        emptyFED = ASTER_FALSE
         jvBase = jvBaseZ
 
 ! ----- Model already used ?
@@ -1519,15 +1521,23 @@ contains
             if (partialMesh) then
 ! ------------- Get list of cells from user
                 call getelem(mesh, factorKeyword, iOccZero, 'F', listCellJv, nbCell, model=model)
-                ASSERT(nbCell .ge. 1)
-                call jeveuo(listCellJv, 'L', vi=listCell)
-                createFED = ASTER_TRUE
+                if (nbCell .eq. 0) then
+! ----------------- No cells on this subdomain (parallel mesh): no FED here
+!                   (getelem has already checked that the list is not empty on all subdomains)
+                    ASSERT(isParallelMesh(mesh))
+                    emptyFED = ASTER_TRUE
+                    ligrel = ' '
+                    createFED = ASTER_FALSE
+                else
+                    call jeveuo(listCellJv, 'L', vi=listCell)
+                    createFED = ASTER_TRUE
+                end if
             else
                 createFED = ASTER_FALSE
             end if
 
 ! --------- Create FED (ligrel) or get it from model
-            if (option .eq. "SIRO_ELEM") then
+            if (option .eq. "SIRO_ELEM" .and. .not. emptyFED) then
                 if (.not. partialMesh) then
                     call utmamo(model, nbCell, listCellJv)
                     ASSERT(nbCell .ge. 1)
@@ -1547,8 +1557,9 @@ contains
             end if
             call jedetr(listCellJv)
 
-! --------- Add new ligrel in list
-            if (createFED) then
+! --------- Add new ligrel in list (even if empty: getelem is collective and must not be called
+!           again only on some subdomains)
+            if (createFED .or. emptyFED) then
                 nbLigr = nbLigr+1
                 postCompRest%nbLigr = nbLigr
                 ASSERT(nbLigr .le. postCompRest%nbLigrMaxi)
@@ -1581,6 +1592,11 @@ contains
         character(len=8) :: answer
 !   ------------------------------------------------------------------------------------------------
 !
+! ----- Empty FED (no cells on this subdomain for parallel mesh): nothing to check
+        if (ligrelZ .eq. ' ') then
+            goto 99
+        end if
+!
         if (optionZ(1:4) .eq. "EPSP") then
             call dismoi('EXI_TUYAU', ligrelZ, 'LIGREL', repk=answer)
             lPipe = answer .eq. "OUI"
@@ -1595,6 +1611,8 @@ contains
                 call utmess('F', 'CALCULEL6_83', sk=optionZ(1:16))
             end if
         end if
+!
+99      continue
 !
 !   ------------------------------------------------------------------------------------------------
     end subroutine

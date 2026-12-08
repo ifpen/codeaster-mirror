@@ -34,6 +34,7 @@ subroutine ccvepo(option, model, &
 #include "asterfort/dismoi.h"
 #include "asterfort/getelem.h"
 #include "asterfort/gnomsd.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jedetr.h"
 #include "asterfort/jemarq.h"
@@ -112,19 +113,24 @@ subroutine ccvepo(option, model, &
 ! - Get ligrel
     partialMesh = hasCellsDefinedFromCmd(factorKeyword, iOccZero)
     if (partialMesh) then
-! ----- Generate name of ligrel
-        noojb = '12345678.LIGR000000.LIEL'
-        call gnomsd(' ', noojb, 14, 19)
-        ligrel = noojb(1:19)
-
 ! ----- Get list of cells from user
         call getelem(mesh, factorKeyword, iOccZero, 'F', listCellJv, nbCell, model=model)
-        ASSERT(nbCell .ne. 0)
-        call jeveuo(listCellJv, 'L', vi=listCell)
+        if (nbCell .eq. 0) then
+! --------- No cells on this subdomain (parallel mesh): no FED here
+!           (getelem has already checked that the list is not empty on all subdomains)
+            ASSERT(isParallelMesh(mesh))
+            ligrel = ' '
+        else
+! --------- Generate name of ligrel
+            noojb = '12345678.LIGR000000.LIEL'
+            call gnomsd(' ', noojb, 14, 19)
+            ligrel = noojb(1:19)
 
-! ----- Create FED (ligrel) from list of cells
-        call createFEDFromList(model, jvBase, ligrel, &
-                               nbCell, listCell)
+! --------- Create FED (ligrel) from list of cells
+            call jeveuo(listCellJv, 'L', vi=listCell)
+            call createFEDFromList(model, jvBase, ligrel, &
+                                   nbCell, listCell)
+        end if
 
 ! ----- Cleaning
         call jedetr(listCellJv)
@@ -141,8 +147,11 @@ subroutine ccvepo(option, model, &
     end if
 
 ! - Detect POUX on FED
-    call dismoi('EXI_POUX', ligrel, 'LIGREL', repk=answer)
-    postCompPoux%lPoux = answer .eq. "OUI"
+    postCompPoux%lPoux = ASTER_FALSE
+    if (ligrel .ne. ' ') then
+        call dismoi('EXI_POUX', ligrel, 'LIGREL', repk=answer)
+        postCompPoux%lPoux = answer .eq. "OUI"
+    end if
 
     if (postCompPoux%lPoux) then
 ! ----- Get option used to compute mass matrix
