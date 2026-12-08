@@ -130,17 +130,11 @@ class DynaLineFEM:
 
     def getChamMater(self):
         """return the material field"""
-        if "CHAM_MATER" in self.keywords:
-            return self.keywords["CHAM_MATER"]
-        else:
-            return None
+        return self.keywords.get("CHAM_MATER")
 
     def getCaraElem(self):
         """return the CARA_ELEM"""
-        if "CARA_ELEM" in self.keywords:
-            return self.keywords["CARA_ELEM"]
-        else:
-            return None
+        return self.keywords.get("CARA_ELEM")
 
     def getMaillage(self):
         """return the mesh"""
