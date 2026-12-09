@@ -3808,7 +3808,7 @@ class SimpleFieldOnNodesReal(DataField):
             FieldOnNodesReal: field converted
         """
     @typing.overload
-    def toFieldOnNodes(self, dofNum: BaseDOFNumbering, zeroExtension: bool = ...) -> FieldOnNodesReal:
+    def toFieldOnNodes(self, dofNum: BaseDOFNumbering, zeroExtension: bool = False) -> FieldOnNodesReal:
         """
         Convert to FieldOnNodes
         
