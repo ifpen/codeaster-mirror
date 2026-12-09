@@ -272,7 +272,6 @@ subroutine glbels(typco, cequi, effrts, ht, bw, &
 
         ierr = ierrt
 
-
     end if
 
 !   RESTITUTION FINALE DES SECTIONS DE FERRAILLAGE
