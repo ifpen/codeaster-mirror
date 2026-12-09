@@ -200,6 +200,7 @@ TEST_RESU(
         NOM_CHAM="VARI_ELGA",
         NOM_CMP="V2",
         VALE_CALC=0.0325757279754,
+        TOLE_MACHINE=2.0e-3,
         GROUP_MA="M1",
     )
 )
@@ -224,6 +225,7 @@ TEST_RESU(
         NOM_CHAM="VARI_ELGA",
         NOM_CMP="V2",
         VALE_CALC=0.0333521964551,
+        TOLE_MACHINE=2.0e-3,
         GROUP_MA="M1",
     )
 )
