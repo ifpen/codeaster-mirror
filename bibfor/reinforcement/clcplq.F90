@@ -347,12 +347,6 @@ subroutine clcplq(typcmb, typco, nb, precs, &
 
             end if
 
-            ! call cftels(typco, 0, effrts, effm, effn, efft, 0.0, &
-            !             ai(i), as(i), &
-            !             sigmsi, sigmss, sigmci, sigmcs, alpha, &
-            !             ht, 1.0, enrobi, enrobs, facier, fbeton, &
-            !             sigci, sigcs, sigs, uc, um, &
-            !             compress, dnstra(i), thetab, ak, uk, ierr)
             dnstra(i) = -1.d0
 !       CALCUL DU FERRAILLAGE A L'ELS QP
 
