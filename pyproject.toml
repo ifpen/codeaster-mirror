@@ -1,5 +1,9 @@
 [project]
 name = "codeaster-src"
+
+description = "code_aster finite element solver"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
 dynamic = ["version"]
 requires-python = ">=3.11.0"
 dependencies = [
@@ -44,6 +48,9 @@ all = [
 requires = ["setuptools>=80", "setuptools-scm[simple]>=8"]
 build-backend = "setuptools.build_meta"
 
+[tool.uv]
+package = false
+
 [tool.setuptools]
 packages = ["code_aster"]
 
@@ -75,10 +82,10 @@ line-ending = "auto"
 
 [tool.pixi.workspace]
 channels = ["conda-forge"]
-# conda -> pypi name mapping.
-# Without it, pypi packages already provided by conda are installed twice.
-# numpy must come from conda: petsc4py, slepc4py, mgis, mfront depend on it.
-conda-pypi-map = { conda-forge = ".mapping.json" }
+# conda -> pypi name mapping to avoid duplicates...
+# ... but it currently fails in CI
+# conda-pypi-map = { conda-forge = ".mapping.json" }
+conda-pypi-map = false
 platforms = ["linux-64"]
 
 [tool.pixi.tasks]
@@ -148,3 +155,6 @@ mkl = "*"
 default = { features = ["dev", "all"], solve-group = "default" }
 mkl = { features = ["mkl"], solve-group = "default" }
 rtd = { features = ["rtd"], no-default-feature = true }
+
+[tool.pixi.pypi-options]
+extra-index-urls = ["https://nexus.retd.edf.fr/repository/pypi-all/simple"]
