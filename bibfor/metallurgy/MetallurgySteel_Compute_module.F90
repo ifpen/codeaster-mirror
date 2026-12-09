@@ -485,14 +485,14 @@ contains
 !
 ! --------------------------------------------------------------------------------------------------
     subroutine metaSteelCooling(metaSteelPara, &
-                                temp0, temp1, temp2, &
+                                temp1, temp2, &
                                 nbStep, deltaTime01, deltaTime12, &
                                 nbVari, nbHistTRC, &
                                 metaPrev, metaCurr)
 !   ------------------------------------------------------------------------------------------------
 ! ----- Parameters
         integer(kind=8), intent(in) :: nbStep
-        real(kind=8), intent(in) :: temp0, temp1, temp2
+        real(kind=8), intent(in) :: temp1, temp2
         real(kind=8), intent(in) :: deltaTime01, deltaTime12
         integer(kind=8), intent(in) :: nbVari, nbHistTRC
         type(META_SteelParameters), intent(in) :: metaSteelPara
@@ -512,7 +512,7 @@ contains
             metaCurr(STEEL_TEMP) = temp1+ &
                                    (dble(iStep)*(temp2-temp1))/dble(nbStep)
             if (nbStep .eq. 1) then
-                tPoint = (temp1-temp0)/deltaTime01
+                tPoint = (temp2-temp1)/deltaTime12
             else
                 tPoint = (metaCurr(STEEL_TEMP)-tempStep)/deltaTimeStep
             end if
@@ -537,14 +537,14 @@ contains
 !
 ! --------------------------------------------------------------------------------------------------
     subroutine metaSteelHeating(metaSteelPara, &
-                                temp0, temp1, temp2, &
+                                temp1, temp2, &
                                 nbStep, deltaTime01, deltaTime12, &
                                 zAustPrev, &
                                 dPrev, dCurr, zAustCurr)
 !   ------------------------------------------------------------------------------------------------
 ! ----- Parameters
         integer(kind=8), intent(in) :: nbStep
-        real(kind=8), intent(in) :: temp0, temp1, temp2
+        real(kind=8), intent(in) :: temp1, temp2
         real(kind=8), intent(in) :: deltaTime01, deltaTime12
         real(kind=8), intent(inout) :: zAustPrev
         type(META_SteelParameters), intent(in) :: metaSteelPara
@@ -565,11 +565,11 @@ contains
             if (nbStep .eq. 1) then
                 ti1 = temp1
                 ti2 = temp2
-                tPoint = (temp1-temp0)/deltaTime01
+                tPoint = (temp2-temp1)/deltaTime12
             else
                 ti1 = temp1+(temp2-temp1)*dble(iStep-1)/dble(nbStep)
                 ti2 = temp1+(temp2-temp1)*dble(iStep)/dble(nbStep)
-                tpoint = (ti2-ti1)/deltaTimeStep
+                tPoint = (ti2-ti1)/deltaTimeStep
             end if
             zeq1 = min((ti1-metaSteelPara%ac1)/(metaSteelPara%ac3-metaSteelPara%ac1), un)
             zeq2 = min((ti2-metaSteelPara%ac1)/(metaSteelPara%ac3-metaSteelPara%ac1), un)
@@ -579,19 +579,19 @@ contains
                 zAustCurr = zAustPrev
             else
                 if (zeq2 .ge. (un-epsi)) then
-                    tpoint = zero
+                    tPoint = zero
                 end if
                 if (zAustPrev .gt. zeq1) then
-                    zAustCurr = (taux*tpoint/(metaSteelPara%ac3-metaSteelPara%ac1))
+                    zAustCurr = (taux*tPoint/(metaSteelPara%ac3-metaSteelPara%ac1))
                     zAustCurr = zAustCurr*exp(-deltaTimeStep/taux)
-                    zAustCurr = ((-taux*tpoint/(metaSteelPara%ac3-metaSteelPara%ac1))+ &
+                    zAustCurr = ((-taux*tPoint/(metaSteelPara%ac3-metaSteelPara%ac1))+ &
                                  zeq2+zAustCurr-zeq1)* &
                                 (un-zAustPrev)/(un-zeq1)
                     zAustCurr = zAustCurr+zAustPrev
                 else
-                    zAustCurr = (taux*tpoint/(metaSteelPara%ac3-metaSteelPara%ac1))-zeq1+zAustPrev
+                    zAustCurr = (taux*tPoint/(metaSteelPara%ac3-metaSteelPara%ac1))-zeq1+zAustPrev
                     zAustCurr = zAustCurr*exp(-deltaTimeStep/taux)
-                    zAustCurr = (-taux*tpoint/(metaSteelPara%ac3-metaSteelPara%ac1))+zeq2+zAustCurr
+                    zAustCurr = (-taux*tPoint/(metaSteelPara%ac3-metaSteelPara%ac1))+zeq2+zAustCurr
                 end if
             end if
 
@@ -630,7 +630,11 @@ contains
 !
         ASSERT(nbVari .ge. PSTEEL_NB)
         do iPhase = 1, PSTEEL_NB
-            if (metaCurr(iPhase) .lt. 0.d0 .or. metaCurr(iPhase) .gt. 1.d0) then
+            if ((metaCurr(iPhase) .gt. -STEEL_MIN_CUT .and. metaCurr(iPhase) .lt. 0.d0) .or. &
+                (metaCurr(iPhase) .gt. 1.d0 .and. metaCurr(iPhase) .lt. 1.d0+STEEL_MIN_CUT)) then
+                call utmess('A', 'META1_53', si=iPhase, sr=metaCurr(iPhase))
+            else if (metaCurr(iPhase) .lt. -STEEL_MIN_CUT .or. &
+                     metaCurr(iPhase) .gt. 1.d0+STEEL_MIN_CUT) then
                 call utmess('F', 'META1_52', si=iPhase, sr=metaCurr(iPhase))
             end if
         end do

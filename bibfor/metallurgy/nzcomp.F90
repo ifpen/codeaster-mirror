@@ -86,7 +86,7 @@ subroutine nzcomp(jvMaterCode, metaPara, numeComp, &
     case (2)
         metaPara%steel%lNodeDebug = lNodeDebug
         call zacier(metaPara%steel, nbPhase, nbVari, &
-                    tempInit, temp1, temp2, &
+                    temp1, temp2, &
                     deltaTime01, deltaTime12, &
                     metaIn, metaOut)
 

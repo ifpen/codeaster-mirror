@@ -18,7 +18,7 @@
 ! aslint: disable=W0413
 !
 subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
-                    temp0, temp1, temp2, &
+                    temp1, temp2, &
                     deltaTime01, deltaTime12, &
                     metaPrev, metaCurr)
 !
@@ -35,7 +35,7 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 !
     type(META_SteelParameters), intent(in) :: metaSteelPara
     integer(kind=8), intent(in) :: nbPhase, nbVari
-    real(kind=8), intent(in) :: temp0, temp1, temp2
+    real(kind=8), intent(in) :: temp1, temp2
     real(kind=8), intent(in) :: deltaTime01, deltaTime12
     real(kind=8), intent(in) :: metaPrev(nbVari)
     real(kind=8), intent(out) :: metaCurr(nbVari)
@@ -49,7 +49,6 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 ! In  metaSteelPara       : material parameters for metallurgy of steel
 ! In  nbPhase             : number of phases
 ! In  nbVari              : number of internal state variables
-! In  temp0               : temperature at time N-1
 ! In  temp1               : temperature at time N
 ! In  temp2               : temperature at time N+1
 ! In  deltaTime01         : increment of time [N-1, N]
@@ -60,7 +59,7 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 ! --------------------------------------------------------------------------------------------------
 !
     real(kind=8), parameter :: epsi = 1.d-10, epsiTemp = 0.001d0
-    real(kind=8) :: tpoint
+    real(kind=8) :: tPoint
     real(kind=8) :: zeq1, zeq2, zAustPrev, zAustCurr
     real(kind=8) :: dPrev, dCurr
     integer(kind=8) :: j, nbStep, nbHistTRC
@@ -78,7 +77,7 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 ! - Get temperatures
     metaCurr(STEEL_TEMP) = temp2
     metaCurr(TEMP_MARTENSITE) = metaPrev(TEMP_MARTENSITE)
-    tpoint = (temp1-temp0)/deltaTime01
+    tPoint = (temp2-temp1)/deltaTime12
 
 ! - Proportion of austenite
     zAustPrev = un-(metaPrev(PFERRITE)+metaPrev(PPERLITE)+ &
@@ -87,13 +86,13 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 ! - Colding or not ?
     zeq1 = min((temp1-metaSteelPara%ac1)/(metaSteelPara%ac3-metaSteelPara%ac1), un)
     zeq2 = min((temp2-metaSteelPara%ac1)/(metaSteelPara%ac3-metaSteelPara%ac1), un)
-    if (tpoint .gt. zero) then
+    if (tPoint .gt. zero) then
         l_cold = ASTER_FALSE
     else if (temp2 .gt. metaSteelPara%ar3) then
         l_cold = ASTER_FALSE
     else if (temp2 .lt. metaSteelPara%ac1) then
         l_cold = ASTER_TRUE
-    else if (tpoint .lt. zero) then
+    else if (tPoint .lt. zero) then
         l_cold = ASTER_TRUE
     else if (zAustPrev .le. zeq2) then
         l_cold = ASTER_FALSE
@@ -110,7 +109,7 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 
     if (l_cold) then
         call metaSteelCooling(metaSteelPara, &
-                              temp0, temp1, temp2, &
+                              temp1, temp2, &
                               nbStep, deltaTime01, deltaTime12, &
                               nbVari, nbHistTRC, &
                               metaPrev, metaCurr)
@@ -119,7 +118,7 @@ subroutine zwaeckel(metaSteelPara, nbPhase, nbVari, &
 10      continue
         dPrev = metaPrev(SIZE_GRAIN)
         call metaSteelHeating(metaSteelPara, &
-                              temp0, temp1, temp2, &
+                              temp1, temp2, &
                               nbStep, deltaTime01, deltaTime12, &
                               zAustPrev, &
                               dPrev, dCurr, zAustCurr)
