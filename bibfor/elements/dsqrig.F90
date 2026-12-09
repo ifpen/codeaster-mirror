@@ -91,7 +91,7 @@ subroutine dsqrig(plateCara, plateOrie, &
     real(kind=8) :: kmpmt(8, 8), kmpm(8, 8), membcf(8, 8), bcapm(2, 8)
     real(kind=8) :: enerth, ctor, un, zero, eta, excent, qsi
     real(kind=8) :: jacob(5), caraq4(25)
-    aster_logical :: coupmf, exce, ismultic
+    aster_logical :: coupmf, exce, ismultic, indith
     integer(kind=8) :: ndim, nnos, npg, ipoids, icoopg, ivf, idfdx, idfd2, jgano
 !
 ! --------------------------------------------------------------------------------------------------
@@ -469,15 +469,11 @@ subroutine dsqrig(plateCara, plateOrie, &
         call utpvgl(4, 6, pgl, zr(jdepg), depl)
         call dxqloe(flex, memb, mefl, ctor, coupmf, &
                     depl, ener)
-        ! call bsthpl(plateCara, plateOrie, &
-        !             jvGeom, nomte, xyzl, &
-        !             bsigth)
-        ! if (indith) then
-        !     do i = 1, 24
-        !         enerth = enerth+depl(i)*bsigth(i)
-        !     end do
-        !     ener(1) = ener(1)-enerth
-        ! end if
+        call bsthpl(plateCara, plateOrie, indith)
+        if (indith) then
+!           on interdit pour le moment
+            call utmess('F', 'PLATE1_2')
+        end if
     end if
 !
 end subroutine

@@ -41,7 +41,7 @@ subroutine dxmath(plateCara, plateOrie, &
     character(len=*), intent(in) :: famiZ
     integer(kind=8), intent(in) :: npg
     real(kind=8), intent(out) :: df(3, 3), dm(3, 3), dmf(3, 3)
-    integer(kind=8), intent(out) :: indith
+    aster_logical, intent(out) :: indith
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -52,9 +52,9 @@ subroutine dxmath(plateCara, plateOrie, &
 !        1 POUR UN MATERIAU MULTICOUCHE SANS COUPLAGE MEMBRANE-FLEXION
 !        2 POUR UN MATERIAU MULTICOUCHE AVEC COUPLAGE MEMBRANE-FLEXION
 !        0 DANS LES AUTRES CAS
-!     LA VARIABLE INDITH EST INITIALISEE A 0
+!     LA VARIABLE INDITH EST INITIALISEE A TRUE
 !     DANS LE CAS OU LE COEFFICIENT DE DILATATION ALPHA N'A
-!     PAS ETE DONNE, INDITH VAUT -1 ET ON  NE CALCULE PAS LES
+!     PAS ETE DONNE, INDITH EST FAUX ET ON  NE CALCULE PAS LES
 !     CONTRAINTES THERMIQUES
 !
 ! --------------------------------------------------------------------------------------------------
@@ -87,7 +87,7 @@ subroutine dxmath(plateCara, plateOrie, &
     dm = 0.d0
     df = 0.d0
     dmf = 0.d0
-    indith = 0
+    indith = ASTER_TRUE
 
 ! - Get properties of shell
     epais = plateCara%thick
@@ -214,7 +214,7 @@ subroutine dxmath(plateCara, plateOrie, &
                     1, propName(3), propVale(3), &
                     propCode(3), 0)
         if ((propCode(3) .ne. 0) .or. (propVale(3) .eq. 0.d0)) then
-            indith = -1
+            indith = ASTER_FALSE
             goto 90
         end if
         young = propVale(1)
@@ -263,7 +263,7 @@ subroutine dxmath(plateCara, plateOrie, &
                     3, propName(3), propVale(3), &
                     propCode(3), 0)
         if ((propCode(5) .ne. 0) .or. (propVale(5) .eq. 0.d0)) then
-            indith = -1
+            indith = ASTER_FALSE
             goto 90
         end if
 !
@@ -323,7 +323,7 @@ subroutine dxmath(plateCara, plateOrie, &
                     1, propName(indalf), propVale(indalf), &
                     propCode(indalf), 0)
         if ((propCode(indalf) .ne. 0) .or. (propVale(indalf) .eq. 0.d0)) then
-            indith = -1
+            indith = ASTER_FALSE
             goto 90
         end if
         alphat = propVale(indalf)

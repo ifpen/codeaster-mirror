@@ -36,6 +36,7 @@ subroutine dktrig(plateCara, plateOrie, &
 #include "asterfort/r8inir.h"
 #include "asterfort/utbtab.h"
 #include "asterfort/utctab.h"
+#include "asterfort/utmess.h"
 #include "asterfort/utpvgl.h"
 #include "blas/dcopy.h"
 #include "blas/dscal.h"
@@ -62,7 +63,7 @@ subroutine dktrig(plateCara, plateOrie, &
     real(kind=8) :: xab1(3, 9), depl(18)
     real(kind=8) :: flex(81), memb(36), mefl(54)
     real(kind=8) :: ctor
-    aster_logical :: coupmf
+    aster_logical :: coupmf, indith
     real(kind=8) :: qsi, eta, carat3(21)
     blas_int :: b_incx, b_incy, b_n
     real(kind=8) :: matrRigi(300), ener(3)
@@ -150,16 +151,11 @@ subroutine dktrig(plateCara, plateOrie, &
         call utpvgl(3, 6, pgl, zr(jvDisp), depl)
         call dxtloe(flex, memb, mefl, ctor, coupmf, &
                     depl, ener)
-        ! call bsthpl(plateCara, plateOrie, &
-        !             jvGeom, nomte, xyzl, &
-        !             bsigth)
-        ! if (indith) then
-        !     enerTher = 0.d0
-        !     do i = 1, 18
-        !         enerTher = enerTher+depl(i)*bsigth(i)
-        !     end do
-        !     ener(1) = ener(1)-enerTher
-        ! end if
+        call bsthpl(plateCara, plateOrie, indith)
+        if (indith) then
+!           on interdit pour le moment
+            call utmess('F', 'PLATE1_2')
+        end if
     end if
 !
     if (present(matrRigi_)) then

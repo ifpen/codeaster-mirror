@@ -128,6 +128,14 @@ class DynaLineFEM:
         """return the model"""
         return self.keywords["MODELE"]
 
+    def getChamMater(self):
+        """return the material field"""
+        return self.keywords.get("CHAM_MATER")
+
+    def getCaraElem(self):
+        """return the CARA_ELEM"""
+        return self.keywords.get("CARA_ELEM")
+
     def getMaillage(self):
         """return the mesh"""
         return self.getModele().getMesh()
@@ -1396,6 +1404,11 @@ class DynaLineResu:
             keywords["SOLVEUR"] = self.solveur
         if self.dynaLineExcit.get():
             keywords["EXCIT"] = self.dynaLineExcit.get()
+        if self.base_calcul == "PHYS":
+            if self.dynaLineFEM.getCaraElem():
+                keywords["CARA_ELEM"] = self.dynaLineFEM.getCaraElem()
+            if self.dynaLineFEM.getChamMater():
+                keywords["CHAM_MATER"] = self.dynaLineFEM.getChamMater()
         return keywords
 
     def __getDynaVibra(self):

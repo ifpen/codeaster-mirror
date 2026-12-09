@@ -39,6 +39,7 @@ subroutine q4grig(plateCara, plateOrie, &
 #include "asterfort/utbtab.h"
 #include "asterfort/utctab.h"
 #include "asterfort/utdtab.h"
+#include "asterfort/utmess.h"
 #include "asterfort/utpvgl.h"
 #include "jeveux.h"
 !
@@ -69,7 +70,7 @@ subroutine q4grig(plateCara, plateOrie, &
     real(kind=8) :: mefli(96), mefl(96), kmc(96), kfc(144)
     real(kind=8) :: enerTher, caraq4(25)
     real(kind=8) :: jacob(5), qsi, eta
-    aster_logical :: coupmf
+    aster_logical :: coupmf, indith
     integer(kind=8) :: i, jvDisp, k
     real(kind=8) :: ctor, excent
     real(kind=8) :: matrRigi(300), ener(3)
@@ -169,16 +170,11 @@ subroutine q4grig(plateCara, plateOrie, &
         call utpvgl(4, 6, pgl, zr(jvDisp), depl)
         call dxqloe(flex, memb, mefl, ctor, coupmf, &
                     depl, ener)
-        ! call bsthpl(plateCara, plateOrie, &
-        !             jvGeom, nomte, xyzl, &
-        !             bsigth)
-        ! if (indith) then
-        !     enerTher = 0.d0
-        !     do i = 1, 24
-        !         enerTher = enerTher+depl(i)*bsigth(i)
-        !     end do
-        !     ener(1) = ener(1)-enerTher
-        ! end if
+        call bsthpl(plateCara, plateOrie, indith)
+        if (indith) then
+!           on interdit pour le moment
+            call utmess('F', 'PLATE1_2')
+        end if
     end if
 !
     if (present(matrRigi_)) then

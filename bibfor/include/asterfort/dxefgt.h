@@ -15,13 +15,15 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
+#include "asterf_types.h"
 !
 interface
     subroutine dxefgt(plateCara, plateOrie, &
-                      sigt)
+                      sigt, indith_)
         use plate_type
         type(plateCara_Para), intent(in) :: plateCara
         type(plateOrie_Para), intent(in) :: plateOrie
         real(kind=8) :: sigt(32)
+        aster_logical, intent(out), optional :: indith_
     end subroutine dxefgt
 end interface
