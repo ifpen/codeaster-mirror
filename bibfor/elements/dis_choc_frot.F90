@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -54,11 +54,10 @@ subroutine dis_choc_frot(DD, iret)
     type(te0047_dscr), intent(in) :: DD
     integer(kind=8), intent(out) :: iret
 !
-! person_in_charge: jean-luc.flejou at edf.fr
 ! --------------------------------------------------------------------------------------------------
 !
     integer(kind=8) :: jdc, irep, imat, ivarim, ii, ivitp, idepen, iviten, neq, igeom, ivarip, fdnc
-    integer(kind=8) :: iretlc, ifono, icontm, icontp, iiter, iterat
+    integer(kind=8) :: iretlc, ifono, icontm, icontp
 !
 !   Les variables internes
     integer(kind=8), parameter :: nbvari = 10
@@ -70,7 +69,7 @@ subroutine dis_choc_frot(DD, iret)
     real(kind=8) :: r8bid
     character(len=8) :: k8bid
 !
-    aster_logical :: IsSymetrique, IsDynamique, IsStatique, Prediction
+    aster_logical :: IsSymetrique
     blas_int :: b_incx, b_incy, b_n
 !
 ! --------------------------------------------------------------------------------------------------
@@ -80,9 +79,6 @@ subroutine dis_choc_frot(DD, iret)
     call jevech('PCADISK', 'L', jdc)
     call jevech('PGEOMER', 'L', igeom)
     call jevech('PCONTMR', 'L', icontm)
-!   on recupere le no de l'iteration de newton
-    call jevech('PITERAT', 'L', iiter)
-    iterat = zi(iiter)
 !
     call infdis('REPK', irep, r8bid, k8bid)
 !   absolu vers local ? ---
@@ -124,17 +120,14 @@ subroutine dis_choc_frot(DD, iret)
 !
     call tecach('ONO', 'PVITPLU', 'L', iretlc, iad=ivitp)
     if (iretlc .eq. 0) then
-        IsDynamique = ASTER_TRUE
         if (DD%ndim .eq. 3) then
             call utpvgl(DD%nno, DD%nc, DD%pgl, zr(ivitp), dvl)
         else
             call ut2vgl(DD%nno, DD%nc, DD%pgl, zr(ivitp), dvl)
         end if
     else
-        IsDynamique = ASTER_FALSE
         dvl(:) = 0
     end if
-    IsStatique = .not. IsDynamique
 !
     call tecach('ONO', 'PDEPENT', 'L', iretlc, iad=idepen)
     if (iretlc .eq. 0) then
@@ -163,12 +156,10 @@ subroutine dis_choc_frot(DD, iret)
 !   Relation de comportement de choc
     call hasSymmetricTangentMatrix(DD, IsSymetrique)
     if (IsSymetrique) then
-        ! Prédiction en dynamique, on retourne les efforts précédents
-        Prediction = IsDynamique .and. (iterat .eq. 1) .and. (DD%option .eq. 'RAPH_MECA')
         ! Formulation symétrique
         call dis_choc_frot_syme(DD, zi(imat), ulp, zr(igeom), klv, &
-                                kgv, dpe, Prediction, &
-                                force, varmo, varpl)
+                                kgv, dpe, &
+                                force, varpl)
     else
         ! Formulation non symétrique
         call dis_choc_frot_nosyme(DD, zi(imat), ulp, zr(igeom), klv, &

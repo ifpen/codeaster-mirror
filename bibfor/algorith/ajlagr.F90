@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -24,6 +24,7 @@ subroutine ajlagr(rigid, masse, masinv)
 #include "asterfort/assert.h"
 #include "asterfort/detrsd.h"
 #include "asterfort/jedema.h"
+#include "asterfort/jeexin.h"
 #include "asterfort/jelibe.h"
 #include "asterfort/jemarq.h"
 #include "asterfort/jeveuo.h"
@@ -44,6 +45,7 @@ subroutine ajlagr(rigid, masse, masinv)
 ! OUT : MASINV : NOM DE LA MATRICE DE MASSE AVEC LES LAGRANGES
 !-----------------------------------------------------------------------
     integer(kind=8) :: neq, hbloc, nbbloc, mxddl
+    integer(kind=8) :: iret, nblagr
     real(kind=8) :: zero, un, mmax, kmax, coef, lcoef(2)
     character(len=1) :: typmat, typma2, typcst(2)
     character(len=8) :: raid, mass, masi, nomddl, matrer
@@ -176,23 +178,30 @@ subroutine ajlagr(rigid, masse, masinv)
     AS_ALLOCATE(vi=lagr, size=neq*mxddl)
     call pteddl('NUME_DDL', numddl, mxddl, nomddl, neq, &
                 tabl_equa=lagr)
-    call jeveuo(masi//'           .CONL', 'E', jconl)
-    if (typmat .eq. 'R') then
-        do i = 0, neq-1
-            if (lagr(1+i) .ne. 0) then
-                zr(jconl+i) = mmax
-            else
-                zr(jconl+i) = un
-            end if
-        end do
-    else
-        do i = 0, neq-1
-            if (lagr(1+i) .ne. 0) then
-                zc(jconl+i) = cmmax
-            else
-                zc(jconl+i) = cun
-            end if
-        end do
+!
+!   Le .CONL n'existe que s'il y a des ddls de Lagrange
+    nblagr = count(lagr(1:neq) .ne. 0)
+    if (nblagr .gt. 0) then
+        call jeexin(masi//'           .CONL', iret)
+        ASSERT(iret .ne. 0)
+        call jeveuo(masi//'           .CONL', 'E', jconl)
+        if (typmat .eq. 'R') then
+            do i = 0, neq-1
+                if (lagr(1+i) .ne. 0) then
+                    zr(jconl+i) = mmax
+                else
+                    zr(jconl+i) = un
+                end if
+            end do
+        else
+            do i = 0, neq-1
+                if (lagr(1+i) .ne. 0) then
+                    zc(jconl+i) = cmmax
+                else
+                    zc(jconl+i) = cun
+                end if
+            end do
+        end if
     end if
 !
 !

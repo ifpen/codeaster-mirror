@@ -1,6 +1,6 @@
 # coding: utf-8
 
-# Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+# Copyright (C) 1991 - 2026  EDF www.code-aster.org
 #
 # This file is part of Code_Aster.
 #
@@ -94,9 +94,6 @@ def ther_non_line_ops(self, **args):
         REUSE=args["reuse"],
         SCHEMA_TEMPS=args.get("SCHEMA_TEMPS"),
     )
-    if kwds["SOLVEUR"]["METHODE"] == "PETSC":
-        if kwds["SOLVEUR"]["PRE_COND"] == "LDLT_SP":
-            kwds["SOLVEUR"]["REAC_PRECOND"] = 0
 
     phys_pb = PhysicalProblem(args["MODELE"], args["CHAM_MATER"], args["CARA_ELEM"])
     # Add loads

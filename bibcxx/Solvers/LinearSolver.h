@@ -6,7 +6,7 @@
  * @brief Fichier entete de la classe LinearSolver
  * @author Nicolas Sellenet
  * @section LICENCE
- *   Copyright (C) 1991 - 2025  EDF R&D                www.code-aster.org
+ *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
  *   This file is part of Code_Aster.
  *
@@ -53,6 +53,13 @@ class LinearSolver : public DataStructure {
 
     void _solve( const std::string &rhsName, const std::string &diriName,
                  const std::string &resultName ) const;
+
+    /**
+     * @brief Delete the factorized matrix
+     * @param keepPreconditioner Keep the MUMPS instance of a LDLT_SP/LDLT_DP
+     *        preconditioner that may be reused with another matrix
+     */
+    bool _deleteFactorizedMatrix( const bool keepPreconditioner );
 
   public:
     /**
@@ -131,7 +138,7 @@ class LinearSolver : public DataStructure {
     bool factorize( const BaseAssemblyMatrixPtr currentMatrix, bool raiseException = false );
 
     /**
-     * @brief Factorisation d'une matrice
+     * @brief Delete the factorized matrix (and the preconditioner if any)
      */
     bool deleteFactorizedMatrix();
 
