@@ -23,7 +23,8 @@ variables:
   WEEKLY_RUN: "unset"
   TZ: "Europe/Paris"
   UV_DEFAULT_INDEX: "https://nexus.retd.edf.fr/repository/pypi-all/simple"
-  UV_INSECURE_HOST: "https://nexus.retd.edf.fr"
+  UV_INSECURE_HOST: "https://nexus.retd.edf.fr https://gitlab.pleiade.edf.fr"
+  UV_SYSTEM_CERTS: true
 
 default:
   tags:
