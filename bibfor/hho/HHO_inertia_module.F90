@@ -32,13 +32,6 @@ module HHO_inertia_module
 #include "asterfort/HHO_size_module.h"
 #include "blas/dsyev.h"
 !
-! Relative tolerance used to detect clusters of nearly equal eigenvalues.
-! The criterion is relative to the spectral radius of the inertia tensor.
-    real(kind=8), parameter :: HHO_EIGEN_CLUSTER_TOL = 1.d-8
-!
-! Threshold used when accepting projected Cartesian directions.
-    real(kind=8), parameter :: HHO_PROJECTION_TOL = 100.d0*epsilon(1.d0)
-!
 ! --------------------------------------------------------------------------------------------------
 !
 ! HHO - utilitaries
@@ -47,7 +40,7 @@ module HHO_inertia_module
 !
 ! --------------------------------------------------------------------------------------------------
     public :: hhoLocalAxesCell, hhoLocalAxesFace
-    private :: canonicalizeEigenvectors
+    private :: hhoCanonicalAxes
 !
 contains
 !
@@ -55,107 +48,90 @@ contains
 !
 !===================================================================================================
 !
-    subroutine canonicalizeEigenvectors(evalues, evectors, n)
+    subroutine hhoCanonicalAxes(axes, evalues, nvec)
 !
         implicit none
 !
-        integer(kind=8), intent(in) :: n
-        real(kind=8), intent(in) :: evalues(3)
-        real(kind=8), intent(inout) :: evectors(3, 3)
+        integer(kind=8), intent(in) :: nvec
+        real(kind=8), intent(inout) :: axes(3, nvec)
+        real(kind=8), intent(in) :: evalues(nvec)
 !
-! --------------------------------------------------------------------------------------------------
-!   HHO - inertial
+! ---------------------------------------------------------------------------------
+!  HHO - inertial
+!  Make the inertia axes returned by dsyev independent of rounding noise
 !
-!   Build a deterministic orthonormal basis in each eigenspace associated
-!   with equal or nearly equal eigenvalues.
+!  When eigenvalues are (nearly) equal - square/cubic cells, square faces - the
+!  eigenvectors of the cluster are only defined up to a rotation inside their
+!  eigenspace, and dsyev returns a direction fixed by rounding noise. They are
+!  replaced by a canonical basis of the eigenspace: the cartesian axes projected
+!  on it, taken greedily (largest projection first, lowest index on ties) and
+!  orthonormalized. Then each axis gets a sign convention: positive projection on
+!  a fixed generic direction (a flipped axis changes the sign of odd monomials).
 !
-!   LAPACK may return different orthonormal bases for a multiple eigenspace
-!   after small round-off perturbations. For each eigenvalue cluster, this
-!   routine builds the invariant orthogonal projector and projects the
-!   Cartesian directions ex, ey and ez in a fixed order. A twice-applied
-!   modified Gram-Schmidt procedure then provides a deterministic basis.
+!  The eigenvalues are in ascending order (dsyev), the axes are orthonormal.
+!  There remains an ambiguity zone around the thresholds: two computations that
+!  fall on both sides of a threshold can still give different axes.
 !
-!   For a cluster of size one, the same construction fixes the sign of the
-!   corresponding eigenvector.
+!   IO axes     : the eigenvectors (one per column)
+!   In evalues  : the eigenvalues (ascending)
+!   In nvec     : number of axes
+! ---------------------------------------------------------------------------------
 !
-!   In evalues   : eigenvalues in ascending order
-!   IO evectors  : eigenvectors stored columnwise
-!   In n         : number of eigenpairs to process
+        real(kind=8), parameter :: tol_eig = 1.d-8, tol_comp = 1.d-8
+        real(kind=8), parameter :: wsign(3) = (/0.95424771154848d0, 0.19969359414054d0, &
+                                                0.22256184188608d0/)
+        real(kind=8) :: lmax, proj(3, 3), w(3), wbest(3), nrm, best
+        integer(kind=8) :: i, j, k, c, q
 !
-! --------------------------------------------------------------------------------------------------
+        lmax = maxval(abs(evalues(1:nvec)))
+        if (lmax > 0.d0) then
 !
-        integer(kind=8) :: ibeg, iend, i, j, k, nbuilt, cluster_size
-        real(kind=8) :: lambda_scale, cluster_tol, projection_tol
-        real(kind=8) :: projector(3, 3), canonical_vectors(3, 3)
-        real(kind=8) :: candidate(3), candidate_norm, alpha
+! ----- Loop on clusters of eigenvalues
+            i = 1
+            do while (i <= nvec)
+                j = i
+                do while (j < nvec)
+                    if (abs(evalues(j+1)-evalues(i)) > tol_eig*lmax) exit
+                    j = j+1
+                end do
 !
-        ASSERT(n >= 1 .and. n <= 3)
-!
-! ----- Use a genuinely relative criterion. The fallback avoids a zero
-!       tolerance for a null inertia tensor.
-        lambda_scale = max(maxval(abs(evalues(1:n))), tiny(1.d0))
-        cluster_tol = HHO_EIGEN_CLUSTER_TOL*lambda_scale
-        projection_tol = HHO_PROJECTION_TOL
-!
-        ibeg = 1
-        do while (ibeg <= n)
-!
-! --------- Identify a cluster of consecutive, nearly equal eigenvalues.
-            iend = ibeg
-            do while (iend < n)
-                if (abs(evalues(iend+1)-evalues(iend)) > cluster_tol) exit
-                iend = iend+1
-            end do
-            cluster_size = iend-ibeg+1
-!
-! --------- Build the invariant orthogonal projector onto the eigenspace.
-            projector = 0.d0
-            do k = ibeg, iend
-                do i = 1, 3
-                    do j = 1, 3
-                        projector(i, j) = projector(i, j)+ &
-                                          evectors(i, k)*evectors(j, k)
+                if (j > i) then
+! --------- Projector on the eigenspace
+                    proj = matmul(axes(1:3, i:j), transpose(axes(1:3, i:j)))
+! --------- Canonical basis: cartesian axes projected, greedy choice
+                    do k = i, j
+                        best = -1.d0
+                        wbest = 0.d0
+                        do c = 1, 3
+                            w = proj(1:3, c)
+                            do q = i, k-1
+                                w = w-dot_product(w, axes(1:3, q))*axes(1:3, q)
+                            end do
+                            nrm = norm2(w)
+                            if (nrm > best+tol_comp) then
+                                best = nrm
+                                wbest = w
+                            end if
+                        end do
+                        ASSERT(best > 0.d0)
+                        axes(1:3, k) = wbest/best
                     end do
-                end do
-            end do
-!
-! --------- Project ex, ey and ez in fixed order and orthonormalize.
-            canonical_vectors = 0.d0
-            nbuilt = 0
-            do k = 1, 3
-                candidate = projector(:, k)
-!
-! ------------- First modified Gram-Schmidt pass.
-                do j = 1, nbuilt
-                    alpha = dot_product(candidate, canonical_vectors(:, j))
-                    candidate = candidate-alpha*canonical_vectors(:, j)
-                end do
-!
-! ------------- Reorthogonalization pass.
-                do j = 1, nbuilt
-                    alpha = dot_product(candidate, canonical_vectors(:, j))
-                    candidate = candidate-alpha*canonical_vectors(:, j)
-                end do
-!
-                candidate_norm = norm2(candidate)
-                if (candidate_norm > projection_tol) then
-                    nbuilt = nbuilt+1
-                    canonical_vectors(:, nbuilt) = candidate/candidate_norm
                 end if
-!
-                if (nbuilt == cluster_size) exit
+                i = j+1
             end do
+        end if
 !
-! --------- The projected Cartesian directions must span the eigenspace.
-            ASSERT(nbuilt == cluster_size)
-!
-! --------- Replace the LAPACK basis with the deterministic basis.
-            evectors(:, ibeg:iend) = canonical_vectors(:, 1:cluster_size)
-!
-            ibeg = iend+1
+! ----- Sign convention: positive projection on a fixed generic direction.
+!       This direction is far (|cos| > 0.015) from every direction (n1,n2,n3)/|n| with
+!       integer |ni| <= 4: axes aligned with usual meshes, including their slightly
+!       tilted versions, never get an ambiguous sign.
+        do k = 1, nvec
+            if (dot_product(axes(1:3, k), wsign) < 0.d0) then
+                axes(1:3, k) = -axes(1:3, k)
+            end if
         end do
 !
-    end subroutine canonicalizeEigenvectors
+    end subroutine
 !
 !===================================================================================================
 !
@@ -207,12 +183,8 @@ contains
                    evalues, work, b_lwork, info)
         ASSERT(info == 0)
 !
-! ----- Canonicalize multiple eigenspaces and fix isolated eigenvector signs.
-        call canonicalizeEigenvectors(evalues, axes, hhoCell%ndim)
-!
-        do idim = 1, hhoCell%ndim
-            axes(1:3, idim) = axes(1:3, idim)/norm2(axes(1:3, idim))
-        end do
+! ----- Make the axes independent of rounding noise (degenerate eigenvalues, sign)
+        call hhoCanonicalAxes(axes, evalues, hhoCell%ndim)
 !
     end function hhoLocalAxesCell
 !
@@ -270,12 +242,10 @@ contains
             ASSERT(info == 0)
             ASSERT(minloc(evalues(1:hhoFace%ndim+1), dim=1) == 1)
 !
-! ----- Canonicalize the normal eigenspace and the tangent eigenspace.
-!       For a face with equal tangential eigenvalues, the tangent basis is
-!       reconstructed by projecting ex, ey and ez onto the tangent plane.
-            call canonicalizeEigenvectors(evalues, axes_3d, 3)
-!
             axes = axes_3d(:, 2:3)
+!
+! ----- Make the tangent axes independent of rounding noise (degenerate eigenvalues, sign)
+            call hhoCanonicalAxes(axes, evalues(2:3), 2)
         end if
 !
     end function hhoLocalAxesFace
