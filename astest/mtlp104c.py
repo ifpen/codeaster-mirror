@@ -811,6 +811,88 @@ TEST_RESU(
         ),
     )
 )
+##########################################################
+#
+#### Test sur l'indicateur de cycle thermique
+#
+##########################################################
+# Test à t = 2.4
+TEST_RESU(
+    RESU=(
+        # CYCL_THER
+        _F(
+            RESULTAT=result,
+            INST=2.4,
+            NOM_CHAM="META_ELNO",
+            GROUP_MA="MO",
+            GROUP_NO="NO1",
+            NOM_CMP="V12",
+            VALE_CALC=2.0,
+        ),
+    )
+)
+# Test à t = 64
+TEST_RESU(
+    RESU=(
+        # CYCL_THER
+        _F(
+            RESULTAT=result,
+            INST=64,
+            NOM_CHAM="META_ELNO",
+            GROUP_MA="MO",
+            GROUP_NO="NO1",
+            NOM_CMP="V12",
+            ORDRE_GRANDEUR=1,
+            VALE_CALC=0.0,
+        ),
+    )
+)
+# Test à t = 164
+TEST_RESU(
+    RESU=(
+        # CYCL_THER
+        _F(
+            RESULTAT=result,
+            INST=164,
+            NOM_CHAM="META_ELNO",
+            GROUP_MA="MO",
+            GROUP_NO="NO1",
+            NOM_CMP="V12",
+            VALE_CALC=2.0,
+        ),
+    )
+)
+# Test à t = 264
+TEST_RESU(
+    RESU=(
+        # CYCL_THER
+        _F(
+            RESULTAT=result,
+            INST=264,
+            NOM_CHAM="META_ELNO",
+            GROUP_MA="MO",
+            GROUP_NO="NO1",
+            NOM_CMP="V12",
+            ORDRE_GRANDEUR=1,
+            VALE_CALC=0.0,
+        ),
+    )
+)
+# Test à t = 308
+TEST_RESU(
+    RESU=(
+        # CYCL_THER
+        _F(
+            RESULTAT=result,
+            INST=308,
+            NOM_CHAM="META_ELNO",
+            GROUP_MA="MO",
+            GROUP_NO="NO1",
+            NOM_CMP="V12",
+            VALE_CALC=2.0,
+        ),
+    )
+)
 
 # Test à t = t8 pour le script python
 # en utilisant les mêmes valeurs de non-regression que le résultat issu de CALC_META
