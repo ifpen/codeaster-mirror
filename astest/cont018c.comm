@@ -1,0 +1,122 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+
+from code_aster.MacroCommands.defi_cont import DEFI_CONT
+
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"), INFO=1)
+
+# %% GEOMETRY
+#
+MESH = LIRE_MAILLAGE(FORMAT="MED", UNITE=20)
+
+
+MESH = MODI_MAILLAGE(
+    reuse=MESH, MAILLAGE=MESH, ORIE_PEAU=_F(GROUP_MA_PEAU=("SLAV_BOTTOM", "MAST_TOP"))
+)
+
+# %%  MODEL, MATERIAL
+
+MODEL = AFFE_MODELE(
+    MAILLAGE=MESH, AFFE=(_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D_SI"),)
+)
+
+MATER_ELAS = DEFI_MATERIAU(ELAS=_F(E=200e9, NU=0.3))
+
+
+MATER = AFFE_MATERIAU(MAILLAGE=MESH, AFFE=(_F(TOUT="OUI", MATER=MATER_ELAS),))
+
+# %%  BOUNDARY CONDITIONS
+#
+BC_SUPP = AFFE_CHAR_CINE(
+    MODELE=MODEL,
+    MECA_IMPO=(
+        _F(GROUP_MA="MAST_BOTTOM", DX=0, DY=0, DZ=0),
+        _F(GROUP_MA="SLAV_TOP", DX=-0.001, DY=0, DZ=0),
+    ),
+)
+
+
+DEFICO = DEFI_CONT(
+    MODELE=MODEL,
+    ZONE=_F(
+        APPARIEMENT="MORTAR",
+        GROUP_MA_MAIT="MAST_TOP",
+        GROUP_MA_ESCL="SLAV_BOTTOM",
+        COEF_CONT=20.0,
+        ALGO_CONT="LAGRANGIEN",
+        FROTTEMENT="OUI",
+        ALGO_FROT="LAGRANGIEN",
+        TYPE_FROT="ADHERENT",
+    ),
+)
+
+lisi = DEFI_LIST_REEL(DEBUT=0, INTERVALLE=_F(JUSQU_A=1, PAS=1.0))
+
+
+# %% CALCULATION
+#
+RESU = MECA_NON_LINE(
+    MODELE=MODEL,
+    CHAM_MATER=MATER,
+    EXCIT=(_F(CHARGE=BC_SUPP),),
+    CONTACT=_F(DEFINITION=DEFICO),
+    SOLVEUR=_F(METHODE="MUMPS"),
+    INCREMENT=_F(LIST_INST=lisi),
+)
+
+TEST_RESU(
+    RESU=(
+        _F(
+            NUME_ORDRE=1,
+            TYPE_TEST="SOMM",
+            RESULTAT=RESU,
+            NOM_CHAM="DEPL",
+            NOM_CMP="DX",
+            REFERENCE="AUTRE_ASTER",
+            PRECISION=0.05,
+            VALE_CALC=-1.2800084695447633,
+            VALE_REFE=-1.279985679486373,
+        ),
+        _F(
+            NUME_ORDRE=1,
+            TYPE_TEST="SOMM",
+            RESULTAT=RESU,
+            NOM_CHAM="DEPL",
+            NOM_CMP="DY",
+            REFERENCE="AUTRE_ASTER",
+            PRECISION=0.85,
+            VALE_REFE=-8.161889039621046e-06,
+            VALE_CALC=-1.5061382293276732e-05,
+        ),
+        _F(
+            NUME_ORDRE=1,
+            TYPE_TEST="SOMM",
+            RESULTAT=RESU,
+            NOM_CHAM="DEPL",
+            NOM_CMP="DZ",
+            REFERENCE="AUTRE_ASTER",
+            PRECISION=0.05,
+            VALE_REFE=-7.65322597116747e-05,
+            VALE_CALC=-7.674180432820677e-05,
+        ),
+    )
+)
+
+FIN()

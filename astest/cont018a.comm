@@ -1,0 +1,127 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"), INFO=1)
+
+# %% GEOMETRY
+#
+MESH = LIRE_MAILLAGE(FORMAT="MED", UNITE=20).convertToLinear()
+
+
+MESH = MODI_MAILLAGE(
+    reuse=MESH, MAILLAGE=MESH, ORIE_PEAU=_F(GROUP_MA_PEAU=("SLAV_BOTTOM", "MAST_TOP"))
+)
+
+# %%  MODEL, MATERIAL
+
+MODEL = AFFE_MODELE(
+    MAILLAGE=MESH, AFFE=(_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D_SI"),)
+)
+
+MATER_ELAS = DEFI_MATERIAU(ELAS=_F(E=200e9, NU=0.3))
+
+
+MATER = AFFE_MATERIAU(MAILLAGE=MESH, AFFE=(_F(TOUT="OUI", MATER=MATER_ELAS),))
+
+# %%  BOUNDARY CONDITIONS
+#
+BC_SUPP = AFFE_CHAR_CINE(
+    MODELE=MODEL,
+    MECA_IMPO=(
+        _F(GROUP_MA="MAST_BOTTOM", DX=0, DY=0, DZ=0),
+        _F(GROUP_MA="SLAV_TOP", DX=-0.001, DY=0, DZ=0),
+    ),
+)
+
+BC_RACCORD = AFFE_CHAR_MECA(
+    MODELE=MODEL,
+    LIAISON_MASSIF=_F(
+        GROUP_MA_ESCL="SLAV_BOTTOM",
+        GROUP_MA_MAIT="MAST_TOP",
+        METHODE="LAGRANGIEN",
+        APPARIEMENT="MORTAR",
+        TYPE_APPA="FORCEBRUTE",
+    ),
+)
+
+
+# %% CALCULATIOn
+#
+RESU = MECA_STATIQUE(
+    MODELE=MODEL,
+    CHAM_MATER=MATER,
+    EXCIT=(_F(CHARGE=BC_SUPP), _F(CHARGE=BC_RACCORD)),
+    SOLVEUR=_F(METHODE="MUMPS"),
+)
+
+TEST_RESU(
+    RESU=(
+        _F(
+            NUME_ORDRE=1,
+            TYPE_TEST="SOMM",
+            RESULTAT=RESU,
+            NOM_CHAM="DEPL",
+            NOM_CMP="DX",
+            VALE_CALC=-0.3840006319566272,
+        ),
+        _F(
+            NUME_ORDRE=1,
+            TYPE_TEST="SOMM",
+            RESULTAT=RESU,
+            NOM_CHAM="DEPL",
+            NOM_CMP="DY",
+            VALE_CALC=-2.549672945483709e-06,
+        ),
+        _F(
+            NUME_ORDRE=1,
+            TYPE_TEST="SOMM",
+            RESULTAT=RESU,
+            NOM_CHAM="DEPL",
+            NOM_CMP="DZ",
+            VALE_CALC=-4.891252191303512e-05,
+        ),
+        _F(
+            NUME_ORDRE=1,
+            TYPE_TEST="SOMM",
+            RESULTAT=RESU,
+            NOM_CHAM="DEPL",
+            NOM_CMP="LAGX",
+            VALE_CALC=-1889371885902.9822,
+        ),
+        _F(
+            NUME_ORDRE=1,
+            TYPE_TEST="SOMM",
+            RESULTAT=RESU,
+            NOM_CHAM="DEPL",
+            NOM_CMP="LAGY",
+            VALE_CALC=320115943.0286548,
+        ),
+        _F(
+            NUME_ORDRE=1,
+            TYPE_TEST="SOMM",
+            RESULTAT=RESU,
+            NOM_CHAM="DEPL",
+            NOM_CMP="LAGZ",
+            VALE_CALC=-2263427168.073842,
+        ),
+    )
+)
+
+FIN()

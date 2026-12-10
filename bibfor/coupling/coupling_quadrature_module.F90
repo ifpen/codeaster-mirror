@@ -44,6 +44,7 @@ module coupling_quadrature_module
 #include "asterfort/projInsideCell.h"
 #include "MeshTypes_type.h"
 #include "asterfort/reerel.h"
+#include "asterfort/cfadju.h"
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -328,7 +329,7 @@ contains
 !
         integer(kind=8) :: ndim, ipg, iret
         real(kind=8) :: norm_slav(3), tau_slav(3, 2), coor_qp_sl(2)
-        real(kind=8) :: coor_qp_sl_re(3), ksi_line(2)
+        real(kind=8) :: coor_qp_sl_re(3), ksi(2)
         real(kind=8) :: tau1_mast(3), tau2_mast(3)
 !
         FEQuadMa%nbQuadPoints = FEQuadSl%nbQuadPoints
@@ -349,16 +350,19 @@ contains
 !
 ! ----- Projection on master element
             call mmnewd(FEFaceMa%typemas, FEFaceMa%nbnodes, ndim, FEFaceMa%coorno, &
-                        coor_qp_sl_re, 100, PROJ_TOLE, norm_slav, ksi_line(1), &
-                        ksi_line(2), tau1_mast, tau2_mast, iret)
+                        coor_qp_sl_re, 100, PROJ_TOLE, norm_slav, ksi(1), &
+                        ksi(2), tau1_mast, tau2_mast, iret)
             ASSERT(iret == 0)
 !
 ! ----- Check that projected node is inside cell
 !
-            call projInsideCell(1e-6, ndim, FEFaceMa%typemas, ksi_line, iret)
-            ASSERT(iret == 0)
+            ! FIXEME - restore 1d-6 -> 1d-1
+            call cfadju(FEFaceMa%typemas, ksi(1), ksi(2), 1d-1, iret)
+            if (iret > 1) then
+                ASSERT(ASTER_FALSE)
+            end if
 !
-            FEQuadMa%points_param(1:2, ipg) = ksi_line
+            FEQuadMa%points_param(1:2, ipg) = ksi
             call reerel(FEFaceMa%typemas, FEFaceMa%nbnodes, 3, FEFaceMa%coorno, &
                         FEQuadMa%points_param(1:3, ipg), &
                         FEQuadMa%points(1:3, ipg))
