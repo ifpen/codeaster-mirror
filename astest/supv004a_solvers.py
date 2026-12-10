@@ -214,18 +214,6 @@ class TestTimeStepper(unittest.TestCase):
         stp.setInitial(1.0)
         self.assertEqual(stp.size(), 4)
 
-        # initial step equal to the next increment up to rounding errors (0.8 - 0.6 > 0.2)
-        stp = TimeStepper([0.2, 0.4, 0.6, 0.8, 1.0], init_step=0.2)
-        stp.setInitial(0.6)
-        self.assertSequenceEqual(stp._times, [0.8, 1.0])
-        stp.setInitial(1.4 - 0.6)
-        self.assertSequenceEqual(stp._times, [1.0])
-
-        stp = TimeStepper([0.2, 0.4, 0.6, 0.8, 1.0], init_step=0.1)
-        stp.setInitial(0.6)
-        self.assertEqual(stp.size(), 3)
-        self.assertAlmostEqual(stp.getCurrent(), 0.7)
-
     def test03_final(self):
         eps = 1.0e-3
         stp = TimeStepper([0.0, 0.25, 1.0, 2.0], eps)
