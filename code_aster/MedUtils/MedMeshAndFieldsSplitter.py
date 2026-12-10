@@ -352,6 +352,7 @@ def _splitMedFileToResults(
     parallel=True,
     sequenceToOrder=MedSequenceToOrder.Both,
     zeroExtension=False,
+    deterministic=False,
 ):
     """Split a MED mesh and MED fields from a filename and return Result
 
@@ -364,6 +365,7 @@ def _splitMedFileToResults(
         parallel (bool): True if med file must be open in parallel
         sequenceToOrder (MedSequenceToOrder): strategy to convert med sequence to aster order od
         zeroExtension (bool): true if field can be extended to zero (when missing values)
+        deterministic (bool): for PtScotch, true if partitioning must be deterministic
 
     Returns:
         Result: results container (type: resultType) with mesh and all readen fields
@@ -377,7 +379,7 @@ def _splitMedFileToResults(
 
     # Split mesh and fields
     (mesh, fields) = _splitMeshAndFieldsFromMedFile(
-        filename, parallel=parallel, sequenceToOrder=sequenceToOrder
+        filename, deterministic=deterministic, parallel=parallel, sequenceToOrder=sequenceToOrder
     )
 
     if model is not None:
@@ -427,6 +429,7 @@ def splitMedFileToResults(
     dofNum=None,
     sequenceToOrder=MedSequenceToOrder.Both,
     zeroExtension=False,
+    deterministic=False,
 ):
     """Split a MED mesh and MED fields from a filename and return Result
 
@@ -438,6 +441,7 @@ def splitMedFileToResults(
         dofNum (BaseDOFNumbering): DOF numbering used to build FieldOnNodes
         sequenceToOrder (MedSequenceToOrder): strategy to convert med sequence to aster order od
         zeroExtension (bool): true if field can be extended to zero (when missing values)
+        deterministic (bool): for PtScotch, true if partitioning must be deterministic
 
     Returns:
         Result: results container (type: resultType) with mesh and all readen fields
@@ -451,6 +455,7 @@ def splitMedFileToResults(
         parallel=True,
         sequenceToOrder=sequenceToOrder,
         zeroExtension=zeroExtension,
+        deterministic=deterministic,
     )
 
 

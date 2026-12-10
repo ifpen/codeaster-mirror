@@ -36,7 +36,7 @@ rank = MPI.ASTER_COMM_WORLD.Get_rank()
 
 # Mesh reading
 mesh1 = CA.ParallelMesh()
-mesh1.readMedFile("zzzz155j.med")
+mesh1.readMedFile("zzzz155j.med", deterministic=True)
 
 # Model definition (modeling melting)
 model = AFFE_MODELE(
@@ -119,7 +119,7 @@ with SharedTmpdir("zzzz155j_") as tmpdir:
 
     # Reading of newly created single med file
     mesh2 = CA.ParallelMesh()
-    mesh2.readMedFile(medfile)
+    mesh2.readMedFile(medfile, deterministic=True)
 
     model2 = AFFE_MODELE(
         MAILLAGE=mesh2,
@@ -145,7 +145,7 @@ with SharedTmpdir("zzzz155j_") as tmpdir:
     )
     # Split field
     resultCheck = splitMedFileToResults(
-        medfile, {"MONRESU1SIEF_ELGA": "SIEF_ELGA"}, CA.ElasticResult, model2
+        medfile, {"MONRESU1SIEF_ELGA": "SIEF_ELGA"}, CA.ElasticResult, model2, deterministic=True
     )
 
     fieldCheck = resultCheck.getField("SIEF_ELGA", 1)
