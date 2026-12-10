@@ -103,7 +103,8 @@ class NonLinearOperator(ContextMixin, EventSource):
             context.result = result or NonLinearResult()
             if _get("CONTACT"):
                 definition = _get("CONTACT", "DEFINITION")
-                context.contact = ContactManager(definition, problem)
+                c_contact = _get("CONTACT")
+                context.contact = ContactManager(c_contact, problem)
                 if isinstance(definition, (ParallelFrictionNew, ParallelContactNew)):
                     fed_defi = definition.getParallelFiniteElementDescriptor()
                 else:

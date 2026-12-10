@@ -34,9 +34,10 @@ class ContactManager:
     coef_cont = coef_frot = None
     problem = None
     nb_pairing = 0
+    algo_reso_geom =  contact_options = None
     __setattr__ = no_new_attributes(object.__setattr__)
 
-    def __init__(self, definition, phys_pb):
+    def __init__(self, c_contact, phys_pb):
         """Initialize contact solver.
 
         Arguments:
@@ -45,8 +46,15 @@ class ContactManager:
         """
         super().__init__()
         self.nb_pairing = 0
-        self.defi = definition
+        self.defi = c_contact["DEFINITION"]
         self.problem = phys_pb
+
+        self.algo_reso_geom = c_contact["ALGO_RESO_GEOM"]
+        self.contact_options = {
+                key: value for key, value in c_contact.items()
+                if key not in ['DEFINITION', 'ALGO_RESO_GEOM']
+        }
+
         if self.defi is not None:
             if isinstance(self.defi, (ParallelFrictionNew, ParallelContactNew)):
                 self.pair = ParallelContactPairing(self.defi)
