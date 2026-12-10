@@ -246,7 +246,7 @@ contains
                 ! Matrice tangente en vitesse lorsque ip = 1 ou 2
                 if (ip .gt. 0) then
                     call compute_np(self%plas, delta, a, ip, np)
-                    lam = 0.d0
+                    call compute_lam(self%plas, delta, a, ip, lam)
                 end if
             end if
 
@@ -436,8 +436,7 @@ contains
         do i = 1, self%ndim
             dsig_deps(1, i) = self%mat%kn*self%mat%Bn*H/(self%mat%kn+self%mat%Bn*H)*id(1, i) &
                               +self%mat%kn*self%mat%Bn*dH/(self%mat%kn+self%mat%Bn*H) &
-                              *(self%mat%mu*self%mat%kn*delta(1)-self%mat%c) &
-                              /(self%mat%mu*(self%mat%kn+self%mat%Bn*H))*da_ddelta(i)
+                              *(self%deltap_m(1)+lam*np(1))*da_ddelta(i)
         end do
 
         ! Dérivées de sig(2:ndim)
@@ -445,8 +444,7 @@ contains
             do j = 1, self%ndim
                 dsig_deps(i, j) = self%mat%kt*self%mat%Bt*H/(self%mat%kt+self%mat%Bt*H)*id(i, j) &
                                   +self%mat%kt*self%mat%Bt*dH/(self%mat%kt+self%mat%Bt*H) &
-                                  *self%mat%kt*delta(i) &
-                                  /(self%mat%kt+self%mat%Bt*H)*da_ddelta(j)
+                                  *(self%deltap_m(i)+lam*np(i))*da_ddelta(j)
             end do
         end do
 

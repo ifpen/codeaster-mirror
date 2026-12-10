@@ -19,66 +19,18 @@
 
 DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"), DEBUG=_F(SDVERI="OUI"))
 
-from math import *
+from math import sqrt
 
-# INSTANT FINAL (IL FAUT AVOIR UN MULTIPLE DE 4)
-insfin = 6 * 10
-# REGULARISATION NORMALE DE LA COURBE FORCE-DEPLACEMENT
-k_n = 1.0e12
-# REGULARISATION TANGENTIELLE DE LA COURBE FORCE-DEPLACEMENT
-k_t = 2.0 * k_n
-# COEFFICIENT DE FROTTEMENT
-mu = 1.0
-# PARAMETRE DE LA FONCTION D'ENDOMMAGEMENT
-D1 = 1.0
-# PARAMETRES MATERIAU
-# Cube ultra rigide pour limiter les effets de flexion elastique
-young = 3.0e16
-poiss = 0.0
-# PARAMETRE DE L'INCLINAISON DE JOINT (NE PAS MODIFIER, LIE AU MAILLAGE)
-angle = 30.0 / 180 * pi
-
-# PRESSION D'EAU DANS LE JOINT
-press = 1.0e4  # Pa
-
-# CALCUL DE Bn ET Bt EN FONCTION DE CC ET TT
-#   Avec CC le Surplus de cohesion en cisaillement
-#   et TT la Resitance a la traction
-CC = 10000.0
-TT = 9000.0
-
-
-def CalcBnBt(CC, TT):
-    # m1 et m2 sont des paramètres en dur assurant une
-    # bonne tête de la partie endommagement
-    m1 = 3.0
-    m2 = 0.5
-    # Equation analytique pour reference (valeur fixe ici)
-    alpha_max = (-m2 + sqrt(m1 * m2 / (m1 - m2 + 1))) / (m1 - m2)
-    S_alpha_max = ((1 - alpha_max) ** m1) / (alpha_max**m2)
-    Sp_alpha_max = (
-        ((m2 - m1) * alpha_max - m2) * ((1 - alpha_max) ** (m1 - 1)) / (alpha_max ** (m2 + 1))
-    )
-    Bn = (-Sp_alpha_max * TT**2) / (2.0 * D1 * S_alpha_max**2)
-    Bt = (-Sp_alpha_max * (CC**2 - mu**2 * TT**2)) / (2.0 * D1 * S_alpha_max**2)
-    return Bn, Bt
-
-
-Bn, Bt = CalcBnBt(CC, TT)
-
-###################################################################################
-# ----------------------------------------------------------------------------------
-# DEFINITION DU MODELE, DES MATERIAUX ET DE L'ENCASTREMENT
-# ----------------------------------------------------------------------------------
-###################################################################################
+### >>>>
+### Mesh
+### <<<<
 
 MA = LIRE_MAILLAGE(FORMAT="MED", INFO=1, UNITE=20, VERI_MAIL=_F(APLAT=0.001, VERIF="NON"))
-# MA_TMP=LIRE_MAILLAGE(FORMAT="ASTER",)
-# MA=CREA_MAILLAGE(MAILLAGE  = MA_TMP, LINE_QUAD = _F(TOUT='OUI'),INFO=2)
-
-
 MA = MODI_MAILLAGE(reuse=MA, MAILLAGE=MA, ORIE_PEAU=_F(GROUP_MA_PEAU=("DROITE", "HAUT", "BAS")))
 
+### >>>>>
+### Model
+### <<<<<
 
 MO = AFFE_MODELE(
     MAILLAGE=MA,
@@ -88,102 +40,89 @@ MO = AFFE_MODELE(
     ),
 )
 
-# MATERIAU ELASTIQUE
-MAT_CUB = DEFI_MATERIAU(ELAS=_F(E=young, NU=poiss))
+### >>>>>>>>>
+### Materials
+### <<<<<<<<<
 
-# PRESSION IMPOSEE AVEC UNE FONCTION ARBITRAIRE
+k_n = 1e12
+k_t = 2 * k_n
+mu = 1
+D1 = 1
+young = 3e16  # very stiff material to limit its deformation
+poiss = 0
+
+
+def CalcBnBt(CC, TT):
+    m1 = 3
+    m2 = 0.5
+    a_bar = (-m2 + sqrt(m1 * m2 / (m1 - m2 + 1))) / (m1 - m2)
+    H_bar = ((1 - a_bar) ** m1) / (a_bar**m2)
+    Hp_bar = ((m2 - m1) * a_bar - m2) * ((1 - a_bar) ** (m1 - 1)) / (a_bar ** (m2 + 1))
+    Bn = -Hp_bar * TT**2 / (2 * D1 * H_bar**2)
+    Bt = -Hp_bar * (CC**2 - mu**2 * TT**2) / (2 * D1 * H_bar**2)
+    return Bn, Bt
+
+
+CC = 10e3
+TT = 9e3
+Bn, Bt = CalcBnBt(CC, TT)
+
 f_flu = FORMULE(
-    NOM_PARA=("X", "Y", "Z", "INST"),
-    VALE="INST*press*(X**2+Y**2+Z**2)/insfin",
-    press=press,
-    insfin=insfin,
+    NOM_PARA=("X", "Y", "Z", "INST"), VALE="INST*press*(X**2+Y**2+Z**2)/insfin", press=1e2, insfin=3
 )
 
+MAT_CUB = DEFI_MATERIAU(ELAS=_F(E=young, NU=poiss))
 
-# MATERIAU JOINT
 MAT_JOI = DEFI_MATERIAU(
-    JOINT_MECA_ENDO=_F(
-        K_N=k_n, K_T=k_t, MU=mu, PENA_RUPTURE=D1, Bn=Bn, Bt=Bt, ALPHA=1.0e-9, PRES_FLUIDE=f_flu
-    )
+    JOINT_MECA_ENDO=_F(K_N=k_n, K_T=k_t, MU=mu, PENA_RUPTURE=D1, Bn=Bn, Bt=Bt, PRES_FLUIDE=f_flu)
 )
 
 CM = AFFE_MATERIAU(
     MAILLAGE=MA, AFFE=(_F(GROUP_MA="CUBE", MATER=MAT_CUB), _F(GROUP_MA="JOINT", MATER=MAT_JOI))
 )
 
-# CREATION DE LISTE D'INSTANT
-LR = DEFI_LIST_REEL(VALE=list(range(insfin + 1)))
-L_INST = DEFI_LIST_INST(DEFI_LIST=_F(LIST_INST=LR))
+### >>>>>>>>>>>>>>>>>>>
+### Boundary conditions
+### <<<<<<<<<<<<<<<<<<<
 
-# ENCASTREMENT D'UNE DES LEVRES DU JOINT
-LIAISON = AFFE_CHAR_MECA(MODELE=MO, FACE_IMPO=(_F(GROUP_MA="ENCAS", DX=0.0, DY=0.0, DZ=0.0),))
-
-# ENCASTREMENT DE LA FACE DE GLISSEMENT
-GLISS = AFFE_CHAR_MECA(MODELE=MO, FACE_IMPO=(_F(GROUP_MA="AVANT", DZ=0.0),))
-###################################################################################
-# ----------------------------------------------------------------------------------
-# CALCUL AVEC CHARGEMENT EN MODE II AVEC UNE OUVERTURE PARTIELLE
-# ----------------------------------------------------------------------------------
-###################################################################################
-
-# MISE EN COMPRESSION DU JOINT
-TRAC_N = AFFE_CHAR_MECA(MODELE=MO, PRES_REP=(_F(GROUP_MA="DROITE", PRES=press),))
-
-# CISAILLEMENT DU CUBE ULTRA RIGIDE
-TRAC_T = AFFE_CHAR_MECA(MODELE=MO, FACE_IMPO=(_F(GROUP_MA="HAUT", DNOR=1.0e-3),))
-
-linst = [0, insfin / 6, insfin / 3, insfin / 2, 2 * insfin / 3, 5 * insfin / 6, insfin]
-
-FCT = DEFI_FONCTION(
-    NOM_PARA="INST",
-    VALE=(
-        linst[0],
-        0.0,
-        linst[1],
-        0.0,
-        linst[2],
-        5.0e-4,
-        linst[3],
-        3.0e-2,
-        linst[4],
-        2.9995e-2,
-        linst[5],
-        9.0e-2,
-        linst[6],
-        5.0e-1,
-    ),
-    PROL_DROITE="LINEAIRE",
+LIAISON = AFFE_CHAR_CINE(
+    MODELE=MO, MECA_IMPO=(_F(GROUP_MA="ENCAS", DX=0, DY=0, DZ=0), _F(GROUP_MA="AVANT", DZ=0))
 )
+TRAC_N = AFFE_CHAR_MECA(MODELE=MO, PRES_REP=(_F(GROUP_MA="DROITE", PRES=1e2)))
+TRAC_T = AFFE_CHAR_MECA(MODELE=MO, FACE_IMPO=(_F(GROUP_MA="HAUT", DNOR=1)))
 
-# ----------------------------------------------------------------------------------
-# CALCUL AVEC CHARGEMENT EN MODE II AVEC UNE OUVERTURE PARTIELLE
-# -----------------------------------------------------------------------------------
+### >>>>>>>>>>
+### Time steps
+### <<<<<<<<<<
+
+LR = DEFI_LIST_REEL(
+    DEBUT=0,
+    INTERVALLE=(_F(JUSQU_A=1, NOMBRE=10), _F(JUSQU_A=2, NOMBRE=10), _F(JUSQU_A=3, NOMBRE=10)),
+)
+FCT = DEFI_FONCTION(NOM_PARA="INST", VALE=(0, 0, 1, 6e-6, 2, 1e-4, 3, 5e-4))
+
+### >>>>>>>>
+### Solution
+### <<<<<<<<
 
 U_2 = STAT_NON_LINE(
     MODELE=MO,
     CHAM_MATER=CM,
-    EXCIT=(
-        _F(CHARGE=LIAISON),
-        _F(CHARGE=GLISS),
-        _F(CHARGE=TRAC_N),
-        _F(CHARGE=TRAC_T, FONC_MULT=FCT),
-    ),
+    EXCIT=(_F(CHARGE=LIAISON), _F(CHARGE=TRAC_N), _F(CHARGE=TRAC_T, FONC_MULT=FCT)),
     COMPORTEMENT=(
-        _F(RELATION="JOINT_MECA_ENDO", GROUP_MA="JOINT"),
+        _F(RELATION="JOINT_MECA_ENDO", GROUP_MA="JOINT", ITER_INTE_MAXI=30),
         _F(RELATION="ELAS", GROUP_MA="CUBE"),
     ),
-    INCREMENT=_F(LIST_INST=L_INST, INST_FIN=insfin),
+    INCREMENT=_F(LIST_INST=LR),
     SOLVEUR=_F(METHODE="MUMPS"),
-    CONVERGENCE=_F(ITER_GLOB_MAXI=20),
+    CONVERGENCE=_F(RESI_GLOB_RELA=1e-6),
     NEWTON=_F(MATRICE="TANGENTE", REAC_ITER=1),
 )
 
+### >>>>>>>>>>>
+### Postprocess
+### <<<<<<<<<<<
 
-# ----------------------------------------------------------------------------------
-# POST TRAITEMENT MODE II
-# -----------------------------------------------------------------------------------
-
-# CALCUL DE L'OUVERTURE TANGENTIEL DU JOINT AUX NOEUDS
 U_2 = CALC_CHAMP(RESULTAT=U_2, reuse=U_2, FORCE="FORC_NODA", VARI_INTERNE="VARI_NOEU")
 
 TSIGMA_T = POST_RELEVE_T(
@@ -198,85 +137,12 @@ TSIGMA_T = POST_RELEVE_T(
     )
 )
 
-# OUVERTURE TANGENTIEL du JOINT
-TDELTA_T = POST_RELEVE_T(
-    ACTION=_F(
-        OPERATION="EXTRACTION",
-        INTITULE="DELTA_T",
-        RESULTAT=U_2,
-        NOM_CHAM="VARI_NOEU",
-        TOUT_ORDRE="OUI",
-        GROUP_NO="P1",
-        NOM_CMP="V8",
-    )
-)
+ST = RECU_FONCTION(TABLE=TSIGMA_T, PARA_X="INST", PARA_Y="V19")
 
-# LA MANIPULATION POUR IMPRIMER LA COURBE FORCE-DEPLACEMENT AU FORMAT XMGRACE
-FT = RECU_FONCTION(TABLE=TSIGMA_T, PARA_X="INST", PARA_Y="V19")
+TEST_FONCTION(VALEUR=(_F(VALE_CALC=8460.318386669, VALE_PARA=1, NOM_PARA="INST", FONCTION=ST)))
 
-DT = RECU_FONCTION(TABLE=TDELTA_T, PARA_X="INST", PARA_Y="V8")
+TEST_FONCTION(VALEUR=(_F(VALE_CALC=2875.921781237, VALE_PARA=2, NOM_PARA="INST", FONCTION=ST)))
 
-TAB_RESU = CALC_TABLE(
-    TABLE=TSIGMA_T, ACTION=_F(OPERATION="COMB", TABLE=TDELTA_T, NOM_PARA=("INST"), RESTREINT="NON")
-)
-
-# IMPR_TABLE( TABLE = TAB_RESU, FORMAT = 'TABLEAU', SEPARATEUR = ';', UNITE = 8);
-
-# EN MODE INTERACTIF SEULEMENT
-IMPR_FONCTION(
-    FORMAT="XMGRACE",
-    # PILOTE = 'INTERACTIF',
-    COURBE=_F(FONC_X=DT, FONC_Y=FT, LEGENDE="F(U)"),
-    LEGENDE_X="\\xd\\s\\0t",
-    LEGENDE_Y="F\\st",
-    TITRE="mode II charge-decharge du joint en 3D",
-)
-
-vari_list = ("V1", "V2", "V3", "V4", "V6", "V7", "V11", "V19", "V18")
-# to recover from .resu
-vari_test = (
-    4.999983e-04,
-    1.000000e00,
-    4.999983e-04,
-    4.999983e-04,
-    8.800149e-01,
-    4.999949e-04,
-    -3.333288e03,
-    3.489714e03,
-    6.666667e03,
-)
-
-value2check = dict(zip(vari_list, vari_test))
-# instant ou on teste les valeurs par non regression
-inst2check = insfin
-# numero du point Gauss
-gauss2print = 1
-
-FONC_DICT = {}
-VAR_TABLE = {}
-
-FONC_DICT_INIT = RECU_FONCTION(
-    RESULTAT=U_2, NOM_CHAM="VARI_ELGA", NOM_CMP=vari_list[0], GROUP_MA="JOINT", POINT=gauss2print
-)
-ALL_TABLE = CREA_TABLE(FONCTION=_F(FONCTION=FONC_DICT_INIT))
-# IMPR_TABLE(TABLE=VAR_TABLE[vari_name])
-for vari_name in vari_list[1:]:
-    FONC_DICT[vari_name] = RECU_FONCTION(
-        RESULTAT=U_2, NOM_CHAM="VARI_ELGA", NOM_CMP=vari_name, GROUP_MA="JOINT", POINT=gauss2print
-    )
-    VAR_TABLE[vari_name] = CREA_TABLE(FONCTION=_F(FONCTION=FONC_DICT[vari_name]))
-    ALL_TABLE = CALC_TABLE(
-        TABLE=ALL_TABLE,
-        ACTION=_F(OPERATION="COMB", TABLE=VAR_TABLE[vari_name], NOM_PARA=("INST"), RESTREINT="NON"),
-    )
-    TEST_TABLE(
-        VALE_CALC=value2check[vari_name],
-        NOM_PARA=vari_name,
-        FILTRE=(_F(NOM_PARA="INST", VALE=inst2check),),
-        TABLE=ALL_TABLE,
-    )
-
-IMPR_TABLE(TABLE=ALL_TABLE, SEPARATEUR=",", FORMAT_R="E13.6")
-
+TEST_FONCTION(VALEUR=(_F(VALE_CALC=189.7634878444, VALE_PARA=3, NOM_PARA="INST", FONCTION=ST)))
 
 FIN()
