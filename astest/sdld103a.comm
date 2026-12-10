@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -308,6 +308,8 @@ TRAN_PH2 = DYNA_LINE(
     ARCHIVAGE=_F(PAS_ARCH=100, CHAM_EXCLU=("VITE", "ACCE")),
     INCREMENT=_F(PAS=0.001, INST_FIN=1.0),
 )
+
+TRAN_PH2 = CALC_CHAMP(reuse=TRAN_PH2, RESULTAT=TRAN_PH2, CONTRAINTE=("SIEF_ELGA",))
 
 #
 # CALCUL TRANSITOIRE PAR SUPERPOSITION MODALE

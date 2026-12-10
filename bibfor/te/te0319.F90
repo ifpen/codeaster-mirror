@@ -48,9 +48,14 @@ subroutine te0319(option, nomte)
     integer(kind=8) :: jvPhaseIn, jvPhaseOut
     integer(kind=8) :: itab(7), iret, indxIn
     real(kind=8) :: metaIn(META_META_NBPHASE_MAXI), metaOut(META_META_NBPHASE_MAXI)
-    integer(kind=8), parameter :: indxTransfer(NBVARISTEELR) = (/1, 2, 3, 0, &
-                                                                 4, 0, 5, 6, &
-                                                                 7, 8, 9, 0/)
+    ! Permutation : WAECKEL -> REVENU
+    integer(kind=8), parameter :: indxTransferW_R(NBVARISTEELR) = (/1, 2, 3, 0, &
+                                                                    4, 0, 5, 6, &
+                                                                    7, 8, 9, 0/)
+    ! Permutation : REVENU -> WAECKEL
+    integer(kind=8), parameter :: indxTransferR_W(NBVARISTEEL) = (/1, 2, 3, 5, &
+                                                                   7, 8, 9, 10, &
+                                                                   11/)
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -80,13 +85,44 @@ subroutine te0319(option, nomte)
             end do
             metaOut = 0.d0
             do iVariOut = 1, nbVariOut
-                indxIn = indxTransfer(iVariOut)
+                indxIn = indxTransferW_R(iVariOut)
                 if (indxIn .ne. 0) then
                     metaOut(iVariOut) = metaIn(indxIn)
                 end if
             end do
             do iVariOut = 1, nbVariOut
                 zr(jvPhaseOut+nbVariOut*(iNode-1)+iVariOut-1) = metaOut(iVariOut)
+            end do
+        end do
+    else if (nbVariIn .gt. nbVariOut) then
+        ASSERT(nbVariIn .eq. NBVARISTEELR)
+        ASSERT(nbVariOut .eq. NBVARISTEEL)
+        do iNode = 1, nbNode
+            metaIn = 0.d0
+            do iVariIn = 1, nbVariIn
+                metaIn(iVariIn) = zr(jvPhaseIn+nbVariIn*(iNode-1)+iVariIn-1)
+            end do
+            metaOut = 0.d0
+            do iVariOut = 1, nbVariOut
+                indxIn = indxTransferR_W(iVariOut)
+                if (indxIn .ne. 0) then
+                    metaOut(iVariOut) = metaIn(indxIn)
+                end if
+            end do
+            ! bainite = bainite + bainite_rev
+            metaOut(3) = metaOut(3)+metaIn(4)
+            ! martensite = martensite + martensite_rev
+            metaOut(4) = metaOut(4)+metaIn(6)
+            do iVariOut = 1, nbVariOut
+                zr(jvPhaseOut+nbVariOut*(iNode-1)+iVariOut-1) = metaOut(iVariOut)
+            end do
+        end do
+    else
+! ----- Si on a la même taille on recopie
+        do iNode = 1, nbNode
+            do iVariIn = 1, nbVariIn
+                zr(jvPhaseOut+nbVariOut*(iNode-1)+iVariIn-1) = &
+                    zr(jvPhaseIn+nbVariIn*(iNode-1)+iVariIn-1)
             end do
         end do
     end if

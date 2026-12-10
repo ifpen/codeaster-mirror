@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -543,7 +543,7 @@ TEST_RESU(
             TYPE_TEST="SOMM_ABS",
             RESULTAT=THL10,
             NOM_CHAM="META_ELNO",
-            VALE_CALC=3827.666519012434,
+            VALE_CALC=3916.6865070204135,
         ),
         _F(
             NUME_ORDRE=2,

@@ -17,7 +17,10 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
+import numpy
 import math
+from code_aster.Commands import *
+from code_aster import CA
 
 ####################################################################################################
 #
@@ -47,7 +50,9 @@ tempHold = 610.0
 #
 ####################################################################################################
 
-DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
+CA.init("--test")
+
+test = CA.TestCase()
 
 # Get mesh
 meshMeca = LIRE_MAILLAGE(FORMAT="MED")
@@ -130,35 +135,37 @@ result = CREA_RESU(
     ),
 )
 
-result2 = CREA_RESU(
+########################################################################
+
+result_reprise = CREA_RESU(
     OPERATION="AFFE",
     TYPE_RESU="EVOL_THER",
     AFFE=(
         _F(
             NOM_CHAM="TEMP",
             CHAM_GD=fieldTemp0,
-            INST=0.0,
+            INST=4.0,
             MODELE=thermalModel,
             CHAM_MATER=materialField,
         ),
         _F(
             NOM_CHAM="TEMP",
             CHAM_GD=fieldTemp1,
-            INST=1.0,
+            INST=5.0,
             MODELE=thermalModel,
             CHAM_MATER=materialField,
         ),
         _F(
             NOM_CHAM="TEMP",
             CHAM_GD=fieldTemp2,
-            INST=2.0,
+            INST=6.0,
             MODELE=thermalModel,
             CHAM_MATER=materialField,
         ),
         _F(
             NOM_CHAM="TEMP",
             CHAM_GD=fieldTemp3,
-            INST=3.0,
+            INST=7.0,
             MODELE=thermalModel,
             CHAM_MATER=materialField,
         ),
@@ -182,8 +189,43 @@ PHASINIT = CREA_CHAMP(
         VALE=(0.7, 0.0, 0.3, 0.0, 0.0, 1.0, 10.0),
     ),
 )
+####################################################################################
+#                     CALCUL MÉTALLURGIQUE SUR TOUS LES INSTANTS
+####################################################################################
+# 1 - CALC_META() sur tout les instants (0.0 à 7.0)
+result_full = CREA_RESU(
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_THER",
+    AFFE=[
+        _F(
+            NOM_CHAM="TEMP",
+            CHAM_GD=field,
+            INST=float(i),
+            MODELE=thermalModel,
+            CHAM_MATER=materialField,
+        )
+        for i, field in enumerate([fieldTemp0, fieldTemp1, fieldTemp2, fieldTemp3] * 2)
+    ],
+)
+#
+result_full = CALC_META(
+    reuse=result_full,
+    RESULTAT=result_full,
+    MODELE=thermalModel,
+    CHAM_MATER=materialField,
+    ETAT_INIT=_F(META_INIT_ELNO=PHASINIT),
+    COMPORTEMENT=_F(RELATION="ACIER", TOUT="OUI", LOI_META="WAECKEL"),
+    REVENU=_F(RELATION="ACIER_REVENU", TOUT="OUI", LOI_META="JMA"),
+    OPTION=("META_ELNO", "DURT_ELNO"),
+)
 
-
+####################################################################################
+#                           CALCUL MÉTALLURGIQUE AVEC REPRISE
+####################################################################################
+# 2 - CALC_META() de 0.0 à 3.0
+#     Reprise de 3.0 à 7.0
+#     Vérification du résultat vis-à-vis de 1
+#
 # V1 : FERRITE
 # V2 : PERLITE
 # V3 : BAINITE
@@ -196,7 +238,8 @@ PHASINIT = CREA_CHAMP(
 # V10 : TEMP
 # V11 : TEMP_MARTENSITE
 # V12 : CYCL_THER
-
+#
+# Calcul métallurgique de 0.0 à 3.0
 result = CALC_META(
     reuse=result,
     MODELE=thermalModel,
@@ -204,27 +247,167 @@ result = CALC_META(
     RESULTAT=result,
     ETAT_INIT=_F(META_INIT_ELNO=PHASINIT),
     COMPORTEMENT=_F(RELATION="ACIER", TOUT="OUI", LOI_META="WAECKEL"),
-    OPTION=("META_ELNO", "DURT_ELNO"),
-)
-
-result = CALC_META(
-    reuse=result,
-    MODELE=thermalModel,
-    CHAM_MATER=materialField,
-    RESULTAT=result,
-    ETAT_INIT=_F(EVOL_THER=result, INST_INIT=2.0),
     REVENU=_F(RELATION="ACIER_REVENU", TOUT="OUI", LOI_META="JMA"),
     OPTION=("META_ELNO", "DURT_ELNO"),
 )
 
+# Prépartion de l'état initial du prochain CALC_META()
+tempField0 = result.getField("TEMP", para="INST", value=2.0)
+metaField0 = result.getField("META_ELNO", para="INST", value=2.0)
 
+result_reprise0 = CREA_RESU(
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_THER",
+    AFFE=_F(CHAM_GD=tempField0, MODELE=thermalModel, INST=2.0, NOM_CHAM="TEMP"),
+)
+result_reprise0 = CREA_RESU(
+    reuse=result_reprise0,
+    RESULTAT=result_reprise0,
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_THER",
+    AFFE=_F(CHAM_GD=metaField0, MODELE=thermalModel, INST=2.0, NOM_CHAM="META_ELNO"),
+)
+
+tempField1 = result.getField("TEMP", para="INST", value=3.0)
+metaField1 = result.getField("META_ELNO", para="INST", value=3.0)
+result_reprise1 = CREA_RESU(
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_THER",
+    AFFE=_F(CHAM_GD=tempField1, MODELE=thermalModel, INST=3.0, NOM_CHAM="TEMP"),
+)
+result_reprise1 = CREA_RESU(
+    reuse=result_reprise1,
+    RESULTAT=result_reprise1,
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_THER",
+    AFFE=_F(CHAM_GD=metaField1, MODELE=thermalModel, INST=3.0, NOM_CHAM="META_ELNO"),
+)
+#
+# Creation d'un resultat pour la reprise avec CALC_META(), resultat contenant les instants 2.0 et 3.0
+result_restart = CREA_RESU(
+    OPERATION="ASSE",
+    TYPE_RESU="EVOL_THER",
+    ASSE=(_F(RESULTAT=result_reprise0), _F(RESULTAT=result_reprise1), _F(RESULTAT=result_reprise)),
+)
+#
+# Reprise de 3.0 à 7.0
+result_restart = CALC_META(
+    reuse=result_restart,
+    RESULTAT=result_restart,
+    MODELE=thermalModel,
+    CHAM_MATER=materialField,
+    ETAT_INIT=_F(EVOL_THER=result_restart, INST_INIT=3.0),
+    COMPORTEMENT=_F(RELATION="ACIER", TOUT="OUI", LOI_META="WAECKEL"),
+    REVENU=_F(RELATION="ACIER_REVENU", TOUT="OUI", LOI_META="JMA"),
+    OPTION=("META_ELNO", "DURT_ELNO"),
+)
+#
+####################################################################################
+#                                   Vérification
+####################################################################################
+phases_restart = result_restart.getField("META_ELNO", para="INST", value=7.0)
+phases_full = result_full.getField("META_ELNO", para="INST", value=7.0)
+#
+# Pour la reprise
+#
+l_V1_restart = phases_restart.getValuesWithDescription("V1")[0]
+value_V1_restart = l_V1_restart[1]
+#
+l_V2_restart = phases_restart.getValuesWithDescription("V2")[0]
+value_V2_restart = l_V2_restart[1]
+#
+l_V3_restart = phases_restart.getValuesWithDescription("V3")[0]
+value_V3_restart = l_V3_restart[1]
+#
+l_V4_restart = phases_restart.getValuesWithDescription("V4")[0]
+value_V4_restart = l_V4_restart[1]
+#
+l_V5_restart = phases_restart.getValuesWithDescription("V5")[0]
+value_V5_restart = l_V5_restart[1]
+#
+l_V6_restart = phases_restart.getValuesWithDescription("V6")[0]
+value_V6_restart = l_V6_restart[1]
+#
+l_V7_restart = phases_restart.getValuesWithDescription("V7")[0]
+value_V7_restart = l_V7_restart[1]
+#
+l_V8_restart = phases_restart.getValuesWithDescription("V8")[0]
+value_V8_restart = l_V8_restart[1]
+#
+l_V9_restart = phases_restart.getValuesWithDescription("V9")[0]
+value_V9_restart = l_V9_restart[1]
+#
+l_V10_restart = phases_restart.getValuesWithDescription("V10")[0]
+value_V10_restart = l_V10_restart[1]
+#
+l_V11_restart = phases_restart.getValuesWithDescription("V11")[0]
+value_V11_restart = l_V11_restart[1]
+#
+l_V12_restart = phases_restart.getValuesWithDescription("V12")[0]
+value_V12_restart = l_V12_restart[1]
+#
+# Pour le calcul entier
+#
+l_V1_full = phases_full.getValuesWithDescription("V1")[0]
+value_V1_full = l_V1_full[1]
+#
+l_V2_full = phases_full.getValuesWithDescription("V2")[0]
+value_V2_full = l_V2_full[1]
+#
+l_V3_full = phases_full.getValuesWithDescription("V3")[0]
+value_V3_full = l_V3_full[1]
+#
+l_V4_full = phases_full.getValuesWithDescription("V4")[0]
+value_V4_full = l_V4_full[1]
+#
+l_V5_full = phases_full.getValuesWithDescription("V5")[0]
+value_V5_full = l_V5_full[1]
+#
+l_V6_full = phases_full.getValuesWithDescription("V6")[0]
+value_V6_full = l_V6_full[1]
+#
+l_V7_full = phases_full.getValuesWithDescription("V7")[0]
+value_V7_full = l_V7_full[1]
+#
+l_V8_full = phases_full.getValuesWithDescription("V8")[0]
+value_V8_full = l_V8_full[1]
+#
+l_V9_full = phases_full.getValuesWithDescription("V9")[0]
+value_V9_full = l_V9_full[1]
+#
+l_V10_full = phases_full.getValuesWithDescription("V10")[0]
+value_V10_full = l_V10_full[1]
+#
+l_V11_full = phases_full.getValuesWithDescription("V11")[0]
+value_V11_full = l_V11_full[1]
+#
+l_V12_full = phases_full.getValuesWithDescription("V12")[0]
+value_V12_full = l_V12_full[1]
+#
+#   TEST
+#
+test.assertEqual(abs(value_V1_restart - value_V1_full), 0.0)
+test.assertEqual(abs(value_V2_restart - value_V2_full), 0.0)
+test.assertEqual(abs(value_V3_restart - value_V3_full), 0.0)
+test.assertEqual(abs(value_V4_restart - value_V4_full), 0.0)
+test.assertEqual(abs(value_V5_restart - value_V5_full), 0.0)
+test.assertEqual(abs(value_V6_restart - value_V6_full), 0.0)
+test.assertEqual(abs(value_V7_restart - value_V7_full), 0.0)
+test.assertEqual(abs(value_V8_restart - value_V8_full), 0.0)
+test.assertEqual(abs(value_V9_restart - value_V9_full), 0.0)
+test.assertEqual(abs(value_V10_restart - value_V10_full), 0.0)
+test.assertEqual(abs(value_V11_restart - value_V11_full), 0.0)
+test.assertEqual(abs(value_V12_restart - value_V12_full), 0.0)
+#
+test.printSummary()
+#
 ####################################################################################################
 #
 #### Tests avec revenu
 #
 ####################################################################################################
 
-metaWithTempering = result.getField("META_ELNO", para="INST", value=L_inst0[-1])
+metaWithTempering = result_full.getField("META_ELNO", para="INST", value=L_inst0[-1])
 
 ferriteWith = 0.7
 bainiteBaseWith = 0.2700333803022067
