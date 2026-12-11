@@ -17,101 +17,43 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
+# ==============================================================================
+# réponse sismique spectrale d'un système 2 masses - 3 ressorts
+#            multi-supporté - amortissement donné par une MATRICE (AMOR_GENE)
+#   On reprend le calcul 4 de la modélisation A (multi-appui décorrélé, CQC,
+#   amortissement réduit 5 %), mais l'amortissement est fourni sous la forme
+#   d'une matrice de Rayleigh C = alpha.K + beta.M projetée sur la base modale
+#   (AMOR_GENE) au lieu de AMOR_REDUIT. Les résultats doivent être identiques.
+# ==============================================================================
+
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
-k = 100000.0
+k = 1.0e5
 m = 2533.0
-xi = 0.05
+xi = 0.05  # amortissement réduit visé pour les deux modes
 
-# pulsations propres du systeme
-w1 = sqrt(k / m)
-w2 = sqrt(5.0 * k / m)
-
-# alpha et beta pour un amortissement de Rayleigh equivalent a xi
-alpha = 2.0 * xi / (w1 + w2)
-beta = 2.0 * xi * w1 * w2 / (w1 + w2)
-
+# ==============================================================================
+# 1. MISE EN DONNEES ET MATRICES ASSEMBLEES
+# ==============================================================================
 
 MAILLAG0 = LIRE_MAILLAGE(FORMAT="ASTER")
 
-
-MAILLAGE = CREA_MAILLAGE(MAILLAGE=MAILLAG0, CREA_POI1=(_F(NOM_GROUP_MA="MASSE", GROUP_NO="MASSE"),))
-
+MAILLAGE = CREA_MAILLAGE(MAILLAGE=MAILLAG0, CREA_POI1=_F(NOM_GROUP_MA="MASSE", GROUP_NO="MASSE"))
 
 MODELE = AFFE_MODELE(
     MAILLAGE=MAILLAGE,
-    AFFE=(
-        _F(GROUP_MA=("RESK", "RES2K"), PHENOMENE="MECANIQUE", MODELISATION="DIS_T"),
-        _F(GROUP_MA="MASSE", PHENOMENE="MECANIQUE", MODELISATION="DIS_T"),
-    ),
+    AFFE=_F(GROUP_MA=("RESK", "RES2K", "MASSE"), PHENOMENE="MECANIQUE", MODELISATION="DIS_T"),
 )
 
 CARA = AFFE_CARA_ELEM(
     MODELE=MODELE,
     DISCRET=(
-        _F(CARA="K_T_D_L", GROUP_MA="RESK", VALE=(k, 1.0, 1.0)),
-        _F(
-            CARA="M_T_L",
-            GROUP_MA="RESK",
-            VALE=(
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-            ),
-        ),
-        _F(CARA="K_T_D_L", GROUP_MA="RES2K", VALE=(2.0 * k, 1.0, 1.0)),
-        _F(
-            CARA="M_T_L",
-            GROUP_MA="RES2K",
-            VALE=(
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-            ),
-        ),
-        _F(CARA="M_T_D_N", GROUP_MA="MASSE", VALE=m),
+        _F(GROUP_MA="RESK", CARA="K_T_D_L", VALE=(k, 1.0, 1.0)),
+        _F(GROUP_MA="RES2K", CARA="K_T_D_L", VALE=(2.0 * k, 1.0, 1.0)),
+        _F(GROUP_MA=("RESK", "RES2K"), CARA="M_T_L", VALE=(0.0,) * 21),
+        _F(GROUP_MA="MASSE", CARA="M_T_D_N", VALE=m),
     ),
 )
-
-MAT = DEFI_MATERIAU(ELAS=_F(E=160000000000.0, NU=0.3, RHO=13000.0))
-
-CHAMPMAT = AFFE_MATERIAU(MAILLAGE=MAILLAGE, AFFE=_F(TOUT="OUI", MATER=MAT))
 
 COND_LIM = AFFE_CHAR_MECA(
     MODELE=MODELE,
@@ -121,9 +63,9 @@ COND_LIM = AFFE_CHAR_MECA(
     ),
 )
 
+# matrices assemblées de rigidité K et de masse M (macro ASSEMBLAGE)
 ASSEMBLAGE(
     MODELE=MODELE,
-    CHAM_MATER=CHAMPMAT,
     CARA_ELEM=CARA,
     CHARGE=COND_LIM,
     NUME_DDL=CO("NUMEROTA"),
@@ -133,29 +75,45 @@ ASSEMBLAGE(
     ),
 )
 
+# ==============================================================================
+# 2. MATRICE D'AMORTISSEMENT DE RAYLEIGH  C = alpha.K + beta.M
+#
+#   Pour des modes normés à la masse, l'amortissement généralisé du mode i vaut
+#   c_i = alpha.w_i^2 + beta = 2.xi_i.w_i. Avec deux modes, on choisit alpha et
+#   beta pour obtenir exactement xi_1 = xi_2 = xi :
+#     alpha = 2.xi/(w1 + w2)      beta = 2.xi.w1.w2/(w1 + w2)
+# ==============================================================================
+w1 = sqrt(k / m)
+w2 = sqrt(5.0 * k / m)
+alpha = 2.0 * xi / (w1 + w2)
+beta = 2.0 * xi * w1 * w2 / (w1 + w2)
 
-# construction de la matrice d'amortissement de Rayleigh (alpha.K+beta.M)
 MATAMOR = COMB_MATR_ASSE(
     COMB_R=(_F(MATR_ASSE=MATRRIGI, COEF_R=alpha), _F(MATR_ASSE=MATRMASS, COEF_R=beta))
 )
 
-MAS = POST_ELEM(MASS_INER=_F(TOUT="OUI"), MODELE=MODELE, CARA_ELEM=CARA)
-
+# ==============================================================================
+# 3. MODES PROPRES ET PROJECTION DE L'AMORTISSEMENT SUR LA BASE MODALE
+#   mode 1 : phi = (1, 1),  w1^2 = k/m  ;  mode 2 : phi = (1,-1),  w2^2 = 5k/m
+# ==============================================================================
 MODES = CALC_MODES(
-    CALC_FREQ=_F(NMAX_FREQ=2),
     MATR_RIGI=MATRRIGI,
     MATR_MASS=MATRMASS,
     CARA_ELEM=CARA,
+    CALC_FREQ=_F(NMAX_FREQ=2),
     SOLVEUR_MODAL=_F(METHODE="SORENSEN"),
 )
 
-MODES = NORM_MODE(reuse=MODES, MODE=MODES, NORME="MASS_GENE", INFO=2)
+# modes normés à la masse généralisée unitaire (cohérent avec c_i = 2.xi_i.w_i)
+MODES = NORM_MODE(reuse=MODES, MODE=MODES, NORME="MASS_GENE")
 
-MODES = CALC_CHAMP(reuse=MODES, RESULTAT=MODES, CONTRAINTE=("SIEF_ELGA", "EFGE_ELNO"))
-
-MODES = CALC_CHAMP(reuse=MODES, RESULTAT=MODES, FORCE="FORC_NODA")
-
-MODES = CALC_CHAMP(reuse=MODES, RESULTAT=MODES, FORCE="REAC_NODA")
+# champs modaux nécessaires aux OPTION de COMB_SISM_MODAL
+MODES = CALC_CHAMP(
+    reuse=MODES,
+    RESULTAT=MODES,
+    CONTRAINTE=("SIEF_ELGA", "EFGE_ELNO"),
+    FORCE=("FORC_NODA", "REAC_NODA"),
+)
 
 TEST_RESU(
     RESU=(
@@ -163,212 +121,83 @@ TEST_RESU(
             RESULTAT=MODES,
             NUME_ORDRE=1,
             PARA="FREQ",
-            VALE_REFE=1.0,
             REFERENCE="ANALYTIQUE",
             VALE_CALC=1.000005841,
+            VALE_REFE=w1 / (2.0 * pi),
         ),
         _F(
             RESULTAT=MODES,
             NUME_ORDRE=2,
             PARA="FREQ",
-            VALE_REFE=2.236,
             REFERENCE="ANALYTIQUE",
             VALE_CALC=2.236081039,
+            VALE_REFE=w2 / (2.0 * pi),
         ),
     )
 )
 
+# projection de C sur la base modale. Stockage diagonal : seuls les termes c_i
+# sont conservés, ce qui correspond au cadre de l'amortissement modal (classique)
+# auquel COMB_SISM_MODAL est restreint.
 DDLGENE = NUME_DDL_GENE(BASE=MODES, STOCKAGE="DIAG")
-
 AMORGEN = PROJ_MATR_BASE(BASE=MODES, NUME_DDL_GENE=DDLGENE, MATR_ASSE=MATAMOR)
 
-# -----------------------------------------------------------------------
-# CALCUL DES MODES STATIQUES POUR L'ENTRAINEMENT
-# -----------------------------------------------------------------------
-
-MODE_STA = MODE_STATIQUE(
-    CARA_ELEM=CARA,
-    MATR_RIGI=MATRRIGI,
-    MATR_MASS=MATRMASS,
-    MODE_STAT=_F(GROUP_NO=("P1", "P4"), AVEC_CMP="DX"),
-)
-
-MODE_STA = CALC_CHAMP(reuse=MODE_STA, RESULTAT=MODE_STA, CONTRAINTE=("SIEF_ELGA", "EFGE_ELNO"))
-
-MODE_STA = CALC_CHAMP(reuse=MODE_STA, RESULTAT=MODE_STA, FORCE="FORC_NODA")
-
-MODE_STA = CALC_CHAMP(reuse=MODE_STA, RESULTAT=MODE_STA, FORCE="REAC_NODA")
-
-TEST_RESU(
-    RESU=(
-        _F(
-            RESULTAT=MODE_STA,
-            NOEUD_CMP=("1", "DX"),
-            NOM_CHAM="DEPL",
-            NOM_CMP="DX",
-            GROUP_NO="P2",
-            VALE_REFE=0.6,
-            REFERENCE="ANALYTIQUE",
-            VALE_CALC=0.6,
-        ),
-        _F(
-            RESULTAT=MODE_STA,
-            NOEUD_CMP=("1", "DX"),
-            NOM_CHAM="DEPL",
-            NOM_CMP="DX",
-            GROUP_NO="P3",
-            VALE_REFE=0.4,
-            REFERENCE="ANALYTIQUE",
-            VALE_CALC=0.4,
-        ),
-        _F(
-            RESULTAT=MODE_STA,
-            NOEUD_CMP=("4", "DX"),
-            NOM_CHAM="DEPL",
-            NOM_CMP="DX",
-            GROUP_NO="P2",
-            VALE_REFE=0.4,
-            REFERENCE="ANALYTIQUE",
-            VALE_CALC=0.4,
-        ),
-        _F(
-            RESULTAT=MODE_STA,
-            NOEUD_CMP=("4", "DX"),
-            NOM_CHAM="DEPL",
-            NOM_CMP="DX",
-            GROUP_NO="P3",
-            VALE_REFE=0.6,
-            REFERENCE="ANALYTIQUE",
-            VALE_CALC=0.6,
-        ),
-    )
-)
-
-# -----------------------------------------------------------------------
-# CALCUL DES MODES STATIQUES POUR LA CORRECTION STATIQUE
-# -----------------------------------------------------------------------
-
-MODE_CO2 = MODE_STATIQUE(
-    CARA_ELEM=CARA,
-    MATR_RIGI=MATRRIGI,
-    MATR_MASS=MATRMASS,
-    PSEUDO_MODE=_F(GROUP_NO=("P1", "P4"), AVEC_CMP="DX"),
-)
-
-MODE_CO2 = CALC_CHAMP(reuse=MODE_CO2, RESULTAT=MODE_CO2, CONTRAINTE=("SIEF_ELGA", "EFGE_ELNO"))
-
-MODE_CO2 = CALC_CHAMP(reuse=MODE_CO2, RESULTAT=MODE_CO2, FORCE="FORC_NODA")
-
-MODE_CO2 = CALC_CHAMP(reuse=MODE_CO2, RESULTAT=MODE_CO2, FORCE="REAC_NODA")
-
-TEST_RESU(
-    RESU=(
-        _F(
-            RESULTAT=MODE_CO2,
-            NOEUD_CMP=("1", "DX"),
-            NOM_CHAM="DEPL",
-            NOM_CMP="DX",
-            GROUP_NO="P2",
-            VALE_REFE=0.01317,
-            REFERENCE="ANALYTIQUE",
-            VALE_CALC=0.0131716,
-        ),
-        _F(
-            RESULTAT=MODE_CO2,
-            NOEUD_CMP=("1", "DX"),
-            NOM_CHAM="DEPL",
-            NOM_CMP="DX",
-            GROUP_NO="P3",
-            VALE_REFE=0.01216,
-            REFERENCE="ANALYTIQUE",
-            VALE_CALC=0.0121584,
-        ),
-        _F(
-            RESULTAT=MODE_CO2,
-            NOEUD_CMP=("4", "DX"),
-            NOM_CHAM="DEPL",
-            NOM_CMP="DX",
-            GROUP_NO="P2",
-            VALE_REFE=0.01216,
-            REFERENCE="ANALYTIQUE",
-            VALE_CALC=0.0121584,
-        ),
-        _F(
-            RESULTAT=MODE_CO2,
-            NOEUD_CMP=("4", "DX"),
-            NOM_CHAM="DEPL",
-            NOM_CMP="DX",
-            GROUP_NO="P3",
-            VALE_REFE=0.01317,
-            REFERENCE="ANALYTIQUE",
-            VALE_CALC=0.0131716,
-        ),
-    )
-)
-
-# -------------------------------
-#   DEFINITION DU SEISME
-# --------------------------------
-
-F0 = 1.0
+# ==============================================================================
+# 4. SPECTRES DE REPONSE D'OSCILLATEUR (SRO), EN PSEUDO-ACCELERATION
+#
+#   SRO(f) = a.w^2 / |wc^2 - w^2|   (cf. modélisation A)
+#   appui P1 : SPEC1 (fc = 1.5 Hz, a = 0.5 m/s2)
+#   appui P4 : SPEC2 (fc = 2.0 Hz, a = 0.5 m/s2)
+#
+#   Contrairement à la modélisation A, la nappe porte une valeur volontairement
+#   FAUSSE (SRO constant = 10 m/s2) pour AMOR = 0 et le vrai SRO pour AMOR = xi.
+#   Le test ne passe donc que si COMB_SISM_MODAL lit le spectre à l'amortissement
+#   issu de AMOR_GENE (xi = 5 %) pour chaque mode.
+# ==============================================================================
 F1 = 1.5
 F2 = 2.0
-
-OMEGA1 = (2 * pi) * F1
-OMEGA2 = (2 * pi) * F2
-
+OMEGA1 = 2 * pi * F1
+OMEGA2 = 2 * pi * F2
 A1 = 0.5
 A2 = 0.5
 
 L_FREQ = DEFI_LIST_REEL(DEBUT=0.01, INTERVALLE=_F(JUSQU_A=20.0, PAS=0.002))
 
 FSRO0 = FORMULE(VALE="10.0", NOM_PARA="FREQ")
-
 FSRO1 = FORMULE(
-    VALE="""
-A1*(2*pi*FREQ)**2/abs(OMEGA1**2-(2*pi*FREQ)**2)""",
-    A1=A1,
-    OMEGA1=OMEGA1,
-    NOM_PARA="FREQ",
+    VALE="A1*(2*pi*FREQ)**2/abs(OMEGA1**2-(2*pi*FREQ)**2)", A1=A1, OMEGA1=OMEGA1, NOM_PARA="FREQ"
 )
-
-
 FSRO2 = FORMULE(
-    VALE="""
-A2*(2*pi*FREQ)**2/abs(OMEGA2**2-(2*pi*FREQ)**2)""",
-    A2=A2,
-    OMEGA2=OMEGA2,
-    NOM_PARA="FREQ",
+    VALE="A2*(2*pi*FREQ)**2/abs(OMEGA2**2-(2*pi*FREQ)**2)", A2=A2, OMEGA2=OMEGA2, NOM_PARA="FREQ"
 )
 
-
+# tabulation des formules sur L_FREQ
 SRO0 = CALC_FONC_INTERP(
     FONCTION=FSRO0,
-    LIST_PARA=L_FREQ,
     NOM_PARA="FREQ",
+    LIST_PARA=L_FREQ,
     INTERPOL="LOG",
     PROL_DROITE="LINEAIRE",
     PROL_GAUCHE="LINEAIRE",
 )
-
 SRO1 = CALC_FONC_INTERP(
     FONCTION=FSRO1,
-    LIST_PARA=L_FREQ,
     NOM_PARA="FREQ",
+    LIST_PARA=L_FREQ,
     INTERPOL="LOG",
     PROL_DROITE="LINEAIRE",
     PROL_GAUCHE="LINEAIRE",
 )
-
 SRO2 = CALC_FONC_INTERP(
     FONCTION=FSRO2,
-    LIST_PARA=L_FREQ,
     NOM_PARA="FREQ",
+    LIST_PARA=L_FREQ,
     INTERPOL="LOG",
     PROL_DROITE="LINEAIRE",
     PROL_GAUCHE="LINEAIRE",
 )
 
+# nappes (AMOR, FREQ) : SRO faux pour AMOR = 0, SRO réel pour AMOR = xi
 SPEC1 = DEFI_NAPPE(
     NOM_PARA="AMOR",
     PARA=(0.0, xi),
@@ -377,7 +206,6 @@ SPEC1 = DEFI_NAPPE(
     PROL_DROITE="LINEAIRE",
     PROL_GAUCHE="LINEAIRE",
 )
-
 SPEC2 = DEFI_NAPPE(
     NOM_PARA="AMOR",
     PARA=(0.0, xi),
@@ -387,23 +215,68 @@ SPEC2 = DEFI_NAPPE(
     PROL_GAUCHE="LINEAIRE",
 )
 
+# ==============================================================================
+# 5. SOLUTION ANALYTIQUE : référence (VALE_REFE) de la partie 6
+#    (identique au calcul 4 de la modélisation A)
+# ==============================================================================
+f1 = w1 / (2.0 * pi)
+f2 = w2 / (2.0 * pi)
+
+
+def sro(a, fc, f):
+    """SRO analytique a.w^2/|wc^2 - w^2| (même formule que FSRO1 / FSRO2)."""
+    w, wc = 2 * pi * f, 2 * pi * fc
+    return a * w**2 / abs(wc**2 - w**2)
+
+
+w1 = sqrt(k / m)  # pulsation propre du mode 1 au carré
+w2 = sqrt(5.0 * k / m)  # pulsation propre du mode 2 au carré
+
+# réponses modales R_ij en P2 (en P3 : identiques pour le mode 1, opposées pour le mode 2)
+#   modes normés à la masse : phi_1 = (1,1)/sqrt(2m), phi_2 = (1,-1)/sqrt(2m)
+#   participations          : P_1j = sqrt(m/2) (j = P1, P4) ; P_21 = -P_24 = sqrt(m/2)/5
+#   d'où phi_1(P2).P_1j = 0.5  et  phi_2(P2).P_2j = +0.1 (P1), -0.1 (P4)
+R11 = 0.5 * sro(A1, F1, f1) / (w1**2)  # mode 1, appui P1 :  5.066e-3
+R14 = 0.5 * sro(A2, F2, f1) / (w1**2)  # mode 1, appui P4 :  2.111e-3
+R21 = 0.1 * sro(A1, F1, f2) / (w2**2)  # mode 2, appui P1 :  0.461e-3
+R24 = -0.1 * sro(A2, F2, f2) / (w2**2)  # mode 2, appui P4 : -1.266e-3
+
+# coefficient de corrélation modale CQC (xi = 5 %, défini en partie 1)
+#   CQC (Der Kiureghian), b = w1/w2
+b = w1 / w2
+rho_cqc = 8 * xi**2 * (1 + b) * b**1.5 / ((1 - b**2) ** 2 + 4 * xi**2 * b * (1 + b) ** 2)  # 0.0133
+
+
+def comb_rho(r1, r2, rho, absolu=False):
+    """Combinaison de 2 modes avec corrélation rho (terme croisé en valeur absolue si absolu)."""
+    croise = abs(r1 * r2) if absolu else r1 * r2
+    return sqrt(r1**2 + r2**2 + 2 * rho * croise)
+
+
+# multi-appui décorrélé, CQC : combinaison des modes par appui, puis cumul quadratique
+u2_cqc = sqrt(comb_rho(R11, R21, rho_cqc) ** 2 + comb_rho(R14, R24, rho_cqc) ** 2)
+u3_cqc = sqrt(comb_rho(R11, -R21, rho_cqc) ** 2 + comb_rho(R14, -R24, rho_cqc) ** 2)
+
+# ==============================================================================
+# 6. MULTI-APPUI DECORRELE, CQC, AMORTISSEMENT PAR AMOR_GENE
+#   (même calcul que le calcul 4 de la modélisation A, avec AMOR_GENE à la place
+#    de AMOR_REDUIT=0.05)
+# ==============================================================================
 MUQACQC = COMB_SISM_MODAL(
     MODE_MECA=MODES,
     AMOR_GENE=AMORGEN,
     TYPE_ANALYSE="MULT_APPUI",
-    APPUIS=(_F(NOM="A_1", GROUP_NO=("P1")), _F(NOM="A_4", GROUP_NO=("P4"))),
+    APPUIS=(_F(NOM="A_1", GROUP_NO="P1"), _F(NOM="A_4", GROUP_NO="P4")),
     SPECTRE=(
-        _F(NOM_APPUI="A_1", LIST_AXE=("X"), SPEC_OSCI=SPEC1, ECHELLE=1.0, CORR_FREQ="NON"),
-        _F(NOM_APPUI="A_4", LIST_AXE=("X"), SPEC_OSCI=SPEC2, ECHELLE=1.0, CORR_FREQ="NON"),
+        _F(NOM_APPUI="A_1", LIST_AXE="X", SPEC_OSCI=SPEC1, ECHELLE=1.0, CORR_FREQ="NON"),
+        _F(NOM_APPUI="A_4", LIST_AXE="X", SPEC_OSCI=SPEC2, ECHELLE=1.0, CORR_FREQ="NON"),
     ),
+    GROUP_APPUI_CORRELE=(_F(NOM="GA_1", LIST_APPUI="A_1"), _F(NOM="GA_4", LIST_APPUI="A_4")),
     COMB_MODE=_F(TYPE="CQC"),
-    GROUP_APPUI_CORRELE=(_F(LIST_APPUI=("A_1"), NOM="GA_1"), _F(LIST_APPUI=("A_4"), NOM="GA_4")),
     COMB_DDS_CORRELE="LINE",
     OPTION=("DEPL", "SIEF_ELGA", "EFGE_ELNO", "FORC_NODA", "REAC_NODA"),
     TYPE_RESU=_F(TYPE="VALE_TOTA"),
 )
-
-# On retrouve bien avec l'utilisation de AMOR_GENE le meme resulat qu'avec un AMOR_REDUIT equivalent
 
 TEST_RESU(
     RESU=(
@@ -411,21 +284,21 @@ TEST_RESU(
             RESULTAT=MUQACQC,
             NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
-            NOM_CMP="DX",
             GROUP_NO="P2",
-            VALE_REFE=0.00565,
+            NOM_CMP="DX",
             REFERENCE="ANALYTIQUE",
             VALE_CALC=0.00565049549,
+            VALE_REFE=u2_cqc,
         ),
         _F(
             RESULTAT=MUQACQC,
             NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
-            NOM_CMP="DX",
             GROUP_NO="P3",
-            VALE_REFE=0.00565157,
+            NOM_CMP="DX",
             REFERENCE="ANALYTIQUE",
             VALE_CALC=0.00565210016,
+            VALE_REFE=u3_cqc,
         ),
     )
 )

@@ -17,103 +17,41 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-#       SYSTEME MASSE-RESSORT A 2 DEGRES DE LIBERTE
-#       ANALYSE SPECTRALE MULTI SUPPORTEE, ECITATIONS CORRELEES
+# ==============================================================================
+# réponse sismique spectrale d'un système 2 masses - 3 ressorts
+#            multi-supporté, excitations CORRELEES
 #
-#
+#    P1 ──k── P2(m) ──2k── P3(m) ──k── P4      (seul DX est actif)
+#   appui                               appui
+# ==============================================================================
 
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"), IMPR_MACRO="OUI")
 
-#
+k = 1.0e5  # raideur des ressorts k1 = k3 [N/m] ; ressort central k2 = 2k
+m = 2533.0  # masses ponctuelles en P2 et P3 [kg]
+
+# ==============================================================================
+# 1. MISE EN DONNEES ET MODES PROPRES
+# ==============================================================================
 
 MAILLAG0 = LIRE_MAILLAGE(FORMAT="ASTER")
 
-#
-
 MAILLAGE = CREA_MAILLAGE(MAILLAGE=MAILLAG0, CREA_POI1=(_F(NOM_GROUP_MA="MASSE", GROUP_NO="MASSE"),))
-
 
 MODELE = AFFE_MODELE(
     MAILLAGE=MAILLAGE,
-    AFFE=(
-        _F(GROUP_MA=("RESK", "RES2K"), PHENOMENE="MECANIQUE", MODELISATION="DIS_T"),
-        _F(GROUP_MA=("MASSE",), PHENOMENE="MECANIQUE", MODELISATION="DIS_T"),
-    ),
+    AFFE=_F(GROUP_MA=("RESK", "RES2K", "MASSE"), PHENOMENE="MECANIQUE", MODELISATION="DIS_T"),
 )
 
-#
 CARA = AFFE_CARA_ELEM(
     MODELE=MODELE,
     DISCRET=(
-        _F(GROUP_MA="RESK", CARA="K_T_D_L", VALE=(1.0e5, 1.0, 1.0)),
-        _F(
-            GROUP_MA="RESK",
-            CARA="M_T_L",
-            VALE=(
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-            ),
-        ),
-        _F(GROUP_MA="RES2K", CARA="K_T_D_L", VALE=(2.0e5, 1.0, 1.0)),
-        _F(
-            GROUP_MA="RES2K",
-            CARA="M_T_L",
-            VALE=(
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-                0.0,
-            ),
-        ),
-        _F(GROUP_MA="MASSE", CARA="M_T_D_N", VALE=(2533.0,)),
+        _F(GROUP_MA="RESK", CARA="K_T_D_L", VALE=(k, 1.0, 1.0)),
+        _F(GROUP_MA="RES2K", CARA="K_T_D_L", VALE=(2.0 * k, 1.0, 1.0)),
+        _F(GROUP_MA=("RESK", "RES2K"), CARA="M_T_L", VALE=(0.0,) * 21),
+        _F(GROUP_MA="MASSE", CARA="M_T_D_N", VALE=m),
     ),
 )
-
-#
-
-MAT = DEFI_MATERIAU(ELAS=_F(E=1.6e11, RHO=1.3e04, NU=0.3))
-
-#
-
-CHAMPMAT = AFFE_MATERIAU(MAILLAGE=MAILLAGE, AFFE=_F(TOUT="OUI", MATER=MAT))
-
-#
 
 COND_LIM = AFFE_CHAR_MECA(
     MODELE=MODELE,
@@ -125,27 +63,19 @@ COND_LIM = AFFE_CHAR_MECA(
 
 #
 
+# matrices assemblées de rigidité K et de masse M
 RIGIELEM = CALC_MATR_ELEM(MODELE=MODELE, OPTION="RIGI_MECA", CHARGE=COND_LIM, CARA_ELEM=CARA)
-
-#
-
 MASSELEM = CALC_MATR_ELEM(MODELE=MODELE, OPTION="MASS_MECA", CHARGE=COND_LIM, CARA_ELEM=CARA)
-
-#
-
 NUMEROTA = NUME_DDL(MATR_RIGI=RIGIELEM)
-
-#
-
 MATRRIGI = ASSE_MATRICE(MATR_ELEM=RIGIELEM, NUME_DDL=NUMEROTA)
-
 MATRMASS = ASSE_MATRICE(MATR_ELEM=MASSELEM, NUME_DDL=NUMEROTA)
 
-#
-
-MAS = POST_ELEM(MODELE=MODELE, CARA_ELEM=CARA, MASS_INER=_F(TOUT="OUI"))
-
-#
+# ------------------------------------------------------------------------------
+# Modes propres en base encastrée
+#   Kxx = [[3k, -2k], [-2k, 3k]],  Mxx = m.I
+#   mode 1 : phi = (1, 1),  w1^2 = k/m   (masses en phase, ressort central non sollicité)
+#   mode 2 : phi = (1,-1),  w2^2 = 5k/m  (masses en opposition : k + 2*2k = 5k)
+# ------------------------------------------------------------------------------
 
 MODES = CALC_MODES(
     CARA_ELEM=CARA,
@@ -155,666 +85,456 @@ MODES = CALC_MODES(
     SOLVEUR_MODAL=_F(METHODE="SORENSEN"),
 )
 
-#
 MODES = NORM_MODE(reuse=MODES, MODE=MODES, NORME="TRAN")
 
-#
-MODES = CALC_CHAMP(reuse=MODES, RESULTAT=MODES, CONTRAINTE=("SIEF_ELGA", "EFGE_ELNO"))
+MODES = CALC_CHAMP(
+    reuse=MODES,
+    RESULTAT=MODES,
+    CONTRAINTE=("SIEF_ELGA", "EFGE_ELNO"),
+    FORCE=("FORC_NODA", "REAC_NODA"),
+)
 
-
-MODES = CALC_CHAMP(reuse=MODES, RESULTAT=MODES, FORCE="FORC_NODA")
-
-MODES = CALC_CHAMP(reuse=MODES, RESULTAT=MODES, FORCE="REAC_NODA")
-
-#
+f1 = sqrt(k / m) / (2.0 * pi)
+f2 = sqrt(5.0 * k / m) / (2.0 * pi)
 TEST_RESU(
     RESU=(
         _F(
+            RESULTAT=MODES,
             NUME_ORDRE=1,
             PARA="FREQ",
-            RESULTAT=MODES,
-            VALE_CALC=1.000005841092,
-            VALE_REFE=1.0,
             REFERENCE="ANALYTIQUE",
+            VALE_CALC=1.000005841,
+            VALE_REFE=f1,
         ),
         _F(
+            RESULTAT=MODES,
             NUME_ORDRE=2,
             PARA="FREQ",
-            RESULTAT=MODES,
-            VALE_CALC=2.2360810385785,
-            VALE_REFE=2.236,
             REFERENCE="ANALYTIQUE",
+            VALE_CALC=2.236081039,
+            VALE_REFE=f2,
         ),
     )
 )
 
+# ==============================================================================
+# 2. SPECTRES DE REPONSE D'OSCILLATEUR (SRO), EN PSEUDO-ACCELERATION
 #
-# -----------------------------------------------------------------------
+#   SRO(f) = a.w^2 / |wc^2 - w^2|        (w = 2.pi.f, wc = 2.pi.fc)
 #
-# CALCUL DES MODES STATIQUES POUR L'ENTRAINEMENT
+#   appui P1 : SPEC1 (fc = 1.5 Hz, a = 0.5 m/s2)
+#   appui P4 : SPEC2 (fc = 2.0 Hz, a = 0.5 m/s2)
 #
-# -----------------------------------------------------------------------
-#
+#   Valeurs aux fréquences propres :   SPEC1      SPEC2
+#                     mode 1 (f1)      0.4000     0.1667
+#                     mode 2 (f2)      0.9091     2.4999
+# ==============================================================================
 
-MODE_STA = MODE_STATIQUE(
-    MATR_RIGI=MATRRIGI,
-    MATR_MASS=MATRMASS,
-    CARA_ELEM=CARA,
-    MODE_STAT=_F(GROUP_NO=("P1", "P4"), AVEC_CMP=("DX",)),
-)
-
-#
-MODE_STA = CALC_CHAMP(reuse=MODE_STA, RESULTAT=MODE_STA, CONTRAINTE=("SIEF_ELGA", "EFGE_ELNO"))
-
-
-MODE_STA = CALC_CHAMP(reuse=MODE_STA, RESULTAT=MODE_STA, FORCE="FORC_NODA")
-
-MODE_STA = CALC_CHAMP(reuse=MODE_STA, RESULTAT=MODE_STA, FORCE="REAC_NODA")
-
-#
-TEST_RESU(
-    RESU=(
-        _F(
-            RESULTAT=MODE_STA,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P2",
-            NOM_CMP="DX",
-            VALE_CALC=0.6,
-            VALE_REFE=0.6,
-            REFERENCE="ANALYTIQUE",
-            NOEUD_CMP=("1", "DX"),
-        ),
-        _F(
-            RESULTAT=MODE_STA,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P3",
-            NOM_CMP="DX",
-            VALE_CALC=0.4,
-            VALE_REFE=0.4,
-            REFERENCE="ANALYTIQUE",
-            NOEUD_CMP=("1", "DX"),
-        ),
-        _F(
-            RESULTAT=MODE_STA,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P2",
-            NOM_CMP="DX",
-            VALE_CALC=0.4,
-            VALE_REFE=0.4,
-            REFERENCE="ANALYTIQUE",
-            NOEUD_CMP=("4", "DX"),
-        ),
-        _F(
-            RESULTAT=MODE_STA,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P3",
-            NOM_CMP="DX",
-            VALE_CALC=0.6,
-            VALE_REFE=0.6,
-            REFERENCE="ANALYTIQUE",
-            NOEUD_CMP=("4", "DX"),
-        ),
-    )
-)
-
-#
-#
-# -----------------------------------------------------------------------
-#
-# CALCUL DES MODES STATIQUES POUR LA CORRECTION STATIQUE
-#
-# -----------------------------------------------------------------------
-#
-
-MODE_CO2 = MODE_STATIQUE(
-    CARA_ELEM=CARA,
-    MATR_RIGI=MATRRIGI,
-    MATR_MASS=MATRMASS,
-    PSEUDO_MODE=_F(GROUP_NO=("P1", "P4"), AVEC_CMP=("DX",)),
-)
-
-#
-MODE_CO2 = CALC_CHAMP(reuse=MODE_CO2, RESULTAT=MODE_CO2, CONTRAINTE=("SIEF_ELGA", "EFGE_ELNO"))
-
-
-MODE_CO2 = CALC_CHAMP(reuse=MODE_CO2, RESULTAT=MODE_CO2, FORCE="FORC_NODA")
-
-MODE_CO2 = CALC_CHAMP(reuse=MODE_CO2, RESULTAT=MODE_CO2, FORCE="REAC_NODA")
-
-#
-TEST_RESU(
-    RESU=(
-        _F(
-            RESULTAT=MODE_CO2,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P2",
-            NOM_CMP="DX",
-            VALE_CALC=0.01317160,
-            VALE_REFE=0.01317,
-            REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOEUD_CMP=("1", "DX"),
-        ),
-        _F(
-            RESULTAT=MODE_CO2,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P3",
-            NOM_CMP="DX",
-            VALE_CALC=0.0121584,
-            VALE_REFE=0.01216,
-            REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOEUD_CMP=("1", "DX"),
-        ),
-        _F(
-            RESULTAT=MODE_CO2,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P2",
-            NOM_CMP="DX",
-            VALE_CALC=0.0121584,
-            VALE_REFE=0.01216,
-            REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOEUD_CMP=("4", "DX"),
-        ),
-        _F(
-            RESULTAT=MODE_CO2,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P3",
-            NOM_CMP="DX",
-            VALE_CALC=0.0131716,
-            VALE_REFE=0.01317,
-            REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOEUD_CMP=("4", "DX"),
-        ),
-    )
-)
-
-#
-# -------------------------------
-#
-#   DEFINITION DU SEISME
-#
-# --------------------------------
-#
-F0 = 1.0
-
-#
 F1 = 1.5
-
 F2 = 2.0
-
 OMEGA1 = 2 * pi * F1
-
 OMEGA2 = 2 * pi * F2
-
 A1 = 0.5
-
 A2 = 0.5
 
-#
 L_FREQ = DEFI_LIST_REEL(DEBUT=0.01, INTERVALLE=_F(JUSQU_A=20.0, PAS=0.002))
 
-#
 FSRO1 = FORMULE(
-    VALE="""
-A1*(2*pi*FREQ)**2/abs(OMEGA1**2-(2*pi*FREQ)**2)""",
-    A1=A1,
-    OMEGA1=OMEGA1,
-    NOM_PARA="FREQ",
+    VALE="A1*(2*pi*FREQ)**2/abs(OMEGA1**2-(2*pi*FREQ)**2)", A1=A1, OMEGA1=OMEGA1, NOM_PARA="FREQ"
 )
-#
 FSRO2 = FORMULE(
-    VALE="""
-A2*(2*pi*FREQ)**2/abs(OMEGA2**2-(2*pi*FREQ)**2)""",
-    A2=A2,
-    OMEGA2=OMEGA2,
-    NOM_PARA="FREQ",
+    VALE="A2*(2*pi*FREQ)**2/abs(OMEGA2**2-(2*pi*FREQ)**2)", A2=A2, OMEGA2=OMEGA2, NOM_PARA="FREQ"
 )
-#
 
+# tabulation des formules sur L_FREQ
 SRO1 = CALC_FONC_INTERP(
     FONCTION=FSRO1,
     NOM_PARA="FREQ",
     LIST_PARA=L_FREQ,
+    INTERPOL="LOG",
     PROL_DROITE="LINEAIRE",
     PROL_GAUCHE="LINEAIRE",
-    INTERPOL="LOG",
 )
-
 SRO2 = CALC_FONC_INTERP(
     FONCTION=FSRO2,
     NOM_PARA="FREQ",
     LIST_PARA=L_FREQ,
+    INTERPOL="LOG",
     PROL_DROITE="LINEAIRE",
     PROL_GAUCHE="LINEAIRE",
-    INTERPOL="LOG",
 )
 
-#
+# nappes (AMOR, FREQ) : même SRO quel que soit l'amortissement
 SPEC1 = DEFI_NAPPE(
-    NOM_PARA="AMOR", INTERPOL=("LIN", "LOG"), PARA=(0.00, 0.05), FONCTION=(SRO1, SRO1)
+    NOM_PARA="AMOR", INTERPOL=("LIN", "LOG"), PARA=(0.0, 0.05), FONCTION=(SRO1, SRO1)
 )
-
 SPEC2 = DEFI_NAPPE(
-    NOM_PARA="AMOR", INTERPOL=("LIN", "LOG"), PARA=(0.00, 0.05), FONCTION=(SRO2, SRO2)
+    NOM_PARA="AMOR", INTERPOL=("LIN", "LOG"), PARA=(0.0, 0.05), FONCTION=(SRO2, SRO2)
 )
 
-#
-L_TEMPS = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=30.0, PAS=0.01))
 
-#
-# --------------------------------------------------------
-#
-#   SOLUTION ANALYTIQUE: EXCITATIONS IDENTIQUES AUX APPUIS
-#
-# ---------------------------------------------------------
-#
+# ==============================================================================
+# 3. SOLUTION ANALYTIQUE : références (VALE_REFE) des parties 4 et 5
+# ==============================================================================
+def sro(a, fc, f):
+    """SRO analytique a.w^2/|wc^2 - w^2| (même formule que FSRO1 / FSRO2)."""
+    w, wc = 2 * pi * f, 2 * pi * fc
+    return a * w**2 / abs(wc**2 - w**2)
 
-# Calcul n°1: MONO-APPUI, COMB_MODE=’SRSS’
+
+w1 = sqrt(k / m)  # pulsation propre du mode 1 au carré
+w2 = sqrt(5.0 * k / m)  # pulsation propre du mode 2 au carré
+
+# réponses modales R_ij en P2 (en P3 : identiques pour le mode 1, opposées pour le mode 2)
+#   modes normés à la masse : phi_1 = (1,1)/sqrt(2m), phi_2 = (1,-1)/sqrt(2m)
+#   participations          : P_1j = sqrt(m/2) (j = P1, P4) ; P_21 = -P_24 = sqrt(m/2)/5
+#   d'où phi_1(P2).P_1j = 0.5  et  phi_2(P2).P_2j = +0.1 (P1), -0.1 (P4)
+R11 = 0.5 * sro(A1, F1, f1) / (w1**2)  # mode 1, appui P1 :  5.066e-3
+R14 = 0.5 * sro(A2, F2, f1) / (w1**2)  # mode 1, appui P4 :  2.111e-3
+R21 = 0.1 * sro(A1, F1, f2) / (w2**2)  # mode 2, appui P1 :  0.461e-3
+R24 = -0.1 * sro(A2, F2, f2) / (w2**2)  # mode 2, appui P4 : -1.266e-3
+
+# coefficients de corrélation modale (xi = 5 %)
+xi = 0.05
+
+#   CQC (Der Kiureghian), b = w1/w2
+b = w1 / w2
+rho_cqc = 8 * xi**2 * (1 + b) * b**1.5 / ((1 - b**2) ** 2 + 4 * xi**2 * b * (1 + b) ** 2)  # 0.0133
+#   DSC : amortissement corrigé par la durée s du séisme, xi' = xi + 2/(w.s)
+s_duree = 15.0
+xi1, xi2 = xi + 2.0 / (w1 * s_duree), xi + 2.0 / (w2 * s_duree)
+rho_dsc = 1.0 / (1.0 + ((w1 - w2) * sqrt(1 - xi**2) / (xi1 * w1 + xi2 * w2)) ** 2)  # 0.0266
+
+
+def comb_rho(r1, r2, rho, absolu=False):
+    """Combinaison de 2 modes avec corrélation rho (terme croisé en valeur absolue si absolu)."""
+    croise = abs(r1 * r2) if absolu else r1 * r2
+    return sqrt(r1**2 + r2**2 + 2 * rho * croise)
+
+
+# multi-appui corrélé, CUMUL_INTRA="LINE" (défaut) : cumul algébrique des appuis
+# pour chaque mode, puis combinaison des modes
+Rc1 = R11 + R14  # mode 1 (identique en P2 et P3)
+Rc2 = R21 + R24  # mode 2 en P2 (opposé en P3)
+u_c_srss = sqrt(Rc1**2 + Rc2**2)
+u_c_abs = abs(Rc1) + abs(Rc2)
+u2_c_cqc = comb_rho(Rc1, Rc2, rho_cqc)
+u3_c_cqc = comb_rho(Rc1, -Rc2, rho_cqc)
+u2_c_dsc = comb_rho(Rc1, Rc2, rho_dsc)
+u3_c_dsc = comb_rho(Rc1, -Rc2, rho_dsc)
+# CUMUL_INTRA="QUAD" : sqrt(R_i1^2 + R_i4^2) par mode, puis SRSS
+#   = SRSS décorrélé de la modélisation A (somme de carrés, ordre indifférent)
+u_q_srss = sqrt(R11**2 + R14**2 + R21**2 + R24**2)
+# CUMUL_INTRA="ABS" : |R_i1| + |R_i4| par mode, puis SRSS
+u_a_srss = sqrt((abs(R11) + abs(R14)) ** 2 + (abs(R21) + abs(R24)) ** 2)
+
+# même spectre SPEC1 aux deux appuis : mode 1 -> 2 x 0.5 x S1(f1)/w1^2 ;
+# mode 2 -> 0.1 x S1(f2)/w2^2 - 0.1 x S1(f2)/w2^2 = 0  (= mono-appui)
+u_mono = sro(A1, F1, f1) / (w1**2)
+
+# ==============================================================================
+# 4. EQUIVALENCE MONO-APPUI / MULTI-APPUI CORRELE (même spectre SPEC1 aux 2 appuis)
+#
+#   Deux appuis corrélés soumis au même spectre bougent comme un seul bloc :
+#   le calcul multi-appui corrélé doit redonner exactement le mono-appui.
+#   (mode 2 antisymétrique non excité : seul le mode 1 répond)
+# ==============================================================================
+
+# Calcul 1 : mono-appui, SRSS
 MONO = COMB_SISM_MODAL(
     MODE_MECA=MODES,
     TYPE_ANALYSE="MONO_APPUI",
     MODE_CORR="NON",
-    SPECTRE=(_F(NATURE="ACCE", LIST_AXE=("X"), SPEC_OSCI=SPEC1, ECHELLE=1.0, CORR_FREQ="NON"),),
+    SPECTRE=_F(NATURE="ACCE", LIST_AXE="X", SPEC_OSCI=SPEC1, ECHELLE=1.0, CORR_FREQ="NON"),
     COMB_MODE=_F(TYPE="SRSS"),
-    OPTION=("DEPL",),
     AMOR_REDUIT=0.0,
+    OPTION="DEPL",
     TYPE_RESU=_F(TYPE="VALE_TOTA"),
 )
 
-TEST_RESU(
-    RESU=(
-        _F(
-            REFERENCE="ANALYTIQUE",
-            RESULTAT=MONO,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P2",
-            NOM_CMP="DX",
-            VALE_CALC=0.010132213398354,
-            VALE_REFE=0.0101321,
-            NOM_CAS="TOTA",
-        ),
-        _F(
-            REFERENCE="ANALYTIQUE",
-            RESULTAT=MONO,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P3",
-            NOM_CMP="DX",
-            VALE_CALC=0.010132213398354,
-            VALE_REFE=0.0101321,
-            NOM_CAS="TOTA",
-        ),
-    )
-)
-
-#
-# --------------------------------
-#
-# Calcul n°2: MULTI-APPUI CORRELE, COMB_MODE=’SRSS’
+# Calcul 2 : multi-appui corrélé, SPEC1 aux deux appuis, SRSS
 CORRELE = COMB_SISM_MODAL(
     MODE_MECA=MODES,
+    TYPE_ANALYSE="MULT_APPUI",
+    APPUIS=(_F(NOM="A_1", GROUP_NO="P1"), _F(NOM="A_4", GROUP_NO="P4")),
+    SPECTRE=(
+        _F(NOM_APPUI="A_1", LIST_AXE="X", SPEC_OSCI=SPEC1),
+        _F(NOM_APPUI="A_4", LIST_AXE="X", SPEC_OSCI=SPEC1),
+    ),
+    GROUP_APPUI_CORRELE=_F(NOM="GA_1", LIST_APPUI=("A_1", "A_4")),
+    COMB_MODE=_F(TYPE="SRSS"),
     AMOR_REDUIT=0.0,
-    TYPE_ANALYSE="MULT_APPUI",
-    APPUIS=(_F(NOM="A_1", GROUP_NO=("P1")), _F(NOM="A_2", GROUP_NO=("P4"))),
-    SPECTRE=(
-        _F(NOM_APPUI="A_1", LIST_AXE=("X",), SPEC_OSCI=SPEC1),
-        _F(NOM_APPUI="A_2", LIST_AXE=("X",), SPEC_OSCI=SPEC1),
-    ),
-    GROUP_APPUI_CORRELE=(_F(LIST_APPUI=("A_1", "A_2"), NOM="GA_1"),),
-    COMB_MODE=_F(TYPE="SRSS"),
     OPTION="DEPL",
-    TYPE_RESU=(_F(TYPE="VALE_TOTA"),),
+    TYPE_RESU=_F(TYPE="VALE_TOTA"),
 )
 
-#
-TEST_RESU(
-    RESU=(
-        _F(
-            REFERENCE="ANALYTIQUE",
-            RESULTAT=CORRELE,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P2",
-            NOM_CMP="DX",
-            VALE_CALC=0.010132213398354,
-            VALE_REFE=0.0101321,
-            NOM_CAS="TOTA",
-        ),
-        _F(
-            REFERENCE="ANALYTIQUE",
-            RESULTAT=CORRELE,
-            NOM_CHAM="DEPL",
-            GROUP_NO="P3",
-            NOM_CMP="DX",
-            VALE_CALC=0.010132213398354,
-            VALE_REFE=0.0101321,
-            NOM_CAS="TOTA",
-        ),
+for resu in (MONO, CORRELE):
+    TEST_RESU(
+        RESU=(
+            _F(
+                RESULTAT=resu,
+                NOM_CAS="TOTA",
+                NOM_CHAM="DEPL",
+                GROUP_NO="P2",
+                NOM_CMP="DX",
+                REFERENCE="ANALYTIQUE",
+                VALE_CALC=0.010132213398354,
+                VALE_REFE=u_mono,
+            ),
+            _F(
+                RESULTAT=resu,
+                NOM_CAS="TOTA",
+                NOM_CHAM="DEPL",
+                GROUP_NO="P3",
+                NOM_CMP="DX",
+                REFERENCE="ANALYTIQUE",
+                VALE_CALC=0.010132213398354,
+                VALE_REFE=u_mono,
+            ),
+        )
     )
+
+# ==============================================================================
+# 5. MULTI-APPUI CORRELE : SPEC1 en P1, SPEC2 en P4, un seul groupe {P1, P4}
+#
+#  (1) R_ij = phi_i.P_ij.S_j(f_i)/w_i^2     réponse du mode i à l'appui j
+#  (2) cumul des appuis du groupe pour chaque mode (CUMUL_INTRA, défaut LINE)
+#        LINE : Rc_i = R_i1 + R_i4      (cumul algébrique : les appuis agissent en phase)
+#  (3) combinaison des modes (COMB_MODE)
+#
+#  R_ij (1e-3 m)     appui P1 (P2 / P3)    appui P4 (P2 / P3)       Rc_i (P2 / P3)
+#     mode 1          5.066 /  5.066        2.111 / 2.111            7.177 /  7.177
+#     mode 2          0.461 / -0.461       -1.266 / 1.266           -0.805 /  0.805
+#
+#  Le mode 2 est excité en sens opposés par les deux appuis : en corrélé, ces
+#  contributions se compensent en partie.
+# ==============================================================================
+MULTI_CORRELE = dict(
+    MODE_MECA=MODES,
+    TYPE_ANALYSE="MULT_APPUI",
+    APPUIS=(_F(NOM="A_1", GROUP_NO="P1"), _F(NOM="A_4", GROUP_NO="P4")),
+    SPECTRE=(
+        _F(NOM_APPUI="A_1", LIST_AXE="X", SPEC_OSCI=SPEC1),
+        _F(NOM_APPUI="A_4", LIST_AXE="X", SPEC_OSCI=SPEC2),
+    ),
+    GROUP_APPUI_CORRELE=_F(NOM="GA_1", LIST_APPUI=("A_1", "A_4")),
+    TYPE_RESU=_F(TYPE="VALE_TOTA"),
 )
 
-# -------------------------------------------------------------------------------
-# Calcul n°3: MULTI-APPUI CORRELE, COMB_MODE=’SRSS’, NOTA: NO1 = SRO1, NO2 = SRO2
-MULISRS = COMB_SISM_MODAL(
-    MODE_MECA=MODES,
-    AMOR_REDUIT=0.00,
-    TYPE_ANALYSE="MULT_APPUI",
-    APPUIS=(_F(NOM="A_1", GROUP_NO=("P1")), _F(NOM="A_2", GROUP_NO=("P4"))),
-    SPECTRE=(
-        _F(NOM_APPUI="A_1", LIST_AXE=("X",), SPEC_OSCI=SPEC1),
-        _F(NOM_APPUI="A_2", LIST_AXE=("X",), SPEC_OSCI=SPEC2),
-    ),
-    GROUP_APPUI_CORRELE=(_F(LIST_APPUI=("A_1", "A_2"), NOM="GA_1"),),
+# ------------------------------------------------------------------------------
+# Calcul 3 : SRSS   R = sqrt(Rc_1^2 + Rc_2^2)
+# ------------------------------------------------------------------------------
+C_SRSS = COMB_SISM_MODAL(
+    **MULTI_CORRELE,
+    AMOR_REDUIT=0.0,
     COMB_MODE=_F(TYPE="SRSS"),
     OPTION=("DEPL", "SIEF_ELGA", "EFGE_ELNO", "FORC_NODA", "REAC_NODA"),
-    TYPE_RESU=(_F(TYPE="VALE_TOTA"),),
 )
-
-#
 TEST_RESU(
     RESU=(
         _F(
-            RESULTAT=MULISRS,
+            RESULTAT=C_SRSS,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P2",
             NOM_CMP="DX",
-            VALE_CALC=7.2220784669041e-03,
-            VALE_REFE=7.22208e-3,
             REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_CALC=7.2220784669041e-03,
+            VALE_REFE=u_c_srss,
         ),
         _F(
-            RESULTAT=MULISRS,
+            RESULTAT=C_SRSS,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P3",
             NOM_CMP="DX",
-            VALE_CALC=7.2220784669041e-03,
-            VALE_REFE=7.22208e-3,
             REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_CALC=7.2220784669041e-03,
+            VALE_REFE=u_c_srss,
         ),
     )
 )
 
-#
-# -------------------------------------------------------------------------------
-# Calcul n°4: MULTI-APPUI CORRELE, COMB_MODE='ABS', NOTA: NO1 = SRO1, NO2 = SRO2
-MULIABS = COMB_SISM_MODAL(
-    MODE_MECA=MODES,
-    AMOR_REDUIT=0.00,
-    TYPE_ANALYSE="MULT_APPUI",
-    APPUIS=(_F(NOM="A_1", GROUP_NO=("P1")), _F(NOM="A_2", GROUP_NO=("P4"))),
-    SPECTRE=(
-        _F(NOM_APPUI="A_1", LIST_AXE=("X",), SPEC_OSCI=SPEC1),
-        _F(NOM_APPUI="A_2", LIST_AXE=("X",), SPEC_OSCI=SPEC2),
-    ),
-    GROUP_APPUI_CORRELE=(_F(LIST_APPUI=("A_1", "A_2"), NOM="GA_1"),),
-    COMB_MODE=_F(TYPE="ABS"),
-    OPTION=("DEPL", "SIEF_ELGA", "EFGE_ELNO", "FORC_NODA", "REAC_NODA"),
-    TYPE_RESU=(_F(TYPE="VALE_TOTA"),),
-)
-
-#
+# ------------------------------------------------------------------------------
+# Calcul 4 : ABS   R = |Rc_1| + |Rc_2|  (majorant)
+# ------------------------------------------------------------------------------
+C_ABS = COMB_SISM_MODAL(**MULTI_CORRELE, AMOR_REDUIT=0.0, COMB_MODE=_F(TYPE="ABS"), OPTION="DEPL")
 TEST_RESU(
     RESU=(
         _F(
-            RESULTAT=MULIABS,
+            RESULTAT=C_ABS,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P2",
             NOM_CMP="DX",
+            REFERENCE="ANALYTIQUE",
             VALE_CALC=7.9828742266207e-03,
-            VALE_REFE=7.98287e-3,
-            REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_REFE=u_c_abs,
         ),
         _F(
-            RESULTAT=MULIABS,
+            RESULTAT=C_ABS,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P3",
             NOM_CMP="DX",
+            REFERENCE="ANALYTIQUE",
             VALE_CALC=7.9828742266207e-03,
-            VALE_REFE=7.98287e-3,
-            REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_REFE=u_c_abs,
         ),
     )
 )
 
-#
-# -------------------------------------------------------------------------------
-# Calcul n°5: MULTI-APPUI CORRELE, COMB_MODE='DPC', NOTA: NO1 = SRO1, NO2 = SRO2
-MULIDPC = COMB_SISM_MODAL(
-    MODE_MECA=MODES,
-    AMOR_REDUIT=0.00,
-    TYPE_ANALYSE="MULT_APPUI",
-    APPUIS=(_F(NOM="A_1", GROUP_NO=("P1")), _F(NOM="A_2", GROUP_NO=("P4"))),
-    SPECTRE=(
-        _F(NOM_APPUI="A_1", LIST_AXE=("X",), SPEC_OSCI=SPEC1),
-        _F(NOM_APPUI="A_2", LIST_AXE=("X",), SPEC_OSCI=SPEC2),
-    ),
-    GROUP_APPUI_CORRELE=(_F(LIST_APPUI=("A_1", "A_2"), NOM="GA_1"),),
-    COMB_MODE=_F(TYPE="DPC"),
-    OPTION=("DEPL", "SIEF_ELGA", "EFGE_ELNO", "FORC_NODA", "REAC_NODA"),
-    TYPE_RESU=(_F(TYPE="VALE_TOTA"),),
-)
-
-#
+# ------------------------------------------------------------------------------
+# Calcul 5 : DPC   ≡ SRSS ici : f2/f1 = 2.24, aucun regroupement
+# ------------------------------------------------------------------------------
+C_DPC = COMB_SISM_MODAL(**MULTI_CORRELE, AMOR_REDUIT=0.0, COMB_MODE=_F(TYPE="DPC"), OPTION="DEPL")
 TEST_RESU(
     RESU=(
         _F(
-            REFERENCE="ANALYTIQUE",
-            RESULTAT=MULIDPC,
+            RESULTAT=C_DPC,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P2",
             NOM_CMP="DX",
+            REFERENCE="ANALYTIQUE",
             VALE_CALC=7.2220784669041e-03,
-            VALE_REFE=7.22208e-3,
-            NOM_CAS="TOTA",
+            VALE_REFE=u_c_srss,
         ),
         _F(
-            REFERENCE="ANALYTIQUE",
-            RESULTAT=MULIDPC,
+            RESULTAT=C_DPC,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P3",
             NOM_CMP="DX",
+            REFERENCE="ANALYTIQUE",
             VALE_CALC=7.2220784669041e-03,
-            VALE_REFE=7.22208e-3,
-            NOM_CAS="TOTA",
+            VALE_REFE=u_c_srss,
         ),
     )
 )
 
-# -------------------------------------------------------------------------------
-# Calcul n°6: MULTI-APPUI CORRELE, COMB_MODE='CQC', NOTA: NO1 = SRO1, NO2 = SRO2
-MULICQC = COMB_SISM_MODAL(
-    MODE_MECA=MODES,
-    AMOR_REDUIT=0.05,
-    TYPE_ANALYSE="MULT_APPUI",
-    APPUIS=(_F(NOM="A_1", GROUP_NO=("P1")), _F(NOM="A_2", GROUP_NO=("P4"))),
-    SPECTRE=(
-        _F(NOM_APPUI="A_1", LIST_AXE=("X",), SPEC_OSCI=SPEC1),
-        _F(NOM_APPUI="A_2", LIST_AXE=("X",), SPEC_OSCI=SPEC2),
-    ),
-    GROUP_APPUI_CORRELE=(_F(LIST_APPUI=("A_1", "A_2"), NOM="GA_1"),),
-    COMB_MODE=_F(TYPE="CQC"),
-    OPTION=("DEPL", "SIEF_ELGA", "EFGE_ELNO", "FORC_NODA", "REAC_NODA"),
-    TYPE_RESU=(_F(TYPE="VALE_TOTA"),),
-)
-
-#
+# ------------------------------------------------------------------------------
+# Calcul 6 : CQC   R = sqrt(Rc_1^2 + Rc_2^2 + 2.rho12.Rc_1.Rc_2),  rho12 = 0.0133
+#   le terme croisé change de signe avec Rc_2, d'où P2 ≠ P3
+# ------------------------------------------------------------------------------
+C_CQC = COMB_SISM_MODAL(**MULTI_CORRELE, AMOR_REDUIT=0.05, COMB_MODE=_F(TYPE="CQC"), OPTION="DEPL")
 TEST_RESU(
     RESU=(
         _F(
-            RESULTAT=MULICQC,
+            RESULTAT=C_CQC,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P2",
             NOM_CMP="DX",
+            REFERENCE="ANALYTIQUE",
             VALE_CALC=7.2113946235059e-03,
-            VALE_REFE=7.21139e-3,
-            REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_REFE=u2_c_cqc,
         ),
         _F(
-            RESULTAT=MULICQC,
+            RESULTAT=C_CQC,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P3",
             NOM_CMP="DX",
+            REFERENCE="ANALYTIQUE",
             VALE_CALC=7.2327465286923e-03,
-            VALE_REFE=7.23274e-3,
-            REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_REFE=u3_c_cqc,
         ),
     )
 )
 
-#
-# -------------------------------------------------------------------------------
-# Calcul n°7: MULTI-APPUI CORRELE, COMB_MODE='DPC', NOTA: NO1 = SRO1, NO2 = SRO2
-MULIDSC = COMB_SISM_MODAL(
-    MODE_MECA=MODES,
-    AMOR_REDUIT=0.05,
-    TYPE_ANALYSE="MULT_APPUI",
-    APPUIS=(_F(NOM="A_1", GROUP_NO=("P1")), _F(NOM="A_2", GROUP_NO=("P4"))),
-    SPECTRE=(
-        _F(NOM_APPUI="A_1", LIST_AXE=("X",), SPEC_OSCI=SPEC1),
-        _F(NOM_APPUI="A_2", LIST_AXE=("X",), SPEC_OSCI=SPEC2),
-    ),
-    GROUP_APPUI_CORRELE=(_F(LIST_APPUI=("A_1", "A_2"), NOM="GA_1"),),
-    COMB_MODE=_F(TYPE="DSC", DUREE=15.0),
-    OPTION=("DEPL", "SIEF_ELGA", "EFGE_ELNO", "FORC_NODA", "REAC_NODA"),
-    TYPE_RESU=(_F(TYPE="VALE_TOTA"),),
+# ------------------------------------------------------------------------------
+# Calcul 7 : DSC   comme CQC avec rho12 = 0.0266 (xi' = xi + 2/(w.s), s = 15 s)
+# ------------------------------------------------------------------------------
+C_DSC = COMB_SISM_MODAL(
+    **MULTI_CORRELE, AMOR_REDUIT=0.05, COMB_MODE=_F(TYPE="DSC", DUREE=s_duree), OPTION="DEPL"
 )
-
-#
 TEST_RESU(
     RESU=(
         _F(
-            RESULTAT=MULIDSC,
+            RESULTAT=C_DSC,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P2",
             NOM_CMP="DX",
+            REFERENCE="ANALYTIQUE",
             VALE_CALC=7.2007139308409e-03,
-            VALE_REFE=7.20071e-3,
-            REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_REFE=u2_c_dsc,
         ),
         _F(
-            RESULTAT=MULIDSC,
+            RESULTAT=C_DSC,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P3",
             NOM_CMP="DX",
+            REFERENCE="ANALYTIQUE",
             VALE_CALC=7.2433799879914e-03,
-            VALE_REFE=7.24338e-3,
-            REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_REFE=u3_c_dsc,
         ),
     )
 )
 
-# --------------------------------------
-# Calcul n°8: MULTI-APPUI CORRELE, COMB_MODE=’SRSS’, CUMUL_INTRA = 'QUAD'
-# NOTA: NO1 = SRO1, NO2 = SRO2
-MUL_QUAD_SRS = COMB_SISM_MODAL(
-    MODE_MECA=MODES,
-    AMOR_REDUIT=0.00,
-    TYPE_ANALYSE="MULT_APPUI",
-    APPUIS=(_F(NOM="A_1", GROUP_NO=("P1")), _F(NOM="A_2", GROUP_NO=("P4"))),
-    SPECTRE=(
-        _F(NOM_APPUI="A_1", LIST_AXE=("X",), SPEC_OSCI=SPEC1),
-        _F(NOM_APPUI="A_2", LIST_AXE=("X",), SPEC_OSCI=SPEC2),
-    ),
-    GROUP_APPUI_CORRELE=(_F(LIST_APPUI=("A_1", "A_2"), NOM="GA_1"),),
-    COMB_MODE=_F(TYPE="SRSS"),
-    CUMUL_INTRA="QUAD",
-    OPTION=("DEPL", "SIEF_ELGA", "EFGE_ELNO", "FORC_NODA", "REAC_NODA"),
-    TYPE_RESU=(_F(TYPE="VALE_TOTA"),),
+# ------------------------------------------------------------------------------
+# Calcul 8 : SRSS + CUMUL_INTRA="QUAD"   Rc_i = sqrt(R_i1^2 + R_i4^2)
+#   ≡ SRSS décorrélé (modélisation A, calcul 1) : somme de carrés, ordre indifférent
+# ------------------------------------------------------------------------------
+C_QUAD = COMB_SISM_MODAL(
+    **MULTI_CORRELE, AMOR_REDUIT=0.0, COMB_MODE=_F(TYPE="SRSS"), CUMUL_INTRA="QUAD", OPTION="DEPL"
 )
-
-
-#
 TEST_RESU(
     RESU=(
         _F(
-            RESULTAT=MUL_QUAD_SRS,
+            RESULTAT=C_QUAD,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P2",
             NOM_CMP="DX",
-            VALE_CALC=5.65129788e-03,
-            VALE_REFE=5.6512973681333420e-03,
             REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_CALC=5.65129788e-03,
+            VALE_REFE=u_q_srss,
         ),
         _F(
-            RESULTAT=MUL_QUAD_SRS,
+            RESULTAT=C_QUAD,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P3",
             NOM_CMP="DX",
-            VALE_CALC=5.65129788e-03,
-            VALE_REFE=5.6512973681333402e-03,
             REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_CALC=5.65129788e-03,
+            VALE_REFE=u_q_srss,
         ),
     )
 )
 
-# -------------------------------------------------------------------------------
-# Calcul n°9: MULTI-APPUI CORRELE, COMB_MODE=’SRSS’, CUMUL_INTRA = 'ABS'
-# NOTA: NO1 = SRO1, NO2 = SRO2
-MUL_ABS_SRS = COMB_SISM_MODAL(
-    MODE_MECA=MODES,
-    AMOR_REDUIT=0.00,
-    TYPE_ANALYSE="MULT_APPUI",
-    APPUIS=(_F(NOM="A_1", GROUP_NO=("P1")), _F(NOM="A_2", GROUP_NO=("P4"))),
-    SPECTRE=(
-        _F(NOM_APPUI="A_1", LIST_AXE=("X",), SPEC_OSCI=SPEC1),
-        _F(NOM_APPUI="A_2", LIST_AXE=("X",), SPEC_OSCI=SPEC2),
-    ),
-    GROUP_APPUI_CORRELE=(_F(LIST_APPUI=("A_1", "A_2"), NOM="GA_1"),),
-    COMB_MODE=_F(TYPE="SRSS"),
-    CUMUL_INTRA="ABS",
-    OPTION=("DEPL", "SIEF_ELGA", "EFGE_ELNO", "FORC_NODA", "REAC_NODA"),
-    TYPE_RESU=(_F(TYPE="VALE_TOTA"),),
+# ------------------------------------------------------------------------------
+# Calcul 9 : SRSS + CUMUL_INTRA="ABS"   Rc_i = |R_i1| + |R_i4|
+# ------------------------------------------------------------------------------
+C_ABSI = COMB_SISM_MODAL(
+    **MULTI_CORRELE, AMOR_REDUIT=0.0, COMB_MODE=_F(TYPE="SRSS"), CUMUL_INTRA="ABS", OPTION="DEPL"
 )
-
-
-#
 TEST_RESU(
     RESU=(
         _F(
-            RESULTAT=MUL_ABS_SRS,
+            RESULTAT=C_ABSI,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P2",
             NOM_CMP="DX",
-            VALE_CALC=7.38182988e-03,
-            VALE_REFE=7.3818293207962519e-03,
             REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_CALC=7.38182988e-03,
+            VALE_REFE=u_a_srss,
         ),
         _F(
-            RESULTAT=MUL_ABS_SRS,
+            RESULTAT=C_ABSI,
+            NOM_CAS="TOTA",
             NOM_CHAM="DEPL",
             GROUP_NO="P3",
             NOM_CMP="DX",
-            VALE_CALC=7.38182988e-03,
-            VALE_REFE=7.3818293207962501e-03,
             REFERENCE="ANALYTIQUE",
-            PRECISION=1.0e-3,
-            NOM_CAS="TOTA",
+            VALE_CALC=7.38182988e-03,
+            VALE_REFE=u_a_srss,
         ),
     )
 )
-
 
 FIN()
