@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -43,6 +43,7 @@ subroutine dkqrig(nomte, xyzl, option, pgl, rig, &
 #include "asterfort/r8inir.h"
 #include "asterfort/utbtab.h"
 #include "asterfort/utctab.h"
+#include "asterfort/utmess.h"
 #include "asterfort/utpvgl.h"
 #include "blas/dcopy.h"
 #include "blas/dscal.h"
@@ -69,7 +70,7 @@ subroutine dkqrig(nomte, xyzl, option, pgl, rig, &
     real(kind=8) :: qsi, eta
     real(kind=8) :: flex(144), memb(64), mefl(96)
     real(kind=8) :: t2iu(4), t2ui(4), t1ve(9)
-    real(kind=8) :: bsigth(24), enerth, excent, ctor
+    real(kind=8) :: excent, ctor
     aster_logical :: coupmf, exce, indith
 !
 !   LOCAL VARIABLES FOR COEF_RIGI_DRZ
@@ -105,8 +106,6 @@ subroutine dkqrig(nomte, xyzl, option, pgl, rig, &
     t2iu = 0.d0
     t2ui = 0.d0
     t1ve = 0.0
-    bsigth = 0.d0
-    enerth = 0.d0
     excent = 0.d0
     ctor = 0.0
     dArea = 0.d0
@@ -122,7 +121,6 @@ subroutine dkqrig(nomte, xyzl, option, pgl, rig, &
                      jpoids=ipoids, jcoopg=icoopg, jvf=ivf, jdfde=idfdx, jdfd2=idfd2, &
                      jgano=jgano)
 !
-    enerth = 0.0d0
 !
     call jevech('PCACOQU', 'L', jcoqu)
     ctor = zr(jcoqu+3)
@@ -397,12 +395,10 @@ subroutine dkqrig(nomte, xyzl, option, pgl, rig, &
         else
             ASSERT(ASTER_FALSE)
         end if
-        call bsthpl(nomte, bsigth, indith)
+        call bsthpl(nomte, indith)
         if (indith) then
-            do i = 1, 24
-                enerth = enerth+depl(i)*bsigth(i)
-            end do
-            ener(1) = ener(1)-enerth
+!           on interdit pour le moment
+            call utmess('F', 'PLATE1_16')
         end if
     end if
 !

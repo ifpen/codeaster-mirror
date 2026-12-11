@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -208,27 +208,12 @@ TEST_RESU(
 
 # ----------------------------------------------------------------------
 
-MASS2 = POST_ELEM(
-    ENER_POT=_F(GROUP_MA=("Q1", "T1", "Q2", "Q3", "T3", "T4")),
-    MODELE=MO,
-    CHAM_MATER=CHMAT,
-    CARA_ELEM=CARA,
-    RESULTAT=MESTAT,
-)
 
 MASS3 = POST_ELEM(
     MASS_INER=_F(TOUT="OUI"), MODELE=MO, CHAM_MATER=CHMAT, CARA_ELEM=CARA, RESULTAT=MESTAT
 )
 
-ENGENDRE_TEST(CO=(MASS2, MASS3))
-
-TEST_TABLE(VALE_CALC_I=6, NOM_PARA="NUME_ORDRE", TYPE_TEST="SOMM_ABS", TABLE=MASS2)
-
-TEST_TABLE(CRITERE="ABSOLU", VALE_CALC=0.0, NOM_PARA="INST", TYPE_TEST="SOMM_ABS", TABLE=MASS2)
-
-TEST_TABLE(VALE_CALC=31737386.095305778, NOM_PARA="TOTALE", TYPE_TEST="SOMM_ABS", TABLE=MASS2)
-
-TEST_TABLE(VALE_CALC=100.0, NOM_PARA="POUR_CENT", TYPE_TEST="SOMM_ABS", TABLE=MASS2)
+ENGENDRE_TEST(CO=(MASS3))
 
 TEST_TABLE(VALE_CALC=101.428043459, NOM_PARA="MASSE", TYPE_TEST="SOMM_ABS", TABLE=MASS3)
 

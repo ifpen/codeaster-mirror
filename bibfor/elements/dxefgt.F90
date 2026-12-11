@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -16,8 +16,9 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-subroutine dxefgt(pgl, sigt)
+subroutine dxefgt(pgl, sigt, indith_)
     implicit none
+#include "asterf_types.h"
 #include "jeveux.h"
 #include "asterfort/dxmath.h"
 #include "asterfort/elrefe_info.h"
@@ -27,6 +28,7 @@ subroutine dxefgt(pgl, sigt)
 #include "asterfort/rcvarc.h"
 #include "asterfort/utmess.h"
     real(kind=8) :: pgl(3, 3), sigt(32)
+    aster_logical, intent(out), optional :: indith_
 ! --- EFFORTS GENERALISES N, M, V D'ORIGINE THERMIQUE AUX POINTS
 ! --- D'INTEGRATION POUR LES ELEMENTS COQUES A FACETTES PLANES :
 ! --- DST, DKT, DSQ, DKQ, Q4G DUS :
@@ -59,6 +61,11 @@ subroutine dxefgt(pgl, sigt)
 !
     call r8inir(32, 0.d0, sigt, 1)
 !
+! - S'IL N'Y A PAS DE TEMPERATURE, IL N'Y A RIEN A CALCULER :
+    if (present(indith_)) indith_ = ASTER_FALSE
+    call rcvarc(' ', 'TEMP', '+', fami, 1, 1, tmoypg, iret2)
+    if (iret2 .ne. 0) return
+!
 ! --- POUR L'INSTANT PAS DE PRISE EN COMPTE DES CONTRAINTES
 ! --- THERMIQUES POUR LES MATERIAUX MULTICOUCHES
 !     ------------------------------------------
@@ -80,6 +87,7 @@ subroutine dxefgt(pgl, sigt)
 !     ----------------------------------------------------
 !
     call dxmath('RIGI', epais, df, dm, dmf, pgl, multic, indith, t2iu, t2ui, t1ve, npg)
+    if (present(indith_)) indith_ = (indith .ne. -1)
     if (indith .ne. -1) then
 !
         call jevech('PNBSP_I', 'L', jcou)

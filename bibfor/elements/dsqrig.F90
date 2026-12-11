@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -84,7 +84,7 @@ subroutine dsqrig(nomte, xyzl, option, pgl, rig, &
     real(kind=8) :: kfcg11(12, 4), kfc21(4, 4), kmc(8, 4), kmapb(8, 12)
     real(kind=8) :: bcmbcb(8, 12), kma(8, 4), kmb(8, 12)
     real(kind=8) :: kmpmt(8, 8), kmpm(8, 8), membcf(8, 8), bcapm(2, 8)
-    real(kind=8) :: bsigth(24), enerth, ctor, un, zero, eta, excent, qsi
+    real(kind=8) :: ctor, un, zero, eta, excent, qsi
     real(kind=8) :: jacob(5), caraq4(25), t2iu(4), t2ui(4), t1ve(9)
     aster_logical :: coupmf, exce, indith, ismultic
     integer(kind=8) :: ndim, nno, nnos, npg, ipoids, icoopg, ivf, idfdx, idfd2, jgano
@@ -96,7 +96,6 @@ subroutine dsqrig(nomte, xyzl, option, pgl, rig, &
 !
     zero = 0.0d0
     un = 1.0d0
-    enerth = zero
 !
     call r8inir(48, zero, kfcg11, 1)
     call r8inir(16, zero, kfc21, 1)
@@ -463,12 +462,10 @@ subroutine dsqrig(nomte, xyzl, option, pgl, rig, &
         call utpvgl(4, 6, pgl, zr(jdepg), depl)
         call dxqloe(flex, memb, mefl, ctor, coupmf, &
                     depl, ener)
-        call bsthpl(nomte, bsigth, indith)
+        call bsthpl(nomte, indith)
         if (indith) then
-            do i = 1, 24
-                enerth = enerth+depl(i)*bsigth(i)
-            end do
-            ener(1) = ener(1)-enerth
+!           on interdit pour le moment
+            call utmess('F', 'PLATE1_16')
         end if
     end if
 !

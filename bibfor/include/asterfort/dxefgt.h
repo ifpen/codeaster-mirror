@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2020 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -18,9 +18,12 @@
 
 !
 !
+#include "asterf_types.h"
+!
 interface
-    subroutine dxefgt(pgl, sigt)
+    subroutine dxefgt(pgl, sigt, indith_)
         real(kind=8) :: pgl(3, 3)
         real(kind=8) :: sigt(32)
+        aster_logical, intent(out), optional :: indith_
     end subroutine dxefgt
 end interface

@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -16,19 +16,16 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-subroutine bsthpl(nomte, bsigth, indith)
+subroutine bsthpl(nomte, indith)
     implicit none
 #include "asterf_types.h"
 #include "jeveux.h"
-#include "asterfort/dxbsig.h"
 #include "asterfort/dxefgt.h"
 #include "asterfort/dxqpgl.h"
 #include "asterfort/dxtpgl.h"
 #include "asterfort/jevech.h"
 #include "asterfort/utmess.h"
-#include "asterfort/utpvgl.h"
-    real(kind=8) :: bsigth(24)
-    aster_logical :: indith
+    aster_logical, intent(out) :: indith
     character(len=16) :: nomte
 !
 !      CALCUL DU BSIGMA POUR LES CONTRAINTES THERMIQUES
@@ -36,22 +33,18 @@ subroutine bsthpl(nomte, bsigth, indith)
 !                                DE PLAQUE (DKT,DKQ,DST,DSQ,Q4G)
 !     ------------------------------------------------------------------
 !     IN  NOMTE  : NOM DU TYPE D'ELEMENT
-!     OUT BSIGTH : BT*SIGMA POUR LES CONTRAINTES THERMIQUES
-!     OUT INDITH : LOGICAL = .TRUE.  YA DES DEFORMATIONS THERMIQUES
+!     OUT INDITH : LOGICAL = .TRUE.  TEMPERATURE ET DILATATION THERMIQUE
 !                          = .FALSE. SINON
 !     ------------------------------------------------------------------
-    integer(kind=8) :: i, jgeom, nno
-    real(kind=8) :: pgl(3, 3), xyzl(3, 4), sigth(32), zero
+    integer(kind=8) :: jgeom
+    real(kind=8) :: pgl(3, 3), sigth(32)
+    ! real(kind=8) :: xyzl(3, 4)
+    ! integer(kind=8) :: nno
 !     ------------------------------------------------------------------
 !
 ! --- INITIALISATIONS :
 !     ---------------
-    zero = 0.0d0
-    indith = .false.
-!
-    do i = 1, 24
-        bsigth(i) = zero
-    end do
+    indith = ASTER_FALSE
 !
 !
 ! --- RECUPERATION DES COORDONNEES DES NOEUDS DE L'ELEMENT :
@@ -60,14 +53,14 @@ subroutine bsthpl(nomte, bsigth, indith)
 !
     if (nomte .eq. 'MEDKTR3' .or. nomte .eq. 'MEDSTR3' .or. nomte .eq. 'MEDKTG3' .or. nomte &
         .eq. 'MET3TR3' .or. nomte .eq. 'MET3GG3') then
-        nno = 3
+        ! nno = 3
         call dxtpgl(zr(jgeom), pgl)
     else if (nomte .eq. 'MEDKQU4' .or. &
              nomte .eq. 'MEDKQG4' .or. &
              nomte .eq. 'MEDSQU4' .or. &
              nomte .eq. 'MEQ4QU4' .or. &
              nomte .eq. 'MEQ4GG4') then
-        nno = 4
+        ! nno = 4
         call dxqpgl(zr(jgeom), pgl)
     else
         call utmess('F', 'ELEMENTS_14', sk=nomte)
@@ -76,17 +69,13 @@ subroutine bsthpl(nomte, bsigth, indith)
 ! --- DETERMINATION DES COORDONNEES LOCALES XYZL DES NOEUDS
 ! --- DE L'ELEMENT :
 !     ------------
-    call utpvgl(nno, 3, pgl, zr(jgeom), xyzl)
+    ! call utpvgl(nno, 3, pgl, zr(jgeom), xyzl)
 !
 ! --- CALCUL DES EFFORTS GENERALISES D'ORIGNIE THERMIQUE AUX POINTS
 ! --- D'INTEGRATION :
 !     -------------
-    call dxefgt(pgl, sigth)
+    call dxefgt(pgl, sigth, indith)
 !
-! --- CALCUL DE BT*SIGTH :
-!     ------------------
-    call dxbsig(nomte, xyzl, pgl, sigth, bsigth, &
-                'FORC_NODA')
 !
 !
 end subroutine

@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2024 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -64,6 +64,9 @@ Pour prendre en compte correctement les grands déplacements et surtout les gran
     ),
     14: _("""La déformation %(k1)s n'est pas possible sur les éléments COQUE_3D."""),
     15: _("""On ne peut pas utiliser les éléments DST avec multi-couches et excentrement."""),
+    16: _(
+        """Le calcul de l'option EPOT_ELEM sur les éléments de plaque n'est pas autorisé avec un coefficient de dilatation thermique non nul."""
+    ),
     40: _(
         """L'élément de plaque ne peut pas être orienté. Par défaut, pour orienter l'élément, on y projette l'axe global X.
 L'axe de référence pour le calcul du repère local est ici normal à l'élément.
