@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2022 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -80,7 +80,6 @@ def TEST_ECART(ch_param2, label_cal, N_pas, Ncal, nbequi, R_SI, prec_ecart, prec
                 VALE_CALC=0,
                 VALE_REFE=0,
                 CRITERE="ABSOLU",
-                TOLE_MACHINE=prec_ecart[j],
                 PRECISION=prec_ecart[j],
             )
     return

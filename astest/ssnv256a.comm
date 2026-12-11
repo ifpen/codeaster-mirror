@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -211,7 +211,6 @@ TEST_TABLE(
     NOM_PARA="SIXX",
     TYPE_TEST="MAX",
     VALE_CALC=723.8823322890688,
-    TOLE_MACHINE=1.0e-3,
     REFERENCE="SOURCE_EXTERNE",
     VALE_REFE=7.243507e02,
     PRECISION=0.02,

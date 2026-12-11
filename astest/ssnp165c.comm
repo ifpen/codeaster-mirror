@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -343,7 +343,6 @@ TEST_RESU(
             NOM_CMP="PRES",
             GROUP_NO="PA",
             CRITERE="ABSOLU",
-            TOLE_MACHINE=1e-2,
             VALE_CALC=0.816493530878,
         ),
         _F(
@@ -353,7 +352,6 @@ TEST_RESU(
             NOM_CMP="PRES",
             GROUP_NO="PA",
             CRITERE="ABSOLU",
-            TOLE_MACHINE=1e-2,
             VALE_CALC=0.270696939406,
         ),
         _F(
@@ -363,7 +361,6 @@ TEST_RESU(
             NOM_CMP="PRES",
             GROUP_NO="PA",
             CRITERE="ABSOLU",
-            TOLE_MACHINE=1e-2,
             VALE_CALC=0.351288981919,
         ),
         _F(
@@ -373,7 +370,6 @@ TEST_RESU(
             NOM_CMP="PRES",
             GROUP_NO="PB",
             CRITERE="ABSOLU",
-            TOLE_MACHINE=1e-2,
             VALE_CALC=0.499900286493,
         ),
         _F(

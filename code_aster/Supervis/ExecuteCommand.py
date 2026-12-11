@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -55,9 +55,6 @@ Base classes
 ============
 """
 
-# For SDVERI:
-# aslint: disable=C4014
-
 import gc
 import inspect
 import linecache
@@ -79,6 +76,7 @@ from ..Objects import DataStructure, NamedTuple, PyDataStructure
 from ..Utilities import (
     DEBUG,
     ExecutionParameter,
+    MPI,
     Options,
     config,
     deprecated,
@@ -1080,6 +1078,13 @@ class ExceptHookManager:
             saveObjectsFromContext(cls._current_cmd.caller_context, options=options)
         else:
             sys.__excepthook__(type, value, traceb)
+            if MPI.ASTER_COMM_WORLD.size > 1:
+                # the exception may be raised on a subset of processes: the automatic
+                # close (atexit) would start collective operations on these processes
+                # only and hang, so abort all processes now
+                sys.stdout.flush()
+                sys.stderr.flush()
+                MPI.ASTER_COMM_WORLD.Abort(1)
 
     @classmethod
     @contextmanager

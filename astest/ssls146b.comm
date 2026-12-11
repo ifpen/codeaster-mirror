@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -255,8 +255,8 @@ TEST_RESU(
             CRITERE="RELATIF",
             NOM_CMP="DNSXI",
             GROUP_MA="Centre",
-            VALE_CALC=0.002147281620771743,
-            VALE_REFE=0.002147281620771743,
+            VALE_CALC=0.0019383747460553638,
+            VALE_REFE=0.0019383747460553638,
             PRECISION=1.0e-6,
             REFERENCE="AUTRE_ASTER",
         ),
@@ -309,8 +309,8 @@ TEST_RESU(
             CRITERE="RELATIF",
             NOM_CMP="AZS",
             GROUP_MA="Base",
-            VALE_CALC=0.00028204340714115103,
-            VALE_REFE=0.00028204340714115103,
+            VALE_CALC=0.0002600075794240509,
+            VALE_REFE=0.0002600075794240509,
             PRECISION=1.0e-6,
             REFERENCE="AUTRE_ASTER",
         ),

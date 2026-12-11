@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -20,7 +20,7 @@
 !
 interface
     subroutine relax_acier_cable(fami, kpg, ksp, imate, sigm, epsm, deps, vim, option,&
-                  materi, sigp, vip, dsde)
+                  materi, sigp, vip, dsde, codret)
         character(len=*)  :: fami
         character(len=*)  :: materi
         integer(kind=8)           :: kpg
@@ -33,6 +33,7 @@ interface
         real(kind=8)      :: sigp
         real(kind=8)      :: vip(*)
         real(kind=8)      :: dsde
+        integer(kind=8), intent(out) :: codret
         character(len=16) :: option
     end subroutine relax_acier_cable
 end interface

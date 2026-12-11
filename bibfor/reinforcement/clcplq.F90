@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -104,7 +104,6 @@ subroutine clcplq(typcmb, typco, nb, precs, &
 #include "asterfort/cafelsqp.h"
 #include "asterfort/clcopt.h"
 #include "asterfort/cftelu.h"
-#include "asterfort/cftels.h"
 #include "asterfort/trgfct.h"
 !
 !
@@ -171,8 +170,6 @@ subroutine clcplq(typcmb, typco, nb, precs, &
     real(kind=8) :: ai(nb)
 !       SECTIONS DES ACIERS SUPERIEURS SUIVANT LES NB FACETTES
     real(kind=8) :: as(nb)
-!       CONTRAINTE DANS L'ACIER DE TRACTION A L'ELS QP
-    real(kind=8) :: Sacier
 !       VARIABLE D'ITERATION
     integer(kind=8) :: i
 !       AUTRES VARIABLES
@@ -350,57 +347,13 @@ subroutine clcplq(typcmb, typco, nb, precs, &
 
                 end if
 
-                call cftels(typco, 0, effrts, effm, effn, efft, 0.0, &
-                            ai(i), as(i), &
-                            sigmsi, sigmss, sigmci, sigmcs, alpha, &
-                            ht, 1.0, enrobi, enrobs, facier, fbeton, &
-                            sigci, sigcs, sigs, uc, um, &
-                            compress, dnstra(i), thetab, ak, uk, ierr)
-!
-!               GESTION DES ALARMES EMISES POUR LE FERRAILLAGE TRANSVERSAL A L'ELS
-
-                if (ierr .eq. 1) then
-!                   Béton trop cisaillé !
-!                   Alarme dans te0146 + on sort de la boucle + dnstra = -1 pour l'élément
-                    ierrt = 1
-                    ierrtG = 1004
-                end if
-
-!               Ajout de l'epure (impact de l'effort tranchant sur le ferr longi)
-
-                if ((ierrl .eq. 0) .and. (ierrt .eq. 0) &
-                    & .and. (dnstra(i) .gt. 0) .and. (epucisa .eq. 1)) then
-
-                    Asl = abs(efft)/(tan(thetab))
-
-                    if (effm .ge. 0) then
-
-                        if (sigmsi .ne. (-1)) then
-                            Asl = Asl/(-sigmsi)
-                        else
-                            Asl = Asl/sigs
-                        end if
-                        ai(i) = max(ai(i)+Asl, 0.0)
-
-                    else
-
-                        if (sigmss .ne. (-1)) then
-                            Asl = Asl/(-sigmss)
-                        else
-                            Asl = Asl/sigs
-                        end if
-                        as(i) = max(as(i)+Asl, 0.0)
-
-                    end if
-
-                end if
+                dnstra(i) = -1.d0
 
 !       CALCUL DU FERRAILLAGE A L'ELS QP
 
             elseif (typcmb .eq. 2) then
 
 !           CALCUL DES ACIERS DE FLEXION A L'ELS QP
-
                 call cafelsqp(cequi, effm, effn, ht, 1.0, &
                               enrobi, enrobs, wmaxi, wmaxs, &
                               ferrcomp, precs, ferrsyme, slsyme, uc, um, &
@@ -452,54 +405,7 @@ subroutine clcplq(typcmb, typco, nb, precs, &
                     kvarf = 1
                 end if
 
-                Sacier = kvarf*facier
-                call cftels(typco, 0, effrts, effm, effn, efft, 0.0, &
-                            ai(i), as(i), &
-                            sigmsi, sigmss, sigmci, sigmcs, alpha, &
-                            ht, 1.0, enrobi, enrobs, facier, fbeton, &
-                            sigelsqp, sigelsqp, Sacier, uc, um, &
-                            compress, dnstra(i), thetab, ak, uk, ierr)
-
-!               GESTION DES ALARMES EMISES POUR LE FERRAILLAGE TRANSVERSAL A L'ELS QP
-
-                if (ierr .eq. 1) then
-
-!                   Béton trop cisaillé !
-!                   Alarme dans te0146 + on sort de la boucle + dnstra = -1 pour l'élément
-                    ierrt = 1
-                    ierrtG = 1007
-
-                end if
-
-!               Ajout de l'epure (impact de l'effort tranchant sur le ferr longi)
-
-                if ((ierrl .eq. 0) .and. (ierrt .eq. 0) &
-                    & .and. (dnstra(i) .gt. 0) .and. (epucisa .eq. 1)) then
-
-                    Asl = abs(efft)/(tan(thetab))
-
-                    if (effm .ge. 0) then
-
-                        if (sigmsi .ne. (-1)) then
-                            Asl = Asl/(-sigmsi)
-                        else
-                            Asl = Asl/Sacier
-                        end if
-                        ai(i) = max(ai(i)+Asl, 0.0)
-
-                    else
-
-                        if (sigmss .ne. (-1)) then
-                            Asl = Asl/(-sigmss)
-                        else
-                            Asl = Asl/Sacier
-                        end if
-                        as(i) = max(as(i)+Asl, 0.0)
-
-                    end if
-
-                end if
-
+                dnstra(i) = -1.d0
             end if
 
 !  -- VERIFICATION DU FERRAILLAGE MINIMUM :
@@ -554,7 +460,6 @@ subroutine clcplq(typcmb, typco, nb, precs, &
             if (ierrlG .eq. 0) then
                 call clcopt(nb, fcttab, ai, dnsits(1), dnsits(2))
                 call clcopt(nb, fcttab, as, dnsits(3), dnsits(4))
-
             else
                 dnsits(1) = -1.d0
                 dnsits(2) = -1.d0
@@ -565,10 +470,11 @@ subroutine clcplq(typcmb, typco, nb, precs, &
             ierrl = ierrlG
 
             if (ierrtG .eq. 0) then
-                call clcopt(nb, fcttab, dnstra, dnsits(5), dnsits(6))
+                dnsits(5) = maxval(dnstra)
+                dnsits(6) = dnsits(5)
             else
                 dnsits(5) = -1.d0
-                dnsits(6) = -1.d0
+                dnsits(6) = dnsits(5)
             end if
 
             ierrt = ierrtG

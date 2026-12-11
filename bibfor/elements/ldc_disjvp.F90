@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -27,7 +27,6 @@ subroutine ldc_disjvp(ppr, ppi, ppc, yy0, dy0, dyy, decoup)
     real(kind=8)     :: dyy(*)
     aster_logical    :: decoup
 !
-! person_in_charge: jean-luc.flejou at edf.fr
 ! ----------------------------------------------------------------------
 !
 #include "asterc/r8prem.h"
@@ -111,8 +110,11 @@ subroutine ldc_disjvp(ppr, ppi, ppc, yy0, dy0, dyy, decoup)
     end if
 !   cas plastique
     if (fp > 0.) then
-        factp = ppr(ikdp)+(ppr(ike)-ppr(ikdp))*(ppr(irdp)/yy0(idp))*(1.+re*hdrp/yy0(idp))
-        factm = ppr(ikdm)+(ppr(ike)-ppr(ikdm))*(abs(ppr(irdm))/yy0(idm))*(1.-re*hdrm/yy0(idm))
+!       fact = dM/dre : le terme d'endommagement n'existe que si l'endommagement évolue
+        if (re < yy0(idp)) hdrp = 0.
+        if (-re < yy0(idm)) hdrm = 0.
+        factp = ppr(ikdp)+(ppr(ike)-ppr(ikdp))*(ppr(irdp)/yy0(idp))*(1.-re*hdrp/yy0(idp))
+        factm = ppr(ikdm)+(ppr(ike)-ppr(ikdm))*(abs(ppr(irdm))/yy0(idm))*(1.+re*hdrm/yy0(idm))
         fact = hrep*factp+hrem*factm
         if ((ppr(ikp)+fact) > eps) then
             lamb = sim*dyy(itheta)*fact/(ppr(ikp)+fact)

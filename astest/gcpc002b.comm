@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -70,210 +70,210 @@ TEST_RESU(
             NOM_CMP="DX",
             CHAM_GD=DEP,
             VALE_CALC=0.000658548109721,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO13943",
             NOM_CMP="DY",
             CHAM_GD=DEP,
             VALE_CALC=0.0644277126553,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO13943",
             NOM_CMP="DZ",
             CHAM_GD=DEP,
             VALE_CALC=-0.00639262924851,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO13944",
             NOM_CMP="DX",
             CHAM_GD=DEP,
             VALE_CALC=0.0008683125328,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO13944",
             NOM_CMP="DY",
             CHAM_GD=DEP,
             VALE_CALC=0.0613567233467,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO13944",
             NOM_CMP="DZ",
             CHAM_GD=DEP,
             VALE_CALC=-0.00622435391347,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15854",
             NOM_CMP="DX",
             CHAM_GD=DEP,
             VALE_CALC=0.00113148204592,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15854",
             NOM_CMP="DY",
             CHAM_GD=DEP,
             VALE_CALC=0.0587349549049,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15854",
             NOM_CMP="DZ",
             CHAM_GD=DEP,
             VALE_CALC=-0.00606448762204,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15855",
             NOM_CMP="DX",
             CHAM_GD=DEP,
             VALE_CALC=0.00235370977177,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15855",
             NOM_CMP="DY",
             CHAM_GD=DEP,
             VALE_CALC=0.043550933506,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15855",
             NOM_CMP="DZ",
             CHAM_GD=DEP,
             VALE_CALC=-0.00453808691136,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15858",
             NOM_CMP="DX",
             CHAM_GD=DEP,
             VALE_CALC=0.00317245291675,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15858",
             NOM_CMP="DY",
             CHAM_GD=DEP,
             VALE_CALC=0.0282443763462,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15858",
             NOM_CMP="DZ",
             CHAM_GD=DEP,
             VALE_CALC=-0.00292784111843,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15860",
             NOM_CMP="DX",
             CHAM_GD=DEP,
             VALE_CALC=0.00367588165967,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15860",
             NOM_CMP="DY",
             CHAM_GD=DEP,
             VALE_CALC=0.0125845496861,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15860",
             NOM_CMP="DZ",
             CHAM_GD=DEP,
             VALE_CALC=-0.00121932645475,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15862",
             NOM_CMP="DX",
             CHAM_GD=DEP,
             VALE_CALC=0.00383041995051,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15862",
             NOM_CMP="DY",
             CHAM_GD=DEP,
             VALE_CALC=-0.00312782599216,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15862",
             NOM_CMP="DZ",
             CHAM_GD=DEP,
             VALE_CALC=0.000483199833355,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15863",
             NOM_CMP="DX",
             CHAM_GD=DEP,
             VALE_CALC=0.00358353205127,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15863",
             NOM_CMP="DY",
             CHAM_GD=DEP,
             VALE_CALC=-0.018952798181,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15863",
             NOM_CMP="DZ",
             CHAM_GD=DEP,
             VALE_CALC=0.00215082927648,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15868",
             NOM_CMP="DX",
             CHAM_GD=DEP,
             VALE_CALC=0.00295115695138,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15868",
             NOM_CMP="DY",
             CHAM_GD=DEP,
             VALE_CALC=-0.0348509568784,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15868",
             NOM_CMP="DZ",
             CHAM_GD=DEP,
             VALE_CALC=0.00376792442159,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15869",
             NOM_CMP="DX",
             CHAM_GD=DEP,
             VALE_CALC=0.00173396380856,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15869",
             NOM_CMP="DY",
             CHAM_GD=DEP,
             VALE_CALC=-0.0509950063271,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15869",
             NOM_CMP="DZ",
             CHAM_GD=DEP,
             VALE_CALC=0.00497486874744,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15866",
@@ -281,21 +281,21 @@ TEST_RESU(
             NOM_CMP="DX",
             CHAM_GD=DEP,
             VALE_CALC=-2.22303621414e-12,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15866",
             NOM_CMP="DY",
             CHAM_GD=DEP,
             VALE_CALC=-0.0672259950205,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
         _F(
             GROUP_NO="NO15866",
             NOM_CMP="DZ",
             CHAM_GD=DEP,
             VALE_CALC=0.00582039507448,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
         ),
     )
 )
@@ -314,7 +314,7 @@ TEST_RESU(
             NOM_CMP="SIXX",
             VALE_CALC=-3.55460890393,
             VALE_REFE=-3.5204,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
             PRECISION=0.015,
             GROUP_MA="MA4204",
         ),
@@ -327,7 +327,7 @@ TEST_RESU(
             NOM_CMP="SIXY",
             VALE_CALC=-1.78556345777,
             VALE_REFE=-1.8101,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
             PRECISION=0.015,
             GROUP_MA="MA4204",
         ),
@@ -340,7 +340,7 @@ TEST_RESU(
             NOM_CMP="SIYY",
             VALE_CALC=53.8840063525,
             VALE_REFE=53.9140,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
             PRECISION=1.0e-3,
             GROUP_MA="MA4204",
         ),
@@ -353,7 +353,7 @@ TEST_RESU(
             NOM_CMP="SIXZ",
             VALE_CALC=-0.69591144058,
             VALE_REFE=-0.71499999999999997,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
             PRECISION=0.04,
             GROUP_MA="MA4204",
         ),
@@ -366,7 +366,7 @@ TEST_RESU(
             NOM_CMP="SIYZ",
             VALE_CALC=-1.03484387053,
             VALE_REFE=-1.0373000000000001,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
             PRECISION=7.7e-3,
             GROUP_MA="MA4204",
         ),
@@ -380,7 +380,7 @@ TEST_RESU(
             VALE_CALC=-1.13193679892,
             VALE_REFE=-1.0671999999999999,
             PRECISION=0.065199999999999994,
-            TOLE_MACHINE=1.0e-3,  # TODO TOLE_MACHINE
+            TOLE_MACHINE=1.0e-3,
             GROUP_MA="MA4204",
         ),
     )

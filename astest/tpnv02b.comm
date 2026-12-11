@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -94,7 +94,7 @@ myOptions = (
     + "-prefix_pop "
     # global snes
     + "-prefix_push gsnes_  "
-    + "-snes_linesearch_type basic -snes_rtol 1e-7 -snes_atol 1e-12 -ksp_monitor -ksp_gmres_restart 10000 -ksp_max_it 5000 -ksp_converged_maxits -ksp_rtol 1.e-6 -ksp_atol 1.e-16 -snes_max_it 50 "
+    + "-snes_linesearch_type basic -snes_rtol 1e-7 -snes_atol 1e-12 -ksp_monitor -ksp_gmres_restart 100 -ksp_max_it 5000 -ksp_converged_maxits -ksp_rtol 1.e-6 -ksp_atol 1.e-16 -snes_max_it 50 "
     + "-prefix_pop "
 )
 

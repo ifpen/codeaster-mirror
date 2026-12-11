@@ -1,5 +1,5 @@
 ! --------------------------------------------------------------------
-! Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+! Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 ! This file is part of code_aster.
 !
 ! code_aster is free software: you can redistribute it and/or modify
@@ -21,7 +21,6 @@ subroutine lc0152(BEHinteg, fami, kpg, ksp, ndim, imate, &
                   deps, nsig, sigm, nvi, vim, option, angmas, &
                   sigp, vip, typmod, icomp, &
                   ndsde, dsidep, codret)
-! aslint: disable=W1504,W0104,C1509
 
     use Behaviour_type
     implicit none
@@ -55,7 +54,7 @@ subroutine lc0152(BEHinteg, fami, kpg, ksp, ndim, imate, &
     character(len=8), intent(in) :: typmod(*)
     integer(kind=8), intent(in) :: icomp
     integer(kind=8), intent(in) :: ndsde
-    real(kind=8)                 :: dsidep(merge(nsig,6,nsig*neps.eq.ndsde), merge(neps,6,nsig*neps.eq.ndsde))
+    real(kind=8) :: dsidep(merge(nsig, 6, nsig*neps == ndsde), merge(neps, 6, nsig*neps == ndsde))
     integer(kind=8), intent(out):: codret
 ! --------------------------------------------------------------------------------------------------
 !  RELATION DE COMPORTEMENT CABLE_GAINE

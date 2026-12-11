@@ -1,6 +1,6 @@
 # coding=utf-8
 # --------------------------------------------------------------------
-# Copyright (C) 1991 - 2025 - EDF R&D - www.code-aster.org
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
 # This file is part of code_aster.
 #
 # code_aster is free software: you can redistribute it and/or modify
@@ -595,15 +595,13 @@ FONCT2 = RECU_FONCTION(INTE_SPEC=VECT1, NUME_ORDRE=2)
 ##########################################################################################
 # NOTE : LES RESULTATS OBTENUS SANS INTERPOLATION DU SPECTRE DEPENDENT LEGEREMENT
 #        DE LA MACHINE D'EXECUTION (32/64 BITS), LE COMPILATEUR UTILISE ET DE LA VERSION
-#        DE PYTHON. POUR CES RAISONS, ON A RAJOUTE LES MOT-CLES TOLE_MACHINE DANS LES
-#        TEST_TABLES DES VALEURS RMS AVEC DES VALEURS INFERIEURES OU EGALES A 0.1%.
+#        DE PYTHON.
 ##########################################################################################
 
 RMS1 = INFO_FONCTION(ECART_TYPE=_F(FONCTION=FONCT1))
 
 TEST_TABLE(
     REFERENCE="ANALYTIQUE",
-    TOLE_MACHINE=1.0e-4,
     PRECISION=1.0e-2,
     VALE_CALC=24.517049295131528,
     VALE_REFE=ecart1,
@@ -615,7 +613,6 @@ RMS2 = INFO_FONCTION(ECART_TYPE=_F(FONCTION=FONCT2))
 
 TEST_TABLE(
     REFERENCE="ANALYTIQUE",
-    TOLE_MACHINE=1.0e-3,
     PRECISION=1.0e-2,
     VALE_CALC=24.52549387588845,
     VALE_REFE=ecart2,
@@ -652,7 +649,6 @@ TEST_TABLE(
     PRECISION=2.0e-3,
     VALE_CALC=24.561640523095626,
     VALE_REFE=ecart1,
-    TOLE_MACHINE=5.0e-6,  # ajustement pour clap0f0q
     NOM_PARA="ECART_TYPE",
     TABLE=RMS1,
 )
@@ -664,7 +660,6 @@ TEST_TABLE(
     PRECISION=1.0e-3,
     VALE_CALC=24.4810126442193,
     VALE_REFE=ecart2,
-    TOLE_MACHINE=5.0e-4,  # ajustement pour clap0f0q
     NOM_PARA="ECART_TYPE",
     TABLE=RMS2,
 )
