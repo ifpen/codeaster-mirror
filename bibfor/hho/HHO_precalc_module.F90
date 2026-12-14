@@ -23,13 +23,24 @@ module HHO_precalc_module
 !
     private
 #include "asterf_types.h"
+#include "asterfort/asmpi_info.h"
 #include "asterfort/assert.h"
 #include "asterfort/calcul.h"
-#include "asterfort/chpchd.h"
 #include "asterfort/detrsd.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/inical.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/megeom.h"
+#include "asterfort/celces.h"
+#include "asterfort/cescns.h"
+#include "asterfort/cesexi.h"
+#include "asterfort/cnscno_wrap.h"
+#include "asterfort/jedetr.h"
+#include "asterfort/jeveuo.h"
+#include "asterfort/jexatr.h"
+#include "asterfort/wkvect.h"
+#include "asterfort/vector_update_ghost_values.h"
+#include "jeveux.h"
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -41,6 +52,7 @@ module HHO_precalc_module
 !
 !
     public :: hhoPreCalcOp, hhoPreCalc, hhoAddInputField, hhoPreCalcBase
+    private :: hhoBaseOneOwner
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -207,11 +219,10 @@ contains
         call calcul('S', option, ligrel_model, nbin, lchin, &
                     lpain, nbout, lchout, lpaout, base, 'OUI')
 !
-! - ELNO -> NOEU (average)
+! - ELNO -> NOEU: one contributor per node (no average, see hhoBaseOneOwner)
 !
-        call chpchd(chelno, "NOEU", ' ', 'NON', base, chbase)
+        call hhoBaseOneOwner(chelno, base, chbase)
         call detrsd("CHAM_ELEM", chelno)
-
 !
     end subroutine
 !
@@ -263,5 +274,113 @@ contains
         end if
 !
     end subroutine
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+    subroutine hhoBaseOneOwner(chelno, base, chbase)
+!
+        implicit none
+!
+        character(len=19), intent(in) :: chelno, chbase
+        character(len=1), intent(in) :: base
+!
+! --------------------------------------------------------------------------------------------------
+!
+! HHO - generic
+!
+! Convert the ELNO basis field into the NOEU field, taking the value of ONE cell per node
+!
+! A face node is shared by two cells. Each one computes the face basis (coefficients and local
+! frame). The usual conversion averages the two contributions: this is exact only if both are
+! identical bit for bit. The mean of two different local frames (opposite signs, axes swapped on
+! a square face) is not a frame, and does not match the mean of the coefficients. Here the
+! node takes the values of the first cell (in mesh order) that contributes to it, so that the
+! coefficients and the frame always come from the same computation.
+!
+! --------------------------------------------------------------------------------------------------
+!
+! In  chelno           : ELNO field computed by HHO_PRECALC_BS
+! In  base             : base of the output field
+! In  chbase           : NOEU field (model.HHO.BASE)
+!
+! --------------------------------------------------------------------------------------------------
+!
+        character(len=19), parameter :: ces = '&&HHOBASE.CES', cns = '&&HHOBASE.CNS'
+        character(len=19) :: nume_equa
+        integer(kind=8) :: jcesd, jcesl, ilcnx1, iret, jcnsd
+        integer(kind=8) :: nbma, nbnot, ncmp, ima, ino, nbno, nuno, icmp, iad, rank
+        character(len=8) :: ma
+        mpi_int :: mrank
+        aster_logical :: isHPC
+        integer(kind=8), pointer :: connex(:) => null()
+        aster_logical, pointer :: keep(:) => null()
+        real(kind=8), pointer :: vale(:) => null()
+        real(kind=8), pointer :: cnsv(:) => null()
+        real(kind=8), pointer :: cesv(:) => null()
+        integer(kind=8), pointer :: noex(:) => null()
+!
+        call celces(chelno, 'V', ces)
+! ----- Average conversion: builds the NOEU structure (and the values for single owners)
+        call cescns(ces, ' ', 'V', cns, ' ', iret)
+        ASSERT(iret == 0)
+!
+        call jeveuo(ces//'.CESD', 'L', jcesd)
+        call jeveuo(ces//'.CESL', 'L', jcesl)
+        call jeveuo(ces//'.CESV', 'L', vr=cesv)
+        call jeveuo(cns//'.CNSV', 'E', vr=cnsv)
+        call jeveuo(cns//'.CNSD', 'L', jcnsd)
+        ncmp = zi(jcnsd-1+2)
+        call dismoi('NOM_MAILLA', ces, 'CHAM_ELEM_S', repk=ma)
+        call dismoi('NB_MA_MAILLA', ma, 'MAILLAGE', repi=nbma)
+        call dismoi('NB_NO_MAILLA', ma, 'MAILLAGE', repi=nbnot)
+        call jeveuo(ma//'.CONNEX', 'L', vi=connex)
+        call jeveuo(jexatr(ma//'.CONNEX', 'LONCUM'), 'L', ilcnx1)
+        call wkvect('&&HHOBASE.OWNER', 'V V L', nbnot, vl=keep)
+        isHPC = isParallelMesh(ma)
+
+        if (isHPC) then
+            call jeveuo(ma//'.NOEX', 'L', vi=noex)
+            call asmpi_info(rank=mrank)
+            rank = to_aster_int(mrank)
+        end if
+!
+        keep = ASTER_TRUE
+!
+! ----- Overwrite each node with the values of its first contributing cell
+        do ima = 1, nbma
+            nbno = zi(ilcnx1+ima)-zi(ilcnx1-1+ima)
+            do ino = 1, nbno
+                nuno = connex(1+zi(ilcnx1-1+ima)-2+ino)
+                if (keep(nuno)) then
+                    if (isHPC) then
+                        if (noex(nuno) .ne. rank) cycle
+                    end if
+                    do icmp = 1, ncmp
+                        call cesexi('C', jcesd, jcesl, ima, ino, 1, icmp, iad)
+                        if (iad .le. 0) cycle
+                        keep(nuno) = ASTER_FALSE
+                        cnsv((nuno-1)*ncmp+icmp) = cesv(iad)
+                    end do
+                end if
+            end do
+        end do
+!
+        call cnscno_wrap(cns, ' ', 'NON', base, chbase, 'F', iret)
+        ASSERT(iret == 0)
+!
+        if (isHPC) then
+            call jeveuo(chbase//'.VALE', 'E', vr=vale)
+            call dismoi('NUME_EQUA', chbase, 'CHAM_NO', repk=nume_equa)
+            call vector_update_ghost_values(vale, nume_equa, "SEND")
+        end if
+!
+        call detrsd('CHAM_NO_S', cns)
+        call detrsd('CHAM_ELEM_S', ces)
+        call jedetr('&&HHOBASE.OWNER')
+!
+    end subroutine
+!
 !
 end module
