@@ -35,12 +35,6 @@ PVARCPR = InputParameter(
     comment="""  PVARCPR : VARIABLES DE COMMANDE  """,
 )
 
-# For HHO
-PCHHOGT = InputParameter(phys=PHY.N1920R, comment=""" HHO - matrice du gradient local""")
-
-PCHHOST = InputParameter(phys=PHY.N1360R, comment=""" HHO - matrice de la stabilisation locale""")
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 PFLUXPG = OutputParameter(
     phys=PHY.FLUX_R, type="ELGA", comment="""  PFLUXPG : FLUX AUX POINTS DE GAUSS """
 )
@@ -57,9 +51,9 @@ FLUX_ELGA = Option(
         SP.PTEMPER,
         SP.PINSTR,
         PVARCPR,
-        PCHHOGT,
-        PCHHOST,
-        PCHHOBS,
+        SP.PCHHOGT,
+        SP.PCHHOST,
+        SP.PCHHOBS,
     ),
     para_out=(PFLUXPG,),
     condition=(CondCalcul("+", ((AT.PHENO, "TH"), (AT.BORD, "0"))),),

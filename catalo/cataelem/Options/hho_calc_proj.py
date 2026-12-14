@@ -23,11 +23,9 @@ import cataelem.Commons.physical_quantities as PHY
 import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 
 HHO_CALC_PROJ = Option(
-    para_in=(SP.PGEOMER, SP.PPAIRR, PCHHOBS),
+    para_in=(SP.PGEOMER, SP.PPAIRR, SP.PCHHOBS),
     para_out=(SP.PMATUNS, SP.PMATTSR),
     condition=(CondCalcul("+", ((AT.RACCORD, "OUI"), (AT.HHO, "OUI"))),),
 )

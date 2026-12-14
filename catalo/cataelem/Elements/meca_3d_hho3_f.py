@@ -39,7 +39,7 @@ DDL_MECA = LocatedComponents(
 )
 
 CHHOBS = LocatedComponents(
-    phys=PHY.N3600R, type="ELNO", diff=True, components=(("EN1", ("X[61]",)), ("EN2", ()))
+    phys=PHY.N1920R, type="ELNO", diff=True, components=(("EN1", ("X[61]",)), ("EN2", ()))
 )
 
 
@@ -67,17 +67,13 @@ class MECA3DQU9_HHO3_F(Element):
                 (SP.PGEOMER, LC.EGEOM3D),
                 (SP.PPRESSF, LC.CPRE3DF),
                 (SP.PINSTR, LC.MTEMPSR),
-                (OP.CHAR_MECA_PRES_F.PCHHOBS, CHHOBS),
+                (SP.PCHHOBS, CHHOBS),
             ),
             para_out=((SP.PVECTUR, MVECTUR),),
         ),
         OP.CHAR_MECA_PRES_R(
             te=459,
-            para_in=(
-                (SP.PGEOMER, LC.EGEOM3D),
-                (SP.PPRESSR, LC.EPRE3DR),
-                (OP.CHAR_MECA_PRES_R.PCHHOBS, CHHOBS),
-            ),
+            para_in=((SP.PGEOMER, LC.EGEOM3D), (SP.PPRESSR, LC.EPRE3DR), (SP.PCHHOBS, CHHOBS)),
             para_out=((SP.PVECTUR, MVECTUR),),
         ),
         OP.CHAR_MECA_PRSU_R(
@@ -87,7 +83,7 @@ class MECA3DQU9_HHO3_F(Element):
                 (SP.PDEPLPR, DDL_MECA),
                 (SP.PGEOMER, LC.EGEOM3D),
                 (SP.PPRESSR, LC.EPRE3DR),
-                (OP.CHAR_MECA_PRES_R.PCHHOBS, CHHOBS),
+                (SP.PCHHOBS, CHHOBS),
             ),
             para_out=((SP.PVECTUR, MVECTUR),),
         ),
@@ -97,17 +93,13 @@ class MECA3DQU9_HHO3_F(Element):
                 (SP.PFF2D3D, LC.CFOR3DF),
                 (SP.PGEOMER, LC.EGEOM3D),
                 (SP.PINSTR, LC.MTEMPSR),
-                (OP.CHAR_MECA_FF2D3D.PCHHOBS, CHHOBS),
+                (SP.PCHHOBS, CHHOBS),
             ),
             para_out=((SP.PVECTUR, MVECTUR),),
         ),
         OP.CHAR_MECA_FR2D3D(
             te=459,
-            para_in=(
-                (SP.PFR2D3D, LC.NFOR3DR),
-                (SP.PGEOMER, LC.EGEOM3D),
-                (OP.CHAR_MECA_FR2D3D.PCHHOBS, CHHOBS),
-            ),
+            para_in=((SP.PFR2D3D, LC.NFOR3DR), (SP.PGEOMER, LC.EGEOM3D), (SP.PCHHOBS, CHHOBS)),
             para_out=((SP.PVECTUR, MVECTUR),),
         ),
         OP.CHAR_MECA_FRSU23(
@@ -117,7 +109,7 @@ class MECA3DQU9_HHO3_F(Element):
                 (SP.PDEPLPR, DDL_MECA),
                 (SP.PFR2D3D, LC.NFOR3DR),
                 (SP.PGEOMER, LC.EGEOM3D),
-                (OP.CHAR_MECA_FRSU23.PCHHOBS, CHHOBS),
+                (SP.PCHHOBS, CHHOBS),
             ),
             para_out=((SP.PVECTUR, MVECTUR),),
         ),
@@ -138,11 +130,7 @@ class MECA3DQU9_HHO3_F(Element):
         ),
         OP.HHO_DEPL_MECA(
             te=427,
-            para_in=(
-                (SP.PGEOMER, LC.EGEOM3D),
-                (SP.PDEPLPR, DDL_MECA),
-                (OP.HHO_DEPL_MECA.PCHHOBS, CHHOBS),
-            ),
+            para_in=((SP.PGEOMER, LC.EGEOM3D), (SP.PDEPLPR, DDL_MECA), (SP.PCHHOBS, CHHOBS)),
             para_out=((OP.HHO_DEPL_MECA.PDEPL_R, DEPLHHO),),
         ),
         OP.INIT_VARC(
@@ -160,7 +148,7 @@ class MECA3DQU9_HHO3_F(Element):
                 (SP.PDEPLPR, DDL_MECA),
                 (SP.PGEOMER, LC.EGEOM3D),
                 (SP.PPRESSR, LC.EPRE3DR),
-                (OP.RIGI_MECA_PRSU_R.PCHHOBS, CHHOBS),
+                (SP.PCHHOBS, CHHOBS),
             ),
             para_out=((SP.PMATUNS, MMATUNS),),
         ),

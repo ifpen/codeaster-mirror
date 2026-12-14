@@ -92,11 +92,6 @@ PHEA_NO = InputParameter(
                          PSTANO  : STATUT DES NOEUDS (ENRICHISSEMENT) """,
 )
 
-# For HHO
-PCHHOGT = InputParameter(phys=PHY.N1920R, comment=""" HHO - matrice du gradient local""")
-PCHHOST = InputParameter(phys=PHY.N1360R, comment=""" HHO - matrice de la stabilisation locale""")
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 FORC_NODA = Option(
     para_in=(
         PBASLOR,
@@ -129,9 +124,9 @@ FORC_NODA = Option(
         PSTANO,
         SP.PSTRXMR,
         SP.PVARCPR,
-        PCHHOGT,
-        PCHHOST,
-        PCHHOBS,
+        SP.PCHHOGT,
+        SP.PCHHOST,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PVECTUR,),
     condition=(

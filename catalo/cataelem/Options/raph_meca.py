@@ -92,11 +92,6 @@ PCONTPR = OutputParameter(phys=PHY.SIEF_R, type="ELGA")
 
 PVARIPR = OutputParameter(phys=PHY.VARI_R, type="ELGA")
 
-# For HHO
-PCHHOGT = InputParameter(phys=PHY.N1920R, comment=""" HHO - matrice du gradient local""")
-PCHHOST = InputParameter(phys=PHY.N1360R, comment=""" HHO - matrice de la stabilisation locale""")
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 RAPH_MECA = Option(
     para_in=(
         SP.PACCKM1,
@@ -150,9 +145,9 @@ RAPH_MECA = Option(
         SP.PVITENT,
         SP.PVITKM1,
         SP.PVITPLU,
-        PCHHOGT,
-        PCHHOST,
-        PCHHOBS,
+        SP.PCHHOGT,
+        SP.PCHHOST,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PCODRET, PCONTPR, SP.PSTRXPR, PVARIPR, SP.PVECTUR),
     condition=(

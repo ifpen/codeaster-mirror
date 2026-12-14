@@ -23,8 +23,6 @@ import cataelem.Commons.physical_quantities as PHY
 import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 
 PCOMPOR = InputParameter(phys=PHY.COMPOR, comment="""  Informations for non-linear comportment """)
 
@@ -76,7 +74,7 @@ RIGI_MECA_ELAS = Option(
         SP.PVARCRR,
         SP.PVARIMP,
         PVARIMR,
-        PCHHOBS,
+        SP.PCHHOBS,
     ),
     para_out=(PCACO3D, SP.PMATUNS, SP.PMATUUR),
     condition=(CondCalcul("+", ((AT.PHENO, "ME"), (AT.BORD, "0"))),),

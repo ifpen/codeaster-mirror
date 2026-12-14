@@ -23,15 +23,13 @@ import cataelem.Commons.physical_quantities as PHY
 import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 PMATERR = InputParameter(phys=PHY.MATE_R, comment=""" MATE_ELNO """)
 
 PMPHHOR = InputParameter(phys=PHY.N480_R, comment=""" HHO projector """)
 
 
 RIGI_ELAS_CPL = Option(
-    para_in=(SP.PPAIRR, SP.PGEOMER, PCHHOBS, PMATERR, PMPHHOR),
+    para_in=(SP.PPAIRR, SP.PGEOMER, SP.PCHHOBS, PMATERR, PMPHHOR),
     para_out=(SP.PMATUUR,),
     condition=(CondCalcul("+", ((AT.RACCORD, "OUI"),)),),
     comment=""" RIGI_CPL: CALCUL DE LA MATRICE ELASTIQUE

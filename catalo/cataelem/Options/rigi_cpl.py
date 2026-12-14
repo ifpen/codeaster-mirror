@@ -23,8 +23,6 @@ import cataelem.Commons.physical_quantities as PHY
 import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 PMPHHOR = InputParameter(phys=PHY.N480_R, comment=""" HHO projector """)
 
 
@@ -36,7 +34,7 @@ RIGI_CPL = Option(
         SP.PINSTMR,
         SP.PINSTPR,
         SP.PGEOMER,
-        PCHHOBS,
+        SP.PCHHOBS,
         PMPHHOR,
     ),
     para_out=(SP.PMATUUR,),

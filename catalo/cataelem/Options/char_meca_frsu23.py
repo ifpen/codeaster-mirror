@@ -24,11 +24,8 @@ import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
-
 CHAR_MECA_FRSU23 = Option(
-    para_in=(SP.PDEPLMR, SP.PDEPLPR, SP.PFR2D3D, SP.PGEOMER, SP.PMATERC, PCHHOBS),
+    para_in=(SP.PDEPLMR, SP.PDEPLPR, SP.PFR2D3D, SP.PGEOMER, SP.PMATERC, SP.PCHHOBS),
     para_out=(SP.PVECTUR,),
     condition=(CondCalcul("+", ((AT.PHENO, "ME"), (AT.BORD, "-1"), (AT.DIM_TOPO_MODELI, "3"))),),
     comment=""" CHAR_MECA_FRSU23 (MOT-CLE : FORCE_FACE): CALCUL DU SECOND MEMBRE

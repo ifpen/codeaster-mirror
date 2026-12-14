@@ -898,6 +898,10 @@ PCMBHHO = InputParameter(
     phys=PHY.NEUT_R, comment="""Information for combine matrix/vector (for HHO)"""
 )
 
+PCHHOBS = InputParameter(phys=PHY.N1920R, comment=""" HHO - coefficient base locale""")
+PCHHOGT = InputParameter(phys=PHY.N1920R, comment=""" HHO - matrice du gradient local""")
+PCHHOST = InputParameter(phys=PHY.N1360R, comment=""" HHO - matrice de la stabilisation locale""")
+
 PMATERC = InputParameter(
     phys=PHY.ADRSJEVE,
     container="MACO!.MATE_CODE",

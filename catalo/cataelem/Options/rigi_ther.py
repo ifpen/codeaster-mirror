@@ -61,10 +61,6 @@ PLSN = InputParameter(phys=PHY.NEUT_R)
 
 PLST = InputParameter(phys=PHY.NEUT_R)
 
-# For HHO
-PCHHOGT = InputParameter(phys=PHY.N1920R, comment=""" HHO - matrice du gradient local""")
-PCHHOST = InputParameter(phys=PHY.N1360R, comment=""" HHO - matrice de la stabilisation locale""")
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
 
 RIGI_THER = Option(
     para_in=(
@@ -84,9 +80,9 @@ RIGI_THER = Option(
         PSTANO,
         SP.PINSTR,
         PVARCPR,
-        PCHHOGT,
-        PCHHOST,
-        PCHHOBS,
+        SP.PCHHOGT,
+        SP.PCHHOST,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PMATTTR,),
     condition=(CondCalcul("+", ((AT.PHENO, "TH"), (AT.BORD, "0"))),),

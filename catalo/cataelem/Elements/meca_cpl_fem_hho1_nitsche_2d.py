@@ -54,7 +54,7 @@ DDL_MECA = LocatedComponents(
 
 
 CHHOBS = LocatedComponents(
-    phys=PHY.N3600R,
+    phys=PHY.N1920R,
     type="ELNO",
     diff=True,
     components=(("EN1", ()), ("EN2", ()), ("EN3", ("X[5]",))),
@@ -81,11 +81,7 @@ class MCN_T3S3_HHO1(Element):
     calculs = (
         OP.HHO_CALC_PROJ(
             te=527,
-            para_in=(
-                (SP.PGEOMER, LC.EGEOM2D),
-                (SP.PPAIRR, LC.CPAIRR),
-                (OP.HHO_CALC_PROJ.PCHHOBS, CHHOBS),
-            ),
+            para_in=((SP.PGEOMER, LC.EGEOM2D), (SP.PPAIRR, LC.CPAIRR), (SP.PCHHOBS, CHHOBS)),
             para_out=((SP.PMATUNS, MMATUNS),),
         ),
         OP.HHO_EXTR_PROJ(
@@ -98,7 +94,7 @@ class MCN_T3S3_HHO1(Element):
             para_in=(
                 (SP.PGEOMER, LC.EGEOM2D),
                 (SP.PPAIRR, LC.CPAIRR),
-                (OP.RIGI_ELAS_CPL.PCHHOBS, CHHOBS),
+                (SP.PCHHOBS, CHHOBS),
                 (OP.RIGI_ELAS_CPL.PMATERR, LC.ENMATE_R),
                 (OP.RIGI_ELAS_CPL.PMPHHOR, LC.CMPHHOR),
             ),

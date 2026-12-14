@@ -106,10 +106,6 @@ PCACO3D = OutputParameter(
     phys=PHY.CACO3D_R, type="ELEM", comment=""" COQUE_3D (ROTATION FICTIVE AUTOUR DE LA NORMALE) """
 )
 
-# For HHO
-PCHHOGT = InputParameter(phys=PHY.N1920R, comment=""" HHO - matrice du gradient local""")
-PCHHOST = InputParameter(phys=PHY.N1360R, comment=""" HHO - matrice de la stabilisation locale""")
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
 
 FULL_MECA = Option(
     para_in=(
@@ -165,9 +161,9 @@ FULL_MECA = Option(
         SP.PVITENT,
         SP.PVITKM1,
         SP.PVITPLU,
-        PCHHOGT,
-        PCHHOST,
-        PCHHOBS,
+        SP.PCHHOGT,
+        SP.PCHHOST,
+        SP.PCHHOBS,
     ),
     para_out=(
         PCACO3D,

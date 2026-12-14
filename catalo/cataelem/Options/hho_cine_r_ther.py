@@ -23,8 +23,6 @@ import cataelem.Commons.physical_quantities as PHY
 import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 PCMPVALE = InputParameter(
     phys=PHY.TEMP_R, comment=""" HHO - Valeurs de la température AFFE_CHAR_CINE"""
 )
@@ -32,7 +30,7 @@ PCMPVALE = InputParameter(
 PCINE = OutputParameter(phys=PHY.TEMP_R, type="ELNO")
 
 HHO_CINE_R_THER = Option(
-    para_in=(SP.PGEOMER, PCMPVALE, PCHHOBS),
+    para_in=(SP.PGEOMER, PCMPVALE, SP.PCHHOBS),
     para_out=(PCINE,),
     condition=(CondCalcul("+", ((AT.PHENO, "TH"), (AT.BORD, "0"), (AT.HHO, "OUI"))),),
 )
