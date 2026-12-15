@@ -87,6 +87,7 @@ def C_RELATION(command):
             "ELAS_MEMBRANE_SV",
             "ENDO_PORO_BETON",
             "ENDO_FISS_EXP",
+            "ENDO_FISS_TC",
             "ENDO_HETEROGENE",
             "ENDO_ISOT_BETON",
             "ENDO_LOCA_EXP",

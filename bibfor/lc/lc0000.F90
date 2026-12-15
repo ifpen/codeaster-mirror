@@ -114,6 +114,7 @@ subroutine lc0000(BEHInteg, &
 #include "asterfort/lc6058.h"
 #include "asterfort/lc6075.h"
 #include "asterfort/lc6076.h"
+#include "asterfort/lc6079.h"
 #include "asterfort/lc7010.h"
 #include "asterfort/lc7011.h"
 #include "asterfort/lc7013.h"
@@ -932,6 +933,15 @@ subroutine lc0000(BEHInteg, &
     case (6076)
 !     VMIS_ISOT_NL
         call lc6076(BEHInteg, &
+                    fami, kpg, ksp, ndim, jvMaterCode, &
+                    compor, carcri, instam, instap, neps, epsm, &
+                    deps, nsig, sigm, nvi, vim, option, &
+                    sigp, vip, typmod, &
+                    ndsde, dsidep, codret)
+!
+    case (6079)
+!     ENDO_FISS_TC
+        call lc6079(BEHinteg, &
                     fami, kpg, ksp, ndim, jvMaterCode, &
                     compor, carcri, instam, instap, neps, epsm, &
                     deps, nsig, sigm, nvi, vim, option, &

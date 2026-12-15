@@ -1,0 +1,208 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# ENDO_FISS_TC : chargement uniaxial + visco endommagement
+
+
+DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
+
+import numpy as np
+
+# Closed-form solution in confined tension with viscosity
+
+
+class TRACTION:
+    def __init__(self, yng, nu, ft, gf, p, l, tau):
+        yng = float(yng)
+        nu = float(nu)
+        ft = float(ft)
+        gf = float(gf)
+        p = float(p)
+        l = float(l)
+        tau = float(tau)
+
+        self.yng = yng
+        self.nu = nu
+        self.ft = ft
+        self.gf = gf
+        self.p = p
+        self.l = l
+        self.tau = tau
+
+        lbd = yng * nu / (1 + nu) / (1 - 2 * nu)
+        dmu = yng / (1 + nu)
+        ec = lbd + dmu
+        lcz = 3 * gf * ec / ft**2
+
+        self.p = p
+        self.m = lcz / l
+        self.eps0 = ft / ec
+        self.tau = tau
+
+    def FA(self, a):
+        return (1 - a) ** 2 / ((1 - a) ** 2 + self.m * a * (1 + self.p * a))
+
+    def Da_FA(self, a):
+        return (
+            self.m
+            * (a - 1)
+            * (a + 1 + 2 * self.p * a)
+            / ((1 - a) ** 2 + self.m * a * (1 + self.p * a)) ** 2
+        )
+
+    def Solution(self, a_max, nbr):
+        assert a_max < 1.0
+
+        tmax = 2 * self.tau * a_max**0.5
+        t = np.linspace(0, tmax, nbr)
+
+        a = (0.5 * t / self.tau) ** 2
+        quad = self.m / (-self.Da_FA(a) * (1 - a**0.5))
+        eps = self.eps0 * quad**0.5
+
+        eps = np.concatenate((np.array([0.0]), eps))
+        a = np.concatenate((np.array([0.0]), a))
+        t = np.concatenate((np.array([-1.0]), t))
+
+        return (t, eps, a)
+
+
+test = TRACTION(yng=30000.0, nu=0.2, ft=3.0, gf=0.1, p=1.5, l=50.0, tau=2.0)
+t, eps, a = test.Solution(a_max=0.25, nbr=20)
+# print("inst = ",t)
+# print("a = ",a)
+# print("eps = ",eps)
+# print("eps0 = ",test.eps0)
+
+# -----------------------------------------------------
+#                 MAILLAGE ET MODELE
+# -----------------------------------------------------
+
+ma = LIRE_MAILLAGE(FORMAT="ASTER")
+
+mo = AFFE_MODELE(
+    MAILLAGE=ma, AFFE=_F(GROUP_MA="MATIERE", PHENOMENE="MECANIQUE", MODELISATION="AXIS_GRAD_VARI")
+)
+
+beton = DEFI_MATER_GC(
+    ENDO_FISS_TC=_F(
+        UNITE_CONTRAINTE="MPa",
+        UNITE_LONGUEUR="mm",
+        E=test.yng,
+        NU=test.nu,
+        FT=test.ft,
+        GF=test.gf,
+        FC=40.0,
+        SIGM_COMP_SEUIL=16.0,
+        COEF_ECRO_TRAC=test.p,
+        LARG_BANDE=test.l,
+        TAU_VISC_ENDO=test.tau,
+    )
+)
+
+chmat = AFFE_MATERIAU(MAILLAGE=ma, AFFE=_F(GROUP_MA="MATIERE", MATER=beton))
+
+
+dy = {}
+for i in [0, 1, 2]:
+    for j in [0, 1, 2]:
+        y = float(j)
+        dy[i * 10 + j] = DEFI_FONCTION(
+            NOM_PARA="INST", ABSCISSE=t.tolist(), ORDONNEE=(eps * y).tolist()
+        )
+
+zero = DEFI_CONSTANTE(VALE=0)
+
+displ = AFFE_CHAR_MECA_F(
+    MODELE=mo,
+    DDL_IMPO=(
+        _F(GROUP_NO="G00", DX=zero, DY=dy[0]),
+        _F(GROUP_NO="G20", DX=zero, DY=dy[20]),
+        _F(GROUP_NO="G22", DX=zero, DY=dy[22]),
+        _F(GROUP_NO="G02", DX=zero, DY=dy[2]),
+        _F(GROUP_NO="G10", DX=zero, DY=dy[10]),
+        _F(GROUP_NO="G21", DX=zero, DY=dy[21]),
+        _F(GROUP_NO="G12", DX=zero, DY=dy[12]),
+        _F(GROUP_NO="G01", DX=zero, DY=dy[1]),
+    ),
+)
+
+
+disc = DEFI_LIST_INST(DEFI_LIST=_F(VALE=t.tolist()))
+
+
+evol = STAT_NON_LINE(
+    MODELE=mo,
+    CHAM_MATER=chmat,
+    EXCIT=_F(CHARGE=displ),
+    COMPORTEMENT=_F(RELATION="ENDO_FISS_TC"),
+    INCREMENT=_F(LIST_INST=disc),
+    NEWTON=_F(MATRICE="TANGENTE", REAC_ITER=1),
+    CONVERGENCE=_F(RESI_REFE_RELA=1.0e-5, ITER_GLOB_MAXI=15),
+    CONVERGENCE_REFE=_F(GROUP_MA="MATIERE", SIGM=test.ft, VARI=1.0, LAGR=test.gf / test.l),
+    SOLVEUR=_F(METHODE="MUMPS"),
+)
+
+
+# -----------------------------------------------------
+#    EXTRAPOLATION DES VARIABLES INTERNES AUX NOEUDS
+# -----------------------------------------------------
+
+CALC_CHAMP(reuse=evol, RESULTAT=evol, VARI_INTERNE=("VARI_ELNO", "VARI_NOEU"))
+
+# -----------------------------------------------------
+#     EXTRACTION SUR LA FACE DROITE DU QUADGRANGLE
+# -----------------------------------------------------
+
+from code_aster.Behaviours import endo_fiss_tc
+
+
+def Get_Vari_By_Name(bhv, vi_name):
+    """
+    Return the Vxx name of an internal variable vi_name with respect to the constituive relation bhv
+    """
+    pos = bhv.loi.get_nom_vari().index(vi_name)
+    num = pos + 1
+    num_name = "V" + repr(num)
+    return num_name
+
+
+endo = POST_RELEVE_T(
+    ACTION=_F(
+        INTITULE="ENDOMMAGEMENT",
+        OPERATION="EXTRACTION",
+        RESULTAT=evol,
+        NOM_CHAM="VARI_NOEU",
+        NOM_CMP=Get_Vari_By_Name(endo_fiss_tc, "HISTTRAC"),
+        GROUP_NO="G22",
+    )
+)
+
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    PRECISION=1.0e-2,
+    VALE_CALC=0.25222939659486876,
+    VALE_REFE=a.tolist()[-1],
+    NOM_PARA=Get_Vari_By_Name(endo_fiss_tc, "HISTTRAC"),
+    TABLE=endo,
+    FILTRE=_F(NOM_PARA="INST", VALE=t.tolist()[-1]),
+)
+
+FIN()

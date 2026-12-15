@@ -596,7 +596,7 @@ TEST_RESU(
             NOM_CMP="SIYY",
             GROUP_MA="massif",
             POINT=1,
-            VALE_CALC=0.843691572415064,
+            VALE_CALC=0.843687926675662,
             CRITERE="RELATIF",
         ),
         ##Coque
@@ -641,7 +641,7 @@ TEST_RESU(
             GROUP_MA="coque",
             POINT=1,
             SOUS_POINT=1,
-            VALE_CALC=200.00000000000009,
+            VALE_CALC=200.00000000000006,
             CRITERE="RELATIF",
         ),
     )
@@ -732,7 +732,7 @@ TEST_TABLE(
         _F(NOM_PARA="NUME_REUSE", VALE=1),
         _F(NOM_PARA="NOM_OBSERVATION", VALE_K="VISCELAS_0"),
     ),
-    VALE_CALC=0.008092317315268254,
+    VALE_CALC=0.008092317307207653,
 )
 
 TEST_TABLE(
@@ -744,7 +744,7 @@ TEST_TABLE(
         _F(NOM_PARA="NUME_REUSE", VALE=1),
         _F(NOM_PARA="NOM_OBSERVATION", VALE_K="VISCENDO_0"),
     ),
-    VALE_CALC=1.9584947112856739,
+    VALE_CALC=1.9584933161391742,
 )
 
 FIN()
