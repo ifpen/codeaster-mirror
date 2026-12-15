@@ -119,8 +119,8 @@ subroutine global_numbering_communicate(nume_equa)
 
 !   RECUPERATION DU NOM DU MAILLAGE DANS LE BUT D'OBTENIR LE JOINT
     call jeveuo(nume_equa//'.REFN', 'L', jrefn)
-    mesh = zk24(jrefn)
-    nomgdr = zk24(jrefn+1)
+    mesh = zk24(jrefn) (1:8)
+    nomgdr = zk24(jrefn+1) (1:8)
 !
 !   SI LE MAILLAGE N'EST PAS PARALLELE, ON SORT
     if (.not. isParallelMesh(mesh)) goto 999
@@ -202,8 +202,8 @@ subroutine global_numbering_communicate(nume_equa)
     do i_join = 1, nb_comm
         domj_i = v_comm(i_join)
         numpro = v_dom(domj_i)
-        numpr2 = v_pgid(numpro+1)
         if (numpro .ne. -1) then
+            numpr2 = v_pgid(numpro+1)
             nojoie = jexnum(meshj//'.SEND', domj_i)
             call jelira(nojoie, 'LONMAX', nbnoee, k8bid)
             nojoir = jexnum(meshj//'.RECV', domj_i)

@@ -218,7 +218,7 @@ subroutine op0070()
     if (lexpl) then
         call ndexpl(model, numedd, ds_material, cara_elem, &
                     ds_constitutive, list_load, ds_algopara, fonact, ds_system, &
-                    ds_print, ds_measure, sdnume, &
+                    ds_print, ds_measure, sdnume, hhoField, &
                     sddyna, nlDynaDamping, &
                     sddisc, sderro, valinc, numins, solalg, solver, &
                     matass, maprec, ds_inout, meelem, measse, &

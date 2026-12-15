@@ -54,10 +54,10 @@ DDL_THER = LocatedComponents(
 
 
 CHHOBS = LocatedComponents(
-    phys=PHY.N3600R,
+    phys=PHY.N1920R,
     type="ELNO",
     diff=True,
-    components=(("EN1", ()), ("EN2", ()), ("EN3", ("X[6]",))),
+    components=(("EN1", ()), ("EN2", ()), ("EN3", ("X[8]",))),
 )
 
 
@@ -81,11 +81,7 @@ class TCP_S2S3_HHO2(Element):
     calculs = (
         OP.HHO_CALC_PROJ(
             te=534,
-            para_in=(
-                (SP.PGEOMER, LC.EGEOM2D),
-                (SP.PPAIRR, LC.CPAIRR),
-                (OP.HHO_CALC_PROJ.PCHHOBS, CHHOBS),
-            ),
+            para_in=((SP.PGEOMER, LC.EGEOM2D), (SP.PPAIRR, LC.CPAIRR), (SP.PCHHOBS, CHHOBS)),
             para_out=((SP.PMATTSR, MMATTSR),),
         ),
         OP.HHO_EXTR_PROJ(
@@ -98,7 +94,7 @@ class TCP_S2S3_HHO2(Element):
             para_in=(
                 (SP.PGEOMER, LC.EGEOM2D),
                 (SP.PPAIRR, LC.CPAIRR),
-                (OP.RIGI_THER_CPL.PCHHOBS, CHHOBS),
+                (SP.PCHHOBS, CHHOBS),
                 (OP.RIGI_THER_CPL.PMPHHOR, LC.CMPHHOR),
             ),
             para_out=((SP.PMATTTR, MMATTTR),),

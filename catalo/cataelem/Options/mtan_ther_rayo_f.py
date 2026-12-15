@@ -24,11 +24,8 @@ import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
-
 MTAN_THER_RAYO_F = Option(
-    para_in=(SP.PGEOMER, SP.PRAYONF, SP.PTEMPEI, SP.PINSTR, PCHHOBS),
+    para_in=(SP.PGEOMER, SP.PRAYONF, SP.PTEMPEI, SP.PINSTR, SP.PCHHOBS),
     para_out=(SP.PMATTTR,),
     condition=(CondCalcul("+", ((AT.PHENO, "TH"), (AT.BORD, "-1"))),),
 )

@@ -23,8 +23,6 @@ import cataelem.Commons.physical_quantities as PHY
 import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 PCHHOGT = OutputParameter(
     phys=PHY.N1920R, type="ELEM", comment=""" HHO - matrice du gradient local"""
 )
@@ -35,7 +33,7 @@ PCHHOST = OutputParameter(
 
 
 HHO_PRECALC_OP = Option(
-    para_in=(SP.PGEOMER, PCHHOBS),
+    para_in=(SP.PGEOMER, SP.PCHHOBS),
     para_out=(PCHHOGT, PCHHOST),
     condition=(CondCalcul("+", ((AT.BORD, "0"), (AT.HHO, "OUI"))),),
 )

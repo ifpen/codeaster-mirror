@@ -24,16 +24,13 @@ import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
-
 PFONC = InputParameter(phys=PHY.NEUT_K8, comment=""" HHO - Noms des fonctions AFFE_CHAR_CINE_F""")
 
 
 PCINE = OutputParameter(phys=PHY.DEPL_R, type="ELNO")
 
 HHO_CINE_F_MECA = Option(
-    para_in=(SP.PGEOMER, SP.PINSTPR, PFONC, PCHHOBS),
+    para_in=(SP.PGEOMER, SP.PINSTPR, PFONC, SP.PCHHOBS),
     para_out=(PCINE,),
     condition=(CondCalcul("+", ((AT.PHENO, "ME"), (AT.BORD, "0"), (AT.HHO, "OUI"))),),
 )

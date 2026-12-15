@@ -29,13 +29,6 @@ PCOMPOR = InputParameter(phys=PHY.COMPOR)
 
 PVARCPR = InputParameter(phys=PHY.VARI_R, comment="""  PVARCPR : VARIABLES DE COMMANDE  """)
 
-# For HHO
-PCHHOGT = InputParameter(phys=PHY.N1920R, comment=""" HHO - matrice du gradient local""")
-
-PCHHOST = InputParameter(phys=PHY.N1360R, comment=""" HHO - matrice de la stabilisation locale""")
-
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 RIGI_THER_TANG = Option(
     para_in=(
         PCOMPOR,
@@ -44,9 +37,9 @@ RIGI_THER_TANG = Option(
         SP.PMATERC,
         SP.PTEMPEI,
         PVARCPR,
-        PCHHOGT,
-        PCHHOST,
-        PCHHOBS,
+        SP.PCHHOGT,
+        SP.PCHHOST,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PMATTTR, SP.PMATTSR),
     condition=(CondCalcul("+", ((AT.PHENO, "TH"), (AT.BORD, "0"))),),

@@ -22,8 +22,6 @@ import cataelem.Commons.physical_quantities as PHY
 import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 
 PVARCPR = InputParameter(
     phys=PHY.VARI_R,
@@ -80,7 +78,7 @@ EPSI_ELGA = Option(
         SP.PINSTR,
         PVARCPR,
         SP.PVARCRR,
-        PCHHOBS,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PDEFOPC, PDEFOPG),
     condition=(

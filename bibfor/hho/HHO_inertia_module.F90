@@ -16,13 +16,12 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-!
 module HHO_inertia_module
 !
     use HHO_type
     use HHO_quadrature_module
     use HHO_geometry_module
-    use compensated_ops_module, only: norm2
+    use compensated_ops_module, only: norm2, dot_product
 !
     implicit none
 !
@@ -41,9 +40,98 @@ module HHO_inertia_module
 !
 ! --------------------------------------------------------------------------------------------------
     public :: hhoLocalAxesCell, hhoLocalAxesFace
-!    private  ::
+    private :: hhoCanonicalAxes
 !
 contains
+!
+!===================================================================================================
+!
+!===================================================================================================
+!
+    subroutine hhoCanonicalAxes(axes, evalues, nvec)
+!
+        implicit none
+!
+        integer(kind=8), intent(in) :: nvec
+        real(kind=8), intent(inout) :: axes(3, nvec)
+        real(kind=8), intent(in) :: evalues(nvec)
+!
+! ---------------------------------------------------------------------------------
+!  HHO - inertial
+!  Make the inertia axes returned by dsyev independent of rounding noise
+!
+!  When eigenvalues are (nearly) equal - square/cubic cells, square faces - the
+!  eigenvectors of the cluster are only defined up to a rotation inside their
+!  eigenspace, and dsyev returns a direction fixed by rounding noise. They are
+!  replaced by a canonical basis of the eigenspace: the cartesian axes projected
+!  on it, taken greedily (largest projection first, lowest index on ties) and
+!  orthonormalized. Then each axis gets a sign convention: positive projection on
+!  a fixed generic direction (a flipped axis changes the sign of odd monomials).
+!
+!  The eigenvalues are in ascending order (dsyev), the axes are orthonormal.
+!  There remains an ambiguity zone around the thresholds: two computations that
+!  fall on both sides of a threshold can still give different axes.
+!
+!   IO axes     : the eigenvectors (one per column)
+!   In evalues  : the eigenvalues (ascending)
+!   In nvec     : number of axes
+! ---------------------------------------------------------------------------------
+!
+        real(kind=8), parameter :: tol_eig = 1.d-8, tol_comp = 1.d-8
+        real(kind=8), parameter :: wsign(3) = (/0.95424771154848d0, 0.19969359414054d0, &
+                                                0.22256184188608d0/)
+        real(kind=8) :: lmax, proj(3, 3), w(3), wbest(3), nrm, best
+        integer(kind=8) :: i, j, k, c, q
+!
+        lmax = maxval(abs(evalues(1:nvec)))
+        if (lmax > 0.d0) then
+!
+! ----- Loop on clusters of eigenvalues
+            i = 1
+            do while (i <= nvec)
+                j = i
+                do while (j < nvec)
+                    if (abs(evalues(j+1)-evalues(i)) > tol_eig*lmax) exit
+                    j = j+1
+                end do
+!
+                if (j > i) then
+! --------- Projector on the eigenspace
+                    proj = matmul(axes(1:3, i:j), transpose(axes(1:3, i:j)))
+! --------- Canonical basis: cartesian axes projected, greedy choice
+                    do k = i, j
+                        best = -1.d0
+                        wbest = 0.d0
+                        do c = 1, 3
+                            w = proj(1:3, c)
+                            do q = i, k-1
+                                w = w-dot_product(w, axes(1:3, q))*axes(1:3, q)
+                            end do
+                            nrm = norm2(w)
+                            if (nrm > best+tol_comp) then
+                                best = nrm
+                                wbest = w
+                            end if
+                        end do
+                        ASSERT(best > 0.d0)
+                        axes(1:3, k) = wbest/best
+                    end do
+                end if
+                i = j+1
+            end do
+        end if
+!
+! ----- Sign convention: positive projection on a fixed generic direction.
+!       This direction is far (|cos| > 0.015) from every direction (n1,n2,n3)/|n| with
+!       integer |ni| <= 4: axes aligned with usual meshes, including their slightly
+!       tilted versions, never get an ambiguous sign.
+        do k = 1, nvec
+            if (dot_product(axes(1:3, k), wsign) < 0.d0) then
+                axes(1:3, k) = -axes(1:3, k)
+            end if
+        end do
+!
+    end subroutine
 !
 !===================================================================================================
 !
@@ -70,7 +158,6 @@ contains
 !
         axes = 0.d0
 !
-!
 ! ----- get quadrature
         ! need approximate quadrature
         call hhoQuad%GetQuadCell(hhoCell, 2, split=ASTER_FALSE)
@@ -87,7 +174,7 @@ contains
             axes(3, 3) = axes(3, 3)+qp_coor(3)*coor(3)
         end do
 !
-! ----- Compute eigenvector
+! ----- Compute eigenvectors
         evalues = 0.d0
         b_n = to_blas_int(hhoCell%ndim)
         b_lda = to_blas_int(3)
@@ -96,11 +183,10 @@ contains
                    evalues, work, b_lwork, info)
         ASSERT(info == 0)
 !
-        do idim = 1, hhoCell%ndim
-            axes(1:3, idim) = axes(1:3, idim)/norm2(axes(1:3, idim))
-        end do
+! ----- Make the axes independent of rounding noise (degenerate eigenvalues, sign)
+        call hhoCanonicalAxes(axes, evalues, hhoCell%ndim)
 !
-    end function
+    end function hhoLocalAxesCell
 !
 !===================================================================================================
 !
@@ -149,17 +235,19 @@ contains
                 axes_3d(2, 3) = axes_3d(2, 3)+qp_coor(2)*coor(3)
                 axes_3d(3, 3) = axes_3d(3, 3)+qp_coor(3)*coor(3)
             end do
-
 !
-! ----- Compute eigenvector
+! ----- Compute eigenvectors
             call dsyev('V', 'U', b_n, axes_3d, b_lda, &
                        evalues, work, b_lwork, info)
             ASSERT(info == 0)
             ASSERT(minloc(evalues(1:hhoFace%ndim+1), dim=1) == 1)
 !
             axes = axes_3d(:, 2:3)
+!
+! ----- Make the tangent axes independent of rounding noise (degenerate eigenvalues, sign)
+            call hhoCanonicalAxes(axes, evalues(2:3), 2)
         end if
 !
-    end function
+    end function hhoLocalAxesFace
 !
-end module
+end module HHO_inertia_module

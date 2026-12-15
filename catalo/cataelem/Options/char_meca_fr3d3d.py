@@ -24,9 +24,6 @@ import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
-
 PPINTTO = InputParameter(phys=PHY.N132_R)
 
 
@@ -78,7 +75,7 @@ CHAR_MECA_FR3D3D = Option(
         PSTANO,
         PBASLOR,
         SP.PMATERC,
-        PCHHOBS,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PVECTUR,),
     condition=(

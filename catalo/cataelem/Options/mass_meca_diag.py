@@ -55,6 +55,7 @@ MASS_MECA_DIAG = Option(
         SP.PMATERC,
         PNBSP_I,
         PVARCPR,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PMATUNS, SP.PMATUUR),
     condition=(

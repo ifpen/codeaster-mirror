@@ -24,10 +24,8 @@ import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 RIGI_THER_ECHA_R = Option(
-    para_in=(SP.PCOEFHR, SP.PGEOMER, SP.PINSTR, PCHHOBS),
+    para_in=(SP.PCOEFHR, SP.PGEOMER, SP.PINSTR, SP.PCHHOBS),
     para_out=(SP.PMATTTR,),
     condition=(
         CondCalcul("+", ((AT.PHENO, "TH"), (AT.BORD, "-1"))),

@@ -31,7 +31,6 @@ PAS_COURANT = Option(
     condition=(
         CondCalcul("+", ((AT.PHENO, "ME"), (AT.BORD, "0"))),
         CondCalcul("-", ((AT.PHENO, "ME"), (AT.ABSO, "OUI"))),
-        CondCalcul("-", ((AT.PHENO, "ME"), (AT.TYPMOD2, "HHO"))),
     ),
     comment="""  PAS_COURANT : CALCUL DU PAS DE TEMPS MAXIMUM NECESSAIRE
        A LA STABILITE DES CALCULS DYNAMIQUES AVEC INTEGRATION

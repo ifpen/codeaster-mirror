@@ -55,6 +55,7 @@ MASS_MECA_EXPLI = Option(
         SP.PMATERC,
         PNBSP_I,
         PVARCPR,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PMATUUR,),
     condition=(CondCalcul("+", ((AT.PHENO, "ME"), (AT.BORD, "0"))),),

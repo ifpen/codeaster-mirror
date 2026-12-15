@@ -84,11 +84,6 @@ PCFACE = InputParameter(phys=PHY.N720_I)
 
 PBASECO = InputParameter(phys=PHY.N2448R)
 
-# For HHO
-PCHHOGT = InputParameter(phys=PHY.N1920R, comment=""" HHO - matrice du gradient local""")
-PCHHOST = InputParameter(phys=PHY.N1360R, comment=""" HHO - matrice de la stabilisation locale""")
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 
 REFE_FORC_NODA = Option(
     para_in=(
@@ -119,9 +114,9 @@ REFE_FORC_NODA = Option(
         PPMILTO,
         SP.PRESICMP,
         SP.PRESIREF,
-        PCHHOGT,
-        PCHHOST,
-        PCHHOBS,
+        SP.PCHHOGT,
+        SP.PCHHOST,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PVECTUR,),
     condition=(

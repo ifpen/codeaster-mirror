@@ -706,6 +706,9 @@ contains
         aster_logical :: split_simpl, param_, adapt_, axis_
 !
         this%order = order
+        this%weights = 0.d0
+        this%weights_param = 0.d0
+        this%points = 0.d0
 !
         adapt_ = ASTER_TRUE
         if (present(adapt)) then
@@ -800,6 +803,9 @@ contains
         aster_logical :: split_simpl, param_, adapt_, axis_
 !
         this%order = order
+        this%weights = 0.d0
+        this%weights_param = 0.d0
+        this%points = 0.d0
 !
         adapt_ = ASTER_TRUE
         if (present(adapt)) then

@@ -55,9 +55,6 @@ PVARCPR = InputParameter(
     comment="""  VARIABLES DE COMMANDES POUR T+  """,
 )
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
-
 TEMP_ELGA = Option(
     para_in=(
         PBASLOR,
@@ -73,7 +70,7 @@ TEMP_ELGA = Option(
         SP.PCACOQU,
         PVARCPR,
         PNBSP_I,
-        PCHHOBS,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PTEMP_R,),
     condition=(

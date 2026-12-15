@@ -46,8 +46,8 @@ subroutine te0494(nomopt, nomte)
     type(HHO_Cell) :: hhoCell
     type(HHO_basis_cell) :: hhoBasisCell
     type(HHO_basis_face) :: hhoBasisFace
-    real(kind=8) :: basis(6*MAX_FACE_COEF+MAX_CELL_COEF)
-    integer(kind=8) :: dec, iFace, nbCoeffFace, nbCoeffCell
+    real(kind=8) :: basis(6*(MAX_FACE_COEF+6)+MAX_CELL_COEF+9)
+    integer(kind=8) :: dec, iFace, nbCoeffFace, nbCoeffCell, iaxe, ndim
     integer(kind=8) :: max_deg_cell, max_deg_face, face_size, cell_size
 !
     ASSERT(nomopt .eq. 'HHO_PRECALC_BS')
@@ -57,6 +57,7 @@ subroutine te0494(nomopt, nomte)
     call hhoInfoInitCellAndFace(hhoCell, hhoData)
 !
     call hhoGetMaxDegree(max_deg_cell, max_deg_face)
+    ndim = hhoCell%ndim
 !
     dec = 1
     do iFace = 1, hhoCell%nbfaces
@@ -65,6 +66,10 @@ subroutine te0494(nomopt, nomte)
         nbCoeffFace = face_size*(face_size+1)/2
         call dcopy_1(nbCoeffFace, hhoBasisFace%coeff_mono, basis(dec))
         dec = dec+nbCoeffFace
+        do iaxe = 1, ndim-1
+            basis(dec:dec+ndim) = hhoBasisFace%axes(1:ndim, iaxe)
+            dec = dec+ndim
+        end do
     end do
 !
     call hhoBasisCell%initialize(hhoCell)
@@ -72,6 +77,10 @@ subroutine te0494(nomopt, nomte)
     nbCoeffCell = cell_size*(cell_size+1)/2
     call dcopy_1(nbCoeffCell, hhoBasisCell%coeff_mono, basis(dec))
     dec = dec+nbCoeffCell
+    do iaxe = 1, ndim
+        basis(dec:dec+ndim) = hhoBasisCell%axes(1:ndim, iaxe)
+        dec = dec+ndim
+    end do
 !
 ! -- Save - the name is not PCHHOBS because reading this field in basis
 !

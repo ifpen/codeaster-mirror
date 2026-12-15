@@ -23,14 +23,12 @@ import cataelem.Commons.physical_quantities as PHY
 import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 PDEPL_R = OutputParameter(
     phys=PHY.DEPL_R, type="ELNO", comment=""" HHO - degres de liberte de la cellule"""
 )
 
 HHO_DEPL_MECA = Option(
-    para_in=(SP.PGEOMER, SP.PDEPLPR, PCHHOBS),
+    para_in=(SP.PGEOMER, SP.PDEPLPR, SP.PCHHOBS),
     para_out=(PDEPL_R,),
     condition=(
         CondCalcul("+", ((AT.PHENO, "ME"), (AT.HHO, "OUI"))),

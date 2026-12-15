@@ -1,0 +1,528 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+import csv
+import math
+from pathlib import Path
+from typing import Callable, Optional
+
+import numpy as np
+
+from code_aster.Commands import *
+from code_aster import CA
+
+CA.init("--test", ERREUR=_F(ALARME="ALARME"))
+test = CA.TestCase()
+
+assert CA.MPI.ASTER_COMM_WORLD.Get_size() == 1
+
+# ====================================================================
+# USER PARAMETERS
+# ====================================================================
+# DISCRETE: one strict recurrence test at CFL_RATIO * dt_critical.
+# CONTINUOUS: four runs at dt_0, dt_0/2, dt_0/4 and dt_0/8.
+TEST_KIND = "CONTINUOUS"
+HHO = True
+
+REFINE = 3
+CFL_RATIO = 0.20
+NUMBER_OF_STEPS = 200  # Number of steps for the coarsest time step.
+NUMBER_OF_DT = 4
+STRICT_TOLERANCE = 1.0e-5
+MINIMUM_CONTINUOUS_ORDER = 1.8
+
+OUTPUT_DIRECTORY = Path("")
+if HHO:
+    OUTPUT_PREFIX = "explicit_dplan_hho1"
+else:
+    OUTPUT_PREFIX = "explicit_dplan"
+
+E = 205.0e9
+NU = 0.30
+RHO = 7800.0
+LENGTH = 1.0
+AMPLITUDE = 1.0e-5
+
+
+# ====================================================================
+# TIME INTEGRATOR
+# ====================================================================
+def compute_acceleration(
+    solver: CA.MumpsSolver,
+    stiffness: CA.AssemblyMatrixDisplacementReal,
+    displacement: CA.FieldOnNodesReal,
+    force: CA.FieldOnNodesReal,
+    acceleration_cine: CA.FieldOnNodesReal,
+) -> CA.FieldOnNodesReal:
+    """Solve M*a = f - K*u with Code_Aster concepts."""
+    internal_force = stiffness * displacement
+    residual = force - internal_force
+    return solver.solve(residual, acceleration_cine)
+
+
+def centered_difference(
+    mass: CA.AssemblyMatrixDisplacementReal,
+    stiffness: CA.AssemblyMatrixDisplacementReal,
+    displacement_0: CA.FieldOnNodesReal,
+    velocity_0: CA.FieldOnNodesReal,
+    acceleration_cine: CA.FieldOnNodesReal,
+    solver: CA.MumpsSolver,
+    time_step: float,
+    number_of_steps: int,
+    force_function: Optional[Callable[[float], CA.FieldOnNodesReal]] = None,
+    displacement_minus_1: Optional[CA.FieldOnNodesReal] = None,
+) -> list[tuple[float, CA.FieldOnNodesReal]]:
+    """Integrate M*u'' + K*u = f by centered differences."""
+
+    if time_step <= 0.0:
+        raise ValueError("time_step must be strictly positive")
+    if number_of_steps < 1:
+        raise ValueError("number_of_steps must be at least one")
+
+    dt = float(time_step)
+
+    zero_force = 0.0 * (stiffness * displacement_0)
+
+    def external_force(time: float) -> CA.FieldOnNodesReal:
+        value = zero_force if force_function is None else force_function(time)
+        if not isinstance(value, CA.FieldOnNodesReal):
+            raise TypeError("force_function must return CA.FieldOnNodesReal")
+        return value
+
+    def acceleration(displacement: CA.FieldOnNodesReal, time: float) -> CA.FieldOnNodesReal:
+        return compute_acceleration(
+            solver=solver,
+            stiffness=stiffness,
+            displacement=displacement,
+            force=external_force(time),
+            acceleration_cine=acceleration_cine,
+        )
+
+    if displacement_minus_1 is None:
+        acceleration_0 = acceleration(displacement_0, 0.0)
+        u_nm1 = displacement_0 - dt * velocity_0 + 0.5 * dt**2 * acceleration_0
+    else:
+        u_nm1 = displacement_minus_1
+
+    u_n = displacement_0
+    history = [(0.0, u_n)]
+
+    for step in range(number_of_steps):
+        time_n = step * dt
+        acceleration_n = acceleration(u_n, time_n)
+        u_np1 = 2.0 * u_n - u_nm1 + dt**2 * acceleration_n
+        velocity_half = (u_np1 - u_n) / dt
+        velocity_n = (u_np1 - u_nm1) / (2.0 * dt)
+        history.append(((step + 1) * dt, u_np1))
+        u_nm1, u_n = u_n, u_np1
+
+    return history
+
+
+def analyze_history(
+    history: list[tuple[float, CA.FieldOnNodesReal]],
+    displacement_0: CA.FieldOnNodesReal,
+    angular_frequency: float,
+) -> tuple[list[tuple[float, float, float, float, float]], dict[str, float]]:
+    """Compute amplitude and field errors for one time integration."""
+    u0_values = np.asarray(displacement_0.getValues(), dtype=float)
+    u0_squared_norm = float(np.dot(u0_values, u0_values))
+    u0_norm = math.sqrt(u0_squared_norm)
+
+    rows = []
+    field_errors = []
+    amplitude_errors = []
+
+    for time, displacement in history:
+        exact_amplitude = math.cos(angular_frequency * time)
+        exact_values = exact_amplitude * u0_values
+        numerical_values = np.asarray(displacement.getValues(), dtype=float)
+        difference = numerical_values - exact_values
+        relative_field_error = float(np.linalg.norm(difference) / u0_norm)
+        numerical_amplitude = float(np.dot(u0_values, numerical_values) / u0_squared_norm)
+        amplitude_error = numerical_amplitude - exact_amplitude
+
+        field_errors.append(relative_field_error)
+        amplitude_errors.append(abs(amplitude_error))
+        rows.append(
+            (time, numerical_amplitude, exact_amplitude, amplitude_error, relative_field_error)
+        )
+
+    field_errors_array = np.asarray(field_errors)
+    amplitude_errors_array = np.asarray(amplitude_errors)
+    metrics = {
+        "maximum_relative_field_error": float(np.max(field_errors_array)),
+        # Arithmetic time-sample mean requested as mean curve deviation.
+        "mean_relative_field_error": float(np.mean(field_errors_array)),
+        "rms_relative_field_error": float(math.sqrt(np.mean(field_errors_array**2))),
+        "mean_absolute_amplitude_error": float(np.mean(amplitude_errors_array)),
+        "final_relative_field_error": float(field_errors_array[-1]),
+    }
+    return rows, metrics
+
+
+def write_history_csv(
+    output_file: Path, rows: list[tuple[float, float, float, float, float]]
+) -> None:
+    with output_file.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(
+            (
+                "time",
+                "numerical_amplitude",
+                "exact_amplitude",
+                "amplitude_error",
+                "relative_field_error",
+            )
+        )
+        writer.writerows(rows)
+
+
+# ====================================================================
+# D_PLAN MODEL AND BOUNDARY CONDITIONS
+# ====================================================================
+MESH = CA.Mesh.buildSquare(refine=REFINE)
+
+if HHO:
+    MESH = CREA_MAILLAGE(MAILLAGE=MESH, MODI_HHO=_F(TOUT="OUI"))
+    MODEL = AFFE_MODELE(
+        MAILLAGE=MESH, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="D_PLAN_HHO")
+    )
+else:
+    MODEL = AFFE_MODELE(
+        MAILLAGE=MESH, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="D_PLAN")
+    )
+
+MATERIAL_DEFINITION = DEFI_MATERIAU(ELAS=_F(E=E, NU=NU, RHO=RHO))
+MATERIAL = AFFE_MATERIAU(
+    MAILLAGE=MESH, MODELE=MODEL, AFFE=_F(TOUT="OUI", MATER=MATERIAL_DEFINITION)
+)
+
+FIXED = AFFE_CHAR_CINE(
+    MODELE=MODEL,
+    MECA_IMPO=(_F(GROUP_MA=("LEFT", "RIGHT"), DX=0.0), _F(GROUP_MA=("BOTTOM", "TOP"), DY=0.0)),
+)
+
+ELEMENT_K = CALC_MATR_ELEM(OPTION="RIGI_MECA", MODELE=MODEL, CHAM_MATER=MATERIAL)
+if HHO:
+    ELEMENT_M = CALC_MATR_ELEM(OPTION="MASS_MECA_DIAG", MODELE=MODEL, CHAM_MATER=MATERIAL)
+else:
+    ELEMENT_M = CALC_MATR_ELEM(OPTION="MASS_MECA", MODELE=MODEL, CHAM_MATER=MATERIAL)
+
+DOF_NUMBERING = NUME_DDL(MATR_RIGI=ELEMENT_K)
+K = ASSE_MATRICE(MATR_ELEM=ELEMENT_K, NUME_DDL=DOF_NUMBERING, CHAR_CINE=FIXED)
+M = ASSE_MATRICE(MATR_ELEM=ELEMENT_M, NUME_DDL=DOF_NUMBERING, CHAR_CINE=FIXED)
+K_FREE = ASSE_MATRICE(MATR_ELEM=ELEMENT_K, NUME_DDL=DOF_NUMBERING)
+M_FREE = ASSE_MATRICE(MATR_ELEM=ELEMENT_M, NUME_DDL=DOF_NUMBERING)
+
+assert isinstance(K, CA.AssemblyMatrixDisplacementReal)
+assert isinstance(M, CA.AssemblyMatrixDisplacementReal)
+
+phys_pb = CA.PhysicalProblem(MODEL, MATERIAL)
+phys_pb.setDOFNumbering(DOF_NUMBERING)
+hho = CA.HHO(phys_pb)
+
+# Factorise the mass matrix
+solver = CA.MumpsSolver()
+solver.factorize(M)
+
+ACCELERATION_CINE = CALC_CHAR_CINE(NUME_DDL=DOF_NUMBERING, CHAR_CINE=FIXED, INST=0.0)
+
+
+# ====================================================================
+# ANALYTICAL PROFILE AND INITIAL CONDITIONS
+# ====================================================================
+wave_number = math.pi / LENGTH
+lame_lambda = E * NU / ((1.0 + NU) * (1.0 - 2.0 * NU))
+lame_mu = E / (2.0 * (1.0 + NU))
+wave_speed = math.sqrt((lame_lambda + 2.0 * lame_mu) / RHO)
+omega = wave_number * wave_speed
+period = 2.0 * math.pi / omega
+
+COORDINATES_FIELD = CREA_CHAMP(
+    OPERATION="EXTR", TYPE_CHAM="NOEU_GEOM_R", NOM_CHAM="GEOMETRIE", MAILLAGE=MESH
+)
+
+if HHO:
+    ux_formula = FORMULE(
+        VALE="AMPLITUDE * sin(wave_number * X)",
+        NOM_PARA=["X", "Y"],
+        wave_number=wave_number,
+        AMPLITUDE=AMPLITUDE,
+    )
+    uy_formula = FORMULE(VALE="0", NOM_PARA=["X", "Y"])
+    U0 = hho.projectOnHHOSpace([ux_formula, uy_formula])
+    V0 = hho.projectOnHHOSpace([0.0, 0.0])
+else:
+    U0_TEMPLATE = CREA_CHAMP(
+        OPERATION="AFFE",
+        TYPE_CHAM="NOEU_DEPL_R",
+        MODELE=MODEL,
+        AFFE=_F(TOUT="OUI", NOM_CMP=("DX", "DY"), VALE=(0.0, 0.0)),
+    )
+    coordinates = COORDINATES_FIELD.toSimpleFieldOnNodes()
+    u0_simple = U0_TEMPLATE.toSimpleFieldOnNodes()
+    nodes = []
+    components = []
+    values = []
+
+    for node in range(coordinates.getNumberOfNodes()):
+        x_coordinate = float(coordinates[node, "X"])
+        ux_value = AMPLITUDE * math.sin(wave_number * x_coordinate)
+        nodes.extend((node, node))
+        components.extend(("DX", "DY"))
+        values.extend((float(ux_value), 0.0))
+
+    u0_simple.setValues(nodes, components, values)
+    U0 = u0_simple.toFieldOnNodes(DOF_NUMBERING, True)
+    V0 = 0.0 * U0
+
+assert isinstance(U0, CA.FieldOnNodesReal)
+assert isinstance(V0, CA.FieldOnNodesReal)
+
+
+# ====================================================================
+# CFL LIMIT AND MANUFACTURED CONTINUOUS RESIDUAL
+# ====================================================================
+HIGH = CALC_MODES(
+    MATR_MASS=M_FREE,
+    MATR_RIGI=K_FREE,
+    OPTION="PLUS_GRANDE",
+    CALC_FREQ=_F(NMAX_FREQ=1),
+    SOLVEUR_MODAL=_F(METHODE="SORENSEN", DIM_SOUS_ESPACE=30),
+    VERI_MODE=_F(PREC_SHIFT=0.005, SEUIL=1.0e-6, STOP_ERREUR="NON", STURM="OUI"),
+)
+fmax = max(HIGH.getAccessParameters()["FREQ"])
+dt_critical = 1.0 / (math.pi * fmax)
+base_dt = CFL_RATIO * dt_critical
+base_final_time = NUMBER_OF_STEPS * base_dt
+
+KU0 = K * U0
+MU0 = M * U0
+continuous_residual = KU0 - omega**2 * MU0
+ku0_values = np.asarray(KU0.getValues(), dtype=float)
+continuous_residual_values = np.asarray(continuous_residual.getValues(), dtype=float)
+relative_spatial_residual = float(
+    np.linalg.norm(continuous_residual_values) / np.linalg.norm(ku0_values)
+)
+
+
+def continuous_force(time: float) -> CA.FieldOnNodesReal:
+    return math.cos(omega * time) * continuous_residual
+
+
+# ====================================================================
+# ONE DISCRETE RUN OR FOUR CONTINUOUS RUNS
+# ====================================================================
+OUTPUT_DIRECTORY.mkdir(parents=True, exist_ok=True)
+convergence_results = []
+
+if TEST_KIND == "DISCRETE":
+    dt_values = [base_dt]
+elif TEST_KIND == "CONTINUOUS":
+    dt_values = [base_dt / 2**level for level in range(NUMBER_OF_DT)]
+else:
+    raise ValueError("TEST_KIND must be either 'DISCRETE' or 'CONTINUOUS'")
+
+for level, dt in enumerate(dt_values):
+    # Since dt is exactly divided by two, this preserves the same final time.
+    number_of_steps = NUMBER_OF_STEPS * 2**level
+    final_time = number_of_steps * dt
+
+    if TEST_KIND == "DISCRETE":
+        omega_dt_squared = 4.0 / dt**2 * math.sin(0.5 * omega * dt) ** 2
+        manufactured_residual = KU0 - omega_dt_squared * MU0
+
+        def manufactured_force(
+            time: float, residual: CA.FieldOnNodesReal = manufactured_residual
+        ) -> CA.FieldOnNodesReal:
+            return math.cos(omega * time) * residual
+
+        displacement_minus_1 = math.cos(omega * dt) * U0
+    else:
+        manufactured_force = continuous_force
+        displacement_minus_1 = None
+
+    history = centered_difference(
+        mass=M,
+        stiffness=K,
+        displacement_0=U0,
+        velocity_0=V0,
+        acceleration_cine=ACCELERATION_CINE,
+        solver=solver,
+        time_step=dt,
+        number_of_steps=number_of_steps,
+        force_function=manufactured_force,
+        displacement_minus_1=displacement_minus_1,
+    )
+
+    rows, metrics = analyze_history(history, U0, omega)
+    history_file = OUTPUT_DIRECTORY / (f"{OUTPUT_PREFIX}_{TEST_KIND.lower()}_dt{level}.csv")
+    write_history_csv(history_file, rows)
+
+    result = {
+        "level": level,
+        "dt": dt,
+        "dt_over_dt_critical": dt / dt_critical,
+        "number_of_steps": number_of_steps,
+        "final_time": final_time,
+        "history_file": str(history_file),
+        **metrics,
+        "order_mean": math.nan,
+        "order_max": math.nan,
+        "order_rms": math.nan,
+        "dyna_non_line_error": math.nan,
+    }
+
+    if convergence_results:
+        coarse = convergence_results[-1]
+        dt_ratio = coarse["dt"] / result["dt"]
+        result["order_mean"] = math.log(
+            coarse["mean_relative_field_error"] / result["mean_relative_field_error"]
+        ) / math.log(dt_ratio)
+        result["order_max"] = math.log(
+            coarse["maximum_relative_field_error"] / result["maximum_relative_field_error"]
+        ) / math.log(dt_ratio)
+        result["order_rms"] = math.log(
+            coarse["rms_relative_field_error"] / result["rms_relative_field_error"]
+        ) / math.log(dt_ratio)
+
+    if TEST_KIND == "CONTINUOUS":
+        MASS_DIAG = "OUI" if HHO else "NON"
+
+        COSINE_FUNCTION = FORMULE(NOM_PARA="INST", VALE="cos(omega * INST)", omega=omega)
+
+        MANUFACTURED_LOAD = AFFE_CHAR_MECA(MODELE=MODEL, VECT_ASSE=continuous_residual)
+
+        FORCE_0 = continuous_force(0.0)
+
+        A0 = compute_acceleration(
+            solver=solver,
+            stiffness=K,
+            displacement=U0,
+            force=FORCE_0,
+            acceleration_cine=ACCELERATION_CINE,
+        )
+
+        # Comparison with DYNA_NON_LINE
+        DYNA = DYNA_NON_LINE(
+            MODELE=MODEL,
+            CHAM_MATER=MATERIAL,
+            EXCIT=(_F(CHARGE=MANUFACTURED_LOAD, FONC_MULT=COSINE_FUNCTION), _F(CHARGE=FIXED)),
+            COMPORTEMENT=_F(RELATION="ELAS", TOUT="OUI"),
+            ETAT_INIT=_F(DEPL=U0, VITE=V0, ACCE=A0),
+            CONVERGENCE=_F(RESI_GLOB_RELA=1.0e-8),
+            NEWTON=_F(MATRICE="TANGENTE", REAC_INCR=0, REAC_ITER=0),
+            INCREMENT=_F(
+                LIST_INST=DEFI_LIST_REEL(
+                    DEBUT=0.0, INTERVALLE=_F(JUSQU_A=final_time, NOMBRE=number_of_steps)
+                )
+            ),
+            MASS_DIAG=MASS_DIAG,
+            SCHEMA_TEMPS=_F(SCHEMA="DIFF_CENT", FORMULATION="ACCELERATION"),
+            ARCHIVAGE=_F(INST=(0.0, final_time)),
+        )
+
+        time_final, displ_diff = history[-1]
+        displ_dnl = DYNA.getField("DEPL", DYNA.getLastIndex())
+        dyna_non_line_error = (displ_diff - displ_dnl).norm("NORM_2") / displ_diff.norm("NORM_2")
+
+        result["dyna_non_line_error"] = dyna_non_line_error
+
+        test.assertLessEqual(dyna_non_line_error, 5.0e-6)
+
+    convergence_results.append(result)
+
+    print("----------------------------------------")
+    print(f"level                    = {level}")
+    print(f"dt                       = {dt:.12e} s")
+    print(f"number of steps          = {number_of_steps}")
+    print("mean curve deviation     = " f"{metrics['mean_relative_field_error']:.12e}")
+    print("maximum relative error   = " f"{metrics['maximum_relative_field_error']:.12e}")
+    if level > 0:
+        print(f"observed mean order      = {result['order_mean']:.8f}")
+        print(f"observed maximum order   = {result['order_max']:.8f}")
+    if TEST_KIND == "CONTINUOUS":
+        print(f"dyna_non_line_error   = {result['dyna_non_line_error']:.12e}")
+
+
+# ====================================================================
+# CONVERGENCE SUMMARY CSV
+# ====================================================================
+SUMMARY_FILE = OUTPUT_DIRECTORY / (f"{OUTPUT_PREFIX}_{TEST_KIND.lower()}_convergence.csv")
+summary_columns = (
+    "level",
+    "dt",
+    "dt_over_dt_critical",
+    "number_of_steps",
+    "final_time",
+    "mean_relative_field_error",
+    "maximum_relative_field_error",
+    "rms_relative_field_error",
+    "mean_absolute_amplitude_error",
+    "final_relative_field_error",
+    "order_mean",
+    "order_max",
+    "order_rms",
+    "history_file",
+)
+
+with SUMMARY_FILE.open("w", newline="", encoding="utf-8") as stream:
+    writer = csv.DictWriter(stream, fieldnames=summary_columns)
+    writer.writeheader()
+    for result in convergence_results:
+        writer.writerow({key: result[key] for key in summary_columns})
+
+print("========================================")
+print("MODELISATION             = " + ("D_PLAN_HHO" if HHO else "D_PLAN"))
+print(f"TEST_KIND                = {TEST_KIND}")
+print(f"fmax                     = {fmax:.12e} Hz")
+print(f"dt_critical              = {dt_critical:.12e} s")
+print(f"base dt                  = {base_dt:.12e} s")
+print(f"common final time        = {base_final_time:.12e} s")
+print(f"period                   = {period:.12e} s")
+print(f"spatial modal residual   = {relative_spatial_residual:.12e}")
+print(f"summary CSV              = {SUMMARY_FILE}")
+print("========================================")
+
+if TEST_KIND == "DISCRETE":
+    discrete_error = convergence_results[0]["maximum_relative_field_error"]
+    if discrete_error > STRICT_TOLERANCE:
+        raise RuntimeError(
+            "The centered recurrence failed its strict manufactured test: "
+            f"error={discrete_error:.6e}, "
+            f"tolerance={STRICT_TOLERANCE:.6e}"
+        )
+else:
+
+    observed_orders = [result["order_mean"] for result in convergence_results[1:]]
+    # Use the last two refinements to assess the asymptotic regime.
+    asymptotic_orders = observed_orders[-2:]
+    if min(asymptotic_orders) < MINIMUM_CONTINUOUS_ORDER:
+        raise RuntimeError(
+            "The continuous manufactured test does not show the expected "
+            "second-order convergence: "
+            f"last mean-error orders={asymptotic_orders}, "
+            f"minimum expected={MINIMUM_CONTINUOUS_ORDER:.3f}"
+        )
+
+    last_order = convergence_results[-1]["order_mean"]
+    test.assertAlmostEqual(last_order, 2.0, delta=0.025)
+
+FIN()

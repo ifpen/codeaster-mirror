@@ -24,6 +24,7 @@ module HHO_basis_module
     use HHO_measure_module
     use HHO_monogen_module
     use HHO_quadrature_module
+    use HHO_inertia_module
     use HHO_type
     use compensated_ops_module, only: sum, dot_product, matmul, addFMA
 !
@@ -58,6 +59,7 @@ module HHO_basis_module
         real(kind=8) :: center(3) = 0.d0
         real(kind=8) :: scaling_factor(3) = 0.d0
         real(kind=8) :: rotmat(3, 3) = 0.d0
+        real(kind=8) :: axes(3, 3) = 0.d0
         real(kind=8) :: coeff_mono(MAX_CELL_COEF) = 0.d0
         integer(kind=8)  :: coeff_shift(MSIZE_CELL_SCAL+1) = 0
 
@@ -84,6 +86,7 @@ module HHO_basis_module
         real(kind=8) :: center(3) = 0.d0
         real(kind=8) :: scaling_factor(2) = 0.d0
         real(kind=8) :: rotmat(2, 3) = 0.d0
+        real(kind=8) :: axes(3, 2) = 0.d0
         real(kind=8) :: coeff_mono(MAX_FACE_COEF) = 0.d0
         integer(kind=8) :: coeff_shift(MSIZE_FACE_SCAL+1) = 0
 ! ----- member function
@@ -246,8 +249,8 @@ contains
 ! --------------------------------------------------------------------------------------------------
 !
         integer(kind=8) :: idim, size_basis_scal, ipg, iret, jtab(1), ib, offset, size_face, j
-        integer(kind=8) :: max_deg_cell, max_deg_face
-        real(kind=8) :: axes(3, 3), length_box(3)
+        integer(kind=8) :: max_deg_cell, max_deg_face, iaxe, dec, nb_coeff, nb_axes, nb_faces_axes
+        real(kind=8) :: length_box(3), values(MAX_CELL_COEF+9)
         type(HHO_matrix) :: basisOrthoIpg
         type(HHO_basis_cell) :: hhoBasisIner
         type(HHO_Quadrature) :: hhoQuad
@@ -259,26 +262,7 @@ contains
         if (present(type)) then
             this%type = type
         end if
-!
-        if (this%type == BASIS_CARTESIAN) then
-            axes = 0.d0
-            do idim = 1, hhoCell%ndim
-                axes(idim, idim) = 1.d0
-            end do
-        else
-            axes = hhoCell%axes
-        end if
-        length_box = hhoLengthBoundingBoxCell(hhoCell, axes)
-!
         this%ndim = hhoCell%ndim
-        this%scaling_factor = 2.d0/length_box
-        this%center = hhoCenterBoundingBoxCell(hhoCell, axes)
-!
-        do j = 1, 3
-            do idim = 1, this%ndim
-                this%rotmat(idim, j) = axes(j, idim)*this%scaling_factor(idim)
-            end do
-        end do
 !
         if (this%type == BASIS_ORTHO) then
 !
@@ -291,11 +275,21 @@ contains
                 do ib = 1, size_basis_scal
                     this%coeff_shift(ib+1) = this%coeff_shift(ib)+ib
                 end do
+                nb_faces_axes = hhoCell%ndim*(hhoCell%ndim-1)
                 size_face = binomial(max_deg_face+this%ndim-1, max_deg_face)
-                offset = hhoCell%nbfaces*(size_face*(size_face+1)/2)
-                call readVector('PCHHOBS', this%coeff_shift(size_basis_scal+1)-1, &
-                                this%coeff_mono, offset)
+                offset = hhoCell%nbfaces*(size_face*(size_face+1)/2+nb_faces_axes)
+                nb_axes = hhoCell%ndim*hhoCell%ndim
+                nb_coeff = this%coeff_shift(size_basis_scal+1)-1
+                call readVector('PCHHOBS', nb_coeff+nb_axes, values, offset)
                 ASSERT(this%coeff_shift(size_basis_scal+1)-1 <= MAX_CELL_COEF)
+                this%coeff_mono(1:nb_coeff) = values(1:nb_coeff)
+!
+                this%axes = 0.d0
+                dec = nb_coeff+1
+                do iaxe = 1, hhoCell%ndim
+                    this%axes(1:hhoCell%ndim, iaxe) = values(dec:dec+hhoCell%ndim)
+                    dec = dec+hhoCell%ndim
+                end do
             else
 !
 ! ------------ If you have this error - add the basis field as an input of you option
@@ -310,11 +304,14 @@ contains
 ! --------------------- Initialize phi_i
 !
                     call hhoBasisIner%initialize(hhoCell, BASIS_INERTIAL)
+                    this%axes = hhoBasisIner%axes
 !
                     do ipg = 1, hhoQuad%nbQuadPoints
                         call hhoBasisIner%BSEval(hhoQuad%points(1:3, ipg), &
                                                  0, max_deg_cell, basisOrthoIpg%m(1:, ipg))
                     end do
+                else
+                    this%axes = hhoLocalAxesCell(hhoCell)
                 end if
 !
                 call orthonormalization(hhoQuad, basisOrthoIpg, size_basis_scal, this%ndim, &
@@ -324,6 +321,25 @@ contains
 !
             end if
         end if
+!
+        if (this%type == BASIS_CARTESIAN) then
+            this%axes = 0.d0
+            do idim = 1, hhoCell%ndim
+                this%axes(idim, idim) = 1.d0
+            end do
+        else if (this%type == BASIS_INERTIAL) then
+            this%axes = hhoLocalAxesCell(hhoCell)
+        end if
+        length_box = hhoLengthBoundingBoxCell(hhoCell, this%axes)
+!
+        this%scaling_factor = 2.d0/length_box
+        this%center = hhoCenterBoundingBoxCell(hhoCell, this%axes)
+!
+        do j = 1, 3
+            do idim = 1, this%ndim
+                this%rotmat(idim, j) = this%axes(j, idim)*this%scaling_factor(idim)
+            end do
+        end do
 !
     end subroutine
 !
@@ -350,8 +366,8 @@ contains
 ! --------------------------------------------------------------------------------------------------
 !
         integer(kind=8) :: idim, size_basis_scal, ipg, iret, jtab(1), ib, offset, nb_coeff, j
-        integer(kind=8) :: max_deg_cell, max_deg_face
-        real(kind=8) :: axes(3, 2), length_box(2)
+        integer(kind=8) :: max_deg_cell, max_deg_face, iaxe, dec, nb_axes
+        real(kind=8) :: length_box(2), values(MAX_FACE_COEF+6)
         type(HHO_matrix) :: basisOrthoIpg
         type(HHO_basis_face) :: hhoBasisIner
         type(HHO_Quadrature) :: hhoQuad
@@ -363,23 +379,7 @@ contains
         if (present(type)) then
             this%type = type
         end if
-!
-        if (this%type == BASIS_CARTESIAN) then
-            axes = hhoLocalTangentBasisFace(hhoFace)
-        else
-            axes = hhoFace%axes
-        end if
-        length_box = hhoLengthBoundingBoxFace(hhoFace, axes)
-!
         this%ndim = hhoFace%ndim
-        this%scaling_factor = 2.d0/length_box
-        this%center = hhoCenterBoundingBoxFace(hhoFace, axes)
-!
-        do j = 1, 3
-            do idim = 1, this%ndim
-                this%rotmat(idim, j) = axes(j, idim)*this%scaling_factor(idim)
-            end do
-        end do
 !
         if (this%type == BASIS_ORTHO) then
 !
@@ -393,11 +393,19 @@ contains
                     this%coeff_shift(ib+1) = this%coeff_shift(ib)+ib
                 end do
 !
+                nb_axes = hhoFace%ndim*(hhoFace%ndim+1)
                 nb_coeff = this%coeff_shift(size_basis_scal+1)-1
-                offset = (hhoFace%face_loc-1)*nb_coeff
-                call readVector('PCHHOBS', nb_coeff, this%coeff_mono, offset)
+                offset = (hhoFace%face_loc-1)*(nb_coeff+nb_axes)
+                call readVector('PCHHOBS', nb_coeff+nb_axes, values, offset)
                 ASSERT(nb_coeff <= MAX_FACE_COEF)
+                this%coeff_mono(1:nb_coeff) = values(1:nb_coeff)
 !
+                this%axes = 0.d0
+                dec = nb_coeff+1
+                do iaxe = 1, hhoFace%ndim
+                    this%axes(1:hhoFace%ndim+1, iaxe) = values(dec:dec+hhoFace%ndim+1)
+                    dec = dec+hhoFace%ndim+1
+                end do
             else
 !
 ! ------------ If you have this error - add the basis field as an input of your option
@@ -411,11 +419,14 @@ contains
 ! --------------------- Initialize phi_i
 !
                     call hhoBasisIner%initialize(hhoFace, BASIS_INERTIAL)
+                    this%axes = hhoBasisIner%axes
 !
                     do ipg = 1, hhoQuad%nbQuadPoints
                         call hhoBasisIner%BSEval(hhoQuad%points(1:3, ipg), &
                                                  0, max_deg_face, basisOrthoIpg%m(1:, ipg))
                     end do
+                else
+                    this%axes = hhoLocalAxesFace(hhoFace)
                 end if
 !
                 call orthonormalization(hhoQuad, basisOrthoIpg, size_basis_scal, this%ndim, &
@@ -424,6 +435,22 @@ contains
                 call basisOrthoIpg%free()
             end if
         end if
+!
+        if (this%type == BASIS_CARTESIAN) then
+            this%axes = hhoLocalTangentBasisFace(hhoFace)
+        else if (this%type == BASIS_INERTIAL) then
+            this%axes = hhoLocalAxesFace(hhoFace)
+        end if
+        length_box = hhoLengthBoundingBoxFace(hhoFace, this%axes)
+!
+        this%scaling_factor = 2.d0/length_box
+        this%center = hhoCenterBoundingBoxFace(hhoFace, this%axes)
+!
+        do j = 1, 3
+            do idim = 1, this%ndim
+                this%rotmat(idim, j) = this%axes(j, idim)*this%scaling_factor(idim)
+            end do
+        end do
 !
     end subroutine
 !

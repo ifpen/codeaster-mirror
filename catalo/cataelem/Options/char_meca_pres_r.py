@@ -23,8 +23,6 @@ import cataelem.Commons.physical_quantities as PHY
 import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 
 PNBSP_I = InputParameter(
     phys=PHY.NBSP_I, container="CARA!.CANBSP", comment="""  PNBSP_I :  NOMBRE DE SOUS_POINTS  """
@@ -126,7 +124,7 @@ CHAR_MECA_PRES_R = Option(
         SP.PINSTR,
         SP.PMATERC,
         PBASLOR,
-        PCHHOBS,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PVECTUR,),
     condition=(

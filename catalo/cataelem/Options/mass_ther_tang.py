@@ -29,10 +29,8 @@ PCOMPOR = InputParameter(phys=PHY.COMPOR)
 
 PVARCPR = InputParameter(phys=PHY.VARI_R, comment="""  PVARCPR : VARIABLES DE COMMANDE  """)
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 MASS_THER_TANG = Option(
-    para_in=(PCOMPOR, SP.PGEOMER, SP.PMATERC, SP.PTEMPEI, PVARCPR, PCHHOBS),
+    para_in=(PCOMPOR, SP.PGEOMER, SP.PMATERC, SP.PTEMPEI, PVARCPR, SP.PCHHOBS),
     para_out=(SP.PMATTTR,),
     condition=(CondCalcul("+", ((AT.PHENO, "TH"), (AT.BORD, "0"))),),
 )

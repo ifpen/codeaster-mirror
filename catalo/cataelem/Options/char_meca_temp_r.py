@@ -73,11 +73,6 @@ PPMILTO = InputParameter(phys=PHY.N792_R, comment="""  PPMILTO : CHAMP SPECIFIQU
 PFISNO = InputParameter(phys=PHY.NEUT_I, comment="""  PFISNO  : CHAMP SPECIFIQUE XFEM  """)
 
 
-# For HHO
-PCHHOGT = InputParameter(phys=PHY.N1920R, comment=""" HHO - matrice du gradient local""")
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
-
 CHAR_MECA_TEMP_R = Option(
     para_in=(
         PBASLOR,
@@ -109,8 +104,8 @@ CHAR_MECA_TEMP_R = Option(
         SP.PINSTR,
         PVARCPR,
         SP.PVARCRR,
-        PCHHOGT,
-        PCHHOBS,
+        SP.PCHHOGT,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PCONTRT, SP.PVECTUR),
     condition=(

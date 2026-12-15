@@ -23,8 +23,6 @@ import cataelem.Commons.physical_quantities as PHY
 import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 
 PVARCPR = InputParameter(phys=PHY.VARI_R)
 
@@ -109,7 +107,7 @@ MASS_MECA = Option(
         PPMILTO,
         PSTANO,
         PVARCPR,
-        PCHHOBS,
+        SP.PCHHOBS,
     ),
     para_out=(SP.PMATUNS, SP.PMATUUR),
     condition=(

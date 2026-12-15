@@ -23,7 +23,6 @@ import cataelem.Commons.physical_quantities as PHY
 import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
 
 PTEMP_R = OutputParameter(
     phys=PHY.TEMP_R, type="ELNO", comment=""" HHO - degres de liberte de la cellule"""
@@ -33,7 +32,7 @@ PFUNC_R = InputParameter(phys=PHY.NEUT_K8, comment=""" Value to project""")
 
 
 HHO_PROJ_THER = Option(
-    para_in=(SP.PGEOMER, PFUNC_R, SP.PINSTPR, PCHHOBS),
+    para_in=(SP.PGEOMER, PFUNC_R, SP.PINSTPR, SP.PCHHOBS),
     para_out=(PTEMP_R,),
     condition=(CondCalcul("+", ((AT.PHENO, "TH"), (AT.BORD, "0"), (AT.HHO, "OUI"))),),
 )

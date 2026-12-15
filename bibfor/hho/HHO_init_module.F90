@@ -464,7 +464,6 @@ contains
         end if
         hhoFace%measure = hhoMeasureFace(hhoFace)
         hhoFace%diameter = hhoDiameterFace(hhoFace)
-        hhoFace%axes = hhoLocalAxesFace(hhoFace)
         hhoFace%face_loc = num_face_loc
         do ino = 1, hhoFace%nbnodes_post
             hhoFace%nodes_loc(ino) = num_nodes_loc(numsorted(ino))
@@ -557,8 +556,6 @@ contains
         hhoCell%barycenter = barycenter(hhoCell%coorno, hhoCell%nbnodes)
         hhoCell%measure = hhoMeasureCell(hhoCell)
         hhoCell%diameter = hhoDiameterCell(hhoCell)
-!
-        hhoCell%axes = hhoLocalAxesCell(hhoCell)
 !
 ! ----- Jacobienne
 !
@@ -1111,7 +1108,6 @@ contains
         end if
         hhoFace%measure = hhoMeasureFace(hhoFace)
         hhoFace%diameter = hhoDiameterFace(hhoFace)
-        hhoFace%axes = hhoLocalAxesFace(hhoFace)
         hhoFace%l_jaco_cst = hhoIsJacobCst(hhoFace%typema, hhoFace%coorno, hhoFace%ndim+1)
 !
     end subroutine

@@ -32,11 +32,9 @@ PNBSP_I = InputParameter(
 
 PDEPLGA = OutputParameter(phys=PHY.DEPL_R, type="ELGA")
 
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 
 DEPL_ELGA = Option(
-    para_in=(SP.PCACOQU, SP.PGEOMER, SP.PDEPLAR, PNBSP_I, PCHHOBS),
+    para_in=(SP.PCACOQU, SP.PGEOMER, SP.PDEPLAR, PNBSP_I, SP.PCHHOBS),
     para_out=(PDEPLGA,),
     condition=(
         CondCalcul("+", ((AT.PHENO, "ME"), (AT.BORD, "0"))),

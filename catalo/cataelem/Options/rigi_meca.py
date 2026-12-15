@@ -89,13 +89,6 @@ PFISNO = InputParameter(
 PCACO3D = OutputParameter(phys=PHY.CACO3D_R, type="ELEM", comment=""" NE SERT QUE POUR COQUE_3D """)
 
 
-# For HHO
-PCHHOGT = InputParameter(phys=PHY.N1920R, comment=""" HHO - matrice du gradient local""")
-
-PCHHOST = InputParameter(phys=PHY.N1360R, comment=""" HHO - matrice de la stabilisation locale""")
-
-PCHHOBS = InputParameter(phys=PHY.N3600R, comment=""" HHO - coefficient base locale""")
-
 PVARIPR = OutputParameter(phys=PHY.VARI_R, type="ELGA", comment=""" VARIABLES INTERNES POUR T+ """)
 
 PCONTPR = OutputParameter(
@@ -144,9 +137,9 @@ RIGI_MECA = Option(
         PCONTMR,
         PVARCPR,
         PVARIMR,
-        PCHHOGT,
-        PCHHOST,
-        PCHHOBS,
+        SP.PCHHOGT,
+        SP.PCHHOST,
+        SP.PCHHOBS,
     ),
     para_out=(PCACO3D, SP.PMATUNS, SP.PMATUUR, SP.PVECTUR, SP.PCODRET, PCONTPR, PVARIPR),
     condition=(

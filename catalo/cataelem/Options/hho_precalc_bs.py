@@ -24,7 +24,7 @@ import cataelem.Commons.parameters as SP
 import cataelem.Commons.attributes as AT
 
 PCHHOBO = OutputParameter(
-    phys=PHY.N3600R, type="ELNO", comment=""" HHO - coefficient base locale"""
+    phys=PHY.N1920R, type="ELNO", comment=""" HHO - coefficient base locale"""
 )
 
 HHO_PRECALC_BS = Option(
