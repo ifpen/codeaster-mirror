@@ -302,6 +302,26 @@ class MECA_AXQ9_HHO454(Element):
             ),
             para_out=((SP.PMATUUR, MMATUUR),),
         ),
+        OP.MASS_MECA_DIAG(
+            te=474,
+            para_in=(
+                (SP.PGEOMER, LC.EGEOM2D),
+                (SP.PMATERC, LC.CMATERC),
+                (OP.MASS_MECA_DIAG.PVARCPR, LC.ZVARCPG),
+                (SP.PCHHOBS, CHHOBS),
+            ),
+            para_out=((SP.PMATUUR, MMATUUR),),
+        ),
+        OP.MASS_MECA_EXPLI(
+            te=474,
+            para_in=(
+                (SP.PGEOMER, LC.EGEOM2D),
+                (SP.PMATERC, LC.CMATERC),
+                (OP.MASS_MECA_EXPLI.PVARCPR, LC.ZVARCPG),
+                (SP.PCHHOBS, CHHOBS),
+            ),
+            para_out=((SP.PMATUUR, MMATUUR),),
+        ),
         OP.MATE_ELGA(
             te=142,
             para_in=(

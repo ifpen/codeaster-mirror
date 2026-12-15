@@ -155,6 +155,15 @@ for form in ["LINEAIRE", "QUADRATIQUE", "CUBIQUE", "QUARTIQUE"]:
     l2_ref = (mass * u_hho).dot(u_hho)
     test.assertAlmostEqual(l2_diff / l2_ref, 0.0, delta=1e-10)
 
+    # compute (u_T, v_T) _T + h_T*(uT-u_F,v_T-vF)
+    matEMD = CALC_MATR_ELEM(MODELE=model, OPTION="MASS_MECA_DIAG", CHAM_MATER=mater)
+
+    matMD = CA.AssemblyMatrixDisplacementReal(phys_pb)
+    matMD.assemble(matEMD, phys_pb.getListOfLoads())
+
+    l2_diff = (matMD * u_diff).dot(u_diff)
+    test.assertAlmostEqual(l2_diff / l2_ref, 0.0, delta=1e-10)
+
     # print("u=", u_hho.getValues())
     # print("uh=", u_sol.getValues())
     # print("diif=", u_diff.getValues())
