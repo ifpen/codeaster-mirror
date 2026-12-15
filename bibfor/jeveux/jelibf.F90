@@ -205,6 +205,21 @@ subroutine jelibf(cond, clas, info)
             call jjlidy(iadyn, iadmi)
         end do
         idebug = idb
+    else
+! ----- BASE OUVERTE EN LECTURE SEULE (CATALOGUES) : RIEN A ECRIRE, ON LIBERE $$USADI,
+! ----- $$ACCE ET LES OBJETS ; LES AUTRES OBJETS SYSTEME SONT LIBERES PLUS BAS
+        iadadi = iadm(jiadm(ic)+2*(lideff-1)-1)
+        iadady = iadm(jiadm(ic)+2*(lideff-1))
+        call jjlidy(iadady, iadadi)
+        iadady = 0
+        call jjlidy(iadacy, iadacc)
+        iadacy = 0
+        iadacc = 0
+        do i = lidbas+1, nreuti(ic)
+            iadmi = iadm(jiadm(ic)+2*i-1)
+            iadyn = iadm(jiadm(ic)+2*i)
+            call jjlidy(iadyn, iadmi)
+        end do
     end if
 !
     if (kcond .eq. 'SAUVE   ') then
@@ -228,13 +243,11 @@ subroutine jelibf(cond, clas, info)
 !    $$GENR , $$TYPE , $$DOCU , $$ORIG , $$RNOM  , $$LTYP , $$LONG  ,
 !    $$LONO , $$DATE , $$LUTI , $$HCOD
 !
-    if (kcond .ne. 'LIBERE  ') then
-        do i = 3, lideff-2
-            iadmi = iadm(jiadm(ic)+2*i-1)
-            iadyn = iadm(jiadm(ic)+2*i)
-            call jjlidy(iadyn, iadmi)
-        end do
-    end if
+    do i = 3, lideff-2
+        iadmi = iadm(jiadm(ic)+2*i-1)
+        iadyn = iadm(jiadm(ic)+2*i)
+        call jjlidy(iadyn, iadmi)
+    end do
 !
 !
     if (kcond .eq. 'SAUVE   ') then
@@ -299,49 +312,47 @@ subroutine jelibf(cond, clas, info)
                     nr=2, valr=valr)
     end if
 !
-    if (kcond .ne. 'LIBERE  ') then
-        if (iadcar .ne. 0) then
-            idatos = 1
-            call jjlidy(iadcdy, iadcar)
-        end if
-        call jjlidy(iadady, iadacc)
-!       ----------- CLORE LE FICHIER
-        call jxferm(ic)
-!       ----------- LIBERER PLACE
-        call jjlidy(k18, k18i)
-        call jjlidy(k2, iad2)
-        call jjlidy(k19, k19i)
-        call jjlidy(k16, kmarq(ic))
-        call jjlidy(k17, k17i)
-        call jjlidy(k20, kiadm(ic))
-!
-        if (kstout(ic) (1:7) .eq. 'DETRUIT') then
-            nom = nomfic(ic) (1:4)//'.?  '
-            call lxmins(nom)
-            infrm = 0
-            call rmfile(nom, infrm, iret)
-        end if
-!
-        classe(ic:ic) = ' '
-        nomfic(ic) = ' '
-        nombas(ic) = ' '
-        kstout(ic) = ' '
-        kstini(ic) = ' '
-        dn2(ic) = ' '
-        nrhcod(ic) = 0
-        nremax(ic) = 0
-        nreuti(ic) = 0
-        litlec(ic) = .false.
-        nblmax(ic) = 0
-        nbluti(ic) = 0
-        longbl(ic) = 0
-        kitlec(ic) = 0
-        kitecr(ic) = 0
-        kiadm(ic) = 0
-        iitlec(ic) = 0
-        iitecr(ic) = 0
-        nitecr(ic) = 0
-        jindir(ic) = 0
+    if (iadcar .ne. 0) then
+        idatos = 1
+        call jjlidy(iadcdy, iadcar)
     end if
+    call jjlidy(iadady, iadacc)
+!       ----------- CLORE LE FICHIER
+    call jxferm(ic)
+!       ----------- LIBERER PLACE
+    call jjlidy(k18, k18i)
+    call jjlidy(k2, iad2)
+    call jjlidy(k19, k19i)
+    call jjlidy(k16, kmarq(ic))
+    call jjlidy(k17, k17i)
+    call jjlidy(k20, kiadm(ic))
+!
+    if (kstout(ic) (1:7) .eq. 'DETRUIT') then
+        nom = nomfic(ic) (1:4)//'.?  '
+        call lxmins(nom)
+        infrm = 0
+        call rmfile(nom, infrm, iret)
+    end if
+!
+    classe(ic:ic) = ' '
+    nomfic(ic) = ' '
+    nombas(ic) = ' '
+    kstout(ic) = ' '
+    kstini(ic) = ' '
+    dn2(ic) = ' '
+    nrhcod(ic) = 0
+    nremax(ic) = 0
+    nreuti(ic) = 0
+    litlec(ic) = .false.
+    nblmax(ic) = 0
+    nbluti(ic) = 0
+    longbl(ic) = 0
+    kitlec(ic) = 0
+    kitecr(ic) = 0
+    kiadm(ic) = 0
+    iitlec(ic) = 0
+    iitecr(ic) = 0
+    nitecr(ic) = 0
+    jindir(ic) = 0
 ! FIN ------------------------------------------------------------------
 end subroutine

@@ -127,6 +127,14 @@ Arguments:
     index (int): index to set
         )",
               py::arg( "load" ), py::arg( "index" ) )
+        .def( "setMatrices", &Result::setMatrices, R"(
+Set the stiffness and mass matrices of the result (object .REFD), as LIRE_RESU does.
+
+Arguments:
+    stiffness (BaseAssemblyMatrix): Stiffness matrix, or None.
+    mass (BaseAssemblyMatrix): Mass matrix, or None.
+        )",
+              py::arg( "stiffness" ), py::arg( "mass" ) )
         .def( "setModel", py::overload_cast< const ModelPtr &, bool >( &Result::setModel ), R"(
 Set model on all indexs
 

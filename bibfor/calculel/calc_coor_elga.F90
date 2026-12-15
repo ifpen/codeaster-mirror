@@ -17,12 +17,16 @@
 ! --------------------------------------------------------------------
 !
 subroutine calc_coor_elga(modelZ, ligrel, chgeom, chgaus, &
-                          caraElemZ_)
+                          caraElemZ_, jvBase_, l_subp_)
 !
     use coorSyst_module, only: setOrieFields
     implicit none
 !
+#include "asterf_types.h"
+#include "asterfort/assert.h"
 #include "asterfort/calcul.h"
+#include "asterfort/cesvar.h"
+#include "asterfort/setStructFields.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/xajcin.h"
 !
@@ -30,6 +34,8 @@ subroutine calc_coor_elga(modelZ, ligrel, chgeom, chgaus, &
     character(len=19), intent(in) :: ligrel
     character(len=19), intent(in) :: chgeom, chgaus
     character(len=*), optional, intent(in) :: caraElemZ_
+    character(len=1), optional, intent(in) :: jvBase_
+    aster_logical, optional, intent(in) :: l_subp_
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -41,6 +47,9 @@ subroutine calc_coor_elga(modelZ, ligrel, chgeom, chgaus, &
 ! In  ligrel     : list of elements where computing
 ! In  chgeom     : name of <CARTE> for geometry
 ! In  chgaus     : name of <CARTE> with informations on Gauss points
+! In  caraElem   : elementary characteristics (orientation)
+! In  jvBase     : JEVEUX base of chgaus (default: 'V')
+! In  l_subp     : positions of the sub-points given by caraElem (default: no)
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -50,6 +59,8 @@ subroutine calc_coor_elga(modelZ, ligrel, chgeom, chgaus, &
     integer(kind=8) :: nbFieldIn
     character(len=16), parameter :: option = 'COOR_ELGA'
     integer(kind=8) :: nfiss
+    character(len=1) :: jvBase
+    aster_logical :: l_subp
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -76,12 +87,27 @@ subroutine calc_coor_elga(modelZ, ligrel, chgeom, chgaus, &
         call xajcin(modelZ, option, nbFieldInMax, lchin, lpain, nbFieldIn)
     end if
 
+! - Add fields for structural elements and extend the output field to their sub-points
+    l_subp = ASTER_FALSE
+    if (present(l_subp_)) then
+        l_subp = l_subp_
+    end if
+    if (l_subp) then
+        ASSERT(present(caraElemZ_))
+        call setStructFields(caraElemZ_, nbFieldInMax, lchin, lpain, nbFieldIn)
+        call cesvar(caraElemZ_, ' ', ligrel, chgaus)
+    end if
+
 ! - Add output field and compute
+    jvBase = 'V'
+    if (present(jvBase_)) then
+        jvBase = jvBase_
+    end if
     lpaout(1) = 'PCOORPG'
     lchout(1) = chgaus
     call calcul('S', option, ligrel, &
                 nbFieldIn, lchin, lpain, &
                 nbFieldOut, lchout, lpaout, &
-                'V', 'OUI')
+                jvBase, 'OUI')
 !
 end subroutine

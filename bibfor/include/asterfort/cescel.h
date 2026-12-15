@@ -21,7 +21,7 @@
 interface
 !
     subroutine cescel(cesz, ligrez, optini, nompaz, prolz,&
-                      nncp, basez, celz, kstop, iret, prolong)
+                      nncp, basez, celz, kstop, iret, prolong, nnpt)
         !
         use proj_champ_module
         !
@@ -36,6 +36,7 @@ interface
         character(len=1)    :: kstop
         integer(kind=8)             :: iret
         type(prolongation), optional :: prolong
+        integer(kind=8), optional, intent(out) :: nnpt
         !
     end subroutine cescel
 !

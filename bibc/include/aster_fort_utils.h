@@ -50,10 +50,11 @@ extern void DEFSSSPSSP( DISMOI, dismoi, const char *, STRING_SIZE, const char *,
                         const char *, STRING_SIZE, ASTERINTEGER *, const char *, STRING_SIZE,
                         const char *, STRING_SIZE, ASTERINTEGER * );
 
-#define CALLO_CARCHA( a, b, c, d, e ) CALLOOOOO( CARCHA, carcha, a, b, c, d, e )
-extern void DEFSSSSS( CARCHA, carcha, const char *, STRING_SIZE, const char *, STRING_SIZE,
-                      const char *, STRING_SIZE, const char *, STRING_SIZE, const char *,
-                      STRING_SIZE );
+#define CALLO_CARCHA_WRAP( a, b, c, d, e, f, g )                                                   \
+    CALLOOOOOOP( CARCHA_WRAP, carcha_wrap, a, b, c, d, e, f, g )
+extern void DEFSSSSSSP( CARCHA_WRAP, carcha_wrap, const char *, STRING_SIZE, const char *,
+                        STRING_SIZE, const char *, STRING_SIZE, const char *, STRING_SIZE,
+                        const char *, STRING_SIZE, const char *, STRING_SIZE, ASTERINTEGER * );
 
 #define CALL_FCLOSE( a ) CALLP( FCLOSE, fclose, a )
 extern void DEFP( FCLOSE, fclose, ASTERINTEGER * );

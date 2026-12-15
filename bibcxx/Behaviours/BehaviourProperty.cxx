@@ -86,7 +86,10 @@ bool BehaviourProperty::build() {
 
     if ( getModel()->isMechanical() ) {
 
-        std::string materialFieldName = getMaterialField()->getName();
+        std::string materialFieldName( " " );
+        if ( getMaterialField() ) {
+            materialFieldName = getMaterialField()->getName();
+        }
         materialFieldName.resize( 8, ' ' );
 
         CALLO_NMDOCC( modelName, materialFieldName, (ASTERLOGICAL *)&_initialState, comporName,

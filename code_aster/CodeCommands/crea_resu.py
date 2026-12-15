@@ -36,6 +36,7 @@ from ..Objects import (
     ModeResultComplex,
     MultipleElasticResult,
     NonLinearResult,
+    ThermalFourierResult,
     ThermalResult,
     DryingResult,
 )
@@ -75,7 +76,7 @@ class ResultCreator(ExecuteCommand):
             elif typ == "FOURIER_ELAS":
                 self._result = ElasticFourierResult()
             elif typ == "FOURIER_THER":
-                self._result = ElasticFourierResult()
+                self._result = ThermalFourierResult()
             elif typ == "MULT_ELAS":
                 self._result = MultipleElasticResult()
             elif typ == "MODE_MECA":

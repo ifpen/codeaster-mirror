@@ -28,7 +28,7 @@ import numpy as np
 import numpy.ma as ma
 
 from ..MedUtils.MedConverter import fromMedFileField1TSCells, toMedCouplingField
-from ..Objects import SimpleFieldOnCellsReal
+from ..Objects import SimpleFieldOnCellsComplex, SimpleFieldOnCellsReal
 from ..Utilities import injector
 from .component import ComponentOnCells
 
@@ -119,7 +119,7 @@ class ExtendedSimpleFieldOnCellsReal:
                   Contains zero values where the mask is False (CESV).
                 - mask (np.ndarray[bool]): Mask for the field values with shape `(ncells, ncmp)` (CESL).
                 - description (ndarray[int]): Field description (CESD).
-                - fe_type_mode (ndarray[int]): FE type and local mode with shape `(ncells, 2)` (CESM).
+                - fe_type (ndarray[int]): FE type of each cell, 0 if none (CESM).
         """
         return libaster._simpleFieldOnCellsToNumpyReal(self)
 
@@ -254,3 +254,22 @@ class ExtendedSimpleFieldOnCellsReal:
         field.setValues(values)
 
         return field
+
+
+@injector(SimpleFieldOnCellsComplex)
+class ExtendedSimpleFieldOnCellsComplex:
+    cata_sdj = "SD.sd_cham_elem_s.sd_cham_elem_s"
+
+    def toNumpy(self):
+        """
+        Returns direct access to the internal data structures of the field as NumPy arrays.
+
+        Returns:
+            tuple: A tuple containing four NumPy arrays:
+                - values (ndarray[complex]): Field values with shape `(ncells, ncmp)` (CESV).
+                - mask (np.ndarray[bool]): Mask for the field values with shape
+                  `(ncells, ncmp)` (CESL).
+                - description (ndarray[int]): Field description (CESD).
+                - fe_type (ndarray[int]): FE type of each cell, 0 if none (CESM).
+        """
+        return libaster._simpleFieldOnCellsToNumpyComplex(self)

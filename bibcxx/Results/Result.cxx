@@ -201,6 +201,15 @@ void Result::setMaterialField( const MaterialFieldPtr &mater, ASTERINTEGER stora
     setMesh( mater->getMesh() );
 };
 
+void Result::setMatrices( const BaseAssemblyMatrixPtr &stiffness,
+                          const BaseAssemblyMatrixPtr &mass ) {
+    // objet .REFD (matrices de référence du résultat), comme LIRE_RESU
+    const std::string stiffName = stiffness ? stiffness->getName() : "";
+    const std::string massName = mass ? mass->getName() : "";
+    CALLO_RESUREADCREATEREFD( ljust( getName(), 8, ' ' ), ljust( getType(), 16, ' ' ),
+                              ljust( stiffName, 8, ' ' ), ljust( massName, 8, ' ' ) );
+}
+
 void Result::setModel( const ModelPtr &model, ASTERINTEGER storageIndex, bool exists_ok ) {
     if ( !model )
         raiseAsterError( "ValueError: Model is empty" );

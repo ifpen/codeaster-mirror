@@ -24,6 +24,9 @@
 # =======================================================================
 
 
+from code_aster.Commands import *
+from code_aster import CA
+
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
 MA = LIRE_MAILLAGE(FORMAT="ASTER", INFO=2)
@@ -548,6 +551,23 @@ TEST_RESU(
         ),
     )
 )
+
+# -------  VALIDATION DE : DEFI_GROUP / DETR_GROUP_XX DE TOUS LES GROUPES --------
+# les collections et leurs répertoires de noms sont détruits : plus aucun groupe
+
+MA1 = DEFI_GROUP(
+    reuse=MA1, MAILLAGE=MA1, CREA_GROUP_NO=_F(NOM="GXXXXXX_ABCD", GROUP_MA="GXXXXXX_ABCD")
+)
+MA1 = DEFI_GROUP(
+    reuse=MA1,
+    MAILLAGE=MA1,
+    DETR_GROUP_MA=_F(NOM=MA1.getGroupsOfCells()),
+    DETR_GROUP_NO=_F(NOM=MA1.getGroupsOfNodes()),
+)
+
+test = CA.TestCase()
+test.assertEqual(MA1.getGroupsOfCells(), [])
+test.assertEqual(MA1.getGroupsOfNodes(), [])
 
 FIN()
 #

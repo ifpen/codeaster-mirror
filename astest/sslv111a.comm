@@ -528,6 +528,42 @@ TEST_RESU(
     )
 )
 
+# relecture des estimateurs ZZ (option CALC_ESTI_ERRE, paramètre PERREUR)
+IMPR_RESU(FORMAT="MED", UNITE=81, RESU=_F(RESULTAT=RESU, NOM_CHAM=("ERZ1_ELEM", "ERZ2_ELEM")))
+RELU = LIRE_RESU(
+    FORMAT="MED",
+    UNITE=81,
+    FORMAT_MED=(
+        _F(NOM_CHAM="ERZ1_ELEM", NOM_RESU="RESU"),
+        _F(NOM_CHAM="ERZ2_ELEM", NOM_RESU="RESU"),
+    ),
+    TYPE_RESU="EVOL_ELAS",
+    TOUT_ORDRE="OUI",
+    MODELE=MO,
+)
+TEST_RESU(
+    RESU=(
+        _F(
+            NUME_ORDRE=1,
+            POINT=1,
+            RESULTAT=RELU,
+            NOM_CHAM="ERZ1_ELEM",
+            NOM_CMP="NUEST",
+            VALE_CALC=5.5623935928036,
+            GROUP_MA="M1",
+        ),
+        _F(
+            NUME_ORDRE=1,
+            POINT=1,
+            RESULTAT=RELU,
+            NOM_CHAM="ERZ2_ELEM",
+            NOM_CMP="NUEST",
+            VALE_CALC=3.1980631225982,
+            GROUP_MA="M1",
+        ),
+    )
+)
+
 # POUR TESTER LE MOT CLE DEFORME DE LA COMMANDE MODI_MAILLAGE :
 # ------------------------------------------------------------
 

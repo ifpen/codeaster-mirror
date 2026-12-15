@@ -136,8 +136,8 @@ TEST_RESU(
         NOM_GROUP_NO="INF",
         REFERENCE="ANALYTIQUE",
         CRITERE="ABSOLU",
-        VALE_REFE_I=1,
-        VALE_CALC_I=1,
+        VALE_REFE_I=0,
+        VALE_CALC_I=0,
     )
 )
 

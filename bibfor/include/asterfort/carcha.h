@@ -17,11 +17,14 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine carcha(fieldType, fieldQuantity, fieldSupport, option, param)
+    subroutine carcha(fieldType, fieldQuantity, fieldSupport, option, param, iret, &
+                      resultType)
         character(len=16), intent(in) :: fieldType
         character(len=8), intent(out) :: fieldQuantity
         character(len=4), intent(out) :: fieldSupport
         character(len=24), intent(out) :: option
         character(len=8), intent(out) :: param
+        integer(kind=8), optional, intent(out) :: iret
+        character(len=*), optional, intent(in) :: resultType
     end subroutine carcha
 end interface

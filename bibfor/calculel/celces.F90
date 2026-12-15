@@ -42,6 +42,9 @@ subroutine celces(celz, basez, cesz, l_copy_nan_, undf0_, rect_)
 #include "asterfort/sdmpic.h"
 #include "asterfort/utmess.h"
 #include "asterfort/wkvect.h"
+#include "asterfort/modat2.h"
+#include "asterfort/jenonu.h"
+#include "asterfort/jexnom.h"
 #include "asterfort/as_deallocate.h"
 #include "asterfort/as_allocate.h"
 !
@@ -72,10 +75,13 @@ subroutine celces(celz, basez, cesz, l_copy_nan_, undf0_, rect_)
     character(len=4) :: typces, kmpic
     character(len=8) :: mesh, nomgd
     character(len=19) :: cel, ces, ligrel
+    integer(kind=8) :: iopt
     integer(kind=8) :: nec, gd, nb_cmp_mx, nb_cell, mval
     integer(kind=8) :: iadg, nume_cmp, nb_cmp
     integer(kind=8) :: jv_celv, jv_molo
     integer(kind=8) :: jv_cesl, jv_cesv, jv_cesd, jv_cesm
+    character(len=24), pointer :: v_celk(:) => null()
+    character(len=16), pointer :: v_ceso(:) => null()
     integer(kind=8) :: ieq, i_cmp_cata, i_grel, i_elem, ierr
     integer(kind=8) :: nb_pt, nb_grel, imolo, jliel, nb1, itype, nb_grel_ligr
     integer(kind=8) :: i_cmp, i_pt, i_spt, elem_nume, iad, vali(2)
@@ -277,6 +283,17 @@ subroutine celces(celz, basez, cesz, l_copy_nan_, undf0_, rect_)
     call jeveuo(ces//'.CESV', 'E', jv_cesv)
     call jeveuo(ces//'.CESM', 'E', jv_cesm)
 !
+! - Option et paramètre qui ont construit le champ (pour le reconstruire à l'identique)
+!
+    call jeveuo(cel//'.CELK', 'L', vk24=v_celk)
+    call jeveuo(ces//'.CESO', 'E', vk16=v_ceso)
+    v_ceso(1) = v_celk(2) (1:16)
+    v_ceso(2) = v_celk(6) (1:8)
+!
+! - Le mode local se deduit de .CESO et du type d'element (.CESM) : on le verifie
+!
+    call jenonu(jexnom('&CATA.OP.NOMOPT', v_celk(2) (1:16)), iopt)
+!
 ! - Transfer
 !
     if (nomgd(1:5) .ne. 'VARI_') then
@@ -289,6 +306,8 @@ subroutine celces(celz, basez, cesz, l_copy_nan_, undf0_, rect_)
             imolo = v_celd(v_celd(4+i_grel)+2)
 
             if (imolo .ne. 0) then
+                ASSERT(iopt .gt. 0)
+                ASSERT(modat2(iopt, itype, v_celk(6) (1:8)) .eq. imolo)
 ! ------------- Access to located components
                 call jeveuo(jexnum('&CATA.TE.MODELOC', imolo), 'L', jv_molo)
                 diff = zi(jv_molo-1+4) .gt. 10000
@@ -319,9 +338,8 @@ subroutine celces(celz, basez, cesz, l_copy_nan_, undf0_, rect_)
                     if (elem_nume .ge. 0) then
                         nb_spt = v_celd(v_celd(4+i_grel)+4+4*(i_elem-1)+1)
                         adiel = v_celd(v_celd(4+i_grel)+4+4*(i_elem-1)+4)
-                        ! Stockage du mode local et du type d'element
-                        zi(jv_cesm-1+2*(elem_nume-1)+1) = itype
-                        zi(jv_cesm-1+2*(elem_nume-1)+2) = imolo
+                        ! Stockage du type d'element (le mode local s'en deduit avec .CESO)
+                        zi(jv_cesm-1+elem_nume) = itype
                         !
 ! --------------------- Loop on Gauss points
                         do i_pt = 1, nb_pt
@@ -381,6 +399,8 @@ subroutine celces(celz, basez, cesz, l_copy_nan_, undf0_, rect_)
             itype = zi(jliel-1+nb1)
             imolo = v_celd(v_celd(4+i_grel)+2)
             if (imolo .ne. 0) then
+                ASSERT(iopt .gt. 0)
+                ASSERT(modat2(iopt, itype, v_celk(6) (1:8)) .eq. imolo)
                 lgcata = v_celd(v_celd(4+i_grel)+3)
 ! ------------- Access to located components
                 call jeveuo(jexnum('&CATA.TE.MODELOC', imolo), 'L', jv_molo)
@@ -391,9 +411,8 @@ subroutine celces(celz, basez, cesz, l_copy_nan_, undf0_, rect_)
                 do i_elem = 1, nb_elem
                     elem_nume = numail(i_grel, i_elem)
                     if (elem_nume .ge. 0) then
-                        ! Stockage du mode local et du type d'element
-                        zi(jv_cesm-1+2*(elem_nume-1)+1) = itype
-                        zi(jv_cesm-1+2*(elem_nume-1)+2) = imolo
+                        ! Stockage du type d'element (le mode local s'en deduit avec .CESO)
+                        zi(jv_cesm-1+elem_nume) = itype
                         !
                         nb_spt = v_celd(v_celd(4+i_grel)+4+4*(i_elem-1)+1)
                         nb_dyn = max(v_celd(v_celd(4+i_grel)+4+4*(i_elem-1)+2), 1)

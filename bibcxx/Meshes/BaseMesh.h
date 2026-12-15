@@ -184,6 +184,12 @@ class BaseMesh : public DataStructure, public ListOfTables {
     const NamesMapChar24 &getGroupsOfCellsMap() const { return _nameOfGrpCells; };
 
     /**
+     * @brief Get all the names of group of nodes
+     * @return NamesMapChar24 _nameOfGrpNodes
+     */
+    const NamesMapChar24 &getGroupsOfNodesMap() const { return _nameOfGrpNodes; };
+
+    /**
      * @brief Returns the number of nodes
      */
     ASTERINTEGER getNumberOfNodes() const;

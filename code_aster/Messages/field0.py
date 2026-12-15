@@ -97,4 +97,13 @@ Le champ à copier a un nombre différent de points d'intégration avec le champ
 Le champ à copier a a un nombre différent de sous-points avec le champ de référence.
 """
     ),
+    43: _(
+        """
+Lors de la conversion du champ simple en champ aux éléments (option %(k1)s, paramètre %(k2)s),
+aucune valeur n'a pu être recopiée en %(i1)d points (maille, point, sous-point) : les éléments
+du modèle ne les portent pas pour cette option.
+  -> Risque :
+     Les valeurs de ces points sont perdues. Vérifiez le modèle et l'option utilisés.
+"""
+    ),
 }

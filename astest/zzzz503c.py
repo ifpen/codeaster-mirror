@@ -111,7 +111,7 @@ with SharedTmpdir("zzzz503c_") as tmpdir:
     medfile = osp.join(tmpdir.path, "resu" + str(rank) + ".zzzz503c.no.med")
     DEFI_FICHIER(UNITE=81, FICHIER=medfile, TYPE="BINARY")
 
-    IMPR_RESU(FORMAT="MED", RESU=_F(RESULTAT=resu), VERSION_MED="4.0.0", UNITE=81)
+    IMPR_RESU(FORMAT="MED", RESU=_F(RESULTAT=resu), UNITE=81)
 
     DEFI_FICHIER(ACTION="LIBERER", UNITE=81)
 

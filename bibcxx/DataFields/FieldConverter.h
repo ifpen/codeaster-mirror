@@ -31,8 +31,11 @@
 #include "DataFields/SimpleFieldOnCells.h"
 #include "DataFields/SimpleFieldOnNodes.h"
 #include "Meshes/ConnectionMesh.h"
+#include "Messages/Messages.h"
 #include "Numbering/BaseDOFNumbering.h"
 #include "Supervis/Exceptions.h"
+
+#include <stdexcept>
 
 //////// Convert to FieldOnNodes ////////////////
 template < typename ValueType >
@@ -87,6 +90,9 @@ toFieldOnNodes( const SimpleFieldOnNodes< ValueType > &field, const BaseDOFNumbe
 
     AS_ASSERT( iret == 0 );
 
+    // numérotation du NUME_DDL partagée : recréée par build() sur son nom, elle serait
+    // détruite avec le champ
+    cham_no->setDescription( dofNum.getEquationNumbering() );
     cham_no->build( field.getMesh() );
     return cham_no;
 };
@@ -201,6 +207,23 @@ toSimpleFieldOnCells( const std::shared_ptr< ConstantFieldOnCells< ValueType > >
 
 template < typename ValueType >
 std::shared_ptr< SimpleFieldOnCells< ValueType > >
+toSimpleFieldOnCells( const ConstantFieldOnCells< ValueType > &field ) {
+    auto chs = std::make_shared< SimpleFieldOnCells< ValueType > >( field.getMesh() );
+
+    // Conversion en CHAM_ELEM_S aux mailles (une valeur par maille, sans modèle)
+    const std::string base = "G", kstop = "A", loc = "ELEM", cesmod = " ";
+    ASTERINTEGER iret = 0;
+
+    CALL_CARCES( field.getName(), loc, cesmod, base, chs->getName(), kstop, &iret );
+
+    AS_ASSERT( iret == 0 );
+
+    chs->build();
+    return chs;
+}
+
+template < typename ValueType >
+std::shared_ptr< SimpleFieldOnCells< ValueType > >
 toSimpleFieldOnCells( const FieldOnCells< ValueType > &field ) {
     auto toReturn = std::make_shared< SimpleFieldOnCells< ValueType > >( field.getMesh() );
     const std::string resultName = toReturn->getName();
@@ -224,14 +247,29 @@ toFieldOnCells( const SimpleFieldOnCells< ValueType > &field, const FiniteElemen
                 bool extensionToZero = true ) {
     auto cham_elem = std::make_shared< FieldOnCells< ValueType > >();
 
-    // Convert to CHAM_ELEM
-    const std::string base = "G", kstop = "F";
+    // sans option donnée : celle qui a construit le champ d'origine (champ issu d'un CHAM_ELEM)
+    std::string opt( option ), par( nompar );
+    if ( strip( opt ).empty() && strip( par ).empty() ) {
+        opt = field.getOption();
+        par = field.getParameter();
+    }
+
+    // Convert to CHAM_ELEM (no stop on error: an exception is raised instead)
+    const std::string base = "G", kstop = " ";
     std::string prol0 = extensionToZero ? "OUI" : "NON";
-    ASTERINTEGER iret = 0, nncp = 0;
-    CALLO_CESCEL_WRAP( field.getName(), fed->getName(), option, nompar, prol0, &nncp, base,
+    ASTERINTEGER iret = 0, nnpt = 0;
+    CALLO_CESCEL_WRAP( field.getName(), fed->getName(), opt, par, prol0, &nnpt, base,
                        cham_elem->getName(), kstop, &iret );
 
-    AS_ASSERT( iret == 0 );
+    if ( iret != 0 )
+        throw std::runtime_error( "Conversion to FieldOnCells failed (option '" + opt +
+                                  "', parameter '" + par +
+                                  "'): not supported by the finite elements" );
+    // points du champ simple dont aucune valeur n'est recopiée : pas de perte silencieuse.
+    // Une composante que l'élément ne porte pas n'est pas une perte : un champ MED a une
+    // seule liste de composantes pour toutes les mailles.
+    if ( nnpt > 0 )
+        UTMESS( "A", "FIELD0_43", { opt, par }, { nnpt } );
 
     cham_elem->build( { fed } );
     cham_elem->updateValuePointers();

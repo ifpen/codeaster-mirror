@@ -136,6 +136,29 @@ class ModeResult : public FullResult {
      * @brief Set the rigidity matrix
      * @param matr AssemblyMatrixDisplacementRealPtr
      */
+    /**
+     * @brief Set the stiffness and mass matrices (object .REFD and matrices of the object)
+     */
+    void setMatrices( const BaseAssemblyMatrixPtr &stiffness,
+                      const BaseAssemblyMatrixPtr &mass ) override {
+        Result::setMatrices( stiffness, mass );
+        auto set = [this]( const BaseAssemblyMatrixPtr &matr, bool isStiffness ) {
+            if ( auto m = std::dynamic_pointer_cast< AssemblyMatrixDisplacementReal >( matr ) ) {
+                isStiffness ? setStiffnessMatrix( m ) : setMassMatrix( m );
+            } else if ( auto m = std::dynamic_pointer_cast< AssemblyMatrixDisplacementComplex >(
+                            matr ) ) {
+                isStiffness ? setStiffnessMatrix( m ) : setMassMatrix( m );
+            } else if ( auto m =
+                            std::dynamic_pointer_cast< AssemblyMatrixTemperatureReal >( matr ) ) {
+                isStiffness ? setStiffnessMatrix( m ) : setMassMatrix( m );
+            } else if ( auto m = std::dynamic_pointer_cast< AssemblyMatrixPressureReal >( matr ) ) {
+                isStiffness ? setStiffnessMatrix( m ) : setMassMatrix( m );
+            }
+        };
+        set( stiffness, true );
+        set( mass, false );
+    };
+
     void setStiffnessMatrix( const AssemblyMatrixDisplacementRealPtr &matr ) {
         _rigidityDispDMatrix = matr;
         _rigidityDispCMatrix = nullptr;

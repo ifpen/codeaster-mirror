@@ -32,6 +32,17 @@ void exportFieldCharacteristicsToPython( py::module_ &mod ) {
         .def( "__pickling_disabled__", disable_pickling< FieldCharacteristics >() )
         // fake initFactoryPtr: created by subclasses
         .def( py::init( &initFactoryPtr< FieldCharacteristics, std::string > ) )
+        .def( py::init( &initFactoryPtr< FieldCharacteristics, std::string, std::string > ),
+              R"(
+Create the characteristics of a field of a result.
+
+Arguments:
+    fieldName (str): Symbolic name of the field.
+    resultType (str): Type of the result (EVOL_CHAR, ACOU_HARMO...): the same name may
+        have different meanings (PRES is a load in EVOL_CHAR, of any localization, and the
+        unknown on nodes of acoustics).
+)",
+              py::arg( "fieldName" ), py::arg( "resultType" ) )
         .def( "getQuantity", &FieldCharacteristics::getQuantity )
         .def( "getLocalization", &FieldCharacteristics::getLocalization )
         .def( "getName", &FieldCharacteristics::getName )

@@ -17,7 +17,7 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine irvari(ifi        , field_med    , vari_elga, field_loca, model    ,&
+    subroutine irvari(ifi        , field_med    , vari_elga, field_loca, ligrel   ,&
                       nb_cmp_sele, cmp_name_sele, partie   , numpt     , instan   ,&
                       nume_store , nbmaec       , limaec   , result    , cara_elem,&
                       carael     , lfichUniq    , codret)
@@ -25,7 +25,7 @@ interface
         character(len=64), intent(in) :: field_med
         character(len=19), intent(in) :: vari_elga
         character(len=8), intent(in) :: field_loca
-        character(len=8), intent(in) :: model
+        character(len=19), intent(in) :: ligrel
         integer(kind=8), intent(in) :: nb_cmp_sele
         character(len=*), intent(in) :: cmp_name_sele(*)
         character(len=*), intent(in) :: partie

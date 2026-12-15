@@ -33,6 +33,7 @@
 #include "MemoryManager/JeveuxCollectionObject.h"
 #include "MemoryManager/JeveuxObject.h"
 #include "MemoryManager/JeveuxString.h"
+#include "MemoryManager/JeveuxUtils.h"
 #include "MemoryManager/NamesMap.h"
 #include "Utilities/MapVectorEnumerator.h"
 #include "Utilities/Tools.h"
@@ -892,14 +893,39 @@ bool JeveuxCollectionClass< ValueType, AccessType, MemoryType >::build( bool for
     _objectCount = 0;
     const bool isFull = ( nbColObj == _capacity );
 
+    // Dans une collection dispersée, chaque accès JEVEUX à un objet (jelira, jenuno...)
+    // parcourt toute la collection : les tailles et les noms sont donc lus en bloc
+    VectorLong sizes;
+    if constexpr ( MemoryType == Sparse ) {
+        sizes = getCollectionObjectsSizes( _name, _capacity, "LONMAX" );
+    }
+    VectorString names;
+    if constexpr ( !std::is_same_v< AccessType, ASTERINTEGER > ) {
+        if ( _isNamed && _namesMap->exists() && _namesMap->size() == _capacity ) {
+            names.reserve( _capacity );
+            for ( ASTERINTEGER i = 1; i <= _capacity; ++i ) {
+                names.push_back( strip( _namesMap->getStringFromIndex( i ) ) );
+            }
+        }
+    }
+
     for ( ASTERINTEGER i = 1; i <= _capacity; ++i ) {
         if ( isFull || contains( i ) ) {
-            _listObjects.emplace_back( *this, i, _isNamed );
+            if ( !sizes.empty() ) {
+                // l'adresse sera demandée à JEVEUX au premier accès (updateValuePointer)
+                _listObjects.emplace_back( *this, i, sizes[i - 1], nullptr );
+            } else {
+                _listObjects.emplace_back( *this, i, _isNamed );
+            }
             ++_objectCount;
 
             if ( _isNamed ) {
-                const auto &ref = _listObjects.back();
-                _mapNumObject[ref->getStringName()] = i;
+                if ( !names.empty() ) {
+                    _mapNumObject[names[i - 1]] = i;
+                } else {
+                    const auto &ref = _listObjects.back();
+                    _mapNumObject[ref->getStringName()] = i;
+                }
             }
 
             if ( _objectCount == nbColObj ) {

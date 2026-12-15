@@ -110,6 +110,14 @@ void DEFSP( JUVECA, juveca, const char *, STRING_SIZE, ASTERINTEGER * );
 #define CALLO_JEVEUOC( a, b, c ) CALLOOP( JEVEUOC, jeveuoc, a, b, c )
 void DEFSSP( JEVEUOC, jeveuoc, const char *, STRING_SIZE, const char *, STRING_SIZE, void * );
 
+#define CALLO_JUCOLSIZE( a, b, c, d ) CALLOOPP( JUCOLSIZE, jucolsize, a, b, c, d )
+void DEFSSPP( JUCOLSIZE, jucolsize, const char *, STRING_SIZE, const char *, STRING_SIZE,
+              const ASTERINTEGER *, ASTERINTEGER * );
+
+#define CALLO_JUCOLCOPY( a, b, c, d ) CALLOPPP( JUCOLCOPY, jucolcopy, a, b, c, d )
+void DEFSPPP( JUCOLCOPY, jucolcopy, const char *, STRING_SIZE, const ASTERINTEGER *,
+              const ASTERINTEGER *, ASTERINTEGER * );
+
 #define CALLO_JUCROC_WRAP( a, b, c, d, e ) CALLOOPPP( JUCROC_WRAP, jucroc_wrap, a, b, c, d, e )
 void DEFSSPPP( JUCROC_WRAP, jucroc_wrap, const char *, STRING_SIZE, const char *, STRING_SIZE,
                ASTERINTEGER *, ASTERINTEGER *, void * );

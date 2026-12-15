@@ -1406,6 +1406,15 @@ Subclasses of :py:class:`~code_aster.Objects.DataStructure`
 
 
 ********************************************************************************
+:py:class:`~code_aster.Objects.SimpleFieldOnCellsComplex` object
+********************************************************************************
+
+.. autoclass:: code_aster.Objects.SimpleFieldOnCellsComplex
+   :show-inheritance:
+   :members:
+
+
+********************************************************************************
 :py:class:`~code_aster.Objects.SimpleFieldOnCellsReal` object
 ********************************************************************************
 

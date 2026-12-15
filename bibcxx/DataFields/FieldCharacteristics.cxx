@@ -25,15 +25,25 @@
 
 #include "aster_fort_utils.h"
 
-FieldCharacteristics::FieldCharacteristics( const std::string &fieldName ) : _name( fieldName ) {
+#include <stdexcept>
+
+FieldCharacteristics::FieldCharacteristics( const std::string &fieldName,
+                                            const std::string &resultType )
+    : _name( fieldName ) {
     std::string fName( fieldName );
     fName.resize( 16, ' ' );
+    // type de résultat (blanc si inconnu) : un même nom peut avoir plusieurs sens
+    std::string rType( resultType );
+    rType.resize( 16, ' ' );
 
     _fieldQuantity = "        ";
     _fieldSupport = "    ";
     _option = "                        ";
     _parameter = "        ";
-    CALLO_CARCHA( fName, _fieldQuantity, _fieldSupport, _option, _parameter );
+    ASTERINTEGER iret = 0;
+    CALLO_CARCHA_WRAP( fName, rType, _fieldQuantity, _fieldSupport, _option, _parameter, &iret );
+    if ( iret != 0 )
+        throw std::runtime_error( "Unknown field name: '" + fieldName + "'" );
     _fieldQuantity = strip( _fieldQuantity );
     _fieldSupport = strip( _fieldSupport );
     _option = strip( _option );

@@ -26,6 +26,16 @@ from ..Messages import UTMESS
 from ..Utilities import MPI, Timer, no_new_attributes
 from ..Utilities import medcoupling as medc
 
+# Conversion d'un maillage medcoupling (MEDFileUMesh) en maillage code_aster :
+#   1. parse() / parse_incomplete() extraient du maillage medcoupling les noeuds, les
+#      mailles (par blocs d'un même type, rangés dans l'ordre des types code_aster) et
+#      les familles ;
+#   2. les groupes sont reconstruits à partir des familles (une entité appartient à une
+#      seule famille, une famille porte zéro ou plusieurs groupes) ;
+#   3. buildMesh() remplit directement les objets JEVEUX du maillage.
+# Conventions MED : familles > 0 pour les noeuds, < 0 pour les mailles, 0 = aucun groupe ;
+# niveau 1 = noeuds, niveaux 0, -1, -2 = mailles de dimension maximale, puis inférieures.
+
 
 class MEDCouplingMeshHelper:
     """This object extracts properties from a medcoupling mesh as expected
@@ -33,8 +43,8 @@ class MEDCouplingMeshHelper:
     """
 
     _mc_mesh = _mesh_name = _file_name = _space_dim = _timer = None
-    _coords = _groups_of_cells = _groups_of_nodes = _aster_flat_conn = None
-    _cell_nb_nodes = _cell_types = None
+    _coords = _nb_nodes = _groups_of_cells = _groups_of_nodes = _cell_blocks = None
+    _cell_nb_nodes = _cell_types = _owns_mesh = None
     # For parallel meshes
     _domains = _djoints = _nodesOwner = _gNodesNumbering = None
     # For incomplete meshes
@@ -47,10 +57,13 @@ class MEDCouplingMeshHelper:
         self._mesh_name = ""
         self._file_name = ""
         self._space_dim = 0
+        # sources (vues sur le maillage medcoupling) libérées après la conversion
         self._coords = None
+        self._cell_blocks = []
+        self._owns_mesh = False
+        self._nb_nodes = 0
         self._groups_of_cells = OrderedDict()
         self._groups_of_nodes = OrderedDict()
-        self._aster_flat_conn = np.empty(0, dtype=np.int64)
         self._cell_nb_nodes = np.empty(0, dtype=np.int64)
         self._cell_types = np.empty(0, dtype=np.int64)
         # for the joints
@@ -76,15 +89,25 @@ class MEDCouplingMeshHelper:
         self._mc_mesh = mc_mesh
         self._mesh_name = mc_mesh.getName()
 
-    def readMedFile(self, path: str, mesh_name: str = None):
+    def readMedFile(self, path: str, mesh_name: str = None, partial: bool = False):
         """Define the medcoupling mesh by reading a MED file.
 
         Arguments:
             path (Path|str): Path to the med file.
             mesh_name (str): Name of the mesh to be read from file.
+            partial (bool): If *True*, the mesh is not loaded here: only the part
+                assigned to the current process will be read during the conversion
+                (for an IncompleteMesh, *mesh_name* is then mandatory).
         """
-        self.setMedCouplingMesh(medc.MEDFileUMesh(os.fspath(path), mesh_name))
+        path = os.fspath(path)
+        if partial:
+            assert mesh_name, "the mesh name is required for a partial reading"
+            self._mesh_name = mesh_name
+        else:
+            self.setMedCouplingMesh(medc.MEDFileUMesh(path, mesh_name))
         self._file_name = path
+        # le maillage medcoupling lu ici peut être libéré dès la fin de la conversion
+        self._owns_mesh = True
 
     def buildMesh(self, as_mesh, verbose=0):
         """Convert the MEDCoupling mesh.
@@ -96,7 +119,9 @@ class MEDCouplingMeshHelper:
         Returns:
             Mesh: The same Mesh/ParallelMesh object completed.
         """
-        assert as_mesh.getDimension() == 0, "the mesh object is not empty"
+        if as_mesh.getDimension() != 0:
+            # exception testée dans mesh001a
+            raise RuntimeError("the mesh object is not empty")
         if self._file_name:
             minversion = "3.0.0" if as_mesh.isIncomplete() else "2.0.0"
             check_medfile_version(self._file_name, minversion)
@@ -104,20 +129,28 @@ class MEDCouplingMeshHelper:
         if verbose > 0:
             UTMESS("I", "MED_10", valk=self.name)
         timer = self._timer
+        # 1. lecture des entités du maillage medcoupling
         with timer("medcoupling parsing"):
-            self.parse()
+            if as_mesh.isIncomplete():
+                self.parse_incomplete()
+            else:
+                self.parse()
         if verbose & 4:
             self.debugPrint()
+        # 2. coordonnées et connectivité
         with timer("nodes, connectivity"):
-            libaster._initDefinition(
-                as_mesh,
-                max(self._space_dim, 2),
-                self.coordinates,
-                self.connectivity,
-                self.cellsdim,
-                self.types,
+            # remplissage direct des objets du maillage, sans tableau intermédiaire ;
+            # JEVEUX peut déplacer ses objets : aucun appel à JEVEUX ne doit avoir lieu
+            # entre l'allocation et la fin du remplissage
+            med_to_aster_conn = libaster.getMedToAsterConnectivity()
+            coords, connect = libaster._allocateDefinition(
+                as_mesh, max(self._space_dim, 2), self.numberOfNodes, self.cellsdim, self.types
             )
+            self._fill_definition(coords, connect, med_to_aster_conn)
+            del coords, connect
+            self._release_sources()
 
+        # 3. groupes ; un IncompleteMesh reçoit à la place les familles et leurs groupes
         if not as_mesh.isIncomplete():
             with timer("groups of cells"):
                 libaster._setGroupsOfCells(as_mesh, self.groupsOfCells)
@@ -131,6 +164,7 @@ class MEDCouplingMeshHelper:
                 as_mesh._setCellFamily(self._cell_family)
                 for famId, famVal in self._families.items():
                     as_mesh._addFamily(famId, famVal)
+                as_mesh._setLocalToGlobalNodeIds(self.globalNodeIds)
 
         if as_mesh.isParallel():
             with timer("creating joints"):
@@ -182,177 +216,195 @@ class MEDCouplingMeshHelper:
 
     def parse(self):
         """Walk the medcoupling mesh to extract informations."""
-
         mc_mesh = self._mc_mesh
         self._space_dim = mc_mesh.getSpaceDimension()
-
-        # ---------------------------------------------------------------------
-        # COORDONNEES
-        # ---------------------------------------------------------------------
-        nb_nodes = mc_mesh.getNumberOfNodes()
-        coords_raw = mc_mesh.getCoords().toNumPyArray().reshape(nb_nodes, self._space_dim)
-        self._coords = np.zeros((nb_nodes, 3), dtype=np.float64)
-        self._coords[:, : self._space_dim] = coords_raw
-
-        conn_blocks = []
-        types_blocks = []
-        nb_nodes_blocks = []
-
-        _groups_of_cells = {}
-        _groups_of_nodes = {}
-        level_cell_shift = 0
-
-        # Récupération des tables de correspondance Aster <-> MED
-        med_to_aster_types = libaster.getMedToAsterTypes()
-        med_to_aster_conn = libaster.getMedToAsterConnectivity()
-        mc_to_aster_types = {
-            medc.MEDFileUMesh.ConvertFromMEDFileGeoType(med_t): aster_t
-            for med_t, aster_t in med_to_aster_types.items()
-        }
-
-        # ---------------------------------------------------------------------
-        # CONNECTIVITE
-        # ---------------------------------------------------------------------
-        for level in sorted(mc_mesh.getNonEmptyLevels(), reverse=False):
-            mc_mesh_level = mc_mesh[level]
-            num_cells_level = mc_mesh_level.getNumberOfCells()
-            if num_cells_level == 0:
-                continue
-
-            # Tableaux plats de connectivité MEDCoupling (Zero-Copy)
-            # mc_flat_conn est structuré en : [mc_type_0, node_0, node_1, ..., mc_type_1, ...]
-            mc_flat_conn = mc_mesh_level.getNodalConnectivity().toNumPyArray()
-            mc_conn_index = mc_mesh_level.getNodalConnectivityIndex().toNumPyArray()
-
-            c_starts = mc_conn_index[:-1]
-            mc_types_per_cell = mc_flat_conn[c_starts]
-            unique_mc_types = np.unique(mc_types_per_cell).tolist()
-            # Tri des types géométriques selon l'ordre strict attendu par Aster (croissant)
-            unique_mc_types.sort(key=mc_to_aster_types.get)
-
-            # Table de correspondance : med_cell_idx -> aster_cell_idx_in_level
-            med_to_aster_local = np.empty(num_cells_level, dtype=np.int64)
-            cur_local_idx = 0
-
-            for mc_type in unique_mc_types:
-                med_geo_type = medc.MEDFileUMesh.ConvertToMEDFileGeoType(mc_type)
-                aster_geo_type = med_to_aster_types[med_geo_type]
-                nb_nodes = medc.MEDCouplingUMesh.GetNumberOfNodesOfGeometricType(mc_type)
-                nodal_perm = np.array(med_to_aster_conn[med_geo_type], dtype=np.int64)
-                identity_perm = np.arange(nb_nodes)
-
-                cell_mask = np.flatnonzero(mc_types_per_cell == mc_type)
-                n_cells_type = len(cell_mask)
-                if n_cells_type == 0:
-                    continue
-
-                # Enregistrement de la permutation locale
-                med_to_aster_local[cell_mask] = np.arange(
-                    cur_local_idx, cur_local_idx + n_cells_type, dtype=np.int64
-                )
-                cur_local_idx += n_cells_type
-
-                # Indices cibles dans mc_flat_conn :
-                # + 1 saute le type géométrique stocké au début de chaque cellule dans mc_flat_conn
-                type_c_starts = c_starts[cell_mask]
-                needs_renum = not np.array_equal(nodal_perm, identity_perm)
-
-                if needs_renum:
-                    source_ids = type_c_starts[:, None] + 1 + nodal_perm
-                else:
-                    source_ids = type_c_starts[:, None] + 1 + identity_perm
-
-                # Connectivité nodale convertie en base-1 (Aster)
-                conn_type = mc_flat_conn[source_ids] + 1
-
-                conn_blocks.append(conn_type.ravel())
-                types_blocks.append(np.full(n_cells_type, aster_geo_type, dtype=np.int64))
-                nb_nodes_blocks.append(np.full(n_cells_type, nb_nodes, dtype=np.int64))
-
-            # -----------------------------------------------------------------
-            # GROUPES DE MAILLES DU NIVEAU
-            # -----------------------------------------------------------------
-            with self._timer(". store groups of cells"):
-                groups_cells = mc_mesh.getGroupsOnSpecifiedLev(level)
-                for group_name in groups_cells:
-                    if len(group_name) > 24:
-                        UTMESS("A", "MED_7", valk=group_name)
-                        continue
-
-                    group_da = mc_mesh.getGroupArr(level, group_name)
-                    if group_da is None or group_da.getNumberOfTuples() == 0:
-                        continue
-
-                    grp_med_indices = group_da.toNumPyArray()
-
-                    # Mapping vectorisé MED -> Aster + Passage en base-1 global
-                    grp_aster_indices = med_to_aster_local[grp_med_indices] + (1 + level_cell_shift)
-                    _groups_of_cells.setdefault(group_name, []).append(grp_aster_indices)
-
-            level_cell_shift += num_cells_level
-
-        # ---------------------------------------------------------------------
-        # GROUPES DE NOEUDS
-        # ---------------------------------------------------------------------
-        with self._timer(". store groups of nodes"):
-            groups_nodes = mc_mesh.getGroupsOnSpecifiedLev(1)
-            for group_name in groups_nodes:
-                if len(group_name) > 24:
-                    UTMESS("A", "MED_7", valk=group_name)
-                    continue
-
-                group_da = mc_mesh.getGroupArr(1, group_name)
-                if group_da is None or group_da.getNumberOfTuples() == 0:
-                    continue
-
-                # 0-based -> 1-based Aster
-                arr = group_da.toNumPyArray() + 1
-                _groups_of_nodes.setdefault(group_name, []).append(arr)
-
-        with self._timer(". pack arrays"):
-            self._aster_flat_conn = (
-                np.concatenate(conn_blocks) if conn_blocks else np.empty(0, dtype=np.int64)
-            )
-            self._cell_types = (
-                np.concatenate(types_blocks) if types_blocks else np.empty(0, dtype=np.int64)
-            )
-            self._cell_nb_nodes = (
-                np.concatenate(nb_nodes_blocks) if nb_nodes_blocks else np.empty(0, dtype=np.int64)
-            )
-
-            # Groupes selon leur stockage global
-            assert len(self._groups_of_nodes) == 0
-            assert len(self._groups_of_cells) == 0
-            for name in mc_mesh.getGroupsNames():
-                if name in _groups_of_nodes:
-                    v = _groups_of_nodes[name]
-                    if len(v) > 1:
-                        items = np.concatenate(v)
-                    else:
-                        items = v[0]
-                    self._groups_of_nodes[name] = items
-                if name in _groups_of_cells:
-                    v = _groups_of_cells[name]
-                    if len(v) > 1:
-                        items = np.concatenate(v)
-                    else:
-                        items = v[0]
-                    self._groups_of_cells[name] = items
-
-        # ---------------------------------------------------------------------
-        # JOINTS
-        # ---------------------------------------------------------------------
+        with self._timer(". nodes"):
+            nb_nodes = mc_mesh.getNumberOfNodes()
+            self._set_nodes(mc_mesh.getCoords(), _family_field(mc_mesh, 1, nb_nodes))
+        with self._timer(". cells"):
+            self._set_cells(mc_mesh)
+        with self._timer(". groups"):
+            self._set_groups()
         with self._timer("extracting joints"):
             self.extract_joints()
 
-        # ---------------------------------------------------------------------
-        # FAMILIES for incomplete meshes
-        # ---------------------------------------------------------------------
-        with self._timer("extracting families"):
-            pass
+    def parse_incomplete(self):
+        """Read from the MED file the part of the mesh assigned to the current process.
+
+        Used for an IncompleteMesh: the nodes and then the cells of each geometric type
+        are split into contiguous blocks over the processes. The connectivity refers to
+        the global node ids (numbering of the file) and the groups are described by
+        the families.
+        """
+        # Contrairement à parse(), le maillage complet n'est jamais chargé : chaque
+        # processus ne lit que sa tranche de noeuds et, pour chaque type géométrique,
+        # sa tranche de mailles (même découpage que splitEntitySet côté C++).
+        assert self._file_name, "an incomplete mesh can only be read from a MED file"
+        path, name = self._file_name, self._mesh_name
+        rank = MPI.ASTER_COMM_WORLD.Get_rank()
+        nbprocs = MPI.ASTER_COMM_WORLD.Get_size()
+        types_by_level, _, space_dim, nb_nodes_glob = medc.GetUMeshGlobalInfo(path, name)
+        self._space_dim = space_dim
+
+        with self._timer(". nodes"):
+            start, nbno = split_entity_set(nb_nodes_glob, rank, nbprocs)
+            coords, _, node_fam, _, _ = medc.MEDFileUMesh.LoadPartCoords(
+                path, name, -1, -1, [""] * space_dim, start, start + nbno
+            )
+            self._set_nodes(coords, _to_int64(node_fam, nbno))
+            self._node_range = [start, start + nbno]
+            # medcoupling ne permet pas de lire partiellement une éventuelle numérotation
+            # globale des noeuds : on retient leur rang dans le fichier (base 0), qui est
+            # aussi celui de la connectivité.
+            self._gNodesNumbering = np.arange(start, start + nbno, dtype=np.int64)
+
+        # tranche de mailles de chaque type géométrique, dans l'ordre code_aster
+        mc_to_aster_types = _medc_to_aster_types()
+        all_types = [(mc_type, nbcells) for level in types_by_level for mc_type, nbcells in level]
+        all_types.sort(key=lambda item: mc_to_aster_types[item[0]])
+        mc_types = []
+        slices = []
+        self._cell_range = []
+        cum_cells = 0
+        for mc_type, nbcells in all_types:
+            start, nbma = split_entity_set(nbcells, rank, nbprocs)
+            mc_types.append(mc_type)
+            slices.extend([start, start + nbma, 1])
+            self._cell_range.append([cum_cells + start, cum_cells + start + nbma])
+            cum_cells += nbcells
+
+        with self._timer(". cells"):
+            part = medc.MEDFileUMesh.LoadConnectivityOnlyPartOf(path, name, mc_types, slices)
+            # conservé jusqu'au remplissage du maillage (les blocs de mailles sont des vues)
+            self._mc_mesh = part
+            self._owns_mesh = True
+            self._set_cells(part)
+
+        # groupes portés par chaque famille (noeuds > 0, mailles < 0)
+        with self._timer(". families"):
+            fam_ids = _family_ids(part).values()
+            self._families = {fam_id: [] for fam_id in fam_ids if fam_id != 0}
+            for name, group_fam_ids in _group_family_ids(part).items():
+                if len(name) > 24:
+                    continue
+                for fam_id in group_fam_ids:
+                    if fam_id != 0:
+                        self._families[fam_id].append(name)
+
+    def _set_nodes(self, coords, families):
+        """Store the coordinates and the families of the nodes.
+
+        Arguments:
+            coords (medc.DataArrayDouble): Coordinates (in space dimension).
+            families (array[int]): Family of each node.
+        """
+        self._nb_nodes = coords.getNumberOfTuples()
+        self._coords = coords.toNumPyArray().reshape(self._nb_nodes, self._space_dim)
+        self._node_family = families
+
+    def _set_cells(self, mc_mesh):
+        """Walk the cells of all levels by type, in the order of code_aster cell types.
+
+        Cells are sorted by code_aster cell type, which is also the order of
+        increasing dimensions. Types, number of nodes and family of each cell are
+        stored; the connectivity is kept as views to be converted by
+        `_fill_definition()`.
+
+        Arguments:
+            mc_mesh (medc.MEDFileUMesh): medcoupling mesh (coordinates are not used).
+        """
+        mc_to_aster_types = _medc_to_aster_types()
+        # un bloc par type géométrique et par niveau, trié dans l'ordre des types aster
+        blocks = []
+        for level in mc_mesh.getNonEmptyLevels():
+            blocks.extend(_cell_blocks(mc_mesh, level))
+        blocks.sort(key=lambda blk: mc_to_aster_types[blk[0]])
+        self._cell_blocks = blocks
+
+        # description maille par maille, dans l'ordre des blocs : c'est la numérotation
+        # des mailles du maillage code_aster
+        nb_cells = sum(len(fam) for _, _, fam in blocks)
+        self._cell_types = np.empty(nb_cells, np.int64)
+        self._cell_nb_nodes = np.empty(nb_cells, np.int64)
+        self._cell_family = np.empty(nb_cells, np.int64)
+        icell = 0
+        for mc_type, conn, fam in blocks:
+            cells = slice(icell, icell + len(fam))
+            self._cell_types[cells] = mc_to_aster_types[mc_type]
+            self._cell_nb_nodes[cells] = conn.shape[1]
+            self._cell_family[cells] = fam
+            icell += len(fam)
+
+    def _fill_definition(self, coords, connect, med_to_aster_conn):
+        """Fill the coordinates and the connectivity of the mesh.
+
+        Arguments:
+            coords (array[float]): Coordinates to fill (shape: number of nodes x 3).
+            connect (array[int]): Flat connectivity to fill.
+            med_to_aster_conn (dict): Nodes permutation for each MED cell type.
+        """
+        # code_aster stocke toujours 3 coordonnées : compléter par des zéros
+        coords[:, : self._space_dim] = self._coords
+        coords[:, self._space_dim :] = 0.0
+        # les blocs sont écrits à la suite, dans l'ordre de numérotation des mailles
+        ipos = 0
+        for mc_type, conn, _ in self._cell_blocks:
+            nbc, nbno = conn.shape
+            med_type = medc.MEDFileUMesh.ConvertToMEDFileGeoType(mc_type)
+            out = connect[ipos : ipos + conn.size].reshape(nbc, nbno)
+            # renumérotation des noeuds de chaque maille, écrite directement dans le
+            # maillage ("clip" évite une copie intermédiaire), puis passage en base 1
+            np.take(conn, med_to_aster_conn[med_type], axis=1, out=out, mode="clip")
+            out += 1
+            ipos += conn.size
+
+    def _release_sources(self):
+        """Release the views on the medcoupling mesh, and this mesh if it was read here."""
+        self._coords = None
+        self._cell_blocks = []
+        if self._owns_mesh:
+            self._mc_mesh = None
+
+    def _set_groups(self):
+        """Build the groups of nodes and cells from the families."""
+        # un groupe est la réunion des entités de ses familles : on indexe une fois les
+        # entités par famille, puis chaque groupe est une concaténation de tranches
+        mc_mesh = self._mc_mesh
+        node_groups = set(mc_mesh.getGroupsOnSpecifiedLev(1))
+        cell_groups = set()
+        for level in mc_mesh.getNonEmptyLevels():
+            cell_groups.update(mc_mesh.getGroupsOnSpecifiedLev(level))
+        # un même nom peut désigner un groupe de noeuds et un groupe de mailles
+        node_index = _FamilyIndex(self._node_family) if node_groups else None
+        cell_index = _FamilyIndex(self._cell_family) if cell_groups else None
+        group_fam_ids = _group_family_ids(mc_mesh)
+        # on conserve l'ordre des groupes du fichier
+        for name in mc_mesh.getGroupsNames():
+            if name not in node_groups and name not in cell_groups:
+                continue
+            if len(name) > 24:
+                UTMESS("A", "MED_7", valk=name)
+                continue
+            fam_ids = group_fam_ids[name]
+            for groups, index, on_level in (
+                (self._groups_of_nodes, node_index, name in node_groups),
+                (self._groups_of_cells, cell_index, name in cell_groups),
+            ):
+                if on_level:
+                    ids = index.select(fam_ids)
+                    if len(ids) > 0:
+                        groups[name] = ids
+        # les familles ne servent plus pour un maillage complet
+        self._node_family = np.empty(0, dtype=np.int64)
+        self._cell_family = np.empty(0, dtype=np.int64)
 
     def extract_joints(self):
         """Extract informations about joints between domains."""
+        # Pour un maillage partitionné : chaque joint relie le domaine courant à un domaine
+        # voisin et donne les couples (noeud local, noeud distant) partagés. Le joint
+        # « d_in d_out » est un joint de réception (R) si le domaine courant est d_in,
+        # d'émission (E) sinon. Les noeuds reçus appartiennent au domaine voisin : leur
+        # propriétaire est marqué -1.
         # _testrank is reserved for testcases, only with one process
         rank = MPI.ASTER_COMM_WORLD.Get_rank()
         self._nodesOwner = np.ones(self._mc_mesh.getNumberOfNodes(), np.int64) * rank
@@ -394,6 +446,7 @@ class MEDCouplingMeshHelper:
         """
         if not self._domains:
             return []
+        # pour chaque domaine voisin, par numéro croissant : joint E puis joint R
         retlist = []
         for dom in self._domains:
             for typ in "ER":
@@ -429,22 +482,12 @@ class MEDCouplingMeshHelper:
     @property
     def numberOfNodes(self):
         """int: Number of nodes."""
-        return self._coords.shape[0]
+        return self._nb_nodes
 
     @property
     def numberOfCells(self):
         """int: Number of cells."""
         return len(self._cell_nb_nodes)
-
-    @property
-    def coordinates(self):
-        """list[float]: List of coordinates of each node."""
-        return self._coords.ravel()
-
-    @property
-    def connectivity(self):
-        """list[list[int]]: Connectivity as a list of lists."""
-        return self._aster_flat_conn
 
     @property
     def cellsdim(self):
@@ -467,6 +510,231 @@ class MEDCouplingMeshHelper:
         return self._groups_of_nodes
 
 
+def split_entity_set(nb_entities, rank, nbprocs):
+    """Split a set of entities into contiguous blocks over the processes.
+
+    Same splitting as `splitEntitySet` used by the C++ MED reader: each process
+    gets `nb_entities // nbprocs` entities, the last one gets the remainder.
+
+    Arguments:
+        nb_entities (int): Total number of entities.
+        rank (int): Rank of the current process.
+        nbprocs (int): Number of processes.
+
+    Returns:
+        tuple(int, int): Index of the first entity (0-based) and number of entities
+        assigned to the current process.
+    """
+    nb_local = nb_entities // nbprocs
+    start = rank * nb_local
+    if rank == nbprocs - 1:
+        nb_local = nb_entities - start
+    return start, nb_local
+
+
+def _family_ids(mc_mesh):
+    """Return the id of each family.
+
+    Arguments:
+        mc_mesh (medc.MEDFileUMesh): medcoupling mesh.
+
+    Returns:
+        dict: Id of each family name.
+    """
+    names = mc_mesh.getFamiliesNames()
+    return dict(zip(names, mc_mesh.getFamiliesIds(names)))
+
+
+def _group_family_ids(mc_mesh):
+    """Return the ids of the families of each group.
+
+    Arguments:
+        mc_mesh (medc.MEDFileUMesh): medcoupling mesh.
+
+    Returns:
+        dict: List of the family ids for each group name.
+    """
+    # getFamiliesIdsOnGroup et getGroupsOnFamily parcourent toutes les familles à chaque
+    # appel (coût quadratique avec beaucoup de groupes) : on passe par les noms
+    fam_ids = _family_ids(mc_mesh)
+    return {
+        name: [fam_ids[fam] for fam in mc_mesh.getFamiliesOnGroup(name)]
+        for name in mc_mesh.getGroupsNames()
+    }
+
+
+def _to_int64(array, size):
+    """Convert a medcoupling array of integers, zeros if it does not exist.
+
+    Arguments:
+        array (medc.DataArrayInt64|None): medcoupling array.
+        size (int): Expected size.
+
+    Returns:
+        array[int]: NumPy array (without copy if already of int64 type).
+    """
+    if array is None:
+        return np.zeros(size, dtype=np.int64)
+    # toNumPyArray partage la mémoire et la rend à numpy si le tableau medcoupling est
+    # détruit : pas de copie nécessaire
+    return array.toNumPyArray().astype(np.int64, copy=False).ravel()
+
+
+def _family_field(mc_mesh, level, size):
+    """Return the families of the entities of a level, zeros if not defined.
+
+    Arguments:
+        mc_mesh (medc.MEDFileUMesh): medcoupling mesh.
+        level (int): Level (1 for nodes, 0, -1... for cells).
+        size (int): Number of entities on this level.
+
+    Returns:
+        array[int]: Family of each entity.
+    """
+    return _to_int64(mc_mesh.getFamilyFieldAtLevel(level), size)
+
+
+class _FamilyIndex:
+    """Index of entities by family to extract groups efficiently.
+
+    Arguments:
+        families (array[int]): Family of each entity.
+    """
+
+    def __init__(self, families):
+        # _order : entités triées par famille (tri stable : chaque famille forme une
+        # tranche contiguë, rangée par numéro croissant) ;
+        # _bounds : tranche [début, fin) de chaque famille dans _order
+        self._order = np.empty(0, dtype=np.int64)
+        self._bounds = {}
+        if len(families) == 0:
+            return
+        # Le tri et le comptage se font sur un indice « dense » : la position de la
+        # famille de chaque entité dans fam_ids, entre 0 et len(fam_ids) - 1 (les numéros
+        # MED peuvent être négatifs et ne commencent pas à 0).
+        # span : nombre d'entiers entre le plus petit et le plus grand numéro de famille,
+        # en général petit (familles peu nombreuses, numérotées de façon presque contiguë).
+        fmin = int(families.min())
+        span = int(families.max()) - fmin + 1
+        if span <= 2**16:
+            # Cas courant : fam_ids = tous les entiers de fmin à fmax et
+            # dense = families - fmin, sans tri. Les numéros sans entité ont un effectif
+            # nul et sont écartés de _bounds. Le seuil 2**16 borne la taille de fam_ids
+            # et de counts, et garantit que dense tient sur 16 bits (voir plus bas).
+            fam_ids = np.arange(fmin, fmin + span)
+            dense = families - fmin
+        else:
+            # Numéros très dispersés : np.unique ne garde que les numéros présents
+            # (coûteux : il trie toutes les entités).
+            fam_ids, dense = np.unique(families, return_inverse=True)
+        # dense est stocké dans le plus petit entier non signé suffisant : uint8 jusqu'à
+        # 256 familles, uint16 jusqu'à 2**16, uint32 au-delà. Sur 8 ou 16 bits, le tri
+        # stable de numpy est un tri radix, linéaire, ~10 fois plus rapide qu'en 64 bits
+        # (3,5 M d'entités : 40 ms au lieu de 500 ms).
+        dense = dense.astype(np.min_scalar_type(len(fam_ids) - 1))
+        self._order = np.argsort(dense, kind="stable")
+        # effectif de chaque famille, d'où les bornes de sa tranche dans _order
+        counts = np.bincount(dense, minlength=len(fam_ids))
+        ends = np.cumsum(counts)
+        self._bounds = {
+            fid: (end - count, end)
+            for fid, count, end in zip(fam_ids.tolist(), counts.tolist(), ends.tolist())
+            if count > 0
+        }
+
+    def select(self, fam_ids):
+        """Return the entities that belong to some families.
+
+        Arguments:
+            fam_ids (list[int]): Family ids.
+
+        Returns:
+            array[int]: Sorted ids of the entities (1-based).
+        """
+        parts = [self._order[slice(*self._bounds[fid])] for fid in fam_ids if fid in self._bounds]
+        if not parts:
+            return np.empty(0, dtype=np.int64)
+        if len(parts) == 1:
+            # déjà rangée par numéro croissant
+            return parts[0] + 1
+        # plusieurs familles : les tranches sont triées séparément, il faut retrier
+        ids = np.concatenate(parts)
+        ids.sort()
+        ids += 1
+        return ids
+
+
+def _medc_to_aster_types():
+    """Return the correspondence between medcoupling and code_aster cell types.
+
+    Returns:
+        dict: code_aster cell type for each medcoupling geometric type.
+    """
+    return {
+        medc.MEDFileUMesh.ConvertFromMEDFileGeoType(med_t): aster_t
+        for med_t, aster_t in libaster.getMedToAsterTypes().items()
+    }
+
+
+def _cell_blocks(mc_mesh, level):
+    """Return the cells of a level by geometric type, without copy.
+
+    In a MEDFileUMesh, the cells of a level are sorted by geometric type (MED
+    convention), so each type is a contiguous block. The storage of the mesh is
+    used as is: by type for a mesh read from a file, as a MEDCouplingUMesh for a
+    mesh built in memory (a conversion would copy the connectivity).
+
+    Arguments:
+        mc_mesh (medc.MEDFileUMesh): medcoupling mesh.
+        level (int): Level of the cells (0, -1...).
+
+    Returns:
+        list[tuple]: For each type: medcoupling type, MED connectivity (0-based,
+        shape: number of cells x number of nodes), family of each cell.
+    """
+    blocks = []
+    # maillage lu dans un fichier : stockage par type, une connectivité par type
+    try:
+        parts = mc_mesh.getDirectUndergroundSingleGeoTypeMeshes(level)
+    except medc.InterpKernelException:
+        parts = None
+    if parts is not None:
+        types = [part.getCellModelEnum() for part in parts]
+        sizes = [part.getNumberOfCells() for part in parts]
+        conns = [part.getNodalConnectivity().toNumPyArray() for part in parts]
+    else:
+        # maillage construit en mémoire (MEDCouplingUMesh) : connectivité unique, découpée
+        # en blocs aux changements de type de maille
+        # mc_flat_conn est structuré en : [mc_type_0, node_0, node_1, ..., mc_type_1, ...]
+        umesh = mc_mesh[level]
+        mc_flat_conn = umesh.getNodalConnectivity().toNumPyArray()
+        mc_conn_index = umesh.getNodalConnectivityIndex().toNumPyArray()
+        cell_types = mc_flat_conn[mc_conn_index[:-1]]
+        # indices de début de chaque bloc (changement de type) et fin du dernier
+        bounds = [0, *(np.flatnonzero(np.diff(cell_types)) + 1).tolist(), len(cell_types)]
+        types, sizes, conns = [], [], []
+        for first, last in zip(bounds[:-1], bounds[1:]):
+            mc_type = int(cell_types[first])
+            nbno = medc.MEDCouplingUMesh.GetNumberOfNodesOfGeometricType(mc_type)
+            # vue sans le type géométrique stocké au début de chaque maille
+            block = mc_flat_conn[mc_conn_index[first] : mc_conn_index[last]]
+            types.append(mc_type)
+            sizes.append(last - first)
+            conns.append(block.reshape(last - first, nbno + 1)[:, 1:])
+    nb_cells = sum(sizes)
+    if nb_cells == 0:
+        return blocks
+    # familles du niveau, découpées selon les mêmes blocs
+    fam_level = _family_field(mc_mesh, level, nb_cells)
+    first = 0
+    for mc_type, size, conn in zip(types, sizes, conns):
+        if size > 0:
+            nbno = medc.MEDCouplingUMesh.GetNumberOfNodesOfGeometricType(mc_type)
+            blocks.append((mc_type, conn.reshape(size, nbno), fam_level[first : first + size]))
+        first += size
+    return blocks
+
+
 def check_medfile_version(file_name, min_vers):
     """Check MED file version.
 
@@ -475,6 +743,7 @@ def check_medfile_version(file_name, min_vers):
         min_vers (str): Minimal required version (ex.: 3.0.0).
     """
 
+    # "4.1.0" -> (4, 1, 0), pour comparer les versions numériquement
     def _vers2tupl(verstr):
         res = []
         for i in verstr.split("."):

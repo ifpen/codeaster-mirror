@@ -125,6 +125,43 @@ MODES = LIRE_RESU(
     MAILLAGE=MAYA,
 )
 
+# relecture d'un champ aux éléments avec les matrices : seuls les champs aux noeuds sont
+# renumérotés comme le NUME_DDL des matrices
+MOD_CAL = CALC_CHAMP(
+    reuse=MOD_CAL,
+    RESULTAT=MOD_CAL,
+    MODELE=POUTRE,
+    CHAM_MATER=CHMAT,
+    CARA_ELEM=CARA,
+    CONTRAINTE="SIEF_ELGA",
+)
+IMPR_RESU(FORMAT="MED", UNITE=82, RESU=_F(RESULTAT=MOD_CAL, NOM_CHAM=("DEPL", "SIEF_ELGA")))
+MODESIG = LIRE_RESU(
+    FORMAT="MED",
+    UNITE=82,
+    FORMAT_MED=(
+        _F(NOM_CHAM="DEPL", NOM_RESU="MOD_CAL"),
+        _F(NOM_CHAM="SIEF_ELGA", NOM_RESU="MOD_CAL"),
+    ),
+    TYPE_RESU="MODE_MECA",
+    MATR_RIGI=K_ASSE,
+    MATR_MASS=M_ASSE,
+    TOUT_ORDRE="OUI",
+    MODELE=POUTRE,
+)
+TEST_RESU(
+    RESU=tuple(
+        _F(
+            RESULTAT=resu,
+            NUME_ORDRE=1,
+            NOM_CHAM="SIEF_ELGA",
+            TYPE_TEST="SOMM_ABS",
+            VALE_CALC=1790707812.5461824,
+        )
+        for resu in (MOD_CAL, MODESIG)
+    )
+)
+
 ##
 PROJ_BASE(
     BASE=MODES,

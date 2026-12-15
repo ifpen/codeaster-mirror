@@ -32,6 +32,8 @@ class sd_cham_elem_s(AsBase):
     CESV = AsVect(type=Parmi("C", "K", "R", "I"))
     CESL = AsVL()
     CESM = AsVI()
+    # option et paramètre qui ont construit le champ (blancs pour un champ créé directement)
+    CESO = AsVK16(lonmax=2)
 
     def exists(self):
         return self.CESK.exists
@@ -57,4 +59,4 @@ class sd_cham_elem_s(AsBase):
         assert self.CESD.lonmax == 5 + 4 * nbma
         assert self.CESC.lonmax == nbcmp
         assert self.CESL.lonmax == nbval
-        assert self.CESM.lonmax == 2 * nbma
+        assert self.CESM.lonmax == nbma

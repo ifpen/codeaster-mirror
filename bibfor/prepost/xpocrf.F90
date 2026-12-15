@@ -144,14 +144,15 @@ subroutine xpocrf(modele, maxfem, mftot, nftot)
 !           CONSTRUCTION DES GROUPES DE MAILLES DU FOND DE FISSURE
                     call jecroc(jexnom(maxfem//'.GROUPEMA', nogma))
                     call jenonu(jexnom(maxfem//'.GROUPEMA', nogma), igr)
-                    call jeecra(jexnum(maxfem//'.GROUPEMA', igr), 'LONMAX', nfon)
+!           longueur allouée = longueur utilisée : pas de case non remplie dans le groupe
+                    call jeecra(jexnum(maxfem//'.GROUPEMA', igr), 'LONMAX', max((ntail-1), 1))
                     call jeecra(jexnum(maxfem//'.GROUPEMA', igr), 'LONUTI', max((ntail-1), 1))
                     call jeveuo(jexnum(maxfem//'.GROUPEMA', igr), 'E', iagma)
 !
 !           CONSTRUCTION DES GROUPES DE NOEUDS DU FOND DE FISSURE
                     call jecroc(jexnom(maxfem//'.GROUPENO', nogno))
                     call jenonu(jexnom(maxfem//'.GROUPENO', nogno), igr)
-                    call jeecra(jexnum(maxfem//'.GROUPENO', igr), 'LONMAX', nfon)
+                    call jeecra(jexnum(maxfem//'.GROUPENO', igr), 'LONMAX', ntail)
                     call jeecra(jexnum(maxfem//'.GROUPENO', igr), 'LONUTI', ntail)
                     call jeveuo(jexnum(maxfem//'.GROUPENO', igr), 'E', iagno)
 !

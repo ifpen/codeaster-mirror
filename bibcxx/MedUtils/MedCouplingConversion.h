@@ -25,8 +25,12 @@
 
 #include "astercxx.h"
 
+#include "DataFields/FieldOnCells.h"
 #include "DataFields/SimpleFieldOnCells.h"
+#include "Discretization/ElementaryCharacteristics.h"
 #include "Meshes/BaseMesh.h"
+#include "Modeling/FiniteElementDescriptor.h"
+#include "Modeling/Model.h"
 
 /**
  * @brief Recuperation donnes pour conversion medcoupling
@@ -35,6 +39,13 @@
  */
 
 py::dict getQuadratureDict( const SimpleFieldOnCellsRealPtr &aster_field );
+
+py::dict getQuadratureDict( const SimpleFieldOnCellsComplexPtr &aster_field );
+
+SimpleFieldOnCellsRealPtr getSubPointsCoordinates( const ModelPtr &model,
+                                                   const FiniteElementDescriptorPtr &fed,
+                                                   const ElementaryCharacteristicsPtr &cara_elem,
+                                                   const std::string &localization );
 
 MapLong getMedToAsterTypesMap();
 

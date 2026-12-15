@@ -27,8 +27,13 @@ subroutine rsadpa_zr_wrap(nomsd, nuordr, value, typesd)
     real(kind=8) :: value
 !
     integer(kind=8) :: jpara
+    character(len=3) :: ctype
 ! ----------------------------------------------------------------------
     call rsadpa(nomsd, 'E', 1, typesd, nuordr, &
-                0, sjv=jpara)
-    zr(jpara) = value
+                1, sjv=jpara, styp=ctype)
+    if (ctype(1:1) .eq. 'I') then
+        zi(jpara) = nint(value, kind=8)
+    else
+        zr(jpara) = value
+    end if
 end subroutine

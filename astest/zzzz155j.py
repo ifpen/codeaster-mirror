@@ -36,7 +36,7 @@ rank = MPI.ASTER_COMM_WORLD.Get_rank()
 
 # Mesh reading
 mesh1 = CA.ParallelMesh()
-mesh1.readMedFile("zzzz155j.med")
+mesh1.readMedFile("zzzz155j.med", deterministic=True)
 
 # Model definition (modeling melting)
 model = AFFE_MODELE(
@@ -65,7 +65,7 @@ VisBasR = mesh1.getCells("VisBasR")
 # On cell group VisBasR: 2 Gauss points
 gPList = [0] * mesh1.getNumberOfCells()
 for iCell in VisBasR:
-    gPList[iCell - 1] = 2
+    gPList[iCell] = 2
 
 # On 3D modeling, 5 or 8 Gauss points
 types = mesh1.getMedCellsTypes()
@@ -119,7 +119,7 @@ with SharedTmpdir("zzzz155j_") as tmpdir:
 
     # Reading of newly created single med file
     mesh2 = CA.ParallelMesh()
-    mesh2.readMedFile(medfile)
+    mesh2.readMedFile(medfile, deterministic=True)
 
     model2 = AFFE_MODELE(
         MAILLAGE=mesh2,
@@ -145,7 +145,7 @@ with SharedTmpdir("zzzz155j_") as tmpdir:
     )
     # Split field
     resultCheck = splitMedFileToResults(
-        medfile, {"MONRESU1SIEF_ELGA": "SIEF_ELGA"}, CA.ElasticResult, model2
+        medfile, {"MONRESU1SIEF_ELGA": "SIEF_ELGA"}, CA.ElasticResult, model2, deterministic=True
     )
 
     fieldCheck = resultCheck.getField("SIEF_ELGA", 1)
@@ -161,7 +161,7 @@ with SharedTmpdir("zzzz155j_") as tmpdir:
         cmpS = 0
         cmpE = 0
         # Only on VisBasR: 2 Gauss points
-        if nbPt == 2 and iCell + 1 in setVisBarR:
+        if nbPt == 2 and iCell in setVisBarR:
             cmpS = 6
             cmpE = 9
         elif nbPt == 5 or nbPt == 8:

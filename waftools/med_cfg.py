@@ -105,8 +105,6 @@ def configure(self):
         self.undefine("ASTER_HAVE_MED")
     else:
         self.define("ASTER_HAVE_MED", 1)
-        if not self.is_defined("ASTER_PLATFORM_MSYS2"):
-            self.define("ASTER_MED_SUPPORT_WRITE_V3", 1)
         self.env.BUILD_MED = True
 
     try:
@@ -314,11 +312,9 @@ int main(void){
         self.define("ASTER_MED_VERSION_MINOR", int(minor))
         self.define("ASTER_MED_VERSION_RELEASE", int(release))
         if int(major) < 4 or (int(major) == 4 and int(minor) < 2):
-            self.define("ASTER_DISABLE_MED_DESCR", 1)
-            ret = ret + ": med 4.2 is needed. MED descriptions are disabled."
             self.end_msg(ret, "YELLOW")
-        else:
-            self.end_msg(ret)
+            raise Errors.ConfigurationError("med >= 4.2 is required")
+        self.end_msg(ret)
 
 
 @Configure.conf

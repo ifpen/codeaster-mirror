@@ -18,7 +18,7 @@
 
 interface
     subroutine fiintf(nomfon, nbpu, param, val, iret,&
-                      coderr, resu)
+                      coderr, resu, addr_)
         character(len=*), intent(in) :: nomfon
         integer(kind=8), intent(in) :: nbpu
         character(len=*), intent(in) :: param(*)
@@ -26,5 +26,6 @@ interface
         integer(kind=8), intent(out) :: iret
         character(len=*), intent(in) :: coderr
         real(kind=8), intent(out) :: resu(:)
+        integer(kind=8), intent(in), optional :: addr_(2)
     end subroutine fiintf
 end interface

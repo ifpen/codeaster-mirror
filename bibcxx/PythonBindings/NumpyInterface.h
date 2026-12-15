@@ -49,9 +49,12 @@ NpyArrayLong groupOfCellsToNumpy( BaseMeshPtr, const std::string & );
 
 NpyArrayLong groupOfNodesToNumpy( BaseMeshPtr, const std::string & );
 
-void initDefinition( BaseMeshPtr &mesh, const int &dim, const NpyArrayReal &coord,
-                     const NpyArrayLong &connect, const NpyArrayLong &nbnodes,
-                     const NpyArrayLong &types );
+py::dict groupsOfNodesToNumpy( BaseMeshPtr );
+
+py::dict groupsOfCellsToNumpy( BaseMeshPtr );
+
+py::tuple allocateDefinition( BaseMeshPtr &mesh, const int &dim, const ASTERINTEGER &nbNodes,
+                              const NpyArrayLong &nbnodes, const NpyArrayLong &types );
 
 void setGroupsOfNodes( BaseMeshPtr &mesh, const py::dict &groups );
 

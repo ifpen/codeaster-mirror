@@ -73,6 +73,15 @@ Convert to SimpleFieldOnCells
 
 Returns:
     SimpleFieldOnCellsReal: field converted
+        )" )
+        .def(
+            "toSimpleFieldOnCells",
+            []( const ConstantFieldOnCellsReal &f ) { return toSimpleFieldOnCells( f ); },
+            R"(
+Convert to a SimpleFieldOnCells on cells (ELEM)
+
+Returns:
+    SimpleFieldOnCellsReal: field converted
         )" );
 
     py::class_< ConstantFieldOnCellsChar16, ConstantFieldOnCellsChar16Ptr, DataField >(

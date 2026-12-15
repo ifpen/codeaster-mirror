@@ -21,7 +21,7 @@
 interface
 !
     subroutine cescel_wrap(cesz, ligrez, optini, nompaz, prolz, &
-                           nncp, basez, celz, kstop, iret)
+                           nnpt, basez, celz, kstop, iret)
         !
         use proj_champ_module
         !
@@ -30,7 +30,7 @@ interface
         character(len=*)    :: optini
         character(len=*)    :: nompaz
         character(len=*)    :: prolz
-        integer(kind=8)             :: nncp
+        integer(kind=8)             :: nnpt
         character(len=*)    :: basez
         character(len=*)    :: celz
         character(len=1)    :: kstop

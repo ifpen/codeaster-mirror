@@ -199,7 +199,7 @@ for LeQuadrant in [0, 1, 2, 3, 4]:
     lefic = './REPE_OUT/reperes_locaux_%d.med' % LeQuadrant
     unite=DEFI_FICHIER(FICHIER=lefic, ACTION='ASSOCIER', TYPE='LIBRE', ACCES='NEW')
     IMPR_CONCEPT(
-        FORMAT='MED',VERSION_MED='4.1.0', UNITE=unite,
+        FORMAT='MED',UNITE=unite,
         CONCEPT=_F(CARA_ELEM=CarElem, REPERE_LOCAL='ELNO', MODELE=Model),
     )
     DEFI_FICHIER(UNITE=unite, ACTION='LIBERER',)
@@ -215,7 +215,7 @@ for LeQuadrant in [0, 1, 2, 3, 4]:
     )
     lefic = './REPE_OUT/sous_points_%d.med' % LeQuadrant
     unite=DEFI_FICHIER(FICHIER=lefic, ACTION='ASSOCIER', TYPE='LIBRE', ACCES='NEW')
-    IMPR_RESU(FORMAT='MED',VERSION_MED='4.1.0', UNITE=unite,
+    IMPR_RESU(FORMAT='MED',UNITE=unite,
         RESU=_F(RESULTAT=RESU, CARA_ELEM=CarElem, NOM_CHAM='SIEF_ELGA',NOM_CMP=('SIXX',),),)
     DEFI_FICHIER(UNITE=unite, ACTION='LIBERER',)
     """

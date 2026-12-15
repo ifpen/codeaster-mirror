@@ -15,9 +15,12 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-
+!
+!
 interface
-    subroutine write33header(filename)
-        character(len=*), intent(in) :: filename
-    end subroutine write33header
+    subroutine jucolsize(nomcol, attr, nmaxoc, sizes)
+        character(len=*), intent(in) :: nomcol, attr
+        integer(kind=8), intent(in) :: nmaxoc
+        integer(kind=8), intent(out) :: sizes(nmaxoc)
+    end subroutine jucolsize
 end interface

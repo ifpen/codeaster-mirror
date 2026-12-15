@@ -47,7 +47,7 @@ from .elementarymatrix_ext import (
 from .fieldoncells_ext import FieldOnCellsReal
 from .fieldonnodes_ext import FieldOnNodesReal
 from .simplefieldonnodes_ext import SimpleFieldOnNodesReal, SimpleFieldOnNodesComplex
-from .simplefieldoncells_ext import SimpleFieldOnCellsReal
+from .simplefieldoncells_ext import SimpleFieldOnCellsComplex, SimpleFieldOnCellsReal
 from .finiteelementdescriptor_ext import FiniteElementDescriptor
 from .formula_ext import Formula
 from .function2d_ext import Function2D

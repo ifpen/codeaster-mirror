@@ -338,6 +338,10 @@ RFLUX = CREA_RESU(
     AFFE=_F(NOM_CHAM="FLUX_ELNO", CHAM_GD=FLUXNO, NUME_MODE=1, TYPE_MODE="SYME"),
 )
 
+# résultat thermique (et non élastique) de Fourier
+test = CA.TestCase()
+test.assertEqual(RFLUX.getType(), "FOURIER_THER")
+
 IMPR_RESU(FORMAT="RESULTAT", RESU=_F(RESULTAT=RFLUX, NOM_CHAM="FLUX_ELNO"))
 IMPR_RESU(FORMAT="MED", RESU=_F(RESULTAT=RFLUX, NOM_CHAM="FLUX_ELNO"))
 

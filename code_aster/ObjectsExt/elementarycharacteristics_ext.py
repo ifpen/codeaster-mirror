@@ -23,6 +23,7 @@
 """
 
 import aster
+import libaster
 from libaster import ElementaryCharacteristics
 
 from ..Utilities import injector
@@ -37,3 +38,29 @@ class ExtendedElementaryCharacteristics:
         ElementaryCharacteristics object during unpickling.
         """
         return (self.getName(), self.getModel())
+
+    def getSubPointsCoordinates(self, localization="ELGA", cells=None):
+        """Return the positions of the points and of the sub-points of the elements.
+
+        The sub-points are placed with the elementary characteristics: thickness, offset
+        and orientation of shells (layers from the bottom to the top along the normal of
+        the cell), fibers of beams, layers and sectors of pipes.
+
+        Arguments:
+            localization (str): "ELGA" for the Gauss points and sub-points (option
+                COOR_ELGA), "ELNO" for the sub-points at the nodes of the cells, where
+                the ELNO fields are defined (extrapolated from the Gauss points sub-point
+                by sub-point, as the ELNO fields).
+            cells (list[int], optional): code_aster ids (1-based) of the cells, all the
+                cells of the model by default. All their elements must compute COOR_ELGA
+                (the elements of boundaries do not).
+
+        Returns:
+            SimpleFieldOnCellsReal: The positions, components X, Y, Z and W (integration
+            weight, meaningless for "ELNO").
+        """
+        model = self.getModel()
+        fed = model.getFiniteElementDescriptor()
+        if cells is not None:
+            fed = fed.restrict([cell - 1 for cell in cells])
+        return libaster.getSubPointsCoordinates(model, fed, self, localization)

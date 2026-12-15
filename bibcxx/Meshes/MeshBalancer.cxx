@@ -328,7 +328,12 @@ void MeshBalancer::sortCells( JeveuxVectorLong &typeIn, JeveuxContiguousCollecti
     }
     _cellRenumbering = VectorLong( size, 0 );
     typeOut->allocate( size );
-    connexOut->allocate( size, connexIn->totalSize() );
+    // taille utilisée : connexIn peut être allouée plus grande (ObjectBalancer)
+    ASTERINTEGER totalSize = 0;
+    for ( ASTERINTEGER i = 1; i <= size; ++i ) {
+        totalSize += ( *connexIn )[i]->size();
+    }
+    connexOut->allocate( size, totalSize );
     count = 0;
     for ( const auto &type : typeIn ) {
         long newId = numCell[count] + nbCellByType[type];

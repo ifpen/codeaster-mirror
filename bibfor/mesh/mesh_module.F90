@@ -1035,12 +1035,13 @@ contains
 ! ----- Local
         character(len=8) :: mesh, cellTypeName
         integer(kind=8) :: nbCell, nbCellMesh
-        integer(kind=8) :: cellNume, cellTypeNume, nodeNume
+        integer(kind=8) :: cellNume, cellTypeNume, prevTypeNume, nodeNume
         integer(kind=8) :: iNode, iCell
         real(kind=8) :: x(MT_MAX_NBNODE_LINE), y(MT_MAX_NBNODE_LINE), z(MT_MAX_NBNODE_LINE)
         real(kind=8) :: d1, d2, d3, d4
         integer(kind=8), pointer :: meshDime(:) => null(), meshTypeCell(:) => null()
         integer(kind=8), pointer :: meshConnex(:) => null()
+        integer(kind=8), pointer :: meshConnexAll(:) => null(), meshConnexLen(:) => null()
         real(kind=8), pointer :: meshNodeCoor(:) => null()
         aster_logical :: l_pmesh, onAllMesh
 !
@@ -1071,6 +1072,14 @@ contains
             ASSERT(nbCell .le. nbCellMesh)
         end if
 
+! ----- Accès direct à la collection contiguë des connectivités (un jeveuo par maille est
+!       trop coûteux sur les gros maillages)
+        if (nbCell .gt. 0) then
+            call jeveuo(mesh//'.CONNEX', 'L', vi=meshConnexAll)
+            call jeveuo(jexatr(mesh//'.CONNEX', 'LONCUM'), 'L', vi=meshConnexLen)
+        end if
+        prevTypeNume = 0
+
         do iCell = 1, nbCell
 ! --------- Current cell
             if (onAllMesh) then
@@ -1081,8 +1090,12 @@ contains
 
             ASSERT(cellNume .le. nbCellMesh)
             cellTypeNume = meshTypeCell(cellNume)
-            call jenuno(jexnum('&CATA.TM.NOMTM', cellTypeNume), cellTypeName)
-            call jeveuo(jexnum(mesh//'.CONNEX', cellNume), 'L', vi=meshConnex)
+! --------- Nom du type recherché seulement s'il change (mailles rangées par type)
+            if (cellTypeNume .ne. prevTypeNume) then
+                call jenuno(jexnum('&CATA.TM.NOMTM', cellTypeNume), cellTypeName)
+                prevTypeNume = cellTypeNume
+            end if
+            meshConnex => meshConnexAll(meshConnexLen(cellNume):meshConnexLen(cellNume+1)-1)
 
 ! --------- Compute max and min edges on this cell
             if (cellTypeName(1:3) .eq. 'POI') then

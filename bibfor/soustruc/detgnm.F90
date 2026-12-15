@@ -102,7 +102,10 @@ subroutine detgnm(ma)
 !           REACTUALISATION DE L'OBJET .GROUPEMA (OU .GROUPENO)
             nbgp = nbtgp-nbgmde
             if (nbgp .eq. 0) then
+!               plus aucun groupe : la collection et son répertoire de noms sont détruits
                 call jedetr(ma//group(ig))
+                call jedetr(ma//ptrn(ig))
+                call jedetr('&&DETGNM.GROUP')
                 goto 100
             end if
             call jecreo(gpptnm, 'V N K24')

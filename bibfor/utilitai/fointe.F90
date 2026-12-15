@@ -142,14 +142,14 @@ subroutine fointe(codmes, nomf, nbpu, nompu, valpu, &
 !
     call jeveut(chprol, 'L', lprol)
     if (zk24(lprol) .eq. 'INTERPRE') then
-!     ------------------------ CAS DES FORMULES ------------------------
-        call fiintf(nomf, nbpu, nompu, valpu, ier, &
-                    'A', tresu)
-        resu = tresu(1)
-        if (ier .gt. 0) then
-            ier = 200
-        end if
-        goto 999
+!     --- FORMULES : ON MEMORISE L'ADRESSE DE '.ADDR' ---
+        isvnxt = nextsv(isvnxt)
+        isave = isvnxt
+        call jeveut(nomfon//'.ADDR', 'L', lvar)
+        iavale(isave) = lvar
+        svtypf(isave) = 'I'
+        svnomf(isave) = nomfon
+        goto 11
     end if
 !
 !
@@ -185,6 +185,17 @@ subroutine fointe(codmes, nomf, nbpu, nompu, valpu, &
     svprgd(isave) = zk24(lprol+4) (1:2)
 !
 11  continue
+!
+!     ------------------------ CAS DES FORMULES ------------------------
+    if (svtypf(isave) .eq. 'I') then
+        call fiintf(nomf, nbpu, nompu, valpu, ier, &
+                    'A', tresu, addr_=zi(iavale(isave)))
+        resu = tresu(1)
+        if (ier .gt. 0) then
+            ier = 200
+        end if
+        goto 999
+    end if
 !
 !     --- CAS PARTICULIER DES CONSTANTES ---
     if (svtypf(isave) .eq. 'C') then
