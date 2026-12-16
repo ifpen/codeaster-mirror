@@ -18,10 +18,12 @@
 
 !
 interface
-    subroutine tresu_tole(tole, prec, mcf, iocc)
-        real(kind=8), intent(out) :: tole
-        real(kind=8), intent(out), optional :: prec
+    subroutine tresu_tole(mcs, epsi, epsi_para, mcf, iocc, nbv)
+        character(len=*), intent(in) :: mcs
+        real(kind=8), intent(out) :: epsi
+        real(kind=8), intent(out), optional :: epsi_para
         character(len=*), intent(in), optional :: mcf
         integer(kind=8), intent(in), optional :: iocc
+        integer(kind=8), intent(out), optional :: nbv
     end subroutine tresu_tole
 end interface

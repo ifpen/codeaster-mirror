@@ -116,7 +116,7 @@ subroutine op0177()
     call getfac('FILTRE', nparfi)
 !
     call getvtx(' ', 'VALE_ABS', scal=ssigne, nbret=n1)
-    call tresu_tole(epsi)
+    call tresu_tole('TOLE_MACHINE', epsi)
     call getvtx(' ', 'CRITERE', scal=crit, nbret=n1)
 !
     call getvr8(' ', 'VALE_CALC', nbval=0, nbret=n1)
@@ -161,7 +161,7 @@ subroutine op0177()
 ! ----------------------------------------------------------------------
     lref = .false.
     nkr = 0
-    call getvr8(' ', 'PRECISION', scal=epsir, nbret=iret)
+    call tresu_tole('PRECISION', epsir, nbv=iret)
     if (iret .ne. 0) then
         lref = .true.
         call getvr8(' ', 'VALE_REFE', nbval=0, nbret=n1r)

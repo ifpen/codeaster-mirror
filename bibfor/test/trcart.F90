@@ -92,7 +92,7 @@ subroutine trcart(ific, nocc)
         lign2(nl2+17:nl2+17) = '.'
 !
 !
-        call tresu_tole(epsi, mcf='CARTE', iocc=iocc)
+        call tresu_tole('TOLE_MACHINE', epsi, mcf='CARTE', iocc=iocc)
         call getvtx('CARTE', 'CRITERE', iocc=iocc, scal=crit, nbret=n1)
 !
         call getvr8('CARTE', 'VALE_CALC', iocc=iocc, scal=valr, nbret=n1)
@@ -113,7 +113,7 @@ subroutine trcart(ific, nocc)
         end if
 ! ----------------------------------------------------------------------
         lref = .false.
-        call getvr8('CARTE', 'PRECISION', iocc=iocc, scal=epsir, nbret=iret)
+        call tresu_tole('PRECISION', epsir, mcf='CARTE', iocc=iocc, nbv=iret)
         if (iret .ne. 0) then
             lref = .true.
             call getvr8('CARTE', 'VALE_REFE', iocc=iocc, scal=valrr, nbret=n1r)

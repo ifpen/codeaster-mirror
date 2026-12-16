@@ -44,12 +44,12 @@ subroutine trmail(ific, nocc)
     do iocc = 1, nocc
         call getvid('MAILLAGE', 'MAILLAGE', iocc=iocc, scal=nommai, nbret=n1)
         call getvtx('MAILLAGE', 'VALE_ABS', iocc=iocc, scal=ssigne, nbret=n1)
-        call tresu_tole(epsi, mcf='MAILLAGE', iocc=iocc)
+        call tresu_tole('TOLE_MACHINE', epsi, mcf='MAILLAGE', iocc=iocc)
         call getvtx('MAILLAGE', 'CRITERE', iocc=iocc, scal=crit, nbret=n1)
 !
         call tresu_read_refe('MAILLAGE', iocc, tbtxt)
         lref = .false.
-        call getvr8('MAILLAGE', 'PRECISION', iocc=iocc, scal=epsir, nbret=iret)
+        call tresu_tole('PRECISION', epsir, mcf='MAILLAGE', iocc=iocc, nbv=iret)
         if (iret .ne. 0) then
             lref = .true.
             tbref(1) = tbtxt(1)

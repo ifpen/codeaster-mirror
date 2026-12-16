@@ -69,9 +69,13 @@ def C_TEST_REFERENCE(keyword, max=1):  # COMMUN#
     if not multi_prec:
         opts["TOLE_MACHINE"] = SIMP(statut="f", typ="R", defaut=1.0e-6)
         opts["CRITERE"] = SIMP(statut="f", typ="TXM", defaut="RELATIF", into=("RELATIF", "ABSOLU"))
+        if reference:
+            opts_ref["PRECISION"] = SIMP(statut="f", typ="R", defaut=1.0e-3)
     else:
         opts["TOLE_MACHINE"] = SIMP(statut="f", typ="R", max=2)
         opts["CRITERE"] = SIMP(statut="f", typ="TXM", max=2, into=("RELATIF", "ABSOLU"))
+        if reference:
+            opts_ref["PRECISION"] = SIMP(statut="f", typ="R", max=2)
     if un_parmi:
         # VALE_CALC is required for verification testcases and forbidden for
         # validation ones: checked by the commands (see 'check_vale_calc')
@@ -82,7 +86,6 @@ def C_TEST_REFERENCE(keyword, max=1):  # COMMUN#
         opts["b_reference"] = BLOC(
             condition="""exists("REFERENCE")""",
             VALE_REFE=SIMP(statut="f", typ="R", max=max),
-            PRECISION=SIMP(statut="f", typ="R", defaut=1.0e-3),
             **opts_ref,
         )
         opts["REFERENCE"] = SIMP(

@@ -47,12 +47,12 @@ subroutine trjeve(ific, nocc)
     do iocc = 1, nocc
         call getvtx('OBJET', 'NOM', iocc=iocc, scal=nomobj, nbret=n1)
         call getvtx('OBJET', 'VALE_ABS', iocc=iocc, scal=ssigne, nbret=n1)
-        call tresu_tole(epsi, mcf='OBJET', iocc=iocc)
+        call tresu_tole('TOLE_MACHINE', epsi, mcf='OBJET', iocc=iocc)
         call getvtx('OBJET', 'CRITERE', iocc=iocc, scal=crit, nbret=n1)
 !
         call tresu_read_refe('OBJET', iocc, tbtxt)
         lref = .false.
-        call getvr8('OBJET', 'PRECISION', iocc=iocc, scal=epsir, nbret=iret)
+        call tresu_tole('PRECISION', epsir, mcf='OBJET', iocc=iocc, nbv=iret)
         if (iret .ne. 0) then
             lref = .true.
             tbref(1) = tbtxt(1)

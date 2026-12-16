@@ -16,40 +16,58 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-subroutine trprec(mcf, iocc, epsi, crit, prec, &
-                  crit2)
+subroutine trprec(mcf, iocc, epsi, crit, epsi_para, crit_para, precision, lref)
     implicit none
+#include "asterf_types.h"
 #include "asterfort/getvtx.h"
 #include "asterfort/tresu_tole.h"
-    character(len=*) :: mcf
-!     Commande:  TEST_RESU
+    character(len=*), intent(in) :: mcf
+    integer(kind=8), intent(in) :: iocc
+    real(kind=8), intent(out) :: epsi, epsi_para, precision
+    character(len=8), intent(out) :: crit, crit_para
+    aster_logical, intent(out) :: lref
+
+!   For the iocc-th occurence of RESU/GENE in TEST_RESU,
+!   it returns:
+!       - epsi: tolerance to be used for VALE_CALC
+!       - crit: criteria ('RELATIF'/'ABSOLU') to be used for VALE_CALC
+!       - epsi_para: tolerance to be used for the access parameter (INST, FREQ...)
+!       - crit_para: criteria for the access parameter
+!       - precision: tolerance to be used for VALE_REFE if any
 !
-!     Remarques:  MCF=_F( ...
-!                         TOLE_MACHINE=(epsi, prec)
-!                         CRITERE=(crit, crit2)
-!     epsi et crit  sont la tolérance et le critère du test
-!     prec et crit2 sont la précision et le critère de l'extraction
-! ----------------------------------------------------------------------
-    integer(kind=8) :: iocc, nc
-    real(kind=8) :: epsi, prec
-    character(len=8) :: crit, crit2, critr(2)
+!   Note:
+!       - epsi_para is provided by the second value in TOLE_MACHINE.
+!         PRECISION may also provide this value if TOLE_MACHINE does not.
+
+    integer(kind=8) :: nbt, nbp, nc
+    real(kind=8) :: prec2, epsi_p2
+    character(len=8) :: critr(2)
 !     ------------------------------------------------------------------
 !
-    call tresu_tole(epsi, prec, mcf, iocc)
+    call tresu_tole('TOLE_MACHINE', epsi, epsi_para, mcf, iocc, nbt)
+    call tresu_tole('PRECISION', prec2, epsi_p2, mcf, iocc, nbp)
+    ! do not return default values of tresu_tole
+    lref = nbp .ne. 0
+    if (nbp .ge. 1) then
+        precision = prec2
+        if (nbp .eq. 2) then
+            epsi_para = epsi_p2
+        end if
+    end if
 !
     call getvtx(mcf, 'CRITERE', iocc=iocc, nbval=0, nbret=nc)
     nc = -nc
     if (nc .eq. 0) then
         crit = 'RELATIF'
-        crit2 = 'RELATIF'
+        crit_para = 'RELATIF'
     else if (nc .eq. 1) then
         call getvtx(mcf, 'CRITERE', iocc=iocc, scal=crit, nbret=nc)
-        crit2 = crit
+        crit_para = crit
     else
         call getvtx(mcf, 'CRITERE', iocc=iocc, nbval=2, vect=critr, &
                     nbret=nc)
         crit = critr(1)
-        crit2 = critr(2)
+        crit_para = critr(2)
     end if
 !
 end subroutine

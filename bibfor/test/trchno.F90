@@ -118,7 +118,7 @@ subroutine trchno(ific, nocc)
             lign1(nl1+17:nl1+17) = '.'
             lign2(nl2+17:nl2+17) = '.'
         end if
-        call tresu_tole(epsi, mcf='CHAM_NO', iocc=iocc)
+        call tresu_tole('TOLE_MACHINE', epsi, mcf='CHAM_NO', iocc=iocc)
         call getvtx('CHAM_NO', 'CRITERE', iocc=iocc, scal=crit, nbret=iret)
 !
         call getvr8('CHAM_NO', 'VALE_CALC', iocc=iocc, nbval=0, nbret=n1)
@@ -154,7 +154,7 @@ subroutine trchno(ific, nocc)
         end if
 ! ----------------------------------------------------------------------
         lref = .false.
-        call getvr8('CHAM_NO', 'PRECISION', iocc=iocc, scal=epsir, nbret=iret)
+        call tresu_tole('PRECISION', epsir, mcf='CHAM_NO', iocc=iocc, nbv=iret)
         if (iret .ne. 0) then
             lref = .true.
             call getvr8('CHAM_NO', 'VALE_REFE', iocc=iocc, nbval=0, nbret=n1r)

@@ -99,13 +99,13 @@ subroutine trgene(ific, nocc)
     irefir = 1
     irefcr = 1
     irefrr = 1
+    lref = .false.
 !
     do iocc = 1, nocc
         lign1 = ' '
         lign2 = ' '
 !
-        call trprec('GENE', iocc, epsi, crit, prec, &
-                    crit2)
+        call trprec('GENE', iocc, epsi, crit, prec, crit2, epsir, lref)
 !
         call getvtx('GENE', 'VALE_ABS', iocc=iocc, scal=ssigne, nbret=n1)
 !
@@ -140,10 +140,7 @@ subroutine trgene(ific, nocc)
                         nbret=iret)
         end if
 ! ----------------------------------------------------------------------
-        lref = .false.
-        call getvr8('GENE', 'PRECISION', iocc=iocc, scal=epsir, nbret=iret)
-        if (iret .ne. 0) then
-            lref = .true.
+        if (lref) then
             call getvr8('GENE', 'VALE_REFE', iocc=iocc, nbval=0, nbret=n1r)
             call getvis('GENE', 'VALE_REFE_I', iocc=iocc, nbval=0, nbret=n2r)
             call getvc8('GENE', 'VALE_REFE_C', iocc=iocc, nbval=0, nbret=n3r)

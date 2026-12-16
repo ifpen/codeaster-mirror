@@ -108,14 +108,14 @@ subroutine trresu(ific, nocc)
     irefir = 1
     irefcr = 1
     irefrr = 1
+    lref = .false.
     do iocc = 1, nocc
         noddl = ' '
 !
         call getvtx('RESU', 'NOM_CMP', iocc=iocc, scal=noddl, nbret=n1)
         call getvid('RESU', 'RESULTAT', iocc=iocc, scal=noresu, nbret=n1)
 !
-        call trprec('RESU', iocc, epsi, crit, prec, &
-                    crit2)
+        call trprec('RESU', iocc, epsi, crit, prec, crit2, epsir, lref)
 !
         call getvtx('RESU', 'VALE_ABS', iocc=iocc, scal=ssigne, nbret=n1)
 !
@@ -151,10 +151,7 @@ subroutine trresu(ific, nocc)
                         nbret=iret)
         end if
 ! ----------------------------------------------------------------------
-        lref = .false.
-        call getvr8('RESU', 'PRECISION', iocc=iocc, scal=epsir, nbret=iret)
-        if (iret .ne. 0) then
-            lref = .true.
+        if (lref) then
             call getvr8('RESU', 'VALE_REFE', iocc=iocc, nbval=0, nbret=n1r)
             call getvis('RESU', 'VALE_REFE_I', iocc=iocc, nbval=0, nbret=n2r)
             call getvc8('RESU', 'VALE_REFE_C', iocc=iocc, nbval=0, nbret=n3r)
