@@ -996,7 +996,7 @@ subroutine lc0000(BEHInteg, &
 !     JOINT_MECA_ENDO
         call lc7047(BEHInteg, &
                     fami, kpg, ksp, ndim, jvMaterCode, &
-                    instam, instap, epsm, &
+                    carcri, instam, instap, epsm, &
                     deps, nvi, vim, option, &
                     sigp, vip, typmod, &
                     dsidep, codret)

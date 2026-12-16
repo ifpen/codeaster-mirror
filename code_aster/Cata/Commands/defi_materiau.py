@@ -5323,9 +5323,10 @@ DEFI_MATERIAU = MACRO(
         VISC_FLUIDE=SIMP(statut="f", typ="R", val_min=1.0e-20),
         OUV_MIN=SIMP(statut="f", typ="R", val_min=1.0e-15),
         MU=SIMP(statut="o", typ="R", val_min=0.0),
+        ADHESION=SIMP(statut="f", typ="R", defaut=0.0, val_min=0.0),
         Bn=SIMP(statut="o", typ="R", val_min=0.0),
         Bt=SIMP(statut="o", typ="R", val_min=0.0),
-        ALPHA=SIMP(statut="o", typ="R", val_min=0.0, val_max=1.0),
+        ALPHA=SIMP(statut="f", typ="R", val_min=0.0, val_max=1.0, defaut=0.0),
     ),
     RCCM=FACT(
         statut="f",
