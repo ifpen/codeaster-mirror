@@ -1058,13 +1058,9 @@ class Mesh:
         return self.new_mesh
 
     def add_group_no(self, nom):
-        lgrno = self.old_mesh.LIST_GROUP_NO()
+        lgrno = self.old_mesh.getGroupsOfNodes()
         nomma = nom[0]
-        check = 0
-        for grp in lgrno:
-            if grp[0] == nomma:
-                check = 1
-        if check == 0:
+        if nomma not in lgrno:
             DEFI_GROUP(
                 reuse=self.old_mesh, MAILLAGE=self.old_mesh, CREA_GROUP_NO=(_F(GROUP_MA=nomma),)
             )

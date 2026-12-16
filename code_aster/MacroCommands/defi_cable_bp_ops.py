@@ -101,12 +101,8 @@ def defi_cable_bp_ops(
 
         # DEFINITION DU NOM DES GROUP_NO
         __NOM = "AN__"
-        __LGNO = MAILLAGE.LIST_GROUP_NO()
-        __LGN1 = []
-        for i in __LGNO:
-            __LGN1.append(i[0][: len(__NOM)])
-
-        __NB = __LGN1.count(__NOM)
+        __LGNO = MAILLAGE.getGroupsOfNodes()
+        __NB = sum(1 for grp in __LGNO if grp.startswith(__NOM))
 
     # FIN RECUPERATION DES INFOS DONNEES PAR LE MOT-CLE "CONE"
 

@@ -136,7 +136,7 @@ class PostBeremin:
             group (str): Mesh group of cells to be used.
         """
         self._zone = group
-        list_grou_ma = [x[0] for x in self._result.getMesh().LIST_GROUP_MA()]
+        list_grou_ma = self._result.getMesh().getGroupsOfCells()
         if group not in list_grou_ma:
             UTMESS("F", "RUPTURE4_28", valk=group)
         self._zone_ids = self._result.getMesh().getCells(group)
@@ -176,7 +176,7 @@ class PostBeremin:
                 self._l_mesh_proj_2D = [None] * len(self._l_mesh_group_no_2D)
                 self._l_name_mesh_2D = [x for x in self._l_mesh_group_no_2D]
                 ##Check if group_no exists
-                list_group_no = [x[0] for x in self._result.getMesh().LIST_GROUP_NO()]
+                list_group_no = self._result.getMesh().getGroupsOfNodes()
                 for group_no in self._l_mesh_group_no_2D:
                     if group_no not in list_group_no:
                         UTMESS("F", "RUPTURE4_29", valk=group_no)

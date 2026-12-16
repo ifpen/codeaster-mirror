@@ -32,7 +32,7 @@ DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 # Lecture du maillage dans le fichier de maillage et creation du concept mail
 mail = LIRE_MAILLAGE(FORMAT="MED", NOM_MED="Plaque_Quad", UNITE=20)
 mail = DEFI_GROUP(CREA_GROUP_MA=_F(NOM="droite_haut", UNION=("droite", "haut")), MAILLAGE=mail)
-nb_group_ma = len(mail.LIST_GROUP_MA())
+nb_group_ma = len(mail.getGroupsOfCells())
 table = LIRE_TABLE(FORMAT="TABLEAU", SEPARATEUR=",", UNITE=10)
 coupes = CREA_COUPE(
     COUPE=table,
@@ -246,7 +246,7 @@ for i, angle in enumerate(angles):
 
 mail = LIRE_MAILLAGE(FORMAT="MED", NOM_MED="Plaque_Lin", UNITE=20)
 mail = DEFI_GROUP(CREA_GROUP_MA=_F(NOM="droite_haut", UNION=("droite", "haut")), MAILLAGE=mail)
-nb_group_ma = len(mail.LIST_GROUP_MA())
+nb_group_ma = len(mail.getGroupsOfCells())
 table = LIRE_TABLE(FORMAT="TABLEAU", SEPARATEUR=",", UNITE=10)
 coupes = CREA_COUPE(
     COUPE=table,
