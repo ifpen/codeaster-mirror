@@ -166,7 +166,7 @@ norm_sief = RESU_RELOC.getField("SIEF_ELGA", 2).norm("NORM_2")
 norm_depl_seq = 0.15582960377612987
 norm_sief_seq = 2553.766730629023
 
-# Le point P0 est partagé par plusieurs domaines (HOMO1_18)
+# Le point P0 est partagé par plusieurs domaines (PROJPOINT_2)
 # On ne peut pas atteindre le résultat du calcul séquentiel à la précision machine.
 
 test.assertAlmostEqual(norm_depl, norm_depl_seq, places=5, msg="NORM DEPL")

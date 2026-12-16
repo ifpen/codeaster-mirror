@@ -40,11 +40,12 @@ REST_HOMO_LOCAL = MACRO(
     docu="U4.43.08",
     reentrant="n",
     fr=tr("Calcul des champs locaux à partir de la solution homogénéisée."),
-    TYPE_HOMO=SIMP(statut="o", typ="TXM", into=("MASSIF",)),
+    TYPE_HOMO=SIMP(statut="o", typ="TXM", into=("MASSIF", "PLAQUE", "PLAQUE_CT")),
     POSITION=SIMP(statut="o", typ="R", min=3, max=3),
     CORR_MECA=SIMP(statut="f", typ=evol_elas_dict),
     CORR_THER=SIMP(statut="f", typ=evol_ther_dict),
     PRESSION=SIMP(statut="f", typ=fonction_sdaster),
+    TEMP_EXT=SIMP(statut="f", typ=fonction_sdaster),
     EVOL_ELAS=SIMP(statut="f", typ=evol_elas),
     EVOL_THER=SIMP(statut="f", typ=evol_ther),
     INST=SIMP(statut="f", typ="R", validators=NoRepeat(), max="**"),
@@ -56,6 +57,8 @@ REST_HOMO_LOCAL = MACRO(
         AU_MOINS_UN("EVOL_ELAS", "EVOL_THER"),
         ENSEMBLE("EVOL_THER", "CORR_THER"),
         ENSEMBLE("EVOL_ELAS", "CORR_MECA"),
+        PRESENT_PRESENT("TEMP_EXT", "EVOL_THER"),
+        EXCLUS("TEMP_EXT", "EVOL_ELAS"),
         EXCLUS("TOUT_INST", "INST"),
     ),
     AFFE=FACT(
@@ -69,6 +72,10 @@ REST_HOMO_LOCAL = MACRO(
     COMPLET=SIMP(statut="f", typ="TXM", into=("OUI", "NON"), defaut="NON", max=1),
     TRANSLATION=SIMP(statut="f", typ="TXM", into=("OUI", "NON"), defaut="NON", max=1),
     INFO=SIMP(statut="f", typ="I", defaut=1, into=(1, 2)),
+    b_plaque=BLOC(
+        condition="""is_in("TYPE_HOMO", ("PLAQUE", "PLAQUE_CT"))""",
+        regles=(PRESENT_ABSENT("TYPE_HOMO", "CORR_THER", "EVOL_THER", "PRESSION", "TEMP_EXT"),),
+    ),
     b_onlyther=BLOC(
         condition="""exists("CORR_THER") and not exists("CORR_MECA")""",
         OPTION=SIMP(statut="f", typ="TXM", into=("FLUX_ELGA", "SANS"), defaut="SANS", max=1),

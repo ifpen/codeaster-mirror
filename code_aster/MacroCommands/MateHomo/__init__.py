@@ -17,25 +17,23 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-"""Package MateHomo"""
+"""Package MateHomo: homogenization commands."""
 
 MESH_TOL = 1.0e-10
 
 
 class HomoType:
-    """
-    Enumerator for Homogeneisation type.
-    """
+    """Enumerator for Homogeneisation type."""
 
     Bulk = 0
     Plate = 1
+    PlateCT = 2
 
     @staticmethod
     def value2str(value):
-        """
-        Get text representation of given value.
+        """Get text representation of given value.
 
-        Args:
+        Arguments:
             value (HomoType): Homogeneisation type.
 
         Returns:
@@ -48,18 +46,20 @@ class HomoType:
             return "MASSIF"
         elif value in (HomoType.Plate,):
             return "PLAQUE"
+        elif value in (HomoType.PlateCT,):
+            return "PLAQUE_CT"
         raise KeyError("Unsupported value {}".format(value))
 
     @classmethod
     def str2value(cls, text):
-        """
-        Get value representation of given text.
+        """Get value representation of given text.
 
-        Args:
-            text (str): Homogeneisation type (MASSIF | PLAQUE).
+        Arguments:
+            text (str): Homogeneisation type (MASSIF | PLAQUE | PLAQUE_CT).
 
         Returns:
-            int: Value of the homogeneisation type (HomoType.Bulk | HomoType.Plate).
+            int: Value of the homogeneisation type (HomoType.Bulk | HomoType.Plate |
+                HomoType.PlateCT).
 
         Raises:
             KeyError: If wrong text is specified.
@@ -68,13 +68,13 @@ class HomoType:
             return cls.Bulk
         elif text in ("PLAQUE",):
             return cls.Plate
+        elif text in ("PLAQUE_CT",):
+            return cls.PlateCT
         raise KeyError("Unsupported text {}".format(text))
 
 
 class NameConverter:
-    """
-    Class to perfom name conversion for MED fields.
-    """
+    """Class to perfom name conversion for MED fields."""
 
     _trad = {
         "THER": "TH",
@@ -88,10 +88,7 @@ class NameConverter:
 
     @classmethod
     def toMed(cls, name):
-        """
-        Encode name to meet MED size limits.
-
-        """
+        """Encode name to meet MED size limits."""
         assert "Z" not in name, f"{name} is already MED"
         s = name
         for src, dest in cls._trad.items():
@@ -100,10 +97,7 @@ class NameConverter:
 
     @classmethod
     def fromMed(cls, name):
-        """
-        Decode MED name.
-
-        """
+        """Decode MED name."""
         assert "Z" in name, f"{name} is not MED"
         s = name
         for src, dest in cls._trad.items():

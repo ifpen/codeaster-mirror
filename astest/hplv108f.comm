@@ -1,0 +1,420 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+import numpy as np
+
+from code_aster.Commands import *
+from code_aster import CA
+
+# ==============================================================================
+# PARAMÈTRES
+# ==============================================================================
+
+# Module d'Young (MPa)
+E_Young = 1
+
+# Coefficient de Poisson
+nu = 0.3
+
+# Coefficient de dilatation (sans effet : pas de variation de température)
+alpha = 1.0e-5
+
+# Températures de calcul des correcteurs (°C) : au moins deux valeurs sont nécessaires pour
+# interpoler les correcteurs dans REST_HOMO_LOCAL
+temp_homo = (20.0, 100.0)
+
+DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
+
+# ==============================================================================
+# MAILLAGE DU VER
+# ==============================================================================
+
+# Maillage quadratique du VER (mm), plan moyen en z = 0
+MA = LIRE_MAILLAGE(UNITE=20, FORMAT="MED")
+
+# Epaisseur de la plaque (mm)
+h = 2 * MA.createMedCouplingMesh()[0].getBoundingBox()[-1][1]
+
+# Côté de la cellule (mm)
+a = MA.createMedCouplingMesh()[0].getBoundingBox()[0][1]
+
+# ==============================================================================
+# MATÉRIAU
+# ==============================================================================
+
+ACIER = DEFI_MATERIAU(
+    ELAS_FO=_F(
+        E=DEFI_CONSTANTE(VALE=E_Young),
+        NU=DEFI_CONSTANTE(VALE=nu),
+        ALPHA=DEFI_CONSTANTE(VALE=alpha),
+        TEMP_DEF_ALPHA=temp_homo[0],
+    ),
+    THER_FO=_F(LAMBDA=DEFI_CONSTANTE(VALE=1.0)),
+)
+
+# ==============================================================================
+# HOMOGÉNÉISATION
+# ==============================================================================
+
+PARA_EQ_PLAQUE_CT = CALC_MATE_HOMO(
+    MAILLAGE=MA,
+    AFFE=_F(TOUT="OUI", MATER=ACIER),
+    VARC=_F(NOM_VARC="TEMP", VALE=temp_homo),
+    TYPE_HOMO="PLAQUE_CT",
+    CORR_MECA=CO("CORR_MECA"),
+)
+
+para = {k: v[0] for k, v in PARA_EQ_PLAQUE_CT.EXTR_TABLE().values().items()}
+
+# ==============================================================================
+# CALCUL GLOBAL : PLAQUE DST HOMOGÉNÉISÉE
+# ==============================================================================
+
+# Plaque carrée de côté L dans le plan (X, Y), encastrée en x = 0 (LEFT) et chargée en x = L
+# (RIGHT)
+L = 20 * h
+MA_PLAQUE = CA.Mesh.buildRectangle(lx=L, ly=L, nx=20, ny=20, info=0)
+
+MO_PLAQUE = AFFE_MODELE(
+    MAILLAGE=MA_PLAQUE, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="DST")
+)
+
+CARA_PLAQUE = AFFE_CARA_ELEM(MODELE=MO_PLAQUE, COQUE=_F(GROUP_MA="SURFACE", EPAIS=h))
+
+MAT_PLAQUE = DEFI_MATERIAU(
+    ELAS_COQUE=_F(
+        MEMB_L=para["MEMB_L"],
+        MEMB_LT=para["MEMB_LT"],
+        MEMB_T=para["MEMB_T"],
+        MEMB_G_LT=para["MEMB_G_LT"],
+        FLEX_L=para["FLEX_L"],
+        FLEX_LT=para["FLEX_LT"],
+        FLEX_T=para["FLEX_T"],
+        FLEX_G_LT=para["FLEX_G_LT"],
+        CISA_L=para["CISA_L"],
+        CISA_T=para["CISA_T"],
+    )
+)
+
+CHMAT_PLAQUE = AFFE_MATERIAU(MAILLAGE=MA_PLAQUE, AFFE=_F(TOUT="OUI", MATER=MAT_PLAQUE))
+
+ENCASTR = AFFE_CHAR_MECA(
+    MODELE=MO_PLAQUE, DDL_IMPO=_F(GROUP_MA="LEFT", DX=0, DY=0, DZ=0, DRX=0, DRY=0, DRZ=0)
+)
+
+CHARGE = AFFE_CHAR_MECA(
+    MODELE=MO_PLAQUE, FORCE_ARETE=_F(GROUP_MA="RIGHT", FX=1.0e-3, FY=2.0e-4, FZ=1.0e-4)
+)
+
+RESU_PLAQUE = MECA_STATIQUE(
+    MODELE=MO_PLAQUE,
+    CHAM_MATER=CHMAT_PLAQUE,
+    CARA_ELEM=CARA_PLAQUE,
+    EXCIT=(_F(CHARGE=ENCASTR), _F(CHARGE=CHARGE)),
+)
+
+RESU_PLAQUE = CALC_CHAMP(
+    reuse=RESU_PLAQUE,
+    RESULTAT=RESU_PLAQUE,
+    CONTRAINTE=("EFGE_ELNO", "EFGE_NOEU"),
+    DEFORMATION=("DEGE_ELNO", "DEGE_NOEU"),
+)
+
+# Point P0 au centre de la plaque et efforts généralisés en P0
+coor_plaque = MA_PLAQUE.getCoordinates().toNumpy()
+no_p0 = int(np.argmin(np.hypot(coor_plaque[:, 0] - L / 2, coor_plaque[:, 1] - L / 2)))
+P0 = coor_plaque[no_p0].tolist()
+
+efge = RESU_PLAQUE.getField("EFGE_NOEU", 1).toSimpleFieldOnNodes()
+efge_vale, _ = efge.getValues()
+efge_cmp = list(efge.getComponents())
+NXX, MXX, QX = [efge_vale[no_p0, efge_cmp.index(cmp)] for cmp in ("NXX", "MXX", "QX")]
+
+# ==============================================================================
+# RELOCALISATION SUR LE VER
+# ==============================================================================
+
+RELOC = REST_HOMO_LOCAL(
+    TYPE_HOMO="PLAQUE_CT",
+    POSITION=P0,
+    CORR_MECA=CORR_MECA,
+    EVOL_ELAS=RESU_PLAQUE,
+    AFFE=_F(TOUT="OUI", MATER=ACIER),
+    OPTION="SIEF_ELGA",
+)
+
+RELOC = CALC_CHAMP(reuse=RELOC, RESULTAT=RELOC, CONTRAINTE="SIGM_NOEU")
+
+RELOC_COMPLET = REST_HOMO_LOCAL(
+    TYPE_HOMO="PLAQUE_CT",
+    POSITION=P0,
+    CORR_MECA=CORR_MECA,
+    EVOL_ELAS=RESU_PLAQUE,
+    AFFE=_F(TOUT="OUI", MATER=ACIER),
+    OPTION="SIEF_ELGA",
+    COMPLET="OUI",
+)
+
+RELOC_COMPLET = CALC_CHAMP(reuse=RELOC_COMPLET, RESULTAT=RELOC_COMPLET, CONTRAINTE="SIGM_NOEU")
+
+# ==============================================================================
+# PLAQUE (Love-Kirchhoff) : calcul global DKT et relocalisation
+# ==============================================================================
+
+PARA_EQ_PLAQUE = CALC_MATE_HOMO(
+    MAILLAGE=MA,
+    AFFE=_F(TOUT="OUI", MATER=ACIER),
+    VARC=_F(NOM_VARC="TEMP", VALE=temp_homo),
+    TYPE_HOMO="PLAQUE",
+    CORR_MECA=CO("CORR_PLQ"),
+)
+
+para = {k: v[0] for k, v in PARA_EQ_PLAQUE.EXTR_TABLE().values().items()}
+
+MO_DKT = AFFE_MODELE(
+    MAILLAGE=MA_PLAQUE, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="DKT")
+)
+
+CARA_DKT = AFFE_CARA_ELEM(MODELE=MO_DKT, COQUE=_F(GROUP_MA="SURFACE", EPAIS=h))
+
+MAT_DKT = DEFI_MATERIAU(
+    ELAS_COQUE=_F(
+        MEMB_L=para["MEMB_L"],
+        MEMB_LT=para["MEMB_LT"],
+        MEMB_T=para["MEMB_T"],
+        MEMB_G_LT=para["MEMB_G_LT"],
+        FLEX_L=para["FLEX_L"],
+        FLEX_LT=para["FLEX_LT"],
+        FLEX_T=para["FLEX_T"],
+        FLEX_G_LT=para["FLEX_G_LT"],
+        # Nuls pour PLAQUE et sans effet en DKT, mais DKT exige des valeurs non nulles
+        CISA_L=para["MEMB_G_LT"],
+        CISA_T=para["MEMB_G_LT"],
+    )
+)
+
+CHMAT_DKT = AFFE_MATERIAU(MAILLAGE=MA_PLAQUE, AFFE=_F(TOUT="OUI", MATER=MAT_DKT))
+
+ENC_DKT = AFFE_CHAR_MECA(
+    MODELE=MO_DKT, DDL_IMPO=_F(GROUP_MA="LEFT", DX=0, DY=0, DZ=0, DRX=0, DRY=0, DRZ=0)
+)
+
+CHA_DKT = AFFE_CHAR_MECA(
+    MODELE=MO_DKT, FORCE_ARETE=_F(GROUP_MA="RIGHT", FX=1.0e-3, FY=2.0e-4, FZ=1.0e-4)
+)
+
+RESU_DKT = MECA_STATIQUE(
+    MODELE=MO_DKT,
+    CHAM_MATER=CHMAT_DKT,
+    CARA_ELEM=CARA_DKT,
+    EXCIT=(_F(CHARGE=ENC_DKT), _F(CHARGE=CHA_DKT)),
+)
+
+# La relocalisation PLAQUE n'utilise que les déformations généralisées
+RESU_DKT = CALC_CHAMP(reuse=RESU_DKT, RESULTAT=RESU_DKT, DEFORMATION=("DEGE_ELNO", "DEGE_NOEU"))
+
+RELOC_PLAQUE = REST_HOMO_LOCAL(
+    TYPE_HOMO="PLAQUE",
+    POSITION=P0,
+    CORR_MECA=CORR_PLQ,
+    EVOL_ELAS=RESU_DKT,
+    AFFE=_F(TOUT="OUI", MATER=ACIER),
+    OPTION="SIEF_ELGA",
+    COMPLET="OUI",
+)
+
+RELOC_PLAQUE = CALC_CHAMP(reuse=RELOC_PLAQUE, RESULTAT=RELOC_PLAQUE, CONTRAINTE="SIGM_NOEU")
+
+# Efforts généralisés en P0 pour les valeurs de référence
+RESU_DKT = CALC_CHAMP(reuse=RESU_DKT, RESULTAT=RESU_DKT, CONTRAINTE=("EFGE_ELNO", "EFGE_NOEU"))
+
+efge = RESU_DKT.getField("EFGE_NOEU", 1).toSimpleFieldOnNodes()
+efge_vale, _ = efge.getValues()
+efge_cmp = list(efge.getComponents())
+NXX_DKT, MXX_DKT = [efge_vale[no_p0, efge_cmp.index(cmp)] for cmp in ("NXX", "MXX")]
+
+# ==============================================================================
+# GROUPES DE NOEUDS DE LECTURE DES CONTRAINTES
+# ==============================================================================
+
+# Noeuds de la ligne x = a, y = a dans l'épaisseur, sur le plan moyen et sur les faces
+for resu, faces in (
+    (RELOC, (0.0, h / 2)),
+    (RELOC_COMPLET, (-h / 2, 0.0, h / 2)),
+    (RELOC_PLAQUE, (-h / 2, 0.0, h / 2)),
+):
+    ma_ver = resu.getMesh()
+    DEFI_GROUP(
+        reuse=ma_ver,
+        MAILLAGE=ma_ver,
+        CREA_GROUP_NO=(
+            _F(
+                NOM="NO_FACE_X_PLUS",
+                OPTION="PLAN",
+                POINT=(a, 0.0, 0.0),
+                PRECISION=a / 1.0e3,
+                VECT_NORMALE=(1.0, 0.0, 0.0),
+            ),
+            _F(
+                NOM="NO_FACE_Y_PLUS",
+                OPTION="PLAN",
+                POINT=(0.0, a, 0.0),
+                PRECISION=a / 1.0e3,
+                VECT_NORMALE=(0.0, 1.0, 0.0),
+            ),
+        )
+        + tuple(
+            _F(
+                NOM=nom,
+                OPTION="PLAN",
+                POINT=(0.0, 0.0, z),
+                PRECISION=a / 1.0e3,
+                VECT_NORMALE=(0.0, 0.0, 1.0),
+            )
+            for nom, z in zip(("NO_Z_INF", "NO_Z_MOY", "NO_Z_SUP")[3 - len(faces) :], faces)
+        ),
+    )
+    DEFI_GROUP(
+        reuse=ma_ver,
+        MAILLAGE=ma_ver,
+        CREA_GROUP_NO=tuple(
+            _F(NOM=nom, INTERSEC=("NO_FACE_X_PLUS", "NO_FACE_Y_PLUS", "NO_Z_" + nom[3:]))
+            for nom in ("NO_INF", "NO_MOY", "NO_SUP")[3 - len(faces) :]
+        ),
+    )
+
+# ==============================================================================
+# VALIDATION & TEST DE NON-RÉGRESSION DES CONTRAINTES LOCALES
+# ==============================================================================
+
+# Plaque homogène : sigma_xx = N/h + 12 M z / h**3 et sigma_xz = 3 Q / (2 h) (1 - 4 z**2 / h**2)
+TEST_RESU(
+    RESU=(
+        _F(
+            RESULTAT=RELOC,
+            NOM_CHAM="SIGM_NOEU",
+            GROUP_NO="NO_MOY",
+            NOM_CMP="SIXX",
+            NUME_ORDRE=1,
+            PRECISION=1.0e-6,
+            REFERENCE="ANALYTIQUE",
+            VALE_REFE=NXX / h,
+            VALE_CALC=1.9073367908479753e-06,
+        ),
+        _F(
+            RESULTAT=RELOC,
+            NOM_CHAM="SIGM_NOEU",
+            GROUP_NO="NO_SUP",
+            NOM_CMP="SIXX",
+            NUME_ORDRE=1,
+            PRECISION=1.0e-6,
+            REFERENCE="ANALYTIQUE",
+            VALE_REFE=NXX / h + 6 * MXX / h**2,
+            VALE_CALC=1.2955844459452232e-05,
+        ),
+        _F(
+            RESULTAT=RELOC,
+            NOM_CHAM="SIGM_NOEU",
+            GROUP_NO="NO_MOY",
+            NOM_CMP="SIXZ",
+            NUME_ORDRE=1,
+            PRECISION=5.0e-3,
+            REFERENCE="ANALYTIQUE",
+            VALE_REFE=1.5 * QX / h,
+            VALE_CALC=-2.991575519967241e-07,
+        ),
+        _F(
+            RESULTAT=RELOC_COMPLET,
+            NOM_CHAM="SIGM_NOEU",
+            GROUP_NO="NO_INF",
+            NOM_CMP="SIXX",
+            NUME_ORDRE=1,
+            PRECISION=1.0e-6,
+            REFERENCE="ANALYTIQUE",
+            VALE_REFE=NXX / h - 6 * MXX / h**2,
+            VALE_CALC=-9.141170877759685e-06,
+        ),
+        _F(
+            RESULTAT=RELOC_COMPLET,
+            NOM_CHAM="SIGM_NOEU",
+            GROUP_NO="NO_SUP",
+            NOM_CMP="SIXX",
+            NUME_ORDRE=1,
+            PRECISION=1.0e-6,
+            REFERENCE="ANALYTIQUE",
+            VALE_REFE=NXX / h + 6 * MXX / h**2,
+            VALE_CALC=1.2955844459452232e-05,
+        ),
+        _F(
+            RESULTAT=RELOC_COMPLET,
+            NOM_CHAM="SIGM_NOEU",
+            GROUP_NO="NO_MOY",
+            NOM_CMP="SIXZ",
+            NUME_ORDRE=1,
+            PRECISION=5.0e-3,
+            REFERENCE="ANALYTIQUE",
+            VALE_REFE=1.5 * QX / h,
+            VALE_CALC=-2.991575520889574e-07,
+        ),
+    )
+)
+
+# Faces libres : sigma_xz nul, test en absolu rapporté au cisaillement maximal
+sixz_max = 1.5 * abs(QX) / h
+TEST_RESU(
+    RESU=tuple(
+        _F(
+            RESULTAT=resu,
+            NOM_CHAM="SIGM_NOEU",
+            GROUP_NO=no,
+            NOM_CMP="SIXZ",
+            NUME_ORDRE=1,
+            CRITERE="ABSOLU",
+            PRECISION=1.0e-2 * sixz_max,
+            REFERENCE="ANALYTIQUE",
+            VALE_REFE=0.0,
+            VALE_CALC=0.0,
+        )
+        for resu, no in ((RELOC, "NO_SUP"), (RELOC_COMPLET, "NO_INF"), (RELOC_COMPLET, "NO_SUP"))
+    )
+)
+
+# Love-Kirchhoff : sigma_xx = N/h + 12 M z / h**3
+TEST_RESU(
+    RESU=tuple(
+        _F(
+            RESULTAT=RELOC_PLAQUE,
+            NOM_CHAM="SIGM_NOEU",
+            GROUP_NO=no,
+            NOM_CMP="SIXX",
+            NUME_ORDRE=1,
+            PRECISION=1.0e-6,
+            REFERENCE="ANALYTIQUE",
+            VALE_REFE=NXX_DKT / h + signe * 6 * MXX_DKT / h**2,
+            VALE_CALC=vale,
+        )
+        for no, signe, vale in (
+            ("NO_INF", -1, -9.14566177140e-06),
+            ("NO_MOY", 0, 1.90733679085e-06),
+            ("NO_SUP", 1, 1.29603353530e-05),
+        )
+    )
+)
+
+FIN()

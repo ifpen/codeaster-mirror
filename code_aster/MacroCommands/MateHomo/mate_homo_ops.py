@@ -17,13 +17,11 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-"""
-CALC_MATE_HOMO: computation of homogeneous material parameters on a VER.
-"""
+"""CALC_MATE_HOMO: computation of homogeneous material parameters on a VER."""
 
-from ...Messages import ASSERT
+from ...Messages import ASSERT, UTMESS
 
-from .mate_homo_utilities import setup_calcul
+from .mate_homo_utilities import setup_calcul, prepare_echange_coef
 from .mate_homo_mesh import prepare_mesh_syme, check_meshdim, check_meshpara
 from .mate_homo_massif import calc_tabpara_massif, calc_corr_massif_syme
 from .mate_homo_plaque import calc_tabpara_plaque, calc_corr_plaque_syme
@@ -31,16 +29,15 @@ from .mate_homo_plaque_ct import calc_corr_plaque_ct, calc_tabpara_plaque_ct
 
 
 def mate_homo_ops(self, **kwargs):
-    """
-    Main function of CALC_MATE_HOMO.
+    """Main function of CALC_MATE_HOMO.
 
     The VER mesh is checked and prepared (for a plate, upper half of the VER, mid-plane z=0),
     the material fields and the mixing law result are set up, then the corrector fields are
     computed and post-processed according to TYPE_HOMO. The values of the command variable are
     used as pseudo-time values.
 
-    Args:
-        **kwargs: Keywords of the command.
+    Arguments:
+        kwargs (dict): Keywords of the command.
 
     Returns:
         Table: Table of the homogeneous parameters, one row per value of the command variable.
@@ -49,6 +46,7 @@ def mate_homo_ops(self, **kwargs):
     ls_affe = kwargs.get("AFFE")
     ls_varc = kwargs.get("VARC")
     type_homo = kwargs.get("TYPE_HOMO")
+    echange = kwargs.get("ECHANGE")
 
     affe_all = any("TOUT" in i for i in ls_affe)
     affe_groups = list(
@@ -63,13 +61,20 @@ def mate_homo_ops(self, **kwargs):
 
     mesh, group_tout, volume_ver, ep_ver = prepare_mesh_syme(mm_user, affe_groups, affe_all)
 
+    if echange is not None and "face_int" not in mesh.getGroupsOfCells():
+        UTMESS("F", "HOMO1_23", valk=meshin.getName())
+
     DEPLMATE, MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc = setup_calcul(
         mesh, (group_tout,), ls_affe, varc_name, varc_values
     )
 
     if type_homo.startswith("MASSIF"):
+        h_calc = None
+        if echange is not None:
+            h_calc = prepare_echange_coef(echange["COEF_H"], varc_name, varc_values)
+
         elas_fields, ther_fields = calc_corr_massif_syme(
-            MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, (group_tout,)
+            MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, (group_tout,), h_calc
         )
 
         A_hom, K_hom, tabpara = calc_tabpara_massif(
@@ -78,6 +83,7 @@ def mate_homo_ops(self, **kwargs):
             (group_tout,),
             varc_name,
             varc_values,
+            h_calc,
             **elas_fields,
             **ther_fields,
         )

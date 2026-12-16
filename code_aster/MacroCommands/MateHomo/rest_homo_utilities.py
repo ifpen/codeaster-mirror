@@ -29,19 +29,17 @@ from ...Objects import (
     ElasticResult,
     SimpleFieldOnNodesReal,
 )
-from ...CodeCommands import DEFI_CONSTANTE
+from ...CodeCommands import DEFI_CONSTANTE, PROJ_POINT
 from ...Messages import ASSERT, UTMESS
 from ...Utilities import SearchList, no_new_attributes
-from .rest_homo_proj import MOCK_PROJ_CHAMP
-from .syme_homo_corr import BuildFullSymmetryMassif
+from .syme_homo_corr import BuildFullSymmetryMassif, BuildFullSymmetryPlaque
 from .mate_homo_utilities import get_temp_def_alpha_material as get_tda
 from .mate_homo_mesh import check_meshpara
-from . import HomoType
+from . import HomoType, MESH_TOL
 
 
 class RelocManager:
-    """
-    Main class to manage relocalisation tasks.
+    """Main class to manage relocalisation tasks.
 
     It holds the user's settings, the corrector fields and the VER mesh, and extracts the
     global solution at point P0.
@@ -49,9 +47,9 @@ class RelocManager:
 
     _x0 = _y0 = _z0 = _shift = None
     _elas_dict = _ther_dict = _full = None
-    _temp_ref = _temp_ref_field = _pres_int = None
+    _temp_ref = _temp_ref_field = _pres_int = _temp_ext = _exchange = None
     _crit = _prec = None
-    _subinsts = _meshver = _meshp0 = _fevol_tp0 = None
+    _subinsts = _meshver = _fevol_tp0 = None
     __setattr__ = no_new_attributes(object.__setattr__)
 
     @property
@@ -74,6 +72,16 @@ class RelocManager:
         """Holds the internal pressure function."""
 
         return self._pres_int
+
+    @property
+    def temp_ext(self):
+        """Holds the fluid temperature function."""
+        return self._temp_ext
+
+    @property
+    def exchange(self):
+        """Holds True if the exchange with the fluid of the cavities is taken into account."""
+        return self._exchange
 
     @property
     def temp_ref(self):
@@ -113,21 +121,15 @@ class RelocManager:
         return self._meshver
 
     @property
-    def mesh_p0(self):
-        """Holds the point P0 mesh."""
-
-        if self._meshp0 is None:
-            self._meshp0 = Mesh.buildPointCloud([self.p0], info=0)
-        return self._meshp0
-
-    @property
     def type_homo(self):
         """Holds the homogenisation type."""
 
         htype = HomoType.Bulk
         if any("FLEX" in name for name in self.corr_meca.keys()):
-            ASSERT(self.corr_ther is None)
+            ASSERT(not self.corr_ther)
             htype = HomoType.Plate
+            if "CORR_MECA31_CT" in self.corr_meca.keys():
+                htype = HomoType.PlateCT
 
         return htype
 
@@ -157,11 +159,10 @@ class RelocManager:
         return self._subinsts
 
     def __init__(self, kwargs):
-        """
-        Init function.
+        """Init function.
 
-        Args:
-            kwargs (dict) : Arguments dict from aster catalogue.
+        Arguments:
+            kwargs (dict): Keywords of the command.
         """
 
         self._x0, self._y0, self._z0 = kwargs.get("POSITION")
@@ -170,12 +171,12 @@ class RelocManager:
         self._elas_dict = kwargs.get("CORR_MECA", {})
         self._ther_dict = kwargs.get("CORR_THER", {})
         self._setup_pression(kwargs.get("PRESSION"))
+        self._setup_temp_ext(kwargs.get("TEMP_EXT"))
         self._setup_temp_ref(kwargs.get("AFFE"))
         self._crit = kwargs.get("CRITERE")
         self._prec = kwargs.get("PRECISION")
         self._subinsts = kwargs.get("INST")
         self._meshver = None
-        self._meshp0 = None
         self._fevol_tp0 = None
         self._temp_ref_field = None
         self._full = False
@@ -183,8 +184,7 @@ class RelocManager:
             self._make_full_correctors()
 
     def _setup_pression(self, p):
-        """
-        Sets the internal pressure function.
+        """Sets the internal pressure function.
 
         If `p` is None, a default constant pressure of 0.0 is used.
         """
@@ -196,13 +196,28 @@ class RelocManager:
                 UTMESS("F", "HOMO1_20")
             self._pres_int = p
 
-    def _setup_temp_ref(self, affe):
+    def _setup_temp_ext(self, t):
+        """Sets the fluid temperature function.
+
+        If `t` is None, a default constant temperature of 0.0 is used and the exchange with the
+        fluid is not taken into account. Otherwise, the exchange corrector CORR_ECHA is required.
         """
-        Sets the reference temperature (TEMP_DEF_ALPHA) from given materials.
+        self._exchange = t is not None
+        if t is None:
+            self._temp_ext = DEFI_CONSTANTE(VALE=0.0)
+        else:
+            if t.getProperties()[2] not in ("INST", "TOUTPARA"):
+                UTMESS("F", "HOMO1_26")
+            if "CORR_ECHA" not in (self._ther_dict or {}):
+                UTMESS("F", "HOMO1_25")
+            self._temp_ext = t
+
+    def _setup_temp_ref(self, affe):
+        """Sets the reference temperature (TEMP_DEF_ALPHA) from given materials.
 
         All materials must have the same TEMP_DEF_ALPHA (HOMO1_14).
 
-        Args:
+        Arguments:
             affe (list[dict]): Material prescriptions (AFFE keyword).
         """
 
@@ -219,17 +234,21 @@ class RelocManager:
         self._temp_ref = ltda[0]
 
     def _make_full_correctors(self):
-        """
-        Build the full field of correctors (COMPLET='OUI').
+        """Build the full field of correctors (COMPLET='OUI').
 
         CALC_MATE_HOMO computes the corrector fields on 1/8 of the VER, using its symmetries. The
         full corrector fields are obtained by symmetry with respect to the planes x=0, y=0 and z=0
-        (see `BuildFullSymmetryMassif`).
+        (see `BuildFullSymmetryMassif` and, for a plate, `BuildFullSymmetryPlaque`).
         """
         assert not self._full
         astermesh = None
         mod_ther = None
         mod_elas = None
+
+        if self.type_homo == HomoType.Bulk:
+            build_full_symmetry = BuildFullSymmetryMassif
+        else:
+            build_full_symmetry = BuildFullSymmetryPlaque
 
         elas = self._elas_dict
         if elas is not None:
@@ -237,7 +256,7 @@ class RelocManager:
             for name in elas.keys():
                 corr_sym = elas[name]
                 medcresu = corr_sym.createMedCouplingResult(prefix=f"{name}")
-                resuout = BuildFullSymmetryMassif(medcresu)
+                resuout = build_full_symmetry(medcresu)
                 if astermesh is None:
                     astermesh = Mesh()
                     astermesh.buildFromMedCouplingMesh(resuout.getMeshes()[0])
@@ -276,8 +295,7 @@ class RelocManager:
         self._full = True
 
     def getCorrectorMesh(self):
-        """
-        Get the VER mesh from the correctors and assert that it is unique.
+        """Get the VER mesh from the correctors and assert that it is unique.
 
         Returns:
             Mesh: The VER mesh.
@@ -302,8 +320,7 @@ class RelocManager:
         return check_meshpara(mesh)
 
     def _createVerMesh(self):
-        """
-        Internal function. Creates the VER mesh used for field localisation.
+        """Internal function. Creates the VER mesh used for field localisation.
 
         The mesh of the correctors is translated by `shift` (to P0 if TRANSLATION='OUI').
 
@@ -325,13 +342,12 @@ class RelocManager:
         self.setEvolTP0Function([1.0], [self.temp_ref], ext=True)
 
     def getReducedIndexes(self, resu):
-        """
-        Get the reduced list of storage indexes from a result.
+        """Get the reduced list of storage indexes from a result.
 
         If a list of times is given by the user (INST), returns the associated storage indexes,
         otherwise returns the full list of storage indexes.
 
-        Args:
+        Arguments:
             resu (ElasticResult | ThermalResult): Result datastructure.
 
         Returns:
@@ -354,7 +370,7 @@ class RelocManager:
         Temperature values are given as function of time.
         They are then used as access variable (pseudo-time) to interpolate the corrector fields.
 
-        Args:
+        Arguments:
             x (list[float]): Time values.
             y (list[float]): Temperature values.
             ext (bool): True to set linear extrapolation out of time bounds (default : False)
@@ -374,13 +390,12 @@ class RelocManager:
         self._fevol_tp0 = evol
 
     def getOneArrayCorrector(self, name, value):
-        """
-        Return the corrector field values as numpy ndarray.
+        """Return the corrector field values as numpy ndarray.
 
         The corrector is interpolated at the specified value of temperature, which is used as
         pseudo-time.
 
-        Args:
+        Arguments:
             name (str): The corrector field name (e.g. CORR_MECA11).
             value (float): Temperature value for field interpolation.
 
@@ -406,13 +421,12 @@ class RelocManager:
         return array
 
     def getElasticBulkArrays(self, value):
-        """
-        Return the elastic bulk corrector field values as list of ndarrays.
+        """Return the elastic bulk corrector field values as list of ndarrays.
 
         The correctors are interpolated at the specified value of temperature, which is used as
         pseudo-time.
 
-        Args:
+        Arguments:
             value (float): Value of temperature for interpolation.
 
         Returns:
@@ -441,17 +455,17 @@ class RelocManager:
         return arrays
 
     def getThermalBulkArrays(self, value):
-        """
-        Return the thermal bulk corrector field values as list of ndarrays.
+        """Return the thermal bulk corrector field values as list of ndarrays.
 
         The correctors are interpolated at the specified value of temperature, which is used as
         pseudo-time.
 
-        Args:
+        Arguments:
             value (float): Value of temperature for interpolation.
 
         Returns:
-            tuple[np.ndarray]: Values of CORR_THER11, CORR_THER22 and CORR_THER33.
+            tuple[np.ndarray]: Values of CORR_THER11, CORR_THER22, CORR_THER33 and CORR_ECHA
+                (zero without TEMP_EXT).
         """
 
         ASSERT(self.type_homo == HomoType.Bulk)
@@ -460,17 +474,65 @@ class RelocManager:
         chi_1 = self.getOneArrayCorrector("CORR_THER11", value)
         chi_2 = self.getOneArrayCorrector("CORR_THER22", value)
         chi_3 = self.getOneArrayCorrector("CORR_THER33", value)
-        arrays = (chi_1, chi_2, chi_3)
+        if self.exchange:
+            chi_e = self.getOneArrayCorrector("CORR_ECHA", value)
+        else:
+            chi_e = np.zeros(shape=chi_1.shape)
+        arrays = (chi_1, chi_2, chi_3, chi_e)
+
+        return arrays
+
+    def getElasticPlateArrays(self, value):
+        """Return the elastic plate corrector field values as list of ndarrays.
+
+        The correctors are interpolated at the specified value of temperature, which is used as
+        pseudo-time.
+
+        Arguments:
+            value (float): Value of temperature for interpolation.
+
+        Returns:
+            tuple[np.ndarray]: Values of CORR_MECA11_MEMB, CORR_MECA22_MEMB, CORR_MECA12_MEMB,
+                CORR_MECA11_FLEX, CORR_MECA22_FLEX, CORR_MECA12_FLEX, CORR_MECA31_CT and
+                CORR_MECA23_CT (zero for PLAQUE).
+        """
+
+        ASSERT(self.type_homo in (HomoType.Plate, HomoType.PlateCT))
+        ASSERT(self.corr_meca is not None)
+
+        chi_11_mm = self.getOneArrayCorrector("CORR_MECA11_MEMB", value)
+        chi_22_mm = self.getOneArrayCorrector("CORR_MECA22_MEMB", value)
+        chi_12_mm = self.getOneArrayCorrector("CORR_MECA12_MEMB", value)
+        chi_11_ff = self.getOneArrayCorrector("CORR_MECA11_FLEX", value)
+        chi_22_ff = self.getOneArrayCorrector("CORR_MECA22_FLEX", value)
+        chi_12_ff = self.getOneArrayCorrector("CORR_MECA12_FLEX", value)
+
+        if self.type_homo == HomoType.PlateCT:
+            chi_31_ct = self.getOneArrayCorrector("CORR_MECA31_CT", value)
+            chi_23_ct = self.getOneArrayCorrector("CORR_MECA23_CT", value)
+        else:
+            chi_31_ct = np.zeros(shape=chi_11_mm.shape)
+            chi_23_ct = np.zeros(shape=chi_11_mm.shape)
+
+        arrays = (
+            chi_11_mm,
+            chi_22_mm,
+            chi_12_mm,
+            chi_11_ff,
+            chi_22_ff,
+            chi_12_ff,
+            chi_31_ct,
+            chi_23_ct,
+        )
 
         return arrays
 
     def getP0ElasGlobalEvol(self, resu):
-        """
-        Extract the evolution of the elastic global solution at point P0.
+        """Extract the evolution of the elastic global solution at point P0.
 
         The global solution is the result of a computation using homogeneous parameters.
 
-        Args:
+        Arguments:
             resu (ElasticResult): The global solution.
 
         Returns:
@@ -484,14 +546,7 @@ class RelocManager:
             if name not in resu.getFieldsNames():
                 UTMESS("F", "HOMO1_6", valk=(name, resu.getName()))
 
-        resu_p0 = MOCK_PROJ_CHAMP(
-            RESULTAT=resu,
-            METHODE="COLLOCATION",
-            MAILLAGE_1=resu.getMesh(),
-            MAILLAGE_2=self.mesh_p0,
-            NOM_CHAM=("DEPL", "EPSI_NOEU"),
-            TYPE_CHAM="NOEU",
-        )
+        resu_p0 = PROJ_POINT(RESULTAT=resu, NOM_CHAM=("DEPL", "EPSI_NOEU"), POINT=[self.p0])
 
         dp0 = {}
         epsip0 = {}
@@ -508,13 +563,68 @@ class RelocManager:
 
         return dp0, epsip0
 
-    def getP0TherGlobalEvol(self, resu):
+    def getP0PlateGlobalEvol(self, resu):
+        """Extract the evolution of the plate global solution at point P0.
+
+        The global solution is the result of a computation with plate elements using homogeneous
+        parameters. The plate is parallel to the plane (x, y) and the generalized strains and
+        forces are given in the axes x and y.
+
+        Arguments:
+            resu (ElasticResult): The global solution.
+
+        Returns:
+            dict: Displacement and rotation of point P0 (DEPL) for each storage index.
+            dict: Generalized strains of point P0 (DEGE_NOEU) for each storage index.
+            dict: Generalized forces of point P0 (EFGE_NOEU) for each storage index, zero for
+                PLAQUE.
         """
-        Extract the evolution of the thermal global solution at point P0.
+
+        ASSERT(isinstance(resu, ElasticResult))
+        ASSERT(self.type_homo in (HomoType.Plate, HomoType.PlateCT))
+
+        mesh = resu.getMesh()
+        if mesh.isParallel():
+            UTMESS("F", "HOMO1_19", valk=mesh.getName())
+
+        coor_z = mesh.getCoordinates().toNumpy()[:, 2]
+        if abs(coor_z.max() - coor_z.min()) > MESH_TOL * max(1.0, abs(coor_z).max()):
+            UTMESS("F", "HOMO1_27", valk=HomoType.value2str(self.type_homo))
+
+        names = ["DEPL", "DEGE_NOEU"]
+        if self.type_homo == HomoType.PlateCT:
+            names.append("EFGE_NOEU")
+
+        for name in names:
+            if name not in resu.getFieldsNames():
+                UTMESS("F", "HOMO1_6", valk=(name, resu.getName()))
+
+        # plate in the (X, Y) plane: the point has the dimension of the mesh
+        point = self.p0[: mesh.getDimension()]
+        resu_p0 = PROJ_POINT(RESULTAT=resu, NOM_CHAM=names, POINT=[point])
+
+        dp0 = {}
+        degep0 = {}
+        efgep0 = {}
+        nordre = resu.getAccessParameters()["NUME_ORDRE"]
+
+        for n in nordre:
+            dp0[n] = np.array(resu_p0.getField("DEPL", n).getValues())
+            degep0[n] = np.array(resu_p0.getField("DEGE_NOEU", n).getValues())
+
+            if self.type_homo == HomoType.PlateCT:
+                efgep0[n] = np.array(resu_p0.getField("EFGE_NOEU", n).getValues())
+            else:
+                efgep0[n] = np.zeros(8)
+
+        return dp0, degep0, efgep0
+
+    def getP0TherGlobalEvol(self, resu):
+        """Extract the evolution of the thermal global solution at point P0.
 
         The global solution is the result of a computation using homogeneous parameters.
 
-        Args:
+        Arguments:
             resu (ThermalResult): The global solution.
 
         Returns:
@@ -527,14 +637,7 @@ class RelocManager:
             if name not in resu.getFieldsNames():
                 UTMESS("F", "HOMO1_6", valk=(name, resu.getName()))
 
-        resu_p0 = MOCK_PROJ_CHAMP(
-            RESULTAT=resu,
-            METHODE="COLLOCATION",
-            MAILLAGE_1=resu.getMesh(),
-            MAILLAGE_2=self.mesh_p0,
-            NOM_CHAM=("TEMP", "GRAT_NOEU"),
-            TYPE_CHAM="NOEU",
-        )
+        resu_p0 = PROJ_POINT(RESULTAT=resu, NOM_CHAM=("TEMP", "GRAT_NOEU"), POINT=[self.p0])
 
         tp0 = {}
         gratp0 = {}

@@ -29,10 +29,9 @@ from . import mate_homo_utilities as utilities
 
 
 def create_flexion_displacement(mesh, key):
-    """
-    Displacement u0 whose strain is the PRE_EPSI of a flexion corrector.
+    """Displacement u0 whose strain is the PRE_EPSI of a flexion corrector.
 
-    Args:
+    Arguments:
         mesh (Mesh): VER mesh.
         key (str): Flexion corrector (11, 22 or 12).
 
@@ -60,11 +59,11 @@ def create_flexion_displacement(mesh, key):
 
 
 def calc_flexion_stress(CORR_MECA_FLEX, U0):
-    """
-    Total stress C:(eps(u) - eps0) of a flexion corrector, computed as SIGM_ELNO of u - u0
-    since CALC_CHAMP ignores PRE_EPSI.
+    """Compute the total stress C:(eps(u) - eps0) of a flexion corrector.
 
-    Args:
+    The stress is computed as SIGM_ELNO of u - u0 since CALC_CHAMP ignores PRE_EPSI.
+
+    Arguments:
         CORR_MECA_FLEX (ElasticResult): Flexion corrector.
         U0 (FieldOnNodesReal): Displacement u0.
 
@@ -87,16 +86,20 @@ def calc_flexion_stress(CORR_MECA_FLEX, U0):
 
 
 def calc_load_ct(MODME, ls_D_hom, SIGM11_ff, SIGM22_ff, SIGM12_ff, direction):
-    """
-    Body force (ELNO) of a transverse shear corrector, for a unit shear force:
+    """Compute the body force (ELNO) of a transverse shear corrector.
+
+    For a unit shear force:
+
     - 31: f = 2/3 s(M11).e1 + 1/3 s(M12).e2
     - 23: f = 2/3 s(M22).e2 + 1/3 s(M12).e1
     with s(M) = sum d s(chi) the stress for a unit bending moment, d = D^-1.
 
-    Args:
+    Arguments:
         MODME (Model): Mechanical model.
         ls_D_hom (dict[float, ndarray]): Flexion matrix D for each pseudo-time value.
-        SIGM11_ff, SIGM22_ff, SIGM12_ff (ElasticResult): Stresses of the flexion correctors.
+        SIGM11_ff (ElasticResult): Stress of the flexion corrector 11.
+        SIGM22_ff (ElasticResult): Stress of the flexion corrector 22.
+        SIGM12_ff (ElasticResult): Stress of the flexion corrector 12.
         direction (str): 31 or 23.
 
     Returns:
@@ -144,13 +147,12 @@ def calc_load_ct(MODME, ls_D_hom, SIGM11_ff, SIGM22_ff, SIGM12_ff, direction):
 
 
 def calc_corr_plaque_ct(MODME, CHMATME, L_INST, ls_D_hom, **fields):
-    """
-    Transverse shear correctors (Lebée and Sab method).
+    """Transverse shear correctors (Lebée and Sab method).
 
     The half VER is loaded by the body force of `calc_load_ct`, with free upper face and no
     prescribed strain. The load has the parity of the flexion: DX = DY = 0 on the mid-plane.
 
-    Args:
+    Arguments:
         MODME (Model): Mechanical model.
         CHMATME (MaterialField): Mechanical material field.
         L_INST (ListOfFloats): Pseudo-time values (values of the command variable).
@@ -227,11 +229,11 @@ def calc_corr_plaque_ct(MODME, CHMATME, L_INST, ls_D_hom, **fields):
 
 
 def calc_tabpara_plaque_ct(tabpara, volume_ver, ls_group_ma, ep_ver, **fields):
-    """
-    Transverse shear stiffness CISA = 1 / f, with f the strain energy of the shear corrector
-    per unit area, added to the table of the PLAQUE case.
+    """Add the transverse shear stiffness to the table of the PLAQUE case.
 
-    Args:
+    CISA = 1 / f, with f the strain energy of the shear corrector per unit area.
+
+    Arguments:
         tabpara (Table): Table of the PLAQUE case.
         volume_ver (float): Volume of the half VER, cavities included.
         ls_group_ma (list[str]): Groups where properties are prescribed.
@@ -239,8 +241,8 @@ def calc_tabpara_plaque_ct(tabpara, volume_ver, ls_group_ma, ep_ver, **fields):
         **fields (ElasticResult): Transverse shear correctors.
 
     Returns:
-        dict[float, ndarray]: Shear matrix for each value of the command variable.
-        Table: Table of all the homogeneous parameters.
+        tuple: Shear matrix for each value of the command variable (*dict[float, ndarray]*)
+        and table of all the homogeneous parameters (*Table*).
     """
 
     CORR_MECA31_CT = fields["CORR_MECA31_CT"]

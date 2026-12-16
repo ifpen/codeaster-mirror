@@ -25,6 +25,9 @@ from ...CodeCommands import (
     AFFE_CHAR_MECA,
     AFFE_CHAR_MECA_F,
     AFFE_CHAR_THER,
+    AFFE_CHAR_THER_F,
+    CREA_CHAMP,
+    DEFI_CONSTANTE,
     FORMULE,
     MECA_STATIQUE,
     THER_LINEAIRE,
@@ -76,25 +79,32 @@ PARAMASSIF = [
     "K33",
     "ISOTRANS",
     "TEMP_DEF_ALPHA",
+    "H_VOL",
+    "BIOT",
 ]
 
 
-def calc_corr_massif_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls_group_ma):
-    """
-    Compute the elastic and thermal correctors for the MASSIF (Bulk) case.
+def calc_corr_massif_syme(
+    MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls_group_ma, h_calc=None
+):
+    """Compute the elastic and thermal correctors for the MASSIF (Bulk) case.
 
     This function performs a series of mechanical and thermal analyses to compute
     the corrector fields for a bulk material. Specifically, it conducts seven
     mechanical static analyses (MECA_STATIQUE) and three thermal linear analyses
     (THER_LINEAIRE). If the group `face_int` is present in the mesh, an
     additional mechanical static analysis is performed to compute the internal
-    pressure corrector.
+    pressure corrector. If an exchange coefficient with a fluid flowing in the cavities
+    is given, an additional thermal linear analysis is performed to compute the exchange
+    corrector: unit source in the solid, exchange with a fluid at zero temperature on the
+    cavity walls (group `face_int`) and no flux on the faces of the VER. The solution is
+    normalized by its mean value on the solid (zero mean corrector).
 
     The function also handles the computation of homogeneous parameters for
     various temperature values by treating the temperature as a pseudo-time
     value. This allows for the calculation of temperature-dependent properties.
 
-    Args:
+    Arguments:
         MODME (Model): The mechanical model used for the analyses.
         CHMATME (MaterialField): The mechanical material field containing
             material properties.
@@ -107,6 +117,8 @@ def calc_corr_massif_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
             pseudo-time (temperature).
         ls_group_ma (list[str]): A list of groups where properties are
             prescribed.
+        h_calc (Function): Exchange coefficient as a function of pseudo-time
+            (temperature), or None if there is no exchange with a fluid.
 
     Returns:
         ElasticResultDict: A dictionary containing the elastic correctors for
@@ -227,6 +239,13 @@ def calc_corr_massif_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
 
     CHAR3 = AFFE_CHAR_THER(MODELE=MODTH, PRE_GRAD_TEMP=_F(GROUP_MA=ls_group_ma, FLUX_Z=-1.0))
 
+    if h_calc is not None:
+        CHARECHA = AFFE_CHAR_THER_F(
+            MODELE=MODTH,
+            SOURCE=_F(GROUP_MA=ls_group_ma, SOUR=DEFI_CONSTANTE(VALE=1.0)),
+            ECHANGE=_F(GROUP_MA="face_int", COEF_H=h_calc, TEMP_EXT=DEFI_CONSTANTE(VALE=0.0)),
+        )
+
     elas_fields = ElasticResultDict()
     ther_fields = ThermalResultDict()
 
@@ -331,12 +350,23 @@ def calc_corr_massif_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
         EXCIT=(_F(CHARGE=CHAR3), _F(CHARGE=SYME_THER_33)),
     )
 
+    # Calcul du correcteur THERMIQUE d'échange avec le fluide des cavités
+    # ======================================================================
+    if h_calc is not None:
+        THETA = THER_LINEAIRE(
+            MODELE=MODTH,
+            CHAM_MATER=CHMATTH,
+            TYPE_CALCUL="STAT",
+            INCREMENT=_F(LIST_INST=L_INST),
+            EXCIT=_F(CHARGE=CHARECHA),
+        )
+        ther_fields["CORR_ECHA"] = utilities.normalize_exchange_corrector(THETA, ls_group_ma)
+
     return elas_fields, ther_fields
 
 
-def calc_loimel_massif(DEPLMATE, ls_group_tout):
-    """
-    Compute the integrals of material parameters on the VER mesh (mixing laws).
+def calc_loimel_massif(DEPLMATE, ls_group_tout, h_calc=None):
+    """Compute the integrals of material parameters on the VER mesh (mixing laws).
 
     The material parameters are evaluated at each pseudo-time value with the mechanical result
     with blocked displacements (CALC_CHAMP, MATE_ELGA) and integrated on the solid (POST_ELEM).
@@ -349,10 +379,14 @@ def calc_loimel_massif(DEPLMATE, ls_group_tout):
     - RHO: Density
     - RHO_CP: Product of density with specific heat
     - LAMBDA_THER: Thermal conductivity
+    - H_WALL: Exchange coefficient with the fluid of the cavities, integrated on the cavity
+      walls (first order of the volumetric exchange coefficient, zero without exchange)
 
-    Args:
+    Arguments:
         DEPLMATE (ElasticResult): Mechanical result with blocked displacements.
         ls_group_tout (list[str]): List of groups where properties are prescribed.
+        h_calc (Function): Exchange coefficient as a function of pseudo-time, or None if there
+            is no exchange with a fluid.
 
     Returns:
         dict: The integrals of the parameters, as lists over the pseudo-time values.
@@ -417,19 +451,26 @@ def calc_loimel_massif(DEPLMATE, ls_group_tout):
         MATE_INTE.EXTR_TABLE().values()[key] for key in ("INTE_RHO", "INTE_RHO_CP", "INTE_LAMBDA")
     ]
 
+    insts = DEPLMATE.getAccessParameters()["INST"]
+    out["H_WALL"] = [0.0] * len(insts)
+    if h_calc is not None:
+        area_wall = utilities.measure(DEPLMATE.getModel(), ("face_int",), "2D")
+        out["H_WALL"] = [h_calc(inst) * area_wall for inst in insts]
+
     return out
 
 
-def calc_tabpara_massif(DEPLMATE, volume_ver, ls_group_ma, varc_name, ls_varc, **fields):
-    """
-    Compute the homogeneous properties values.
+def calc_tabpara_massif(
+    DEPLMATE, volume_ver, ls_group_ma, varc_name, ls_varc, h_calc=None, **fields
+):
+    """Compute the homogeneous properties values.
 
     This function calculates the homogeneous elastic and thermal properties for
     a bulk material (MASSIF) case. It uses mechanical and thermal corrector
     fields to compute the properties at various temperatures or irradiation
     levels.
 
-    Args:
+    Arguments:
         DEPLMATE (ElasticResult): Mechanical result from the 0-load boundary
             condition.
         volume_ver (float): Volume of the Representative Volume Element (VER), cavities included.
@@ -438,6 +479,10 @@ def calc_tabpara_massif(DEPLMATE, volume_ver, ls_group_ma, varc_name, ls_varc, *
             temperature, IRRA for irradiation).
         ls_varc (list[float]): List of values for the command variable at which
             parameters are computed.
+        h_calc (Function): Exchange coefficient as a function of pseudo-time (temperature), or
+            None if there is no exchange with a fluid. With the exchange corrector, the
+            volumetric exchange coefficient H_VOL and the indicator BIOT are computed,
+            otherwise they are set to zero.
         **fields (ElasticResultDict, ThermalResultDict): Corrector fields for
             mechanical and thermal analyses.
 
@@ -466,8 +511,11 @@ def calc_tabpara_massif(DEPLMATE, volume_ver, ls_group_ma, varc_name, ls_varc, *
 
     ASSERT(len(insts_meca) == len(insts_ther) == len(ls_varc))
 
+    CORR_ECHA = fields.get("CORR_ECHA")
+    with_echa = h_calc is not None and CORR_ECHA is not None
+
     dictpara = utilities.create_empty_dictpara([varc_name] + PARAMASSIF)
-    loimel = calc_loimel_massif(DEPLMATE, ls_group_ma)
+    loimel = calc_loimel_massif(DEPLMATE, ls_group_ma, h_calc if with_echa else None)
     tda = utilities.get_temp_def_alpha_result(DEPLMATE)
     ls_A_hom = {}
     ls_K_hom = {}
@@ -622,6 +670,29 @@ def calc_tabpara_massif(DEPLMATE, volume_ver, ls_group_ma, varc_name, ls_varc, *
         dictpara["RHO_CP"].append(RHO_CP)
         dictpara["ISOTRANS"].append(check_isotrop_trans)
         dictpara["TEMP_DEF_ALPHA"].append(tda)
+
+        # Échange avec le fluide des cavités : loi des mélanges (premier ordre) diminuée de la
+        # contribution du correcteur sur la paroi des cavités
+        H_VOL = BIOT = 0.0
+        if with_echa:
+            CHI = CREA_CHAMP(
+                RESULTAT=CORR_ECHA,
+                TYPE_CHAM="NOEU_TEMP_R",
+                OPERATION="EXTR",
+                NOM_CHAM="TEMP",
+                INST=inst_ther,
+            )
+            work_echa = h_calc(inst_ther) * utilities.integrate_field(
+                CHI, CORR_ECHA.getModel(), ("face_int",), "2D"
+            )
+            H_VOL = (1 / volume_ver) * (loimel["H_WALL"][i] - work_echa)
+            BIOT = (1 / volume_ver) * loimel["H_WALL"][i] / H_VOL - 1.0
+
+            logger.debug(f"<HOMO-WORK><V {inst_ther}>: ECHA {work_echa}")
+            logger.debug(f"<HOMO-LOIMEL><V {inst_ther}>: H_WALL {loimel['H_WALL'][i]}")
+
+        dictpara["H_VOL"].append(H_VOL)
+        dictpara["BIOT"].append(BIOT)
 
     dictpara[varc_name] = ls_varc
 

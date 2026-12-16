@@ -1,0 +1,247 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+# PROJ_POINT: projection of nodal fields on a list of points.
+# Linear fields are used so that the collocation is exact: the projected values are checked
+# against the analytical solution, both in sequential (zzzz517a) and parallel (zzzz517b).
+
+import numpy as np
+
+from code_aster.Commands import *
+from code_aster import CA
+
+DEBUT(CODE="OUI")
+
+test = CA.TestCase()
+parallel = CA.MPI.ASTER_COMM_WORLD.Get_size() > 1
+
+if parallel:
+    MA = CA.ParallelMesh.buildCube(l=1.0, refine=3)
+else:
+    MA = CA.Mesh.buildCube(l=1.0, refine=3)
+
+MO_MECA = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
+MO_THER = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(TOUT="OUI", PHENOMENE="THERMIQUE", MODELISATION="3D"))
+
+
+# Analytical fields, t is the time
+def depl(t, x, y, z):
+    return [t * (1.0 + x + 2.0 * y + 3.0 * z), t * (2.0 - x), t * (1.0 + z)]
+
+
+def temp(t, x, y, z):
+    return [20.0 + 10.0 * t + x + 2.0 * y + 3.0 * z]
+
+
+def nodal_field(mesh, quantity, cmps, func):
+    """Build a nodal field from an analytical function of the coordinates."""
+    sfield = CA.SimpleFieldOnNodesReal(mesh, quantity, cmps, True)
+    values, mask = sfield.toNumpy()
+    xyz = mesh.getCoordinates().toNumpy()
+    for i, (x, y, z) in enumerate(xyz):
+        values[i, :] = func(x, y, z)
+    mask[:, :] = True
+    return sfield.toFieldOnNodes()
+
+
+INSTS = (1.0, 2.0)
+
+RESU_MECA = CREA_RESU(
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_ELAS",
+    NOM_CHAM="DEPL",
+    AFFE=[
+        _F(
+            CHAM_GD=nodal_field(
+                MA, "DEPL_R", ["DX", "DY", "DZ"], lambda x, y, z, t=t: depl(t, x, y, z)
+            ),
+            MODELE=MO_MECA,
+            INST=t,
+        )
+        for t in INSTS
+    ],
+)
+
+RESU_THER = CREA_RESU(
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_THER",
+    NOM_CHAM="TEMP",
+    AFFE=[
+        _F(
+            CHAM_GD=nodal_field(MA, "TEMP_R", ["TEMP"], lambda x, y, z, t=t: temp(t, x, y, z)),
+            MODELE=MO_THER,
+            INST=t,
+        )
+        for t in INSTS
+    ],
+)
+
+# Points deliberately not sorted (neither by coordinates nor by mesh node order):
+# cube corner, mesh node (on a subdomain interface in parallel), point inside a cell
+POINTS = ((1.0, 1.0, 1.0), (0.5, 0.5, 0.5), (0.3, 0.4, 0.7))
+
+PROJ_MECA = PROJ_POINT(RESULTAT=RESU_MECA, NOM_CHAM="DEPL", POINT=np.array(POINTS))
+
+PROJ_THER = PROJ_POINT(RESULTAT=RESU_THER, NOM_CHAM="TEMP", POINT=POINTS, INST=2.0)
+
+# Structure of the results
+test.assertEqual(PROJ_MECA.getType(), "EVOL_ELAS")
+test.assertEqual(PROJ_THER.getType(), "EVOL_THER")
+test.assertFalse(PROJ_MECA.getMesh().isParallel())
+test.assertEqual(PROJ_MECA.getMesh().getNumberOfNodes(), len(POINTS))
+test.assertSequenceEqual(PROJ_MECA.getIndexes(), [1, 2])
+test.assertSequenceEqual(PROJ_THER.getIndexes(), [2])
+test.assertAlmostEqual(PROJ_THER.getTime(2), 2.0)
+
+# Complete tables, node by node
+TAB_MECA = CREA_TABLE(RESU=_F(RESULTAT=PROJ_MECA, NOM_CHAM="DEPL", TOUT="OUI", TOUT_CMP="OUI"))
+TAB_THER = CREA_TABLE(RESU=_F(RESULTAT=PROJ_THER, NOM_CHAM="TEMP", TOUT="OUI", TOUT_CMP="OUI"))
+IMPR_TABLE(TABLE=TAB_MECA)
+IMPR_TABLE(TABLE=TAB_THER)
+
+
+def check_order(table, insts):
+    """The rows of each time step must follow the order of the input points."""
+    values = table.EXTR_TABLE().values()
+    test.assertEqual(len(values["NOEUD"]), len(insts) * len(POINTS))
+    for irow, node in enumerate(values["NOEUD"]):
+        ipt = irow % len(POINTS)
+        test.assertEqual(node.strip(), str(ipt + 1))
+        test.assertAlmostEqual(values["INST"][irow], insts[irow // len(POINTS)])
+        for cmp, coor in zip(("COOR_X", "COOR_Y", "COOR_Z"), POINTS[ipt]):
+            test.assertAlmostEqual(values[cmp][irow], coor, delta=1.0e-12)
+
+
+check_order(TAB_MECA, INSTS)
+check_order(TAB_THER, (2.0,))
+
+# Values checked against the analytical solution
+for ipt, (x, y, z) in enumerate(POINTS, 1):
+    for t in INSTS:
+        for cmp, refe in zip(("DX", "DY", "DZ"), depl(t, x, y, z)):
+            TEST_TABLE(
+                REFERENCE="ANALYTIQUE",
+                PRECISION=1.0e-10,
+                VALE_CALC=refe,
+                VALE_REFE=refe,
+                NOM_PARA=cmp,
+                TABLE=TAB_MECA,
+                FILTRE=(_F(NOM_PARA="NOEUD", VALE_K=str(ipt)), _F(NOM_PARA="INST", VALE=t)),
+            )
+
+    refe = temp(2.0, x, y, z)[0]
+    TEST_TABLE(
+        REFERENCE="ANALYTIQUE",
+        PRECISION=1.0e-10,
+        VALE_CALC=refe,
+        VALE_REFE=refe,
+        NOM_PARA="TEMP",
+        TABLE=TAB_THER,
+        FILTRE=(_F(NOM_PARA="NOEUD", VALE_K=str(ipt)), _F(NOM_PARA="INST", VALE=2.0)),
+    )
+
+# Quadratic mesh, explicit MODELE assigned on a group only (the mesh also has faces and edges);
+# one point is located at a middle node of an edge
+if parallel:
+    MAQ = CA.ParallelMesh.buildCube(l=1.0, refine=2)
+else:
+    MAQ = CA.Mesh.buildCube(l=1.0, refine=2)
+MAQ = CREA_MAILLAGE(MAILLAGE=MAQ, LINE_QUAD=_F(TOUT="OUI"))
+
+MO_QUAD = AFFE_MODELE(MAILLAGE=MAQ, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
+MO_VOLU = AFFE_MODELE(
+    MAILLAGE=MAQ, AFFE=_F(GROUP_MA="VOLUME", PHENOMENE="MECANIQUE", MODELISATION="3D")
+)
+RESU_QUAD = CREA_RESU(
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_ELAS",
+    NOM_CHAM="DEPL",
+    AFFE=_F(
+        CHAM_GD=nodal_field(MAQ, "DEPL_R", ["DX", "DY", "DZ"], lambda x, y, z: depl(1.0, x, y, z)),
+        MODELE=MO_QUAD,
+        INST=1.0,
+    ),
+)
+POINTS_QUAD = ((0.5, 0.5, 0.625), (0.1, 0.9, 0.3))
+PROJ_QUAD = PROJ_POINT(RESULTAT=RESU_QUAD, MODELE=MO_VOLU, NOM_CHAM="DEPL", POINT=POINTS_QUAD)
+TAB_QUAD = CREA_TABLE(RESU=_F(RESULTAT=PROJ_QUAD, NOM_CHAM="DEPL", TOUT="OUI", TOUT_CMP="OUI"))
+for ipt, (x, y, z) in enumerate(POINTS_QUAD, 1):
+    for cmp, refe in zip(("DX", "DY", "DZ"), depl(1.0, x, y, z)):
+        TEST_TABLE(
+            REFERENCE="ANALYTIQUE",
+            PRECISION=1.0e-10,
+            VALE_CALC=refe,
+            VALE_REFE=refe,
+            NOM_PARA=cmp,
+            TABLE=TAB_QUAD,
+            FILTRE=_F(NOM_PARA="NOEUD", VALE_K=str(ipt)),
+        )
+
+# 2D model
+if parallel:
+    MA2D = CA.ParallelMesh.buildSquare(l=1.0, refine=3)
+else:
+    MA2D = CA.Mesh.buildSquare(l=1.0, refine=3)
+MO_2D = AFFE_MODELE(
+    MAILLAGE=MA2D, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="D_PLAN")
+)
+RESU_2D = CREA_RESU(
+    OPERATION="AFFE",
+    TYPE_RESU="EVOL_ELAS",
+    NOM_CHAM="DEPL",
+    AFFE=_F(
+        CHAM_GD=nodal_field(MA2D, "DEPL_R", ["DX", "DY"], lambda x, y, z: depl(1.0, x, y, 0.0)[:2]),
+        MODELE=MO_2D,
+        INST=1.0,
+    ),
+)
+POINTS_2D = ((0.8, 0.15), (0.5, 0.5))
+PROJ_2D = PROJ_POINT(RESULTAT=RESU_2D, NOM_CHAM="DEPL", POINT=np.array(POINTS_2D))
+TAB_2D = CREA_TABLE(RESU=_F(RESULTAT=PROJ_2D, NOM_CHAM="DEPL", TOUT="OUI", TOUT_CMP="OUI"))
+for ipt, (x, y) in enumerate(POINTS_2D, 1):
+    for cmp, refe in zip(("DX", "DY"), depl(1.0, x, y, 0.0)):
+        TEST_TABLE(
+            REFERENCE="ANALYTIQUE",
+            PRECISION=1.0e-10,
+            VALE_CALC=refe,
+            VALE_REFE=refe,
+            NOM_PARA=cmp,
+            TABLE=TAB_2D,
+            FILTRE=_F(NOM_PARA="NOEUD", VALE_K=str(ipt)),
+        )
+
+# Invalid inputs (in parallel, an error aborts MPI)
+if not parallel:
+    with test.assertRaisesRegex(CA.AsterError, "PROJPOINT_3"):
+        PROJ_POINT(RESULTAT=RESU_MECA, NOM_CHAM="DEPL", POINT=[[0.5, 0.5]])
+    with test.assertRaisesRegex(CA.AsterError, "PROJPOINT_7"):
+        PROJ_POINT(RESULTAT=RESU_MECA, NOM_CHAM="DEPL", POINT=[[0.5, 0.5, 0.5], [0.5, 0.5]])
+    with test.assertRaisesRegex(CA.AsterError, "PROJPOINT_4"):
+        PROJ_POINT(RESULTAT=RESU_MECA, NOM_CHAM="EPSI_NOEU", POINT=[[0.5, 0.5, 0.5]])
+    with test.assertRaisesRegex(CA.AsterError, "PROJPOINT_5"):
+        PROJ_POINT(RESULTAT=RESU_MECA, NOM_CHAM="DEPL", POINT=[[0.5, 0.5, 0.5]], INST=9.0)
+
+# A point outside the model must stop the command (in parallel, an error aborts MPI)
+if not parallel:
+    with test.assertRaisesRegex(CA.AsterError, "PROJPOINT_1"):
+        PROJ_POINT(RESULTAT=RESU_MECA, NOM_CHAM="DEPL", POINT=[[2.0, 0.5, 0.5]])
+
+test.printSummary()
+
+FIN()

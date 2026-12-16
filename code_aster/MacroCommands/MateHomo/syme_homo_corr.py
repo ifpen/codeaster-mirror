@@ -21,9 +21,7 @@ from .syme_utilities import SymmetryManager
 
 
 def BuildFullSymmetryMassif(resuin):
-    """
-    Returns a new result containing the symmetric projection merged with the
-    current one.
+    """Return a new result with the symmetric projection merged with the current one.
 
     This function performs a symmetric projection of the input corrector fields
     along the `X`, `Y`, and `Z` axes, with respect to the Cartesian origin
@@ -31,7 +29,7 @@ def BuildFullSymmetryMassif(resuin):
     nodal fields are considered in this process. The resulting fields are merged
     to produce a comprehensive symmetric dataset.
 
-    Args:
+    Arguments:
         resuin (MEDFileData): The input corrector fields to be symmetrically
             projected.
 
@@ -44,6 +42,34 @@ def BuildFullSymmetryMassif(resuin):
     pmanager_x = SymmetryManager(point, "X")
     pmanager_y = SymmetryManager(point, "Y")
     pmanager_z = SymmetryManager(point, "Z")
+
+    projX = pmanager_x.build_symmetry(resuin)
+    projY = pmanager_y.build_symmetry(projX)
+    projZ = pmanager_z.build_symmetry(projY)
+
+    return projZ
+
+
+def BuildFullSymmetryPlaque(resuin):
+    """Return a new result with the symmetric projection merged with the current one (plate).
+
+    This function performs the same symmetric projections as `BuildFullSymmetryMassif`, the
+    projection along the `Z` axis taking into account the parity of the plate correctors with
+    respect to the mid-plane (see `SymmetryManager`).
+
+    Arguments:
+        resuin (MEDFileData): The input corrector fields to be symmetrically
+            projected.
+
+    Returns:
+        MEDFileData: The output corrector fields containing the symmetric
+            projections merged with the original data.
+    """
+
+    point = [0, 0, 0]
+    pmanager_x = SymmetryManager(point, "X")
+    pmanager_y = SymmetryManager(point, "Y")
+    pmanager_z = SymmetryManager(point, "Z", plate=True)
 
     projX = pmanager_x.build_symmetry(resuin)
     projY = pmanager_y.build_symmetry(projX)

@@ -106,14 +106,6 @@ Les correcteurs fournis ne respectent pas le type d'homogénéisation '%(k1)s'.
 Le fichier fourni ne contient pas de correcteurs.
 """
     ),
-    18: _(
-        """
-Le point demandé est partagé par plusieurs (%(i1)d) domaines du calcul distribué et cela peut avoir une influence sur les valeurs interpolées.
-
-Conseil :
-Vous pouvez sauvegarder le résultat dans un fichier unique puis le recharger en séquentiel.
-"""
-    ),
     19: _(
         """
 Le maillage fourni %(k1)s est de type parallèle et n'est pas supporté par cette fonctionnalité.
@@ -129,9 +121,32 @@ La pression fournie n'est pas une fonction du temps.
 Le maillage fourni, %(k1)s, est linéaire. Il est recommandé d'utiliser un maillage quadratique pour cette application.
 """
     ),
-    22: _(
+    23: _(
         """
-Le point demandé est hors du domaine.
+Le mot-clé ECHANGE nécessite un VER comportant au moins une cavité (paroi d'échange avec le
+fluide), or le maillage '%(k1)s' n'en contient pas.
+"""
+    ),
+    24: _(
+        """
+Le coefficient d'échange COEF_H doit être CONSTANT ou FONCTION de '%(k1)s'.
+"""
+    ),
+    25: _(
+        """
+Le mot-clé TEMP_EXT nécessite le correcteur d'échange dans CORR_THER : il faut
+renseigner le mot-clé ECHANGE de CALC_MATE_HOMO.
+"""
+    ),
+    26: _(
+        """
+La température du fluide TEMP_EXT n'est pas une fonction du temps.
+"""
+    ),
+    27: _(
+        """
+Pour TYPE_HOMO='%(k1)s', le maillage du résultat global doit être une plaque plane parallèle au
+plan (X, Y) : les déformations et les efforts généralisés sont lus dans les axes X et Y.
 """
     ),
 }

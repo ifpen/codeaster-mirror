@@ -24,8 +24,7 @@ from . import MESH_TOL
 
 
 def prepare_mesh_syme(meshin, affe_groups, affe_all):
-    """
-    Prepare a new mesh for homogenisation computations.
+    """Prepare a new mesh for homogenisation computations.
 
     Only the 3D part of the original mesh and its 3D groups are kept. A volume group 'BODY' is
     created from the list of user material prescriptions. The face groups 'face_xmin', ...,
@@ -33,7 +32,7 @@ def prepare_mesh_syme(meshin, affe_groups, affe_all):
     (walls of the cavities, if any), and node groups are created for the boundary conditions
     of the correctors (see `rebuild_with_groups`).
 
-    Args:
+    Arguments:
         meshin (MEDFileUMesh): The user-provided VER mesh.
         affe_groups (list[str]): Groups of cells given in the material prescriptions.
         affe_all (bool): True if TOUT='OUI' is used.
@@ -100,10 +99,9 @@ def prepare_mesh_syme(meshin, affe_groups, affe_all):
 
 
 def get_mesh_size(mcmesh):
-    """
-    Calculate the size of the bounding box of a mesh.
+    """Calculate the size of the bounding box of a mesh.
 
-    Args:
+    Arguments:
         mcmesh (MEDFileUMesh): Input mesh.
 
     Returns:
@@ -127,13 +125,12 @@ def get_mesh_size(mcmesh):
 
 
 def check_meshpara(mesh):
-    """
-    Check the type of the user mesh.
+    """Check the type of the user mesh.
 
     An error is raised if the mesh is parallel (HOMO1_19), an alarm is emitted if the mesh is
     not quadratic (HOMO1_21).
 
-    Args:
+    Arguments:
         mesh (Mesh): The user-provided VER mesh.
 
     Returns:
@@ -148,8 +145,7 @@ def check_meshpara(mesh):
 
 
 def check_meshdim(m0):
-    """
-    Perform dimensional checks on the input user mesh.
+    """Perform dimensional checks on the input user mesh.
 
     The mesh must:
     - consist of a single connected zone (HOMO1_1),
@@ -157,7 +153,7 @@ def check_meshdim(m0):
     - have the minimum of its bounding box at the cartesian origin, within a tolerance
       (HOMO1_15).
 
-    Args:
+    Arguments:
         m0 (MEDCouplingUMesh): The input user mesh to be checked.
 
     Returns:
@@ -184,8 +180,7 @@ def check_meshdim(m0):
 
 
 def rebuild_with_groups(m0, l0groups):
-    """
-    Rebuild the mesh while preserving 3D groups and creating new 2D and 0D groups.
+    """Rebuild the mesh while preserving 3D groups and creating new 2D and 0D groups.
 
     The 3D cells are oriented, the skin of the mesh is computed and the following groups are
     created:
@@ -195,7 +190,7 @@ def rebuild_with_groups(m0, l0groups):
       'edges_face_zmax'), on these faces without their edges ('face_zmin_no_edges',
       'face_zmax_no_edges'), and a node 'lock_rigi' to block the rigid body motions.
 
-    Args:
+    Arguments:
         m0 (MEDCouplingUMesh): The original 3D mesh.
         l0groups (list[DataArrayInt]): List of 3D groups to be preserved in the new mesh.
 

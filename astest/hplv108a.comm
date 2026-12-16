@@ -43,6 +43,8 @@ MA = LIRE_MAILLAGE(UNITE=20, FORMAT="MED")
 UN = DEFI_CONSTANTE(VALE=1.0)
 POISSON = DEFI_CONSTANTE(VALE=0.3)
 ZERO = DEFI_CONSTANTE(VALE=0.0)
+h_wall = 0.1
+COEF_H = DEFI_CONSTANTE(VALE=h_wall)
 
 MATEUNI = DEFI_MATERIAU(
     ELAS_FO=_F(E=UN, NU=POISSON, ALPHA=UN, RHO=UN, TEMP_DEF_ALPHA=20.0),
@@ -58,6 +60,7 @@ TAB_HOMO = CALC_MATE_HOMO(
     AFFE=_F(GROUP_MA="plaque", MATER=MATEUNI),
     VARC=_F(NOM_VARC="TEMP", VALE=(20,)),
     TYPE_HOMO="MASSIF",
+    ECHANGE=_F(COEF_H=COEF_H),
     CORR_MECA=CO("CORR_MECA"),
     CORR_THER=CO("CORR_THER"),
 )
@@ -91,6 +94,86 @@ check_parity(CORR_THER["CORR_THER11"], "CORR_THER11", 0, 1, False)
 check_parity(CORR_THER["CORR_THER22"], "CORR_THER22", 0, 1, True)
 check_parity(CORR_THER["CORR_THER33"], "CORR_THER33", 0, 2, True)
 check_parity(CORR_MECA["CORR_MECA11"], "CORR_MECA11", 0, 0, True)
+for axis in range(3):
+    check_parity(CORR_THER["CORR_ECHA"], "CORR_ECHA", 0, axis, False)
+
+# Volumetric exchange coefficient (exchange with a fluid in the hole): reference computed by
+# solving the cell problem on the VER mesh used by CALC_MATE_HOMO (unit source in the solid,
+# exchange with a fluid at 0 on the wall, no flux on the faces of the VER):
+#   H_VOL = (|solid| / |VER|) / <theta>,  BIOT = h a_v / H_VOL - 1
+
+
+def get_field(result, name, inst):
+    """Extract a field by time value (and not by storage index)."""
+    access = result.getAccessParameters()
+    return result.getField(name, access["NUME_ORDRE"][access["INST"].index(inst)])
+
+
+MESH_VER = CORR_THER["CORR_ECHA"].getMesh()
+(xmin, xmax), (ymin, ymax), (zmin, zmax) = MESH_VER.createMedCouplingMesh()[0].getBoundingBox()
+volume_ver = (xmax - xmin) * (ymax - ymin) * (zmax - zmin)
+MOD_VER = AFFE_MODELE(
+    MAILLAGE=MESH_VER, AFFE=_F(TOUT="OUI", PHENOMENE="THERMIQUE", MODELISATION="3D")
+)
+CHMAT_VER = AFFE_MATERIAU(
+    MAILLAGE=MESH_VER, AFFE=_F(TOUT="OUI", MATER=DEFI_MATERIAU(THER=_F(LAMBDA=1.0, RHO_CP=1.0)))
+)
+THETA = THER_LINEAIRE(
+    MODELE=MOD_VER,
+    CHAM_MATER=CHMAT_VER,
+    EXCIT=_F(
+        CHARGE=AFFE_CHAR_THER(
+            MODELE=MOD_VER,
+            SOURCE=_F(GROUP_MA="BODY", SOUR=1.0),
+            ECHANGE=_F(GROUP_MA="face_int", COEF_H=h_wall, TEMP_EXT=0.0),
+        )
+    ),
+    TYPE_CALCUL="STAT",
+    INCREMENT=_F(LIST_INST=DEFI_LIST_REEL(VALE=0.0)),
+)
+UNIT = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=MESH_VER,
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=1.0),
+)
+
+
+def integrate(field, group, type_maille):
+    tab = POST_ELEM(
+        INTEGRALE=_F(GROUP_MA=group, NOM_CMP="TEMP", TYPE_MAILLE=type_maille),
+        CHAM_GD=field,
+        MODELE=MOD_VER,
+    )
+    values = tab.EXTR_TABLE().values()
+    return values["INTE_TEMP"][values["GROUP_MA"].index(group)]
+
+
+volume_solid = integrate(UNIT, "BODY", "3D")
+hvol_refe = volume_solid**2 / (volume_ver * integrate(get_field(THETA, "TEMP", 0.0), "BODY", "3D"))
+biot_refe = h_wall * integrate(UNIT, "face_int", "2D") / volume_ver / hvol_refe - 1.0
+
+TEST_TABLE(
+    TABLE=TAB_HOMO,
+    NOM_PARA="H_VOL",
+    VALE_CALC=0.005301700999479245,
+    VALE_REFE=hvol_refe,
+    REFERENCE="AUTRE_ASTER",
+    PRECISION=1.0e-6,
+)
+TEST_TABLE(
+    TABLE=TAB_HOMO,
+    NOM_PARA="BIOT",
+    VALE_CALC=0.2647587959908768,
+    VALE_REFE=biot_refe,
+    REFERENCE="AUTRE_ASTER",
+    PRECISION=1.0e-6,
+)
+
+# H_VOL as a function of the homogeneous temperature (exchange coefficient of the volumetric
+# source in the homogeneous model)
+F_HVOL = RECU_FONCTION(TABLE=TAB_HOMO, PARA_X="TEMP", PARA_Y="H_VOL")
+test.assertAlmostEqual(F_HVOL(20.0), hvol_refe, delta=1.0e-6 * hvol_refe)
 
 testrefe = {
     "A1111": 0.48437,

@@ -61,8 +61,7 @@ PARAPLAQUE = [
 
 
 def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls_group_ma):
-    """
-    Compute the elastic correctors for the PLAQUE (Love-Kirchhoff plate) case.
+    """Compute the elastic correctors for the PLAQUE (Love-Kirchhoff plate) case.
 
     Thermal homogenization is not implemented yet; this function performs 8 MECA_STATIQUE: two
     dilatation correctors (membrane and flexion) and three membrane and three flexion
@@ -71,7 +70,7 @@ def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
     The computation of the homogeneous parameters for several values of the command variable is
     done by considering these values as pseudo-time values.
 
-    Args:
+    Arguments:
         MODME (Model): Mechanical model.
         CHMATME (MaterialField): Mechanical material field.
         MODTH (Model): Thermal model.
@@ -273,8 +272,7 @@ def calc_corr_plaque_syme(MODME, CHMATME, MODTH, CHMATTH, L_INST, alpha_calc, ls
 
 
 def calc_loimel_plaque(DEPLMATE, ls_group_tout):
-    """
-    Compute the integrals of material parameters on the VER mesh (mixing laws).
+    """Compute the integrals of material parameters on the VER mesh (mixing laws).
 
     The material parameters are evaluated at each pseudo-time value with the mechanical result
     with blocked displacements (CALC_CHAMP, MATE_ELGA) and integrated on the solid (POST_ELEM).
@@ -287,7 +285,7 @@ def calc_loimel_plaque(DEPLMATE, ls_group_tout):
     - RHO_CP: Product of density with specific heat
     - LAMBDA_THER: Thermal conductivity
 
-    Args:
+    Arguments:
         DEPLMATE (ElasticResult): Mechanical result with blocked displacements.
         ls_group_tout (list[str]): List of groups where properties are prescribed.
 
@@ -376,15 +374,14 @@ def calc_loimel_plaque(DEPLMATE, ls_group_tout):
 def calc_tabpara_plaque(
     type_homo, DEPLMATE, volume_ver, ls_group_ma, varc_name, ls_varc, ep_ver, **fields
 ):
-    """
-    Compute the homogeneous properties values for a plate element.
+    """Compute the homogeneous properties values for a plate element.
 
     This function calculates the homogeneous membrane, flexural, and shear
     properties for a plate element (PLAQ) case. It uses mechanical and thermal
     corrector fields to compute the properties at various temperatures or
     irradiation levels.
 
-    Args:
+    Arguments:
         type_homo (str): Name of the homogeneization type
         DEPLMATE (ElasticResult): Mechanical result from the 0-load boundary
             condition.

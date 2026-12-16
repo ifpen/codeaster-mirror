@@ -26,14 +26,15 @@ from ...Messages import ASSERT, UTMESS
 from . import HomoType
 from .rest_homo_utilities import RelocManager
 from .rest_homo_massif import createLocalTherResult, createLocalElasResult
+from .rest_homo_plaque import createLocalPlateResult
 
 
 def rest_homo_ops(self, **kwargs):
-    """
-    Main function of REST_HOMO_LOCAL: relocalisation of fields on the VER.
+    """Main function of REST_HOMO_LOCAL: relocalisation of fields on the VER.
 
     The local thermal result is built from EVOL_THER and the thermal correctors, the local
-    elastic result from EVOL_ELAS and the elastic correctors. The local temperature, or the
+    elastic result from EVOL_ELAS and the elastic correctors (for a plate, EVOL_ELAS is the result
+    of a computation with plate elements and only the elastic result is available). The local temperature, or the
     reference temperature without thermal result, is used as command variable of the local
     elastic result.
 
@@ -49,9 +50,9 @@ def rest_homo_ops(self, **kwargs):
     user_type_homo = HomoType.str2value(kwargs.get("TYPE_HOMO"))
     rmanager = RelocManager(kwargs)
 
-    # Relocalisation is only programmed for Bulk homogeneisation
+    # The correctors must be consistent with the homogeneisation type
     if not (user_type_homo == rmanager.type_homo):
-        UTMESS("F", "HOMO1_16", valk=user_type_homo)
+        UTMESS("F", "HOMO1_16", valk=kwargs.get("TYPE_HOMO"))
 
     resu_ther = None
     if resu_glob_ther is not None:
@@ -86,7 +87,10 @@ def rest_homo_ops(self, **kwargs):
 
     resu_meca = None
     if resu_glob_meca is not None:
-        resu_meca = createLocalElasResult(rmanager, resu_glob_meca)
+        if rmanager.type_homo == HomoType.Bulk:
+            resu_meca = createLocalElasResult(rmanager, resu_glob_meca)
+        else:
+            resu_meca = createLocalPlateResult(rmanager, resu_glob_meca)
 
         mod_meca = Model(rmanager.ver_mesh)
         mod_meca.addModelingOnMesh(Physics.Mechanics, Modelings.Tridimensional)

@@ -17,9 +17,9 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-"""
-LIRE_CORR_HOMO and IMPR_CORR_HOMO: reading and printing of the corrector fields of
-CALC_MATE_HOMO in a MED file.
+"""Reading and printing of the corrector fields of CALC_MATE_HOMO.
+
+LIRE_CORR_HOMO and IMPR_CORR_HOMO read and print the corrector fields in a MED file.
 """
 
 from libaster import Physics, Modelings
@@ -34,10 +34,9 @@ from . import NameConverter
 
 
 def parse_med(unit):
-    """
-    Find the corrector fields of CALC_MATE_HOMO in a MED file.
+    """Find the corrector fields of CALC_MATE_HOMO in a MED file.
 
-    Args:
+    Arguments:
         unit (int): Logical unit associated to the MED file.
 
     Returns:
@@ -57,10 +56,9 @@ def parse_med(unit):
 
 
 def load_elas_fields(fnames, mesh, unit):
-    """
-    Load elastic corrector fields from MED file.
+    """Load elastic corrector fields from MED file.
 
-    Args:
+    Arguments:
         fnames (dict): Name association between MED fields and CALC_MATE_HOMO correctors.
         mesh (Mesh): Support mesh.
         unit (int): Logical unit associated to the MED file.
@@ -89,10 +87,9 @@ def load_elas_fields(fnames, mesh, unit):
 
 
 def load_ther_fields(fnames, mesh, unit):
-    """
-    Load thermal corrector fields from MED file.
+    """Load thermal corrector fields from MED file.
 
-    Args:
+    Arguments:
         fnames (dict): Name association between MED fields and CALC_MATE_HOMO correctors.
         mesh (Mesh): Support mesh.
         unit (int): Logical unit associated to the MED file.
@@ -120,9 +117,7 @@ def load_ther_fields(fnames, mesh, unit):
 
 
 def lire_corr_ops(self, **kwargs):
-    """
-    Main function of LIRE_CORR_HOMO: reading correctors from a MED file.
-    """
+    """Main function of LIRE_CORR_HOMO: reading correctors from a MED file."""
     unit = kwargs.get("UNITE")
     mesh = check_meshpara(kwargs.get("MAILLAGE"))
     type_calcul = kwargs.get("TYPE_RESU")
@@ -139,9 +134,7 @@ def lire_corr_ops(self, **kwargs):
 
 
 def impr_corr_ops(self, **kwargs):
-    """
-    Main function of IMPR_CORR_HOMO: printing correctors to a MED file.
-    """
+    """Main function of IMPR_CORR_HOMO: printing correctors to a MED file."""
 
     unit = kwargs.get("UNITE")
     elas = kwargs.get("CORR_MECA", {})
