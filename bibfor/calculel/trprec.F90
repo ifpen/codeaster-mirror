@@ -39,12 +39,12 @@ subroutine trprec(mcf, iocc, epsi, crit, epsi_para, crit_para, precision, lref)
 !       - epsi_para is provided by the second value in TOLE_MACHINE.
 !         PRECISION may also provide this value if TOLE_MACHINE does not.
 
-    integer(kind=8) :: nbt, nbp, nc
+    integer(kind=8) :: nbp, nc
     real(kind=8) :: prec2, epsi_p2
     character(len=8) :: critr(2)
 !     ------------------------------------------------------------------
 !
-    call tresu_tole('TOLE_MACHINE', epsi, epsi_para, mcf, iocc, nbt)
+    call tresu_tole('TOLE_MACHINE', epsi, epsi_para, mcf, iocc)
     call tresu_tole('PRECISION', prec2, epsi_p2, mcf, iocc, nbp)
     ! do not return default values of tresu_tole
     lref = nbp .ne. 0

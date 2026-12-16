@@ -138,8 +138,8 @@ class TestResult:
             return True
         with open(exports[0], "r") as f:
             text = f.read()
-        expr = re.compile("^P +testlist.*validation", re.M)
-        isVerif = expr.search(text) is None
+        expr = re.compile("^P +testlist.*verification", re.M)
+        isVerif = expr.search(text) is not None
         return isVerif
 
 
@@ -190,6 +190,8 @@ def check_vale_calc(command_name, keywords, factor_keywords=None):
             UTMESS("F", "TEST0_22", valk=where, vali=iocc)
         if not is_verif and has_calc:
             UTMESS("F", "TEST0_23", valk=where, vali=iocc)
+        if not has_calc:
+            occ.pop("TOLE_MACHINE", None)
 
 
 if __name__ == "__main__":
