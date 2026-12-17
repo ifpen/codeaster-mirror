@@ -36,7 +36,7 @@ import sys
 from contextlib import contextmanager
 from functools import partial, wraps
 
-from libaster import AsterError
+from .._core import AsterError
 
 # using these values allows to use them as `lvl` in `logger.log(lvl, ...)`
 ERROR = logging.ERROR

@@ -17,8 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-from libaster import aster
-
+from .._core import aster
 from . import *
 from .sd_carte import sd_carte
 from .sd_cham_elem import sd_cham_elem

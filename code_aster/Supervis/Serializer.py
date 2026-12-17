@@ -45,9 +45,9 @@ from functools import partial
 from hashlib import sha256
 from io import IOBase
 
-import libaster
 import numpy
 
+from .. import _core
 from ..Objects import DataStructure, ResultNaming
 from ..Utilities import (
     # DEBUG,
@@ -303,11 +303,11 @@ def saveObjectsFromContext(context, delete=True, options=0):
     if options & FinalizeOptions.InfoResu:
         for name, obj in context.items():
             if hasattr(obj, "printInfo"):
-                libaster.write("\n ======> " + name)
+                _core.write("\n ======> " + name)
                 obj.printInfo()
 
     # if ExecutionParameter().option & Options.Debug:
-    #     libaster.debugJeveuxContent("Saved jeveux objects:")
+    #     _core.debugJeveuxContent("Saved jeveux objects:")
 
     # orig = logger.getEffectiveLevel()
     # logger.setLevel(DEBUG)
@@ -321,7 +321,7 @@ def saveObjectsFromContext(context, delete=True, options=0):
         logger.info("No database in results, objects not saved on processor #%d", rank)
 
     # close Jeveux files (should not be done before pickling)
-    libaster.jeveux_finalize(options)
+    _core.jeveux_finalize(options)
     if options & FinalizeOptions.SaveBase:
         pickler.sign()
     # logger.setLevel(orig)
@@ -341,7 +341,7 @@ def loadObjects(level=1):
     context = get_caller_context(level)
 
     # if ExecutionParameter().option & Options.Debug:
-    #     libaster.debugJeveuxContent("Reloaded jeveux objects:")
+    #     _core.debugJeveuxContent("Reloaded jeveux objects:")
     # orig = logger.getEffectiveLevel()
     # logger.setLevel(DEBUG)
     Serializer(context).load()

@@ -22,8 +22,7 @@
 *******************************************************************
 """
 
-from libaster import GeneralizedLoad
-
+from .._core import GeneralizedLoad
 from ..Utilities import injector
 from ..Objects.Serialization import InternalStateBuilder
 

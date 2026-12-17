@@ -24,8 +24,7 @@
 
 import traceback
 
-from libaster import Formula
-
+from .._core import Formula
 from ..Objects.Serialization import InternalStateBuilder
 from ..Utilities import force_list, initial_context, injector, logger
 

@@ -1,6 +1,6 @@
 /**
  * @file AsterCoreModuleInterface.cxx
- * @brief Definition of the 'aster_core' submodule of libaster
+ * @brief Definition of the 'aster_core' submodule of _libaster
  * @section LICENCE
  *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
@@ -35,13 +35,12 @@
  * The objects are stored as borrowed references: they are kept alive by the
  * Python side for the whole execution.
  */
-static void register_jdc( py::object coreopts, py::object msglog ) {
+static void register_jdc( py::module_ sub, py::object coreopts, py::object msglog ) {
     register_sh_params( coreopts.ptr() );
     register_sh_msglog( msglog.ptr() );
 
     // shortcut to 'coreopts.get_option'
-    py::module_::import( "libaster" ).attr( "aster_core" ).attr( "get_option" ) =
-        coreopts.attr( "get_option" );
+    sub.attr( "get_option" ) = coreopts.attr( "get_option" );
 }
 
 /**
@@ -84,14 +83,17 @@ It gives access to the main objects for Fortran calls
 'get_option' is added by 'register' as a shortcut to 'ExecutionParameter.get_option'.
         )" );
 
-    sub.def( "register", &register_jdc, R"(
+    sub.def(
+        "register",
+        [sub]( py::object coreopts, py::object msglog ) { register_jdc( sub, coreopts, msglog ); },
+        R"(
 Register the global objects used from Fortran/libaster.
 
 Arguments:
     coreopts (ExecutionParameter): Execution parameters.
     msglog (MessageLog): Message logger.
         )",
-             py::arg( "coreopts" ), py::arg( "msglog" ) );
+        py::arg( "coreopts" ), py::arg( "msglog" ) );
 
     sub.def( "get_mem_stat", &get_mem_stat, R"(
 Return the values of memory parameters (interface to UTGTME).

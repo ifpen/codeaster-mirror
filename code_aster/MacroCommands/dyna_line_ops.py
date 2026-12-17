@@ -21,7 +21,7 @@ from functools import reduce
 
 import numpy as np
 
-from libaster import AsterError, aster
+from .._core import AsterError, aster
 from ..Cata.Syntax import _F
 from ..CodeCommands import (
     AFFE_CHAR_MECA,

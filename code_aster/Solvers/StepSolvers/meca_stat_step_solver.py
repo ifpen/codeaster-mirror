@@ -17,8 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-from libaster import deleteTemporaryObjects
-
+from ..._core import deleteTemporaryObjects
 from ...Utilities import no_new_attributes, profile
 from ..Basics import ProblemType
 from .base_step_solver import BaseStepSolver

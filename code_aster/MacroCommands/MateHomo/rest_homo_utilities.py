@@ -18,7 +18,7 @@
 # --------------------------------------------------------------------
 
 import numpy as np
-from libaster import Physics, Modelings
+from ..._core import Physics, Modelings
 from ...Objects import (
     Mesh,
     Model,

@@ -32,14 +32,13 @@ import operator
 import os.path as osp
 import subprocess
 
-from libaster import (
+from .._core import (
     DOFNumbering,
     FieldOnNodesChar8,
     FieldOnNodesComplex,
     FieldOnNodesLong,
     FieldOnNodesReal,
 )
-
 from ..Objects import PythonBool
 from ..Utilities import MPI, ExecutionParameter, PETSc, config, force_list, injector, SharedTmpdir
 

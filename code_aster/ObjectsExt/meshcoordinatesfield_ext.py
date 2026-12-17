@@ -22,9 +22,8 @@
 ***************************************************************
 """
 
-import libaster
-from libaster import MeshCoordinatesField
-
+from .. import _core
+from .._core import MeshCoordinatesField
 from ..Utilities import injector
 
 
@@ -38,4 +37,4 @@ class ExtendedMeshCoordinatesField:
         Returns:
             np.ndarray: Array view of coordinates with shape=(number of nodes, 3).
         """
-        return libaster._coordinatesToNumpy(self)
+        return _core._coordinatesToNumpy(self)

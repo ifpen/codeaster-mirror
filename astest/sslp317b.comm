@@ -19,7 +19,7 @@
 
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
-from libaster import aster
+from code_aster._core import aster
 
 # MODELISATION B : RAFFINEMENT AVEC UN CRITERE EN DISTANCE
 

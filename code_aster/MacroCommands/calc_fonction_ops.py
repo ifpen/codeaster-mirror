@@ -25,8 +25,8 @@ import os
 import traceback
 
 import numpy as NP
-from libaster import AsterError, aster_fonctions
 
+from .._core import AsterError, aster_fonctions
 from ..Cata.Syntax import _F
 from ..CodeCommands import DEFI_FONCTION, DEFI_NAPPE, IMPR_FONCTION
 from ..Messages import ASSERT, UTMESS

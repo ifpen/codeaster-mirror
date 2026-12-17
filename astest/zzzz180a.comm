@@ -27,7 +27,7 @@ from math import atan
 
 DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"), DEBUG=_F(SDVERI="OUI"))
 
-from libaster import aster
+from code_aster._core import aster
 
 #################################################################
 # 1.  CAS GENERATION AVEC INTERPOLATION, DUREE IMPOSEE

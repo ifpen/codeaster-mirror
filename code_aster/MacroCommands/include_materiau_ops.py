@@ -52,9 +52,8 @@ import os.path as osp
 import pprint
 from math import pow
 
-from libaster import aster
-
 from .. import CodeCommands
+from .._core import aster
 from ..Cata.DataStructure import formule
 from ..Cata.Syntax import _F
 from ..CodeCommands import DEFI_MATERIAU

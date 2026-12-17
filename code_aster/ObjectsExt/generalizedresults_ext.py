@@ -22,8 +22,7 @@
 ************************************************************************
 """
 
-from libaster import TransientGeneralizedResult, HarmoGeneralizedResult, aster
-
+from .._core import TransientGeneralizedResult, HarmoGeneralizedResult, aster
 from ..Utilities import injector
 from ..Objects.Serialization import InternalStateBuilder
 

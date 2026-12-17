@@ -66,9 +66,8 @@ import time
 import traceback
 from contextlib import contextmanager
 
-import libaster
-from libaster import aster_core
-
+from .. import _core
+from .._core import aster_core
 from ..Cata import Commands
 from ..Cata.Language.SyntaxObjects import _F
 from ..Cata.SyntaxChecker import CheckerError, checkCommandSyntax
@@ -98,10 +97,10 @@ from .Serializer import FinalizeOptions, saveObjectsFromContext
 @contextmanager
 def command_execution():
     """Context manager used to simulate the execution of a legacy Fortran operator."""
-    libaster.cmd_ctxt_enter()
+    _core.cmd_ctxt_enter()
     yield
-    if libaster.jeveux_status():
-        libaster.cmd_ctxt_exit()
+    if _core.jeveux_status():
+        _core.cmd_ctxt_exit()
 
 
 class ExecuteCommand:
@@ -138,7 +137,7 @@ class ExecuteCommand:
         - :meth:`post_exec` that allows to execute additional code after
           the main function. Does nothing by default.
 
-    If a :attr:`libaster.AsterError` exception (or a derivated) is raised
+    If a :attr:`_core.AsterError` exception (or a derivated) is raised
     during :meth:`exec_` the behaviour depends on the execution mode.
 
     - In a standard study, the results are saved and the execution is
@@ -217,11 +216,11 @@ class ExecuteCommand:
             try:
                 if self._op is None and self.command_name not in ("DEBUT", "POURSUITE"):
                     # for commands that do not call any operator, do initializations
-                    libaster.call_oper_init()
+                    _core.call_oper_init()
                 with command_execution():
                     self.exec_(keywords)
                 self._set_user_name()
-            except libaster.AsterError as exc:
+            except _core.AsterError as exc:
                 self._exc = exc
                 # the (partial) result may be used after catching the exception
                 self._set_user_name()
@@ -293,7 +292,7 @@ class ExecuteCommand:
         Arguments:
             syntax (*CommandSyntax*): Syntax description with user keywords.
         """
-        return libaster.call_oper(syntax, 0)
+        return _core.call_oper(syntax, 0)
 
     @property
     def name(self):
@@ -666,7 +665,7 @@ class ExecuteCommand:
 
 def check_jeveux():
     """Check that the memory manager (Jeveux) is up."""
-    if not libaster.jeveux_status():
+    if not _core.jeveux_status():
         raise RuntimeError("code_aster memory manager is not started. No command can be executed.")
 
 

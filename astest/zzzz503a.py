@@ -20,7 +20,7 @@
 
 from code_aster.Commands import *
 from code_aster import CA
-import libaster
+from code_aster.Objects import debugJeveuxExists, deleteTemporaryObjects
 import tempfile
 import numpy as np
 from code_aster.Utilities import PETSc
@@ -203,7 +203,7 @@ test.assertAlmostEqual(
 # numérotation créée sur un maillage séquentiel : sans la liste des ligrels des maillages
 # parallèles (.LILT), que EquationNumbering ne détruirait pas avec le champ
 lilt = full_nodes0.getDescription().getName().ljust(19) + ".LILT"
-test.assertFalse(libaster.debugJeveuxExists(lilt))
+test.assertFalse(debugJeveuxExists(lilt))
 
 # conversion avec la numérotation d'un NUME_DDL : elle est partagée, la destruction du champ
 # converti ne la détruit pas
@@ -245,7 +245,7 @@ test.assertEqual(medfield.getName(), "DEPL")
 test.assertEqual(medfield.getNumberOfComponents(), 3)
 
 # To be sure that vcine is Permanent #30689
-libaster.deleteTemporaryObjects()
+deleteTemporaryObjects()
 vcine.updateValuePointers()
 
 # check other solvers attributes

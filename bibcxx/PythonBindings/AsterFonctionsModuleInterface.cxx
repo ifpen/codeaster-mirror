@@ -1,6 +1,6 @@
 /**
  * @file AsterFonctionsModuleInterface.cxx
- * @brief Definition of the 'aster_fonctions' submodule of libaster
+ * @brief Definition of the 'aster_fonctions' submodule of _libaster
  * @section LICENCE
  *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *

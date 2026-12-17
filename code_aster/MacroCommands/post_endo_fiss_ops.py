@@ -25,9 +25,9 @@
 import os
 from math import radians
 
-import libaster
 import numpy as NP
 
+from .. import _core
 from ..Cata.Syntax import _F
 from ..CodeCommands import (
     CREA_CHAMP,
@@ -375,7 +375,7 @@ def cherche_trajet(
                 **motclefs2,
             )
 
-        except libaster.AsterError as e:
+        except _core.AsterError as e:
             # All points outside the material
             if e.id_message != "CALCULEL3_97":
                 if dirRech == 1:

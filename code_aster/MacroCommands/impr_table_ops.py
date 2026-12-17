@@ -20,7 +20,7 @@
 
 import os.path
 
-import libaster
+from .. import _core
 from ..Cata.Syntax import _F
 from ..CodeCommands import RECU_FONCTION
 from ..Helpers import LogicalUnitFile, ReservedUnitUsed
@@ -178,7 +178,7 @@ def impr_table_ops(self, FORMAT, TABLE, INFO, **args):
                     for par, cell in list(row.items()):
                         if type(cell) in (str, str):
                             cell = cell.strip()
-                            if libaster.debugJeveuxExists("%-19s.PROL" % cell):
+                            if _core.debugJeveuxExists("%-19s.PROL" % cell):
                                 dfon.append(["%-19s" % cell, par])
                 # impression des fonctions trouvées
                 for f, par in dfon:

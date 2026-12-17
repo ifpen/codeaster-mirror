@@ -22,7 +22,7 @@
  *
  * Historically, they were needed because of "cyclic" dependencies between
  * the python modules (aster, aster_core) and libaster. These modules are now
- * submodules of libaster.
+ * submodules of _libaster.
  */
 
 #include "shared_vars.h"

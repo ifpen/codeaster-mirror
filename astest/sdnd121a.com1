@@ -21,7 +21,7 @@
 POURSUITE(CODE="OUI")
 
 import numpy as NP
-from libaster import aster
+from code_aster._core import aster
 
 ############################################################
 ################  Bilan energetique  #######################

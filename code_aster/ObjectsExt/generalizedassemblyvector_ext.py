@@ -24,8 +24,7 @@
 
 import numpy
 
-from libaster import GeneralizedAssemblyVectorComplex, GeneralizedAssemblyVectorReal
-
+from .._core import GeneralizedAssemblyVectorComplex, GeneralizedAssemblyVectorReal
 from ..Utilities import injector
 
 

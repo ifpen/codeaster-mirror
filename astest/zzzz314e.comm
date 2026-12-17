@@ -21,7 +21,7 @@
 
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
-from libaster import aster
+from code_aster._core import aster
 
 M = LIRE_MAILLAGE(FORMAT="MED")
 

@@ -59,7 +59,7 @@ T22 = 287.0
 
 TREF = 20.0
 
-from libaster import aster_core
+from code_aster._core import aster_core
 
 
 def include_maillage(MAILLAGE):

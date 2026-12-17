@@ -22,8 +22,7 @@
 ************************************************************************
 """
 
-from libaster import XfemCrack, aster
-
+from .._core import XfemCrack, aster
 from ..Utilities import injector
 
 

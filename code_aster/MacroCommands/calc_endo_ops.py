@@ -17,9 +17,9 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-from libaster import Formula, Function, Function2D, MechanicalDirichletBC, MechanicalLoadFunction
 from numpy import array, isclose, where, diff
 
+from .._core import Formula, Function, Function2D, MechanicalDirichletBC, MechanicalLoadFunction
 from ..CodeCommands import (
     AFFE_MATERIAU,
     CREA_CHAMP,

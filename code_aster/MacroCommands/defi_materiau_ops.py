@@ -18,8 +18,8 @@
 # along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
 
 import numpy
-from libaster import AsterError, createEnthalpy, resetFortranLoggingLevel, setFortranLoggingLevel
 
+from .._core import AsterError, createEnthalpy, resetFortranLoggingLevel, setFortranLoggingLevel
 from ..Cata.Syntax import _F
 from ..Messages import UTMESS
 from ..Objects import Function, Material

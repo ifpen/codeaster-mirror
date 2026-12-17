@@ -22,8 +22,7 @@
 ****************************************************
 """
 
-from libaster import GeneralizedModel, aster
-
+from .._core import GeneralizedModel, aster
 from ..Utilities import injector
 
 

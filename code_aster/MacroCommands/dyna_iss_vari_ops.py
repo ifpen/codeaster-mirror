@@ -25,7 +25,7 @@ import traceback
 from math import ceil, floor, pi
 import numpy as NP
 
-from libaster import aster
+from .._core import aster
 from ..Cata.Syntax import _F
 from ..CodeCommands import (
     CALC_FONCTION,

@@ -20,8 +20,7 @@
 
 import os.path as osp
 
-from libaster import AsterError
-
+from .._core import AsterError
 from ..Messages import UTMESS
 
 from ..CodeCommands import CREA_TABLE

@@ -22,8 +22,8 @@ import os
 from pprint import pformat
 
 import numpy as np
-from libaster import aster
 
+from .._core import aster
 from ..Cata.DataStructure import AsType, table_container, table_fonction, table_sdaster
 from ..Cata.Syntax import _F
 from ..CodeCommands import CREA_TABLE

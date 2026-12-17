@@ -23,8 +23,7 @@ Implémentation de la macro CALC_ESSAI
 Ce module contient la partie controle de la macro CALC_ESSAI
 """
 
-from libaster import onFatalError
-
+from .._core import onFatalError
 from ..Messages import UTMESS
 from ..Utilities import get_caller_context
 from .CalcEssai.cata_ce import CalcEssaiObjects

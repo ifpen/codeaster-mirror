@@ -22,8 +22,7 @@
 ****************************************************
 """
 
-from libaster import FullResult
-
+from .._core import FullResult
 from ..Utilities import injector
 from ..ObjectsExt.result_ext import ResultStateBuilder
 

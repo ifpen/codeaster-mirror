@@ -23,9 +23,8 @@ import re
 import sys
 import traceback
 
-import libaster
-from libaster import aster_core
-
+from .. import _core
+from .._core import aster_core
 from ..Utilities import (
     ExecutionParameter,
     Options,
@@ -59,12 +58,12 @@ Veuillez contacter votre assistance technique."""
 
 # Exceptions ids - keep consistency with astercxx.h/asterf.h
 EXCNUM = {
-    1: ("AsterError", libaster.AsterError),
-    2: ("ConvergenceError", libaster.ConvergenceError),
-    3: ("IntegrationError", libaster.IntegrationError),
-    4: ("SolverError", libaster.SolverError),
-    5: ("ContactError", libaster.ContactError),
-    6: ("TimeLimitError", libaster.TimeLimitError),
+    1: ("AsterError", _core.AsterError),
+    2: ("ConvergenceError", _core.ConvergenceError),
+    3: ("IntegrationError", _core.IntegrationError),
+    4: ("SolverError", _core.SolverError),
+    5: ("ContactError", _core.ContactError),
+    6: ("TimeLimitError", _core.TimeLimitError),
 }
 
 # voir en fin de fin les faux appels à UTMESS pour la vérification des messages
@@ -202,12 +201,12 @@ class MESSAGE_LOGGER(metaclass=Singleton):
 
             if exception and code[0] in ("S", "F"):
                 if self._mpi_rank is not None:
-                    iexc = code[0] == "S" or libaster.onFatalError() == "EXCEPTION"
+                    iexc = code[0] == "S" or _core.onFatalError() == "EXCEPTION"
                     aster_core.MPI_Warn(int(iexc))
                 exc_typ = dictmess.get("exc_typ")
                 if exc_typ:
                     raise exc_typ(id0, valk, vali, valr)
-                raise libaster.AsterError(id0, valk, vali, valr)
+                raise _core.AsterError(id0, valk, vali, valr)
         return None
 
     def build_dict_args(self, valk, vali, valr):
@@ -670,11 +669,11 @@ du calcul ont été sauvées dans la base jusqu'au moment de l'arret."""
     def affiche(self, unite, txt):
         """Affichage du message"""
         txt = convert(txt)
-        libaster.affich(unite, txt)
+        _core.affich(unite, txt)
 
     def onFatalError(self):
         """Récupérer le comportement en cas d'erreur fatale."""
-        return libaster.onFatalError()
+        return _core.onFatalError()
 
 
 def is_last_message(code):

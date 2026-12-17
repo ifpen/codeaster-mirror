@@ -22,9 +22,9 @@
 # ------------------------------------------------------------------------
 
 import numpy as np
-from libaster import aster
 from scipy.optimize import curve_fit
 
+from .._core import aster
 from ..Cata.Syntax import _F
 from ..CodeCommands import (
     AFFE_MATERIAU,

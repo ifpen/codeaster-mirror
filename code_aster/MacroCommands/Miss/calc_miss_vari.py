@@ -18,10 +18,10 @@
 # --------------------------------------------------------------------
 
 import numpy as NP
-from libaster import aster
 from numpy import linalg
 from typing import List
 
+from ..._core import aster
 from ...CodeCommands import CREA_CHAMP
 from ...Utilities import disable_fpe
 

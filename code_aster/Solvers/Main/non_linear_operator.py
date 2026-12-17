@@ -19,8 +19,7 @@
 
 from contextlib import AbstractContextManager
 
-from libaster import deleteTemporaryObjects, resetFortranLoggingLevel, setFortranLoggingLevel
-
+from ..._core import deleteTemporaryObjects, resetFortranLoggingLevel, setFortranLoggingLevel
 from ...Messages import UTMESS, MessageLog
 from ...Objects import (
     HHO,

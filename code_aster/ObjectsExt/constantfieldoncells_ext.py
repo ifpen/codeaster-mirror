@@ -22,8 +22,7 @@
 **************************************************
 """
 
-from libaster import ConstantFieldOnCellsReal, ConstantFieldOnCellsChar16
-
+from .._core import ConstantFieldOnCellsReal, ConstantFieldOnCellsChar16
 from ..Utilities import injector
 
 

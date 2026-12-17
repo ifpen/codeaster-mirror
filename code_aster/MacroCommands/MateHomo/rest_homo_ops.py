@@ -17,7 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-from libaster import Physics, Modelings
+from ..._core import Physics, Modelings
 from ...Cata.Syntax import _F
 from ...CodeCommands import AFFE_MATERIAU, CALC_CHAMP
 from ...Objects import Model

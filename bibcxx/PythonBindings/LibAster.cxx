@@ -194,7 +194,7 @@ void *numpyInitialize() {
     return NULL;
 }
 
-PYBIND11_MODULE( libaster, mod ) {
+PYBIND11_MODULE( _libaster, mod ) {
     numpyInitialize();
 
     // hide c++ signatures

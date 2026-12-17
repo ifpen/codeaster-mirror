@@ -22,8 +22,7 @@
 ****************************************************
 """
 
-from libaster import DryingResult
-
+from .._core import DryingResult
 from ..Utilities import injector
 from ..ObjectsExt.result_ext import ResultStateBuilder
 

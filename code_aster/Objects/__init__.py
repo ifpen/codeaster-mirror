@@ -22,8 +22,7 @@
 This module provides pybind11 DataStructures and low level objects.
 """
 
-from libaster import *
-
+from .._core import *
 from .config_dependent import (
     CommGraph,
     ConnectionMesh,

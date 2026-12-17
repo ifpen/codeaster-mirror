@@ -87,13 +87,13 @@ It may create a core file. In this case, try:
     (gdb) where
     ...
 
-If it does not give interesting informations, try to import ``libaster`` as done in
+If it does not give interesting informations, try to import the compiled module as done in
 :file:`code_aster/__init__.py`:
 
 .. code-block:: python
 
     python3
-    >>> import libaster
+    >>> import code_aster._core
     Traceback (most recent call last):
       File "<stdin>", line 1, in <module>
     ImportError: .../dev/codeaster/install/mpi/lib64/aster/libbibfor.so: undefined symbol: scotchfdgraphcorderinit_
@@ -105,7 +105,7 @@ Another frequent error:
 .. code-block:: python
 
     python3
-    >>> import libaster
+    >>> import code_aster._core
     Traceback (most recent call last):
       File "<stdin>", line 1, in <module>
     ImportError: .../dev/codeaster/install/debug/lib64/aster/libbibcxx.so: undefined symbol: _Z7nmdocr_PKcS0_Pcjj

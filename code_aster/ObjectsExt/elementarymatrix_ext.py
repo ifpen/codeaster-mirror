@@ -22,14 +22,13 @@
 **************************************************
 """
 
-from libaster import (
+from .._core import (
     ElementaryMatrixDisplacementComplex,
     ElementaryMatrixDisplacementReal,
     ElementaryMatrixPressureComplex,
     ElementaryMatrixTemperatureReal,
     aster,
 )
-
 from ..Utilities import injector
 from ..Objects.Serialization import InternalStateBuilder
 

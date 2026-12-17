@@ -19,7 +19,7 @@
 
 from code_aster.Commands import *
 from code_aster import CA
-from libaster import PairingMethod
+from code_aster.Objects import PairingMethod
 
 # -------------------------------------
 #       - Reference solution

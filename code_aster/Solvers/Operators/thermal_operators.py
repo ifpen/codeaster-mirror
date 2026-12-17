@@ -17,8 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-from libaster import AssemblyMatrixTemperatureReal
-
+from ..._core import AssemblyMatrixTemperatureReal
 from ...Objects import DiscreteComputation
 from ...Utilities import no_new_attributes
 from ..Basics import ProblemType as PBT

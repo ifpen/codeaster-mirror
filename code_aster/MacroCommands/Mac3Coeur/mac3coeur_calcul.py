@@ -23,9 +23,9 @@ This module defines the different types of calculations
 """
 
 from functools import wraps
-from libaster import ConvergenceError
 
 
+from ..._core import ConvergenceError
 from ...Cata.Syntax import _F
 from ...CodeCommands import (
     AFFE_CHAR_CINE,

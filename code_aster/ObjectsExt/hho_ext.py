@@ -22,8 +22,7 @@
 ********************************************************************
 """
 
-from libaster import HHO
-
+from .._core import HHO
 from ..Utilities import force_list, injector
 
 

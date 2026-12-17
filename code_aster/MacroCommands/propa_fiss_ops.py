@@ -20,8 +20,8 @@
 from math import acos, cos, log, pi, sin, sqrt
 
 import numpy as NP
-from libaster import aster
 
+from .._core import aster
 from ..Cata.Syntax import _F
 from ..CodeCommands import ASSE_MAILLAGE, CALC_TABLE, DEFI_GROUP, MODI_MODELE_XFEM, POST_RUPTURE
 from ..Messages import UTMESS

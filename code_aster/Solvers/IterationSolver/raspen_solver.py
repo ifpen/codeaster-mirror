@@ -21,9 +21,9 @@ import warnings
 from time import time
 
 import numpy as np
-from libaster import asmpi_free, asmpi_get, asmpi_set, asmpi_split
 from scipy.sparse.linalg import LinearOperator, eigsh, svds
 
+from ..._core import asmpi_free, asmpi_get, asmpi_set, asmpi_split
 from ...Objects import redistributePetscMat, applyFactorOnSubBlocks
 from ...Supervis import ConvergenceError
 from ...Utilities import PETSc, no_new_attributes, profile, removePETScOptions

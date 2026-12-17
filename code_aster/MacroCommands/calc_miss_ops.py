@@ -22,7 +22,7 @@ import os
 import sys
 import traceback
 
-from libaster import AsterError
+from .._core import AsterError
 from ..Messages import UTMESS
 
 from .Miss.miss_calcul import CalculMiss

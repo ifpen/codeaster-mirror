@@ -23,10 +23,10 @@ Simple Fields defined on nodes of elements
 ********************************************************************
 """
 
-import libaster
 import numpy as np
 import numpy.ma as ma
 
+from .. import _core
 from ..MedUtils.MedConverter import fromMedFileField1TSNodes, toMedCouplingField, toMedFileField1TS
 from ..Objects import PythonBool, SimpleFieldOnNodesComplex, SimpleFieldOnNodesReal
 from ..Utilities import force_list, injector
@@ -95,7 +95,7 @@ class ExtendedSimpleFieldOnNodesReal:
             ndarray (float): Field values.
             ndarray (bool): Mask for the field values.
         """
-        return libaster._simpleFieldOnNodesToNumpyReal(self)
+        return _core._simpleFieldOnNodesToNumpyReal(self)
 
     def getValues(self, copy=True):
         """
@@ -251,7 +251,7 @@ class ExtendedSimpleFieldOnNodesComplex:
             ndarray (float): Field values.
             ndarray (bool): Mask for the field values.
         """
-        return libaster._simpleFieldOnNodesToNumpyComplex(self)
+        return _core._simpleFieldOnNodesToNumpyComplex(self)
 
     def getValues(self, copy=False):
         """

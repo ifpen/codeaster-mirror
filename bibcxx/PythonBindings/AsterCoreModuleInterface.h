@@ -3,7 +3,7 @@
 
 /**
  * @file AsterCoreModuleInterface.h
- * @brief Definition of the 'aster_core' submodule of libaster
+ * @brief Definition of the 'aster_core' submodule of _libaster
  * @section LICENCE
  *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *

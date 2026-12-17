@@ -30,8 +30,7 @@ array.
 
 import numpy as np
 
-from libaster import ListOfFloats
-
+from .._core import ListOfFloats
 from ..Utilities import injector
 
 

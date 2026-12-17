@@ -51,7 +51,7 @@ and, optionally and in this order, *list of strings (valk)*,
 *list of ints (vali)* and *list of floats (valr)*.
 """
 
-from libaster import (
+from .._core import (
     AsterError,
     ContactError,
     ConvergenceError,
@@ -59,7 +59,6 @@ from libaster import (
     SolverError,
     TimeLimitError,
 )
-
 from ..Messages import message_exception
 from ..Utilities import convert
 

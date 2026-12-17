@@ -21,8 +21,8 @@ from itertools import count, product
 from math import sqrt
 
 import numpy as np
-from libaster import setFortranLoggingLevel
 
+from .._core import setFortranLoggingLevel
 from ..Messages import UTMESS
 from ..Objects import MultipleElasticResult
 

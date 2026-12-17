@@ -22,8 +22,7 @@
 ****************************************************
 """
 
-from libaster import ModeResult
-
+from .._core import ModeResult
 from ..Utilities import injector
 from ..ObjectsExt.result_ext import ResultStateBuilder
 

@@ -23,8 +23,7 @@ from random import randint
 import numpy as NP
 from numpy import array
 
-from libaster import AsterError, aster
-
+from ..._core import AsterError, aster
 from ...Messages import UTMESS
 
 from ...Cata.Syntax import _F

@@ -29,7 +29,7 @@ It is also used in some C++ objects to emulate a user command.
 The C++ interface is available from C++ ``CommandSyntax`` class.
 
 The method :py:meth:`~CommandSyntax.define` stores the user keywords.
-The execution of an operator (by :py:func:`libaster.call_oper` for example) registers
+The execution of an operator (by :py:func:`_core.call_oper` for example) registers
 the current :py:class:`CommandSyntax` instance that can be requested by the
 operator using the functions:
 

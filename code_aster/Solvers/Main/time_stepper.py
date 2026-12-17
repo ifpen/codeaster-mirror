@@ -20,8 +20,8 @@
 from math import exp, log, sqrt
 
 import numpy
-from libaster import ConvergenceError, IntegrationError, SolverError
 
+from ..._core import ConvergenceError, IntegrationError, SolverError
 from ...Cata.Syntax import _F
 from ...Messages import UTMESS, MessageLog
 from ...Utilities import MPI, cmp, force_list, logger, no_new_attributes

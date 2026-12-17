@@ -22,7 +22,7 @@ from math import exp, floor, log, pi, sqrt
 
 import numpy as np
 
-from libaster import aster
+from .._core import aster
 from ..Objects.function_py import t_fonction
 from ..Objects.table_py import Table
 from ..Messages import UTMESS
