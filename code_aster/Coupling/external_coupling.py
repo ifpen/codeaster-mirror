@@ -424,8 +424,8 @@ class SaturneCoupling(ExternalCoupling):
             (bool): True if the computation is a success else False.
         """
 
+        previous_time = self._params.init_time
         current_time = self._params.init_time
-        delta_time = self._params.delta_t
         delta_one = self._params.final_time - self._params.init_time
         completed = exit_coupling = False
         istep = 0
@@ -439,31 +439,40 @@ class SaturneCoupling(ExternalCoupling):
             # modify delta one to adapt code_saturne time_step
             self.MPI.COUPLING_COMM_WORLD.send(istep, "DTAST", delta_one, self.MPI.DOUBLE)
             delta_time = self.MPI.COUPLING_COMM_WORLD.recv(istep, "DTCALC", self.MPI.DOUBLE)
+            solve_step = bool(self.MPI.COUPLING_COMM_WORLD.recv(istep, "SOLVESTEP", self.MPI.INT))
             current_time += delta_time
 
-            self.log("coupling step #{0:d}, time: {1:f}".format(istep, current_time))
+            # for time step in mechanics we can have more that one time step for fluid
+            # during fluid sub-step, the displacement is fixed.
+            if solve_step:
+                self.log("coupling step #{0:d}, time: {1:f}".format(istep, current_time))
+                delta_time = current_time - previous_time
 
-            for i_iter in range(self._params.nb_iter):
+                for i_iter in range(self._params.nb_iter):
 
-                self.log("coupling iteration #{0:d}, time: {1:f}".format(i_iter, current_time))
+                    self.log("coupling iteration #{0:d}, time: {1:f}".format(i_iter, current_time))
 
-                # recv data from code_saturne
-                input_data = self.recv_input_fields()
-                assert len(input_data) == 1
+                    # recv data from code_saturne
+                    input_data = self.recv_input_fields()
+                    assert len(input_data) == 1
 
-                solver.run_iteration(i_iter, current_time, delta_time)
+                    solver.run_iteration(i_iter, current_time, delta_time)
 
-                # received cvg
-                converged = bool(self.MPI.COUPLING_COMM_WORLD.recv(istep, "ICVAST", self.MPI.INT))
+                    # received cvg
+                    converged = bool(
+                        self.MPI.COUPLING_COMM_WORLD.recv(istep, "ICVAST", self.MPI.INT)
+                    )
 
-                # send results to code_saturne
-                self.send_output_fields()
+                    # send results to code_saturne
+                    self.send_output_fields()
 
-                if converged:
-                    break
+                    if converged:
+                        break
 
-            if hasattr(solver, "postprocessing_step") and callable(solver.postprocessing_step):
-                solver.postprocessing_step(current_time, delta_time)
+                if hasattr(solver, "postprocessing_step") and callable(solver.postprocessing_step):
+                    solver.postprocessing_step(current_time, delta_time)
+
+                previous_time = current_time
 
             completed = current_time >= self._params.final_time
             if not self._params.adapt_step:

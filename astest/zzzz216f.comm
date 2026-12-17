@@ -50,7 +50,7 @@ if global_rank < global_size / 2:
     cpl_fluid = FakeSaturne(debug=True)
     cpl_fluid.init_coupling("mechanics")
 
-    coupled_fluid(cpl_fluid, 20)
+    coupled_fluid(cpl_fluid, 20, nb_step=5, coupling_frequency=1)
 else:
     # define mechanical coupling
     cpl_meca = SaturneCoupling("mechanics", debug=True)

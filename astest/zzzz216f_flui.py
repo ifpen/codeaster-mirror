@@ -21,7 +21,7 @@ from code_aster.Commands import *
 from code_aster import CA
 
 
-def coupled_fluid(cpl, UNITE_MA):
+def coupled_fluid(cpl, UNITE_MA, **kwargs):
     """Run Fluid coupling.
 
     Arguments:
@@ -173,16 +173,16 @@ def coupled_fluid(cpl, UNITE_MA):
         interface=(MAFLUIDE, ["Face2", "Face3", "Face4", "Face5", "Face6"]),
         init_time=0.0,
         final_time=1.0,
-        nb_step=5,
         nb_iter=10,
         epsilon=fluid_solv.epsilon,
+        **kwargs,
     )
 
     cpl.run(fluid_solv)
 
     # Extract the field from the result
 
-    test.assertEqual(len(fluid_solv.result), 5)
+    test.assertEqual(len(fluid_solv.result), kwargs["nb_step"])
 
     ################################################################################
     # Finalize the coupled study
