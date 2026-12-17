@@ -89,16 +89,15 @@ try:
     # embedded modules must be imported before libaster
     # because there are set up by initAsterModules
     import aster
-    import aster_core
     import libaster
 
     # compatibility aliases for the submodules of libaster,
     # to be removed once imports use 'libaster.<submodule>'
-    for _name in ("aster_fonctions",):
+    for _name in ("aster_core", "aster_fonctions"):
         sys.modules.setdefault(_name, getattr(libaster, _name))
 
     # setup, do not keep references here...
-    del aster, aster_core, libaster, _name
+    del aster, libaster, _name
 
     # ... except for rc and package info
     from .Utilities.rc import rc

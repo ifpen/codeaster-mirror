@@ -33,6 +33,7 @@
 #include "PythonBindings/AcousticLoadInterface.h"
 #include "PythonBindings/AcousticModeResultInterface.h"
 #include "PythonBindings/AssemblyMatrixInterface.h"
+#include "PythonBindings/AsterCoreModuleInterface.h"
 #include "PythonBindings/AsterFonctionsModuleInterface.h"
 #include "PythonBindings/AsterToMedWriterInterface.h"
 #include "PythonBindings/BaseAssemblyMatrixInterface.h"
@@ -209,6 +210,7 @@ PYBIND11_MODULE( libaster, mod ) {
     createExceptions( mod );
 
     // submodules
+    exportAsterCoreModuleToPython( mod );
     exportAsterFonctionsModuleToPython( mod );
 
     mod.def( "raiseAsterError", &raiseAsterError, py::arg( "idmess" ) = "VIDE_1",
