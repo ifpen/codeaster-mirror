@@ -25,7 +25,6 @@
 
 #include "astercxx.h"
 
-#include "aster_init.h"
 #include "aster_numpy.h"
 #include "aster_pybind.h"
 
@@ -197,7 +196,6 @@ void *numpyInitialize() {
 
 PYBIND11_MODULE( libaster, mod ) {
     numpyInitialize();
-    initAsterModules();
 
     // hide c++ signatures
     py::options options;

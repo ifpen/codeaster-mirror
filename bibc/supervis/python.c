@@ -39,16 +39,8 @@
 #define _MAIN_ main
 #endif
 
-void initAsterModules() {
-    // Python 3.12 raises an error if PyImport_AppendInittab is called after Py_Initialize
-    if ( !Py_IsInitialized() ) {
-    }
-}
-
 int _MAIN_( int argc, char **argv ) {
     int ierr;
-
-    initAsterModules();
 
     wchar_t **wargv = PyMem_Malloc( sizeof( wchar_t * ) * argc );
     int i;

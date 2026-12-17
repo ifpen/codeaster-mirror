@@ -234,7 +234,7 @@ def build_libaster(self, env):
         target="aster",
         rpath="$ORIGIN",
         source=PYMAIN,
-        defines="_MAIN_=_unused_main_",  #'ASTER_WITHOUT_PYMOD',
+        defines="_MAIN_=_unused_main_",
         env=env.derive(),
         use=use,
         install_path=install_path,
