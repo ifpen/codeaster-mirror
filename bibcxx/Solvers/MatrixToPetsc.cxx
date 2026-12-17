@@ -26,8 +26,9 @@
 #include "Solvers/MatrixToPetsc.h"
 
 #include "aster_fort_petsc.h"
-#include "aster_module.h"
 #include "aster_pybind.h"
+
+#include "PythonBindings/FortranSupervis.h"
 
 #ifdef ASTER_HAVE_PETSC
 void petscFinalize() {

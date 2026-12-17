@@ -34,7 +34,7 @@ PyObject *CommandSyntax::py = NULL;
 
 void _check_py() {
     if ( CommandSyntax::py == NULL ) {
-        CommandSyntax::py = GetJdcAttr( (char *)"syntax" );
+        CommandSyntax::py = GetJdcAttr( "syntax" );
     }
 }
 
