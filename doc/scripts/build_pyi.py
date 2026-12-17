@@ -1,23 +1,27 @@
 """
-Generate fake libaster.
+Generate the Python stubs of the compiled module of code_aster.
 """
 
+import shutil
 import sys
 from pathlib import Path
 from subprocess import run
 
+MODULE = "code_aster._core._libaster"
 
-def build_pyi(outputfile: Path) -> None:
-    """Build the python stubs"""
-    outputfile.parent.mkdir(parents=True, exist_ok=True)
+
+def build_pyi(outputdir: Path) -> None:
+    """Build the python stubs into `outputdir/code_aster/_core/_libaster`"""
+    outputdir.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(outputdir / MODULE.split(".")[0], ignore_errors=True)
     run([
         "python3",
         "-m",
         "pybind11_stubgen",
         "--output-dir",
-        str(outputfile.parent),
+        str(outputdir),
         "--ignore-all-errors",
-        "libaster",
+        MODULE,
     ])
 
 
