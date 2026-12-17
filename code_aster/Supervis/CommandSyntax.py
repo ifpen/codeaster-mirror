@@ -23,7 +23,7 @@
 
 The :py:class:`CommandSyntax` provides an interface between operators originally
 defined in Fortran (:file:`opXXXX` subroutines) and the user syntax.
-The C/Fortran interface is defined in :file:`aster_module.c`.
+The C/Fortran interface is defined in :file:`code_aster._core.aster`.
 
 It is also used in some C++ objects to emulate a user command.
 The C++ interface is available from C++ ``CommandSyntax`` class.

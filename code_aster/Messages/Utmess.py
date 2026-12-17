@@ -665,8 +665,8 @@ du calcul ont été sauvées dans la base jusqu'au moment de l'arret."""
             typmess = dictmess.get("exc_name") or "EXCEPTION"
         return typmess
 
-    # définitions pour fonctionner sans le module aster
-    def affiche(self, unite, txt):
+    @staticmethod
+    def affiche(unite, txt):
         """Affichage du message"""
         txt = convert(txt)
         _core.affich(unite, txt)

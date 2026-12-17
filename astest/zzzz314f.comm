@@ -21,8 +21,6 @@
 
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
-from code_aster._core import aster
-
 M = LIRE_MAILLAGE(FORMAT="MED")
 
 FISS0 = DEFI_FOND_FISS(
