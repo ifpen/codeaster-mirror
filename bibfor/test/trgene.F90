@@ -75,7 +75,7 @@ subroutine trgene(ific, nocc)
     character(len=19) :: cham19, knum, resu19
     character(len=24) :: travr, travi, travc, travrr, travir, travcr
     character(len=200) :: lign1, lign2
-    aster_logical :: lref
+    aster_logical :: lref, lcalc
     aster_logical :: skip
     real(kind=8) :: ordgrd
     integer(kind=8), pointer :: ordr(:) => null()
@@ -99,13 +99,13 @@ subroutine trgene(ific, nocc)
     irefir = 1
     irefcr = 1
     irefrr = 1
+    lref = .false.
 !
     do iocc = 1, nocc
         lign1 = ' '
         lign2 = ' '
 !
-        call trprec('GENE', iocc, epsi, crit, prec, &
-                    crit2)
+        call trprec('GENE', iocc, epsi, crit, prec, crit2, epsir, lref)
 !
         call getvtx('GENE', 'VALE_ABS', iocc=iocc, scal=ssigne, nbret=n1)
 !
@@ -113,6 +113,8 @@ subroutine trgene(ific, nocc)
         call getvis('GENE', 'VALE_CALC_I', iocc=iocc, nbval=0, nbret=n2)
         call getvc8('GENE', 'VALE_CALC_C', iocc=iocc, nbval=0, nbret=n3)
         skip = .false.
+        typres = ' '
+        lcalc = (n1+n2+n3) .ne. 0
         ordgrd = 1.d0
         if (n1 .ne. 0) then
             nref = -n1
@@ -138,36 +140,37 @@ subroutine trgene(ific, nocc)
                         nbret=iret)
         end if
 ! ----------------------------------------------------------------------
-        lref = .false.
-        call getvr8('GENE', 'PRECISION', iocc=iocc, scal=epsir, nbret=iret)
-        if (iret .ne. 0) then
-            lref = .true.
+        if (lref) then
             call getvr8('GENE', 'VALE_REFE', iocc=iocc, nbval=0, nbret=n1r)
             call getvis('GENE', 'VALE_REFE_I', iocc=iocc, nbval=0, nbret=n2r)
             call getvc8('GENE', 'VALE_REFE_C', iocc=iocc, nbval=0, nbret=n3r)
             if (n1r .ne. 0) then
-                ASSERT((n1r .eq. n1))
+                ASSERT(.not. lcalc .or. n1r .eq. n1)
                 nref = -n1r
+                if (.not. lcalc) typres = 'R'
                 call jedetr(travrr)
                 call wkvect(travrr, 'V V R', nref, irefrr)
                 call getvr8('GENE', 'VALE_REFE', iocc=iocc, nbval=nref, vect=zr(irefrr), &
                             nbret=iret)
             else if (n2r .ne. 0) then
-                ASSERT((n2r .eq. n2))
+                ASSERT(.not. lcalc .or. n2r .eq. n2)
                 nref = -n2r
+                if (.not. lcalc) typres = 'I'
                 call jedetr(travir)
                 call wkvect(travir, 'V V I', nref, irefir)
                 call getvis('GENE', 'VALE_REFE_I', iocc=iocc, nbval=nref, vect=zi(irefir), &
                             nbret=iret)
             else if (n3r .ne. 0) then
-                ASSERT((n3r .eq. n3))
+                ASSERT(.not. lcalc .or. n3r .eq. n3)
                 nref = -n3r
+                if (.not. lcalc) typres = 'C'
                 call jedetr(travcr)
                 call wkvect(travcr, 'V V C', nref, irefcr)
                 call getvc8('GENE', 'VALE_REFE_C', iocc=iocc, nbval=nref, vect=zc(irefcr), &
                             nbret=iret)
             end if
         end if
+        ASSERT(lcalc .or. lref)
         if (skip .and. .not. lref) then
             call utmess('I', 'TEST0_11')
         end if
@@ -258,12 +261,14 @@ subroutine trgene(ific, nocc)
                 tbtxt(1) = 'NON_REGRESSION'
             end if
 !
-            call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, typres, nref, &
-                                 crit, epsi, ssigne, zr(irefr), valr, &
-                                 zi(irefi), vali, zc(irefc), valc, ignore=skip, &
-                                 compare=ordgrd)
+            if (lcalc) then
+                call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, typres, nref, &
+                                     crit, epsi, ssigne, zr(irefr), valr, &
+                                     zi(irefi), vali, zc(irefc), valc, ignore=skip, &
+                                     compare=ordgrd)
+            end if
             if (lref) then
-                call tresu_print_all(tbref(1), tbref(2), .false._1, typres, nref, &
+                call tresu_print_all(tbref(1), tbref(2),.not. lcalc, typres, nref, &
                                      crit, epsir, ssigne, zr(irefrr), valr, &
                                      zi(irefir), vali, zc(irefcr), valc)
             end if
@@ -338,12 +343,14 @@ subroutine trgene(ific, nocc)
                     tbtxt(1) = 'NON_REGRESSION'
                 end if
 !
-                call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, typres, nref, &
-                                     crit, epsi, ssigne, zr(irefr), valr, &
-                                     zi(irefi), vali, zc(irefc), valc, ignore=skip, &
-                                     compare=ordgrd)
+                if (lcalc) then
+                    call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, typres, nref, &
+                                         crit, epsi, ssigne, zr(irefr), valr, &
+                                         zi(irefi), vali, zc(irefc), valc, ignore=skip, &
+                                         compare=ordgrd)
+                end if
                 if (lref) then
-                    call tresu_print_all(tbref(1), tbref(2), .false._1, typres, nref, &
+                    call tresu_print_all(tbref(1), tbref(2),.not. lcalc, typres, nref, &
                                          crit, epsir, ssigne, zr(irefrr), valr, &
                                          zi(irefir), vali, zc(irefcr), valc)
                 end if
@@ -443,12 +450,14 @@ subroutine trgene(ific, nocc)
                 tbref(2) = tbtxt(2)
                 tbtxt(1) = 'NON_REGRESSION'
             end if
-            call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, typres, nref, &
-                                 crit, epsi, ssigne, zr(irefr), valr, &
-                                 zi(irefi), vali, zc(irefc), valc, ignore=skip, &
-                                 compare=ordgrd)
+            if (lcalc) then
+                call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, typres, nref, &
+                                     crit, epsi, ssigne, zr(irefr), valr, &
+                                     zi(irefi), vali, zc(irefc), valc, ignore=skip, &
+                                     compare=ordgrd)
+            end if
             if (lref) then
-                call tresu_print_all(tbref(1), tbref(2), .false._1, typres, nref, &
+                call tresu_print_all(tbref(1), tbref(2),.not. lcalc, typres, nref, &
                                      crit, epsir, ssigne, zr(irefrr), valr, &
                                      zi(irefir), vali, zc(irefcr), valc)
             end if
@@ -539,11 +548,13 @@ subroutine trgene(ific, nocc)
                 tbref(2) = tbtxt(2)
                 tbtxt(1) = 'NON_REGRESSION'
             end if
-            call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, 'C', nref, &
-                                 crit, epsi, ssigne, zr(irefr), valr, &
-                                 zi(irefi), vali, zc(irefc), valc)
+            if (lcalc) then
+                call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, 'C', nref, &
+                                     crit, epsi, ssigne, zr(irefr), valr, &
+                                     zi(irefi), vali, zc(irefc), valc)
+            end if
             if (lref) then
-                call tresu_print_all(tbref(1), tbref(2), .false._1, 'C', nref, &
+                call tresu_print_all(tbref(1), tbref(2),.not. lcalc, 'C', nref, &
                                      crit, epsir, ssigne, zr(irefrr), valr, &
                                      zi(irefir), vali, zc(irefcr), valc)
             end if
@@ -648,12 +659,14 @@ subroutine trgene(ific, nocc)
                 tbref(2) = tbtxt(2)
                 tbtxt(1) = 'NON_REGRESSION'
             end if
-            call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, 'R', nref, &
-                                 crit, epsi, ssigne, zr(irefr), valr, &
-                                 zi(irefi), vali, zc(irefc), valc, ignore=skip, &
-                                 compare=ordgrd)
+            if (lcalc) then
+                call tresu_print_all(tbtxt(1), tbtxt(2), .true._1, 'R', nref, &
+                                     crit, epsi, ssigne, zr(irefr), valr, &
+                                     zi(irefi), vali, zc(irefc), valc, ignore=skip, &
+                                     compare=ordgrd)
+            end if
             if (lref) then
-                call tresu_print_all(tbref(1), tbref(2), .false._1, 'R', nref, &
+                call tresu_print_all(tbref(1), tbref(2),.not. lcalc, 'R', nref, &
                                      crit, epsir, ssigne, zr(irefrr), valr, &
                                      zi(irefir), vali, zc(irefcr), valc)
             end if

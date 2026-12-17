@@ -16,33 +16,36 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-subroutine tresu_tole(tole, prec, mcf, iocc)
+subroutine tresu_tole(mcs, epsi, epsi_para, mcf, iocc, nbv)
     implicit none
-    real(kind=8), intent(out) :: tole
-    real(kind=8), intent(out), optional :: prec
-    character(len=*), intent(in), optional :: mcf
-    integer(kind=8), intent(in), optional :: iocc
-#include "asterf_types.h"
 #include "asterfort/assert.h"
 #include "asterfort/getvr8.h"
 #include "asterfort/utmess.h"
+    character(len=*), intent(in) :: mcs
+    real(kind=8), intent(out) :: epsi
+    real(kind=8), intent(out), optional :: epsi_para
+    character(len=*), intent(in), optional :: mcf
+    integer(kind=8), intent(in), optional :: iocc
+    integer(kind=8), intent(out), optional :: nbv
 !
-!   Read the TOLE_MACHINE keyword
+!   Read the TOLE_MACHINE or PRECISION keyword value
 !
 !   This keyword contains one or two values. In this case, the first one is the
-!   tolerance of the non regression test and the second is the precision used
-!   to find the time (or another parameter) in the result data structure.
+!   tolerance used to test the value and the second one is the precision used
+!   to find the access parameter (time, frequency...) in the result data structure.
 !
 !   Optional keywords:
-!   - Only tole is mandatory.
+!   - Only mcs and epsi are mandatory.
+!   - nbv is the number of provided values.
 !   - By default, mcf=' '. If it is present, iocc is mandatory.
 !
-    integer(kind=8) :: np, uioc
-    real(kind=8) :: epsir(2)
+    integer(kind=8) :: unbv, uioc
+    real(kind=8) :: default(2)
     character(len=24) :: umcf
 !   to print the message only once
     aster_logical, save :: ipass = .false.
 !
+    ASSERT(mcs == 'TOLE_MACHINE' .or. mcs == 'PRECISION')
     ASSERT(ENSEMBLE2(mcf, iocc))
     if (absent(mcf)) then
         umcf = ' '
@@ -52,31 +55,34 @@ subroutine tresu_tole(tole, prec, mcf, iocc)
         uioc = iocc
     end if
 !
-    epsir(1) = 1.d-6
-    epsir(2) = 1.d-6
+    default(1) = 1.d-6
+    default(2) = 1.d-6
 !
-    call getvr8(umcf, 'TOLE_MACHINE', iocc=uioc, nbval=0, nbret=np)
-    np = -np
-    if (np .eq. 1) then
-        call getvr8(umcf, 'TOLE_MACHINE', iocc=uioc, scal=epsir(1))
-        epsir(2) = epsir(1)
-    else if (np .eq. 2) then
-        call getvr8(umcf, 'TOLE_MACHINE', iocc=uioc, nbval=2, vect=epsir)
+    call getvr8(umcf, mcs, iocc=uioc, nbval=0, nbret=unbv)
+    unbv = -unbv
+    if (unbv .eq. 1) then
+        call getvr8(umcf, mcs, iocc=uioc, scal=default(1))
+        default(2) = default(1)
+    else if (unbv .eq. 2) then
+        call getvr8(umcf, mcs, iocc=uioc, nbval=2, vect=default)
     else
-        ASSERT(np .eq. 0)
+        ASSERT(unbv .eq. 0)
     end if
 !
 #ifdef ASTER_TEST_STRICT
 !   Does not use TOLE_MACHINE (except for the parameter) if ASTER_TEST_STRICT
-    epsir(1) = 1.d-6
+    default(1) = 1.d-6
     if (.not. ipass) then
-        call utmess('I', 'TEST0_6', sr=epsir(1))
+        call utmess('I', 'TEST0_6', sr=default(1))
     end if
 #endif
     ipass = .true.
 !
-    tole = epsir(1)
-    if (present(prec)) then
-        prec = epsir(2)
+    epsi = default(1)
+    if (present(epsi_para)) then
+        epsi_para = default(2)
+    end if
+    if (present(nbv)) then
+        nbv = unbv
     end if
 end subroutine

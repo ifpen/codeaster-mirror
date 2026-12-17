@@ -63,7 +63,7 @@ subroutine trcart(ific, nocc)
     character(len=16) :: tbtxt(2), tbref(2)
     character(len=24) :: nogrma
     character(len=200) :: lign1, lign2
-    aster_logical :: lref, l_parallel_mesh
+    aster_logical :: lref, lcalc, l_parallel_mesh
     aster_logical :: skip
     real(kind=8) :: ordgrd
 !     ------------------------------------------------------------------
@@ -92,7 +92,7 @@ subroutine trcart(ific, nocc)
         lign2(nl2+17:nl2+17) = '.'
 !
 !
-        call tresu_tole(epsi, mcf='CARTE', iocc=iocc)
+        call tresu_tole('TOLE_MACHINE', epsi, mcf='CARTE', iocc=iocc)
         call getvtx('CARTE', 'CRITERE', iocc=iocc, scal=crit, nbret=n1)
 !
         call getvr8('CARTE', 'VALE_CALC', iocc=iocc, scal=valr, nbret=n1)
@@ -101,25 +101,36 @@ subroutine trcart(ific, nocc)
 !
         skip = .false.
         ordgrd = 1.d0
+        typres = ' '
+        lcalc = (n1+n2+n3) .ne. 0
         if (n1 .eq. 1) then
             typres = 'R'
             call tresu_ordgrd(valr, skip, ordgrd, mcf='CARTE', iocc=iocc)
         else if (n2 .eq. 1) then
             typres = 'I'
-        else
-            ASSERT(n3 .eq. 1)
+        else if (n3 .eq. 1) then
             typres = 'C'
         end if
 ! ----------------------------------------------------------------------
         lref = .false.
-        call getvr8('CARTE', 'PRECISION', iocc=iocc, scal=epsir, nbret=iret)
+        call tresu_tole('PRECISION', epsir, mcf='CARTE', iocc=iocc, nbv=iret)
         if (iret .ne. 0) then
             lref = .true.
             call getvr8('CARTE', 'VALE_REFE', iocc=iocc, scal=valrr, nbret=n1r)
             call getvis('CARTE', 'VALE_REFE_I', iocc=iocc, scal=valir, nbret=n2r)
             call getvc8('CARTE', 'VALE_REFE_C', iocc=iocc, scal=valcr, nbret=n3r)
-            ASSERT(n1r .eq. n1 .and. n2r .eq. n2 .and. n3r .eq. n3)
+            if (lcalc) then
+                ASSERT(n1r .eq. n1 .and. n2r .eq. n2 .and. n3r .eq. n3)
+            else if (n1r .eq. 1) then
+                typres = 'R'
+            else if (n2r .eq. 1) then
+                typres = 'I'
+            else
+                ASSERT(n3r .eq. 1)
+                typres = 'C'
+            end if
         end if
+        ASSERT(lcalc .or. lref)
         if (skip .and. .not. lref) then
             call utmess('I', 'TEST0_11')
         end if
@@ -181,13 +192,15 @@ subroutine trcart(ific, nocc)
             tbref(2) = tbtxt(2)
             tbtxt(1) = 'NON_REGRESSION'
         end if
-        call tresu_carte(cham19, nomail, noddl, tbtxt, vali, &
-                         valr, valc, typres, epsi, crit, &
-                         .true._1, ignore=skip, compare=ordgrd)
+        if (lcalc) then
+            call tresu_carte(cham19, nomail, noddl, tbtxt, vali, &
+                             valr, valc, typres, epsi, crit, &
+                             .true._1, ignore=skip, compare=ordgrd)
+        end if
         if (lref) then
             call tresu_carte(cham19, nomail, noddl, tbref, valir, &
                              valrr, valcr, typres, epsir, crit, &
-                             .false._1)
+                             .not. lcalc)
         end if
         write (ific, *) ' '
 !

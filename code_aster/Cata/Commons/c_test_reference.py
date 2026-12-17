@@ -47,14 +47,14 @@ def C_TEST_REFERENCE(keyword, max=1):  # COMMUN#
     un_parmi = keyword not in ("FICHIER",)
 
     opts = {}
-    opts_ref = {}
+    opts_refe = {}
     types = [""]
 
     def add_type(typ):
         ttyp = typ == "K" and "TXM" or typ
         types.append("_" + typ)
         opts["VALE_CALC_" + typ] = SIMP(statut="f", typ=ttyp, max=max)
-        opts_ref["VALE_REFE_" + typ] = SIMP(statut="f", typ=ttyp, max=max)
+        opts_refe["VALE_REFE_" + typ] = SIMP(statut="f", typ=ttyp, max=max)
 
     if with_int:
         add_type("I")
@@ -66,21 +66,29 @@ def C_TEST_REFERENCE(keyword, max=1):  # COMMUN#
         opts["VALE_ABS"] = SIMP(statut="f", typ="TXM", defaut="NON", into=("OUI", "NON"))
     if type_test:
         opts["TYPE_TEST"] = SIMP(statut="f", typ="TXM", into=("SOMM_ABS", "SOMM", "MAX", "MIN"))
+
+    vale_calc = [f"VALE_CALC{suff}" for suff in types]
     if not multi_prec:
         opts["TOLE_MACHINE"] = SIMP(statut="f", typ="R", defaut=1.0e-6)
         opts["CRITERE"] = SIMP(statut="f", typ="TXM", defaut="RELATIF", into=("RELATIF", "ABSOLU"))
+        if reference:
+            opts_refe["PRECISION"] = SIMP(statut="f", typ="R", defaut=1.0e-3)
     else:
         opts["TOLE_MACHINE"] = SIMP(statut="f", typ="R", max=2)
         opts["CRITERE"] = SIMP(statut="f", typ="TXM", max=2, into=("RELATIF", "ABSOLU"))
+        if reference:
+            opts_refe["PRECISION"] = SIMP(statut="f", typ="R", max=2)
+
     if un_parmi:
-        opts["regles"] = UN_PARMI(*["VALE_CALC" + t for t in types])
-        opts_ref["regles"] = UN_PARMI(*["VALE_REFE" + t for t in types])
+        # VALE_CALC is required for verification testcases and forbidden for
+        # validation ones: checked by the commands (see 'check_vale_calc')
+        opts["regles"] = (EXCLUS(*vale_calc), AU_MOINS_UN(*(vale_calc + ["REFERENCE"])))
+        opts_refe["regles"] = UN_PARMI(*[f"VALE_REFE{suff}" for suff in types])
     if reference:
         opts["b_reference"] = BLOC(
             condition="""exists("REFERENCE")""",
             VALE_REFE=SIMP(statut="f", typ="R", max=max),
-            PRECISION=SIMP(statut="f", typ="R", defaut=1.0e-3),
-            **opts_ref,
+            **opts_refe,
         )
         opts["REFERENCE"] = SIMP(
             statut="f",

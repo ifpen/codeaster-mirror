@@ -16,16 +16,12 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-!
-!
 interface
-    subroutine trprec(mcf, iocc, epsi, crit, prec,&
-                      crit2)
-        character(len=*) :: mcf
-        integer(kind=8) :: iocc
-        real(kind=8) :: epsi
-        character(len=8) :: crit
-        real(kind=8) :: prec
-        character(len=8) :: crit2
+    subroutine trprec(mcf, iocc, epsi, crit, epsi_para, crit_para, precision, lref)
+        character(len=*), intent(in) :: mcf
+        integer(kind=8), intent(in) :: iocc
+        real(kind=8), intent(out) :: epsi, epsi_para, precision
+        character(len=8), intent(out) :: crit, crit_para
+        aster_logical, intent(out) :: lref
     end subroutine trprec
 end interface

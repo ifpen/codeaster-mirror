@@ -27,6 +27,7 @@ from glob import glob
 import aster
 
 from ..Messages import UTMESS
+from ..Utilities import force_list
 
 _trans = str.maketrans("e", "E")
 
@@ -48,8 +49,6 @@ class TestResult:
         """Tell if the testcase is a verification one"""
         if cls._isVerif is None:
             cls._isVerif = cls._checkVerif()
-            if not cls._isVerif:
-                UTMESS("I", "TEST0_19")
         return cls._isVerif
 
     @staticmethod
@@ -81,9 +80,6 @@ class TestResult:
         val : computed value (same type as ref)
         compare : order of magnitude
         """
-        # ignore NON_REGRESSION tests for validation testcases
-        isNonRegr = type_ref.strip() == "NON_REGRESSION"
-        isValidIgn = isNonRegr and not cls.isVerif()
         lines = ["pass in showResult"]
         # compute
         diag = "SKIP"
@@ -105,9 +101,7 @@ class TestResult:
                 ok = error <= tole
             diag = " OK " if ok else "NOOK"
         else:
-            # do not warn if validation testcase
-            if not isValidIgn:
-                UTMESS("I", "TEST0_12")
+            UTMESS("I", "TEST0_12")
         # formatting
         sref = "%s" % ref
         sval = "%s" % val
@@ -131,10 +125,7 @@ class TestResult:
                     width, " ", "REFERENCE", "LEGENDE", "VALE_REFE", "VALE_CALC", "ERREUR", "TOLE"
                 )
             )
-        if isValidIgn:
-            lines.append(cls.write(width, "-", type_ref, legend, sref, sval, serr, "-"))
-        else:
-            lines.append(cls.write(width, diag, type_ref, legend, sref, sval, serr, stol))
+        lines.append(cls.write(width, diag, type_ref, legend, sref, sval, serr, stol))
         return lines
 
     @staticmethod
@@ -147,8 +138,8 @@ class TestResult:
             return True
         with open(exports[0], "r") as f:
             text = f.read()
-        expr = re.compile("^P +testlist.*validation", re.M)
-        isVerif = expr.search(text) is None
+        expr = re.compile("^P +testlist.*verification", re.M)
+        isVerif = expr.search(text) is not None
         return isVerif
 
 
@@ -167,6 +158,40 @@ def testresu_print(type_ref, legend, label, skip, relative, tole, ref, val, comp
     """
     lines = TestResult.showResult(type_ref, legend, label, skip, relative, tole, ref, val, compare)
     return lines
+
+
+def check_vale_calc(command_name, keywords, factor_keywords=None):
+    """Check the use of the VALE_CALC* keywords by the TEST_xxx commands:
+    they are required for verification testcases and forbidden for validation
+    testcases.
+
+    The syntax checking can not do it because it depends on the testcase type.
+
+    Arguments:
+        command_name (str): Name of the command.
+        keywords (dict): Keywords arguments of user's keywords.
+        factor_keywords (list[str], optional): Factor keywords that contain
+            the VALE_CALC* keywords. If not provided, the keywords are
+            searched at the top level.
+    """
+    if not factor_keywords:
+        occurrences = [(command_name, 1, keywords)]
+    else:
+        occurrences = []
+        for factkw in factor_keywords:
+            for iocc, occ in enumerate(force_list(keywords.get(factkw, [])), start=1):
+                occurrences.append((f"{command_name} / {factkw}", iocc, occ))
+    is_verif = TestResult.isVerif()
+    for where, iocc, occ in occurrences:
+        has_calc = any(
+            key.startswith("VALE_CALC") and value is not None for key, value in occ.items()
+        )
+        if is_verif and not has_calc:
+            UTMESS("F", "TEST0_22", valk=where, vali=iocc)
+        if not is_verif and has_calc:
+            UTMESS("F", "TEST0_23", valk=where, vali=iocc)
+        if not has_calc:
+            occ.pop("TOLE_MACHINE", None)
 
 
 if __name__ == "__main__":

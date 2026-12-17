@@ -26,6 +26,7 @@ is_intranet() {
 }
 
 do_install() {
+    [ ${ASTER_REQS_CONFIRM:-undef} = "n" ] && return 0
     if [ ${ASTER_REQS_CONFIRM:-n} != "y" ]; then
         printf "✨ Do you want to download the requirements ([y]/n, c to cancel)? "
         read answer
