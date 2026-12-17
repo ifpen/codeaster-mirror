@@ -86,18 +86,15 @@ if sys.platform == "win32" and python_version >= (3, 8):
                 print(os.add_dll_directory(os.path.abspath(path)))
 
 try:
-    # embedded modules must be imported before libaster
-    # because there are set up by initAsterModules
-    import aster
     import libaster
 
     # compatibility aliases for the submodules of libaster,
     # to be removed once imports use 'libaster.<submodule>'
-    for _name in ("aster_core", "aster_fonctions"):
+    for _name in ("aster", "aster_core", "aster_fonctions"):
         sys.modules.setdefault(_name, getattr(libaster, _name))
 
     # setup, do not keep references here...
-    del aster, libaster, _name
+    del libaster, _name
 
     # ... except for rc and package info
     from .Utilities.rc import rc

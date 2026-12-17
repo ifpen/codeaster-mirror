@@ -33,8 +33,6 @@
 
 #include "aster.h"
 
-#include "aster_module.h"
-
 #include <stdio.h>
 
 #ifndef _MAIN_
@@ -44,7 +42,6 @@
 void initAsterModules() {
     // Python 3.12 raises an error if PyImport_AppendInittab is called after Py_Initialize
     if ( !Py_IsInitialized() ) {
-        PyImport_AppendInittab( "aster", PyInit_aster );
     }
 }
 

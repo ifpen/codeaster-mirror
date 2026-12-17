@@ -35,6 +35,7 @@
 #include "PythonBindings/AssemblyMatrixInterface.h"
 #include "PythonBindings/AsterCoreModuleInterface.h"
 #include "PythonBindings/AsterFonctionsModuleInterface.h"
+#include "PythonBindings/AsterModuleInterface.h"
 #include "PythonBindings/AsterToMedWriterInterface.h"
 #include "PythonBindings/BaseAssemblyMatrixInterface.h"
 #include "PythonBindings/BaseDOFNumberingInterface.h"
@@ -210,6 +211,7 @@ PYBIND11_MODULE( libaster, mod ) {
     createExceptions( mod );
 
     // submodules
+    exportAsterModuleToPython( mod );
     exportAsterCoreModuleToPython( mod );
     exportAsterFonctionsModuleToPython( mod );
 
