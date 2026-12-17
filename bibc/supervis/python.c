@@ -34,7 +34,6 @@
 #include "aster.h"
 
 #include "aster_core_module.h"
-#include "aster_fonctions_module.h"
 #include "aster_module.h"
 
 #include <stdio.h>
@@ -48,9 +47,6 @@ void initAsterModules() {
     if ( !Py_IsInitialized() ) {
         PyImport_AppendInittab( "aster_core", PyInit_aster_core );
         PyImport_AppendInittab( "aster", PyInit_aster );
-
-        /* Module définissant des opérations sur les objets fonction_sdaster */
-        PyImport_AppendInittab( "aster_fonctions", PyInit_aster_fonctions );
     }
 }
 

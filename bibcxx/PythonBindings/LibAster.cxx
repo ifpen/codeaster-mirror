@@ -33,6 +33,7 @@
 #include "PythonBindings/AcousticLoadInterface.h"
 #include "PythonBindings/AcousticModeResultInterface.h"
 #include "PythonBindings/AssemblyMatrixInterface.h"
+#include "PythonBindings/AsterFonctionsModuleInterface.h"
 #include "PythonBindings/AsterToMedWriterInterface.h"
 #include "PythonBindings/BaseAssemblyMatrixInterface.h"
 #include "PythonBindings/BaseDOFNumberingInterface.h"
@@ -206,6 +207,9 @@ PYBIND11_MODULE( libaster, mod ) {
 
     // Definition of exceptions, thrown from 'Exceptions.cxx'/uexcep
     createExceptions( mod );
+
+    // submodules
+    exportAsterFonctionsModuleToPython( mod );
 
     mod.def( "raiseAsterError", &raiseAsterError, py::arg( "idmess" ) = "VIDE_1",
              py::arg( "valk" ) = VectorString(), py::arg( "vali" ) = VectorLong(),

@@ -130,12 +130,19 @@ def post_install_links(ctx):
     asterlibdir = Path(ctx.env.SITEPACKAGESDIR)
 
     extlib = "so"
-    mods = ["aster", "aster_core", "aster_fonctions"]
+    mods = ["aster", "aster_core"]
     libaster = "libaster.so"
     if ctx.env.ASTER_PLATFORM_MINGW:
         extlib = "pyd"
         mods.extend(["libaster", "libAsterGC"])
         libaster = "aster.dll"
+
+    # remove links to modules that are now submodules of libaster
+    for linkname in (f"{mod}.{extlib}" for mod in ["aster_fonctions"]):
+        linkpath = asterlibdir / linkname
+        if linkpath.is_symlink() or linkpath.exists():
+            linkpath.unlink()
+            Logs.info(f"Removed obsolete link: {linkpath}")
 
     libaster_path = asterlibdir / libaster
     if not libaster_path.exists():
