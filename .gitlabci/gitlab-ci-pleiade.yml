@@ -348,8 +348,8 @@ prepare_win:
   script:
     - .gitlabci/prepare.sh
   rules:
-    - if: $BUILDTYPE == "nightly"
-      when: on_success
+    #- if: $BUILDTYPE == "nightly"
+    #  when: on_success
     - when: manual
       allow_failure: true
 
