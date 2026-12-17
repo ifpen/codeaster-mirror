@@ -22,9 +22,8 @@
 **********************************************************************************
 """
 
-import aster
 import libaster
-from libaster import ElementaryCharacteristics
+from libaster import ElementaryCharacteristics, aster
 
 from ..Utilities import injector
 

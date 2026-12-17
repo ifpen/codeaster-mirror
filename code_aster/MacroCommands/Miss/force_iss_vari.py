@@ -19,8 +19,8 @@
 
 from math import pi, sqrt
 
-import aster
 import numpy as NP
+from libaster import aster
 from numpy import linalg
 
 from ...CodeCommands import CREA_CHAMP, LIRE_FORC_MISS, LIRE_IMPE_MISS

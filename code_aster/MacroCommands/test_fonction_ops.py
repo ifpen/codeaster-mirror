@@ -22,7 +22,7 @@ import cmath
 import math
 import os
 
-import aster
+from libaster import aster
 
 from ..Cata.Syntax import _F
 from ..CodeCommands import CALC_FONCTION

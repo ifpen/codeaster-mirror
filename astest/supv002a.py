@@ -50,7 +50,7 @@ RE2 = re.compile(r"%\(([^irk].*?)\)[\.0-9\-\+ ]*[a-zA-Z]", re.M)
 RE_UNAUTH = [re.compile(r"([*#=\+\-!/\?<>&@]{4})", re.M)]
 
 try:
-    import aster
+    from libaster import aster
 
     from code_aster.Cata.Syntax import _F
     from code_aster.Commands import CREA_TABLE, TEST_TABLE

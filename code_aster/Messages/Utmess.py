@@ -23,8 +23,8 @@ import re
 import sys
 import traceback
 
-import aster_core
 import libaster
+from libaster import aster_core
 
 from ..Utilities import (
     ExecutionParameter,

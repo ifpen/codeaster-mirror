@@ -24,8 +24,7 @@
 
 import re
 
-import aster
-from libaster import Material
+from libaster import Material, aster
 
 from ..Cata.Commands.defi_materiau import DEFI_MATERIAU as DEF
 from ..Cata.Syntax import _F

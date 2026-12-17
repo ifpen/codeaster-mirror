@@ -25,8 +25,8 @@ import sys
 import time
 from datetime import datetime
 
-import aster
 import numpy
+from libaster import aster
 
 from ..Messages import UTMESS
 from ..Utilities import (

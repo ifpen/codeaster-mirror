@@ -22,8 +22,7 @@
 *****************************************
 """
 
-import aster
-from libaster import ThermalLoadReal, ThermalLoadFunction
+from libaster import ThermalLoadReal, ThermalLoadFunction, aster
 
 from ..Utilities import injector
 

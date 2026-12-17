@@ -33,7 +33,7 @@ import warnings
 from pathlib import Path
 from subprocess import Popen
 
-import aster
+from libaster import aster
 
 from run_aster.config import CFG
 

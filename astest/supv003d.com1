@@ -21,7 +21,7 @@
 
 POURSUITE(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
 
-import aster
+from libaster import aster
 
 L00 = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=2.0, NOMBRE=DEUX))
 

@@ -24,9 +24,8 @@ import math
 import os
 import traceback
 
-import aster_fonctions
 import numpy as NP
-from libaster import AsterError
+from libaster import AsterError, aster_fonctions
 
 from ..Cata.Syntax import _F
 from ..CodeCommands import DEFI_FONCTION, DEFI_NAPPE, IMPR_FONCTION

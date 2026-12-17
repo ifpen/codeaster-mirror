@@ -22,12 +22,12 @@
 **************************************************
 """
 
-import aster
 from libaster import (
     ElementaryMatrixDisplacementComplex,
     ElementaryMatrixDisplacementReal,
     ElementaryMatrixPressureComplex,
     ElementaryMatrixTemperatureReal,
+    aster,
 )
 
 from ..Utilities import injector

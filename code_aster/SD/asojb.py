@@ -27,7 +27,7 @@ import pydoc
 import sys
 import traceback
 
-import aster
+from libaster import aster
 
 from .ascheckers import CheckLog
 from .asnom import SDNom

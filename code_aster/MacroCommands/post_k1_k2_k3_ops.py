@@ -23,7 +23,7 @@ from math import pi
 
 import numpy as NP
 
-import aster
+from libaster import aster
 from ..Messages import UTMESS, MasquerAlarme
 
 from ..Cata.Syntax import _F

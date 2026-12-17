@@ -36,8 +36,8 @@ passed during the initialization to the
 
 from functools import partial
 
-import aster_core
 import libaster
+from libaster import aster_core
 
 from run_aster.run import copy_datafiles
 

@@ -17,8 +17,8 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-import aster
 import numpy as NP
+from libaster import aster
 from numpy import linalg
 from typing import List
 

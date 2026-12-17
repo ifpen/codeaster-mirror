@@ -22,7 +22,7 @@ from math import exp, log, pi, sqrt
 
 import numpy as NP
 
-import aster
+from libaster import aster
 from ..Messages import UTMESS
 
 from ..Cata.Syntax import _F

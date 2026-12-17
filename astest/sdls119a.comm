@@ -20,7 +20,7 @@
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="NON"))
 # SDVERI='NON' car la verification est trop couteuse en CPU
 #
-import aster
+from libaster import aster
 from sdls119a import accel
 
 #

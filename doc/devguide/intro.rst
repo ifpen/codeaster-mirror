@@ -5,12 +5,12 @@ General concepts
 #################
 
 All C, C++ and fortran source files are compiled and embedded in :file:`libaster.so`.
-This shared library also defines Python modules: ``aster``, ``aster_core``,
-``aster_fonctions`` and ``libaster`` which defines Python bindings
-to the C++ objects (using `pybind11 <https://pybind11.readthedocs.io>`_).
+This shared library defines the Python module ``libaster`` which contains
+the Python bindings to the C++ objects (using `pybind11 <https://pybind11.readthedocs.io>`_)
+and the submodules ``aster``, ``aster_core`` and ``aster_fonctions``
+(use ``from libaster import aster``).
 The C++ objects may be extended with pure Python methods.
 
-The import of the ``libaster`` module initializes all other Python modules.
 The user does not directly import ``libaster`` but the ``code_aster`` package.
 
 The initialization of the memory manager (*Jeveux*) should be explicit done.

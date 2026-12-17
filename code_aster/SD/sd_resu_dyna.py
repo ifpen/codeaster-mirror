@@ -18,7 +18,7 @@
 # --------------------------------------------------------------------
 
 
-import aster
+from libaster import aster
 
 from . import *
 from .sd_interf_dyna_clas import sd_interf_dyna_clas

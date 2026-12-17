@@ -78,7 +78,6 @@ today_fmt = "%Y"
 # directories to ignore when looking for source files.
 exclude_patterns = ["_build"]
 
-autodoc_mock_imports = ["aster", "aster_core"]
 autodoc_member_order = "bysource"
 
 autoapi_dirs = ["./_automatic_"]

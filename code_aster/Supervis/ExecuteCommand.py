@@ -66,8 +66,8 @@ import time
 import traceback
 from contextlib import contextmanager
 
-import aster_core
 import libaster
+from libaster import aster_core
 
 from ..Cata import Commands
 from ..Cata.Language.SyntaxObjects import _F

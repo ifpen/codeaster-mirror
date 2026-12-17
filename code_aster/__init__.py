@@ -88,13 +88,8 @@ if sys.platform == "win32" and python_version >= (3, 8):
 try:
     import libaster
 
-    # compatibility aliases for the submodules of libaster,
-    # to be removed once imports use 'libaster.<submodule>'
-    for _name in ("aster", "aster_core", "aster_fonctions"):
-        sys.modules.setdefault(_name, getattr(libaster, _name))
-
     # setup, do not keep references here...
-    del libaster, _name
+    del libaster
 
     # ... except for rc and package info
     from .Utilities.rc import rc

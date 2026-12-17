@@ -21,8 +21,8 @@
 # POST_NEWMARK : Dynamic stability analysis of earth dams and embankments
 # ------------------------------------------------------------------------
 
-import aster
 import numpy as np
+from libaster import aster
 from scipy.optimize import curve_fit
 
 from ..Cata.Syntax import _F

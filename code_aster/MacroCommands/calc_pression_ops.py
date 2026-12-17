@@ -17,7 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-import aster
+from libaster import aster
 
 from ..Cata.Syntax import _F
 from ..CodeCommands import CALC_CHAMP, CREA_CHAMP, CREA_RESU, FORMULE, MODI_MAILLAGE

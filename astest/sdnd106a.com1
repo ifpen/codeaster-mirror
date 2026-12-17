@@ -21,7 +21,7 @@
 POURSUITE(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
 
 import numpy as NP
-import aster
+from libaster import aster
 
 ############################################################
 ################  Transitions Phasis    ####################

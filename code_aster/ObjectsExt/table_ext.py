@@ -22,8 +22,7 @@
 **********************************************
 """
 
-import aster
-from libaster import Table, TableContainer, TableOfFunctions
+from libaster import Table, TableContainer, TableOfFunctions, aster
 
 from ..Objects.table_py import Table as TablePy
 from ..Utilities import injector

@@ -52,7 +52,7 @@ import os.path as osp
 import pprint
 from math import pow
 
-import aster
+from libaster import aster
 
 from .. import CodeCommands
 from ..Cata.DataStructure import formule
