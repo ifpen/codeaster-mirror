@@ -40,8 +40,7 @@ subroutine te0152(option, nomte)
 !
     integer(kind=8) :: jv_geom, jv_mate, jv_mass
     integer(kind=8) :: npg, nno
-    integer(kind=8) :: i, j, l, ipg
-    real(kind=8) :: xxi, yyi, zzi
+    integer(kind=8) :: i, l, ipg
     real(kind=8) :: poids, volume, rho
     real(kind=8) :: x(27), y(27), z(27), xg, yg, zg
     real(kind=8) :: matine(6)
@@ -91,25 +90,23 @@ subroutine te0152(option, nomte)
         call dfdm3d(nno, ipg, ipoids, idfde, zr(jv_geom), &
                     poids)
         volume = volume+poids
+        xg = 0.d0
+        yg = 0.d0
+        zg = 0.d0
         do i = 1, nno
-            zr(jv_mass+1) = zr(jv_mass+1)+poids*x(i)*zr(ivf+l+i-1)
-            zr(jv_mass+2) = zr(jv_mass+2)+poids*y(i)*zr(ivf+l+i-1)
-            zr(jv_mass+3) = zr(jv_mass+3)+poids*z(i)*zr(ivf+l+i-1)
-            xxi = 0.d0
-            yyi = 0.d0
-            zzi = 0.d0
-            do j = 1, nno
-                xxi = xxi+x(i)*zr(ivf+l+i-1)*x(j)*zr(ivf+l+j-1)
-                yyi = yyi+y(i)*zr(ivf+l+i-1)*y(j)*zr(ivf+l+j-1)
-                zzi = zzi+z(i)*zr(ivf+l+i-1)*z(j)*zr(ivf+l+j-1)
-                matine(2) = matine(2)+poids*x(i)*zr(ivf+l+i-1)*y(j)*zr(ivf+l+j-1)
-                matine(4) = matine(4)+poids*x(i)*zr(ivf+l+i-1)*z(j)*zr(ivf+l+j-1)
-                matine(5) = matine(5)+poids*y(i)*zr(ivf+l+i-1)*z(j)*zr(ivf+l+j-1)
-            end do
-            matine(1) = matine(1)+poids*(yyi+zzi)
-            matine(3) = matine(3)+poids*(xxi+zzi)
-            matine(6) = matine(6)+poids*(xxi+yyi)
+            xg = xg+x(i)*zr(ivf+l+i-1)
+            yg = yg+y(i)*zr(ivf+l+i-1)
+            zg = zg+z(i)*zr(ivf+l+i-1)
         end do
+        zr(jv_mass+1) = zr(jv_mass+1)+poids*xg
+        zr(jv_mass+2) = zr(jv_mass+2)+poids*yg
+        zr(jv_mass+3) = zr(jv_mass+3)+poids*zg
+        matine(1) = matine(1)+poids*(yg*yg+zg*zg)
+        matine(2) = matine(2)+poids*xg*yg
+        matine(3) = matine(3)+poids*(xg*xg+zg*zg)
+        matine(4) = matine(4)+poids*xg*zg
+        matine(5) = matine(5)+poids*yg*zg
+        matine(6) = matine(6)+poids*(xg*xg+yg*yg)
     end do
 !
     xg = zr(jv_mass+1)/volume

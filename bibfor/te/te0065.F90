@@ -38,7 +38,7 @@ subroutine te0065(option, nomte)
     integer(kind=8), parameter :: nbres = 3
 !-----------------------------------------------------------------------
     integer(kind=8) :: l, lcastr, ndim, nnos
-    real(kind=8) :: rho(1), xxi, yyi, zero, zzi
+    real(kind=8) :: rho(1), zero
 !-----------------------------------------------------------------------
 !
     integer(kind=8) :: icodre(nbres)
@@ -49,7 +49,7 @@ subroutine te0065(option, nomte)
     real(kind=8) :: x(MT_NNOMAX), y(MT_NNOMAX), z(MT_NNOMAX), xg, yg, zg, matine(6)
     real(kind=8) :: rhopou, rhoflu, tpg, valres(nbres), ayz, ycell, rapp, yf
     integer(kind=8) :: ipoids, ivf, idfde, igeom, nbv, lcorr
-    integer(kind=8) :: jgano, nno, kp, npg, i, j, imate, ntrou
+    integer(kind=8) :: jgano, nno, kp, npg, i, imate, ntrou
 !     ------------------------------------------------------------------
     zero = 0.d0
 !
@@ -142,27 +142,24 @@ subroutine te0065(option, nomte)
                     poids)
 !
         volume = volume+poids
+!       --- CDG ET INERTIE AU POINT DE GAUSS ---
+        xg = 0.d0
+        yg = 0.d0
+        zg = 0.d0
         do i = 1, nno
-!           --- CDG ---
-            zr(lcastr+1) = zr(lcastr+1)+poids*x(i)*zr(ivf+l+i-1)
-            zr(lcastr+2) = zr(lcastr+2)+poids*y(i)*zr(ivf+l+i-1)
-            zr(lcastr+3) = zr(lcastr+3)+poids*z(i)*zr(ivf+l+i-1)
-!           --- INERTIE ---
-            xxi = 0.d0
-            yyi = 0.d0
-            zzi = 0.d0
-            do j = 1, nno
-                xxi = xxi+x(i)*zr(ivf+l+i-1)*x(j)*zr(ivf+l+j-1)
-                yyi = yyi+y(i)*zr(ivf+l+i-1)*y(j)*zr(ivf+l+j-1)
-                zzi = zzi+z(i)*zr(ivf+l+i-1)*z(j)*zr(ivf+l+j-1)
-                matine(2) = matine(2)+poids*x(i)*zr(ivf+l+i-1)*y(j)*zr(ivf+l+j-1)
-                matine(4) = matine(4)+poids*x(i)*zr(ivf+l+i-1)*z(j)*zr(ivf+l+j-1)
-                matine(5) = matine(5)+poids*y(i)*zr(ivf+l+i-1)*z(j)*zr(ivf+l+j-1)
-            end do
-            matine(1) = matine(1)+poids*(yyi+zzi)
-            matine(3) = matine(3)+poids*(xxi+zzi)
-            matine(6) = matine(6)+poids*(xxi+yyi)
+            xg = xg+x(i)*zr(ivf+l+i-1)
+            yg = yg+y(i)*zr(ivf+l+i-1)
+            zg = zg+z(i)*zr(ivf+l+i-1)
         end do
+        zr(lcastr+1) = zr(lcastr+1)+poids*xg
+        zr(lcastr+2) = zr(lcastr+2)+poids*yg
+        zr(lcastr+3) = zr(lcastr+3)+poids*zg
+        matine(1) = matine(1)+poids*(yg*yg+zg*zg)
+        matine(2) = matine(2)+poids*xg*yg
+        matine(3) = matine(3)+poids*(xg*xg+zg*zg)
+        matine(4) = matine(4)+poids*xg*zg
+        matine(5) = matine(5)+poids*yg*zg
+        matine(6) = matine(6)+poids*(xg*xg+yg*yg)
     end do
 !
     xg = zr(lcastr+1)/volume

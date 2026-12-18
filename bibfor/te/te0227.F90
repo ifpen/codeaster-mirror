@@ -40,11 +40,11 @@ subroutine te0227(option, nomte)
 !
 ! --------------------------------------------------------------------------------------------------
 !
-    real(kind=8) :: dfdx(3), r, rm, poids, cour, nx, ny, yg
-    real(kind=8) :: rho, x(3), y(3), xxi, xyi, yyi
+    real(kind=8) :: dfdx(3), r, rm, poids, cour, nx, ny, xg, yg
+    real(kind=8) :: rho, x(3), y(3)
     real(kind=8) :: matine(6), volume, depi
     integer(kind=8) :: nno, ipoids, ivf, idfdk, jvGeom, jvMaterc
-    integer(kind=8) :: kpg, npg, i, j, lcastr
+    integer(kind=8) :: kpg, npg, i, lcastr
     type(plateCara_Para) :: plateCara
     type(plateOrie_Para) :: plateOrie
 !
@@ -87,23 +87,18 @@ subroutine te0227(option, nomte)
         poids = poids*r
         volume = volume+poids
 !
+!       --- CDG ET INERTIE AU POINT DE GAUSS ---
+        xg = 0.d0
+        yg = 0.d0
         do i = 1, nno
-!           --- CDG ---
-            zr(lcastr+1) = zr(lcastr+1)+poids*x(i)*zr(ivf+(kpg-1)*nno+i-1)
-            zr(lcastr+2) = zr(lcastr+2)+poids*y(i)*zr(ivf+(kpg-1)*nno+i-1)
-!           --- INERTIE ---
-            xxi = 0.d0
-            xyi = 0.d0
-            yyi = 0.d0
-            do j = 1, nno
-                xxi = xxi+x(i)*zr(ivf+(kpg-1)*nno+i-1)*x(j)*zr(ivf+(kpg-1)*nno+j-1)
-                xyi = xyi+x(i)*zr(ivf+(kpg-1)*nno+i-1)*y(j)*zr(ivf+(kpg-1)*nno+j-1)
-                yyi = yyi+y(i)*zr(ivf+(kpg-1)*nno+i-1)*y(j)*zr(ivf+(kpg-1)*nno+j-1)
-            end do
-            matine(1) = matine(1)+poids*yyi
-            matine(2) = matine(2)+poids*xyi
-            matine(3) = matine(3)+poids*xxi
+            xg = xg+x(i)*zr(ivf+(kpg-1)*nno+i-1)
+            yg = yg+y(i)*zr(ivf+(kpg-1)*nno+i-1)
         end do
+        zr(lcastr+1) = zr(lcastr+1)+poids*xg
+        zr(lcastr+2) = zr(lcastr+2)+poids*yg
+        matine(1) = matine(1)+poids*yg*yg
+        matine(2) = matine(2)+poids*xg*yg
+        matine(3) = matine(3)+poids*xg*xg
     end do
 !
     yg = zr(lcastr+2)/volume

@@ -63,7 +63,7 @@ subroutine te0433(option, nomte)
     real(kind=8) :: dff(2, 8), vff(8), b(6, 8), p(3, 6), jac
     real(kind=8) :: dir11(3), densit, pgl(3, 3), distn
     real(kind=8) :: epsm, epsg(9), epsthe, sig, sigg(9), rho, epot
-    real(kind=8) :: x(8), y(8), z(8), volume, cdg(3), ppg, xxi, yyi, zzi
+    real(kind=8) :: x(8), y(8), z(8), volume, cdg(3), ppg, xg, yg, zg
     real(kind=8) :: matine(6), vro
     aster_logical :: lexc
     type(plateCara_Para) :: plateCara
@@ -185,25 +185,23 @@ subroutine te0433(option, nomte)
         else if (option .eq. 'MASS_INER') then
             volume = volume+zr(ipoids+kpg-1)*densit*jac
             ppg = zr(ipoids+kpg-1)*jac*densit
+            xg = 0.d0
+            yg = 0.d0
+            zg = 0.d0
             do i = 1, nno
-                cdg(1) = cdg(1)+ppg*vff(i)*x(i)
-                cdg(2) = cdg(2)+ppg*vff(i)*y(i)
-                cdg(3) = cdg(3)+ppg*vff(i)*z(i)
-                xxi = 0.d0
-                yyi = 0.d0
-                zzi = 0.d0
-                do j = 1, nno
-                    xxi = xxi+x(i)*vff(i)*vff(j)*x(j)
-                    yyi = yyi+y(i)*vff(i)*vff(j)*y(j)
-                    zzi = zzi+z(i)*vff(i)*vff(j)*z(j)
-                    matine(2) = matine(2)+x(i)*vff(i)*vff(j)*y(j)*ppg
-                    matine(4) = matine(4)+x(i)*vff(i)*vff(j)*z(j)*ppg
-                    matine(5) = matine(5)+y(i)*vff(i)*vff(j)*z(j)*ppg
-                end do
-                matine(1) = matine(1)+ppg*(yyi+zzi)
-                matine(3) = matine(3)+ppg*(xxi+zzi)
-                matine(6) = matine(6)+ppg*(xxi+yyi)
+                xg = xg+x(i)*vff(i)
+                yg = yg+y(i)*vff(i)
+                zg = zg+z(i)*vff(i)
             end do
+            cdg(1) = cdg(1)+ppg*xg
+            cdg(2) = cdg(2)+ppg*yg
+            cdg(3) = cdg(3)+ppg*zg
+            matine(1) = matine(1)+ppg*(yg*yg+zg*zg)
+            matine(2) = matine(2)+ppg*xg*yg
+            matine(3) = matine(3)+ppg*(xg*xg+zg*zg)
+            matine(4) = matine(4)+ppg*xg*zg
+            matine(5) = matine(5)+ppg*yg*zg
+            matine(6) = matine(6)+ppg*(xg*xg+yg*yg)
         end if
     end do
 !
