@@ -37,7 +37,6 @@ subroutine te0082(option, nomte)
 #include "asterfort/tecach.h"
 #include "asterfort/utmess.h"
 #include "asterfort/vecma.h"
-#include "blas/ddot.h"
 !
     character(len=16) :: option, nomte
 !
@@ -58,22 +57,20 @@ subroutine te0082(option, nomte)
 ! --------------------------------------------------------------------------------------------------
 !
     character(len=16) :: phenom
-    character(len=3) :: stopz
     integer(kind=8) :: icodre(1)
     real(kind=8) :: valres(1), poids, r, vfi, vfj
-    real(kind=8) :: matp(18, 18), matv(171), masvit(18), masdep(18)
+    real(kind=8) :: matp(18, 18), matv(171), ecin, coef, vite(2)
     real(kind=8) :: vect1(18), vect2(18)
     integer(kind=8) :: nno, kp, nnos, npg2, ii, jj, i, j, k, imatuu
     integer(kind=8) :: l, n1, n2, i2, j2
     integer(kind=8) :: ipoids, ivf, idfde, igeom, imate
     integer(kind=8) :: kd1, kd2, ij1, ij2, nddl, nvec, iacce, ivect
-    integer(kind=8) :: idepl, ivite, ifreq, iecin
+    integer(kind=8) :: ivite, ifreq, iecin
     integer(kind=8) :: mecani(5), press1(7), press2(7), tempe(5), second(5)
     integer(kind=8) :: idec, iret
     aster_logical :: l_axi
     aster_logical, parameter :: l_vf = ASTER_FALSE
     type(THM_DS) :: ds_thm
-    blas_int :: b_incx, b_incy, b_n
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -106,6 +103,19 @@ subroutine te0082(option, nomte)
 !
     matv(:) = 0.d0
 !
+! - OPTION ECIN_ELEM : VITESSE, OU DEPLACEMENT ET PULSATION AU CARRE
+    if (option .eq. 'ECIN_ELEM') then
+        ecin = 0.d0
+        coef = 0.5d0
+        call tecach('ONO', 'PVITESR', 'L', iret, iad=ivite)
+        if (iret .ne. 0) then
+            call tecach('ONO', 'PDEPLAR', 'L', iret, iad=ivite)
+            if (iret .ne. 0) call utmess('F', 'ELEMENTS2_1', sk=option)
+            call jevech('POMEGA2', 'L', ifreq)
+            coef = 0.5d0*zr(ifreq)
+        end if
+    end if
+!
     do kp = 1, npg2
         k = (kp-1)*nno
         call dfdm2d(nno, kp, ipoids, idfde, zr(igeom), &
@@ -118,6 +128,16 @@ subroutine te0082(option, nomte)
             poids = poids*r
         end if
         poids = poids*valres(1)
+        if (option .eq. 'ECIN_ELEM') then
+            vite = 0.d0
+            do i = 1, nno
+                do j = 1, 2
+                    vite(j) = vite(j)+zr(ivf+k+i-1)*zr(ivite+2*(i-1)+j-1)
+                end do
+            end do
+            ecin = ecin+coef*poids*dot_product(vite, vite)
+            cycle
+        end if
 !
         kd1 = 2
         kd2 = 1
@@ -208,32 +228,8 @@ subroutine te0082(option, nomte)
 ! OPTION ECIN_ELEM : CALCUL DE L'ENERGIE CINETIQUE
 !
     else if (option .eq. 'ECIN_ELEM') then
-        stopz = 'ONO'
-        call tecach(stopz, 'PVITESR', 'L', iret, iad=ivite)
-! IRET NE PEUT VALOIR QUE 0 (TOUT EST OK) OU 2 (CHAMP NON FOURNI)
-        if (iret .eq. 0) then
-            call jevech('PENERCR', 'E', iecin)
-            call vecma(matv, nvec, matp, nddl)
-            call pmavec('ZERO', nddl, matp, zr(ivite), masvit)
-            b_n = to_blas_int(nddl)
-            b_incx = to_blas_int(1)
-            b_incy = to_blas_int(1)
-            zr(iecin) = .5d0*ddot(b_n, zr(ivite), b_incx, masvit, b_incy)
-        else
-            call tecach(stopz, 'PDEPLAR', 'L', iret, iad=idepl)
-            if (iret .eq. 0) then
-                call jevech('PENERCR', 'E', iecin)
-                call jevech('POMEGA2', 'L', ifreq)
-                call vecma(matv, nvec, matp, nddl)
-                call pmavec('ZERO', nddl, matp, zr(idepl), masdep)
-                b_n = to_blas_int(nddl)
-                b_incx = to_blas_int(1)
-                b_incy = to_blas_int(1)
-                zr(iecin) = .5d0*ddot(b_n, zr(idepl), b_incx, masdep, b_incy)*zr(ifreq)
-            else
-                call utmess('F', 'ELEMENTS2_1', sk=option)
-            end if
-        end if
+        call jevech('PENERCR', 'E', iecin)
+        zr(iecin) = ecin
 !
     else
         ASSERT(ASTER_FALSE)
