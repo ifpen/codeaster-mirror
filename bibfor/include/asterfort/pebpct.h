@@ -18,23 +18,17 @@
 
 !
 !
-          interface 
-            subroutine pebpct(ligrel,nbma,lma,cham,nomcmp,dim,bfix,borne&
-     &,norme,seuil,lseuil,borpct,voltot,carele,cespoi)
-              integer(kind=8) :: dim
-              character(len=*) :: ligrel
-              integer(kind=8) :: nbma
-              character(len=24) :: lma
-              character(len=19) :: cham
-              character(len=8) :: nomcmp
-              integer(kind=8) :: bfix
-              real(kind=8) :: borne(2)
-              character(len=8) :: norme
-              real(kind=8) :: seuil
-              aster_logical :: lseuil
-              real(kind=8) :: borpct(dim)
-              real(kind=8) :: voltot
-              character(len=8) :: carele
-              character(len=19) :: cespoi
-            end subroutine pebpct
-          end interface 
+interface
+    subroutine pebpct(rows, iRow, chams, tych, cespoi, nomcmp, nbintv, &
+                      lbornes, borne, norme, lseuil, seuil, borpct, voltot)
+        use postElem_module, only: PostElemRows
+        type(PostElemRows), intent(in) :: rows
+        integer(kind=8), intent(in) :: iRow, nbintv
+        character(len=19), intent(in) :: chams, cespoi
+        character(len=4), intent(in) :: tych
+        character(len=8), intent(in) :: nomcmp, norme
+        aster_logical, intent(in) :: lbornes, lseuil
+        real(kind=8), intent(in) :: borne(2), seuil
+        real(kind=8), intent(out) :: borpct(3, nbintv), voltot
+    end subroutine pebpct
+end interface

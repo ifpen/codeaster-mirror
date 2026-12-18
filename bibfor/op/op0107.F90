@@ -177,8 +177,6 @@ subroutine op0107()
     call getfac('VOLUMOGRAMME', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, carele=caraElem)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call pevolu(tablOut, model, caraElem, nbFactorKeyword)
     end if
 !
