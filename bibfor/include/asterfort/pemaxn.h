@@ -19,17 +19,16 @@
 !
 !
 interface
-    subroutine pemaxn(resu, nomcha, lieu, nomlie, modele,&
-                      chpost, nbcmp, nomcmp, nuord, inst, nbmail, numemail)
+    subroutine pemaxn(resu, nomcha, modele, chpost, nbcmp, nomcmp, nuord, inst, rows)
+        use postElem_module, only: PostElemRows
         integer(kind=8) :: nbcmp
         character(len=19) :: resu
         character(len=24) :: nomcha
-        character(len=8) :: lieu
-        character(len=24) :: nomlie
         character(len=8) :: modele
         character(len=19) :: chpost
         character(len=8) :: nomcmp(nbcmp)
-        integer(kind=8) :: nuord, nbmail, numemail(*)
+        integer(kind=8) :: nuord
         real(kind=8) :: inst
+        type(PostElemRows), intent(in) :: rows
     end subroutine pemaxn
 end interface

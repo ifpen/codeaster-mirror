@@ -191,8 +191,6 @@ subroutine op0107()
             call getvid('MINMAX', 'RESULTAT', iocc=1, scal=result, nbret=nr)
             call medomp(result, model)
         end if
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ! ASSERT(.not. isParallelMesh(mesh))
         call pemima(n1, chdef, tablOut, model, nbFactorKeyword)
     end if
 !
