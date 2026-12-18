@@ -23,14 +23,12 @@ subroutine op0107()
 !
 #include "asterc/getfac.h"
 #include "asterc/getres.h"
-#include "asterfort/assert.h"
 #include "asterfort/chpve2.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/getvid.h"
 #include "asterfort/getvr8.h"
 #include "asterfort/getvtx.h"
 #include "asterfort/infmaj.h"
-#include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jemarq.h"
 #include "asterfort/jeveuo.h"
@@ -204,16 +202,12 @@ subroutine op0107()
     call getfac('CARA_GEOM', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call pecage(tablOut, model, nbFactorKeyword)
     end if
 !
     call getfac('CARA_POUTRE', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, carele=caraElem, nh=numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call pecapo(tablOut, model, numeHarm)
     end if
 !

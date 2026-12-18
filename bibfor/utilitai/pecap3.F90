@@ -74,6 +74,7 @@ subroutine pecap3(chgeoz, tempez, iomega)
 #include "asterfort/calcul.h"
 #include "asterfort/detrsd.h"
 #include "asterfort/dismoi.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/mesomm.h"
 #include "asterfort/rsexch.h"
 #include "asterfort/rsutnu.h"
@@ -161,7 +162,7 @@ subroutine pecap3(chgeoz, tempez, iomega)
 ! --- SOMMATION DES INTEGRALES PRECEDENTES SUR LA SECTION DE LA POUTRE
 ! --- (I.E. CALCUL DE SOMME_SECTION_POUTRE(OMEGA**2.DS)) :
 !     --------------------------------------------------
-    call mesomm(lchout(1), 9, vr=work)
+    call mesomm(lchout(1), 9, vr=work, local=isParallelMesh(chgeom(1:8)))
     iomega = work(1)
 !
     call detrsd('CHAMP_GD', '&&PECAP3.INTEG')

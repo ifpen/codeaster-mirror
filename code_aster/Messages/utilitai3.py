@@ -209,11 +209,6 @@ L'opération  %(k1)s est incompatible avec TYPE_CHAM %(k2)s
  le mot-clé "reuse" n'existe que pour l'opération "ASSE"
 """
     ),
-    46: _(
-        """
- le groupe de mailles " %(k1)s " n'existe pas.
-"""
-    ),
     47: _(
         """
  le groupe  %(k1)s  ne contient aucune maille.

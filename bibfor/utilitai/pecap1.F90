@@ -74,18 +74,23 @@ subroutine pecap1(chgeoz, tempez, ngi, lisgma, ct)
 !    CT             OUT   R       CONSTANTE DE TORSION
 !
 !.========================= DEBUT DES DECLARATIONS ====================
+#include "asterf_types.h"
 #include "jeveux.h"
+#include "asterc/r8maem.h"
+#include "asterfort/asmpi_comm_vect.h"
+#include "asterfort/asmpi_info.h"
 #include "asterfort/calcul.h"
 #include "asterfort/detrsd.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/int_to_char8.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/jeexin.h"
 #include "asterfort/jelira.h"
 #include "asterfort/jeveuo.h"
-#include "asterfort/jexnom.h"
 #include "asterfort/jexnum.h"
 #include "asterfort/ltnotb.h"
 #include "asterfort/mesomm.h"
+#include "asterfort/pegrma.h"
 #include "asterfort/posddl.h"
 #include "asterfort/rsexch.h"
 #include "asterfort/rsutnu.h"
@@ -97,7 +102,7 @@ subroutine pecap1(chgeoz, tempez, ngi, lisgma, ct)
     character(len=*) :: chgeoz, tempez, lisgma(ngi)
 ! -----  VARIABLES LOCALES
     character(len=8) :: lpain(2), lpaout(1)
-    character(len=8) :: temper, nomail, nomnoe
+    character(len=8) :: temper, nomnoe
     character(len=8) :: crit, modele, k8bid, noma
     character(len=19) :: nume_equa
     character(len=14) :: typres
@@ -113,13 +118,17 @@ subroutine pecap1(chgeoz, tempez, ngi, lisgma, ct)
 !-----------------------------------------------------------------------
     integer(kind=8) :: i, ibid
     integer(kind=8) :: igr, iret, iret1, iret2
-    integer(kind=8) :: jdes, jgro, m, nbmail, nbno, nbordr
+    integer(kind=8) :: jdes, m, nbmail, nbno, nbordr
     integer(kind=8) :: numail, dof_nume, nunoeu
     real(kind=8) :: ct, deux, prec, r8b, strap, temp, undemi
     real(kind=8) :: x1, x2, xmin, y1, y2, ymin, zero
     real(kind=8), pointer :: coor(:) => null()
     real(kind=8), pointer :: vale(:) => null()
     integer(kind=8), pointer :: connex(:) => null()
+    integer(kind=8), pointer :: maex(:) => null()
+    integer(kind=8), pointer :: listCell(:) => null()
+    aster_logical :: lpmesh, lSkip
+    mpi_int :: mrank
 !
 !-----------------------------------------------------------------------
     r8b = 0.d0
@@ -129,6 +138,8 @@ subroutine pecap1(chgeoz, tempez, ngi, lisgma, ct)
     prec = 1.0d-3
     chgeom = chgeoz
     temper = tempez
+    noma = chgeom(1:8)
+    lpmesh = isParallelMesh(noma)
     knum = '&&PECAP1.NUME_ORD_1'
     crit = 'RELATIF'
     xmin = zero
@@ -188,14 +199,10 @@ subroutine pecap1(chgeoz, tempez, ngi, lisgma, ct)
 ! --- SOMMATION DES INTEGRALES PRECEDENTES SUR LA SECTION DE LA POUTRE
 ! --- (I.E. CALCUL DE SOMME_SECTION_POUTRE(PHI.DS)) :
 !     ---------------------------------------------
-    call mesomm(lchout(1), 9, vr=work)
+    call mesomm(lchout(1), 9, vr=work, local=lpmesh)
     ct = deux*work(1)
 !
     if (ngi .ne. 0) then
-!
-! ---   RECUPERATION DU NOM DU MAILLAGE :
-!       -------------------------------
-        call dismoi('NOM_MAILLA', ligrth, 'LIGREL', repk=noma)
 !
 ! ---   RECUPERATION DES COORDONNEES DES NOEUDS DU MAILLAGE :
 !       ---------------------------------------------------
@@ -223,6 +230,12 @@ subroutine pecap1(chgeoz, tempez, ngi, lisgma, ct)
         else
             call utmess('F', 'UTILITAI3_53')
         end if
+        if (lpmesh) then
+            call asmpi_comm_vect('MPI_MIN', 'R', scr=xmin)
+            call asmpi_comm_vect('MPI_MIN', 'R', scr=ymin)
+            call jeveuo(noma//'.MAEX', 'L', vi=maex)
+            call asmpi_info(rank=mrank)
+        end if
 !
 ! --- RECUPERATION DE LA TEMPERATURE AU PREMIER NOEUD DU GROUP_MA :
 !     ===========================================================
@@ -243,36 +256,27 @@ subroutine pecap1(chgeoz, tempez, ngi, lisgma, ct)
 !
 ! ---   RECUPERATION DES MAILLES DU GROUP_MA :
 !       ------------------------------------
-            call jeveuo(jexnom(noma//'.GROUPEMA', lisgma(igr)), 'L', jgro)
-!
-! ---   RECUPERATION DU NOMBRE DE MAILLES DU GROUP_MA :
-!       ---------------------------------------------
-            call jelira(jexnom(noma//'.GROUPEMA', lisgma(igr)), 'LONUTI', nbmail)
-!
-! ---   NUMERO DE LA PREMIERE MAILLE  DU BORD :
-!       -------------------------------------
-            numail = zi(jgro)
-!
-! ---   NOM DE LA PREMIERE MAILLE  DU BORD :
-!       ----------------------------------
-            nomail = int_to_char8(numail)
+            call pegrma(noma, lisgma(igr), nbmail, listCell, lSkip)
+            temp = -r8maem()
+            if (nbmail .gt. 0) then
 !
 ! ---   NOM DU PREMIER NOEUD
 !       ----------------------------------
-            call jeveuo(jexnum(noma//'.CONNEX', numail), 'L', vi=connex)
-            nunoeu = connex(1)
-            nomnoe = int_to_char8(nunoeu)
+                call jeveuo(jexnum(noma//'.CONNEX', listCell(1)), 'L', vi=connex)
+                nunoeu = connex(1)
+                nomnoe = int_to_char8(nunoeu)
 !
 ! ---   POINTEUR DANS LE TABLEAU DES NUMEROS D'EQUATIONS ASSOCIE
 ! ---   AU PREMIER NOEUD :
 !       ----------------
-            call posddl('CHAM_NO', chtemp, nomnoe, 'TEMP', nunoeu, &
-                        dof_nume)
+                call posddl('CHAM_NO', chtemp, nomnoe, 'TEMP', nunoeu, &
+                            dof_nume)
 !
 ! ---   TEMPERATURE AU PREMIER NOEUD DE LA PREMIERE MAILLE DU CONTOUR
 ! ---   INTERIEUR COURANT :
 !       -----------------
-            temp = vale(dof_nume)
+                temp = vale(dof_nume)
+            end if
 !
 ! ---   BOUCLE SUR LES MAILLES (SEG2 OU SEG3) CONSTITUANT LE CONTOUR
 ! ---   INTERIEUR COURANT :
@@ -281,11 +285,10 @@ subroutine pecap1(chgeoz, tempez, ngi, lisgma, ct)
 !
 ! ---     NUMERO DE LA MAILLE :
 !         -------------------
-                numail = zi(jgro+m-1)
-!
-! ---     NOM DE LA MAILLE :
-!         ----------------
-                nomail = int_to_char8(numail)
+                numail = listCell(m)
+                if (lpmesh) then
+                    if (maex(numail) .ne. mrank) cycle
+                end if
 !
 ! ---     NOMBRE DE CONNECTIVITES DE LA MAILLE :
 !         ------------------------------------
@@ -313,6 +316,10 @@ subroutine pecap1(chgeoz, tempez, ngi, lisgma, ct)
 !        --------------------------------
                 strap = strap+undemi*(x1+x2)*(y2-y1)
             end do
+            if (lpmesh) then
+                call asmpi_comm_vect('MPI_SUM', 'R', scr=strap)
+                call asmpi_comm_vect('MPI_MAX', 'R', scr=temp)
+            end if
 !
 ! ---  MISE A JOUR DE LA CONSTANTE DE TORSION, ELLE EST AUGMENTEE
 ! ---  DE 2*AIRE(TROU)*TEMP(1) :
