@@ -27,15 +27,16 @@ This file is both the testcase (default values) and the generic file of the
 benchmark: all the parameters are read from environment variables.
 
     REFINE         number of refinements of the cube (default: 3)
-    USE_LEGACY     1/oui/yes/true: legacy parallelism (complete mesh on each
-                   process), 0/non/no/false or unset: distributed mesh (HPC)
+    USE_LEGACY     1: legacy parallelism (complete mesh on each process),
+                   0 or unset: distributed mesh (HPC)
     SOLVER         PETSC (default) or MUMPS
-    CUBE_STEP      all (default): build the mesh and compute,
+    STEP           all (default): build the mesh and compute,
                    mesh: only build, partition and write the mesh,
                    calc: only read the partitioned mesh and compute
                    (mesh/calc need the HPC mode and the same number of processes)
-    CUBE_MESH_DIR  directory of the partitioned mesh, one MED file per process
-                   (default: Cube_mesh-R<REFINE>-<nb procs>p).
+    MESH_DIR       directory of the partitioned mesh, one MED file per process
+                   (default: Cube_mesh-R<REFINE>-<nb procs>p). With two separate exec,
+                   use an absolute path.
 
 PETSc options (ex: -ksp_monitor_true_residual -log_view) are passed through
 the standard PETSC_OPTIONS environment variable.
@@ -60,16 +61,6 @@ test = CA.TestCase()
 REFINE_DEFAULT = 3
 
 
-def env_bool(name):
-    """Read a boolean from an environment variable (unset means False)."""
-    value = os.environ.get(name, "").strip().lower()
-    if value in ("", "0", "non", "no", "false"):
-        return False
-    if value in ("1", "oui", "yes", "true"):
-        return True
-    raise ValueError(f"invalid value for {name}: {value!r} (expecting 1/0, oui/non, yes/no...)")
-
-
 def env_choice(name, default, choices):
     """Read a value among `choices` from an environment variable."""
     value = os.environ.get(name, default).strip()
@@ -83,15 +74,15 @@ rank = comm.Get_rank()
 size = comm.Get_size()
 
 refine = int(os.environ.get("REFINE", REFINE_DEFAULT))
-legacy = env_bool("USE_LEGACY")
+legacy = env_choice("USE_LEGACY", "0", ("0", "1")) == "1"
 solver_name = env_choice("SOLVER", "PETSC", ("PETSC", "MUMPS"))
-step = env_choice("CUBE_STEP", "ALL", ("ALL", "MESH", "CALC"))
-mesh_dir = os.environ.get("CUBE_MESH_DIR", f"Cube_mesh-R{refine}-{size}p")
+step = env_choice("STEP", "ALL", ("ALL", "MESH", "CALC"))
+mesh_dir = os.environ.get("MESH_DIR", f"Cube_mesh-R{refine}-{size}p")
 mesh_file = osp.join(mesh_dir, f"{rank}.med")
 
 if legacy and step != "ALL":
     # the mesh is not partitioned in legacy mode: nothing to save between steps
-    raise ValueError("CUBE_STEP=mesh/calc is only available with the distributed mesh (HPC mode)")
+    raise ValueError("STEP=mesh/calc is only available with the distributed mesh (HPC mode)")
 
 nbHexa = 8**refine
 

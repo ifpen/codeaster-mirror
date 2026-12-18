@@ -22,12 +22,11 @@
 # Only the parameters are changed, the generic file perf020a.py is executed.
 
 import os
-import os.path as osp
 import runpy
+
+from code_aster import CA
 
 os.environ["USE_LEGACY"] = "1"
 os.environ["SOLVER"] = "MUMPS"
 
-generic = osp.join(osp.dirname(osp.abspath(__file__)), "perf020a.py")
-
-runpy.run_path(generic, run_name="__main__")
+runpy.run_path(CA.basedir / "perf020a.py", run_name="__main__")

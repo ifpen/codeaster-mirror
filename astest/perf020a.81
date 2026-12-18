@@ -6,13 +6,8 @@
 #SBATCH --hint=nomultithread
 #SBATCH --exclusive
 
-# values changed by passing options
-#SBATCH --nodes=1
-#SBATCH --ntasks-per-node=1
-
 # system specific:
 #SBATCH --partition=cn
-#SBATCH --wckey=P10WB:ASTER
 
 INSTALLDIR=${INSTALLDIR:-${HOME}/dev/codeaster/install/mpi}
 . ${INSTALLDIR}/share/aster/profile.sh
@@ -25,34 +20,15 @@ export REFINE=${REFINE:-3}
 export PETSC_OPTIONS=${PETSC_OPTIONS:-"-ksp_monitor_true_residual -log_view"}
 
 # mesh and calc steps: the partitioned mesh is kept in the submission directory
-if [ ! -z "${CUBE_STEP}" ]; then
-    export CUBE_MESH_DIR=${CUBE_MESH_DIR:-${PWD}/Cube_mesh-R${REFINE}-${SLURM_NPROCS}p}
+if [ ! -z "${STEP}" ]; then
+    export MESH_DIR=${MESH_DIR:-${PWD}/Cube_mesh-R${REFINE}-${SLURM_NPROCS}p}
 fi
 
-# --bind-to xxx
-# --tag-output
-cmd=$(python3 - <<'EOF'
-import os, yaml
-path = os.environ["INSTALLDIR"] + "/share/aster/config.yaml"
-mpi_nbcpu = os.environ["SLURM_NPROCS"]
-ncpus = 1
-program = ""
-with open(path) as f:
-    config = yaml.safe_load(f)
-print(config["mpiexec"].format(**locals()))
-EOF
-)
-iret=$?
-if [ ${iret} -ne 0 ]; then
-    echo "WARNING: python3 + yaml failed, use 'mpiexec'."
-    cmd="mpiexec -np ${SLURM_NPROCS} --bind-to none"
-fi
-${cmd} ${INSTALLDIR}/bin/run_aster --only-proc0 --no-mpi --memory_limit=15000 ${COMMFILE}
+${INSTALLDIR}/bin/run_aster -n ${SLURM_NPROCS} --only-proc0 --memory_limit=15000 ${COMMFILE}
+
 suffix=""
-case "$(tr '[:upper:]' '[:lower:]' <<< "${USE_LEGACY}")" in
-    1|oui|yes|true) suffix="${suffix}-legacy" ;;
-esac
-test ! -z "${SOLVER}" && suffix="${suffix}-$(tr '[:upper:]' '[:lower:]' <<< ${SOLVER})"
-test ! -z "${CUBE_STEP}" && suffix="${suffix}-$(tr '[:upper:]' '[:lower:]' <<< ${CUBE_STEP})"
+test "${USE_LEGACY}" = "1" && suffix="${suffix}-legacy"
+test ! -z "${SOLVER}" && suffix="${suffix}-${SOLVER}"
+test ! -z "${STEP}" && suffix="${suffix}-${STEP}"
 test -f slurm-${SLURM_JOBID}.out && \
     mv slurm-${SLURM_JOBID}.out Cube_perf-R${REFINE}-${SLURM_NNODES}N-${SLURM_NPROCS}p${suffix}
