@@ -108,8 +108,6 @@ subroutine op0107()
     call getfac('MASS_INER', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         chdef = ' '
         call getvtx(' ', 'GEOMETRIE', scal=deform, nbret=n1)
         if (deform .eq. 'DEFORMEE') then

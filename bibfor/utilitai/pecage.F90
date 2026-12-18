@@ -17,6 +17,7 @@
 ! --------------------------------------------------------------------
 
 subroutine pecage(resu, modele, nbocc)
+    use postElem_module, only: PostElemRows, createRows, deleteRows
     implicit none
 #include "asterf_types.h"
 #include "jeveux.h"
@@ -29,12 +30,7 @@ subroutine pecage(resu, modele, nbocc)
 #include "asterfort/getvtx.h"
 #include "asterfort/infniv.h"
 #include "asterfort/jedema.h"
-#include "asterfort/jedetr.h"
-#include "asterfort/jeexin.h"
-#include "asterfort/jelira.h"
 #include "asterfort/jemarq.h"
-#include "asterfort/jeveuo.h"
-#include "asterfort/jexnom.h"
 #include "asterfort/megeom.h"
 #include "asterfort/pecag2.h"
 #include "asterfort/pecag3.h"
@@ -43,10 +39,8 @@ subroutine pecage(resu, modele, nbocc)
 #include "asterfort/tbajpa.h"
 #include "asterfort/tbcrsd.h"
 #include "asterfort/utmess.h"
-#include "asterfort/wkvect.h"
 #include "asterfort/as_deallocate.h"
 #include "asterfort/as_allocate.h"
-#include "asterfort/char8_to_int.h"
 !
     integer(kind=8) :: nbocc
     character(len=*) :: resu, modele
@@ -54,21 +48,23 @@ subroutine pecage(resu, modele, nbocc)
 !     TRAITEMENT DU MOT CLE-FACTEUR "CARA_GEOM"
 !     ------------------------------------------------------------------
 !
-    integer(kind=8) :: mxvale, nbparr, ibid, iret, iocc, nt, ng, nm, nbgrma, jgr
-    integer(kind=8) :: ig, nbma, jad, nbmail, jma, im, nume, ndim, ns1, ns2, nbparc
-    integer(kind=8) :: np, ifm, niv, iorig, i, icage, nbMaiT
+    integer(kind=8) :: mxvale, nbparr, ibid, cellExtra
+    integer(kind=8) :: ndim, ns1, ns2, nbparc
+    integer(kind=8) :: np, ifm, niv
     parameter(mxvale=29, nbparr=48)
-    real(kind=8) :: valpar(nbparr), r8b, xyp(2), orig(3), zero
+    real(kind=8) :: valpar(nbparr), r8b, xyp(2)
     character(len=3) :: symex, symey
     character(len=8) :: k8b, noma, lpain(15), lpaout(5)
     character(len=24) :: valk(3)
     character(len=16) :: option
     character(len=19) :: chelem
-    character(len=24) :: lchin(15), lchout(1), ligrel, mlggma
+    character(len=24) :: lchin(15), lchout(1), ligrel
     character(len=24) :: chgeom
     complex(kind=8) :: c16b
     aster_logical :: nsymx, nsymy
-    real(kind=8), pointer :: trav1(:) => null()
+    type(PostElemRows) :: rows
+    integer(kind=8) :: iRow
+    real(kind=8), pointer :: vale(:) => null()
 !     ------------------------------------------------------------------
     character(len=16), parameter :: noparr(nbparr) = &
                                     (/'LIEU            ', 'ENTITE          ', 'A_M             ', &
@@ -101,8 +97,6 @@ subroutine pecage(resu, modele, nbocc)
     ibid = 0
     c16b = (0.d0, 0.d0)
     r8b = 0.d0
-    iorig = 0
-    icage = 1
 !
 ! --- RECUPERATION DU NIVEAU D'IMPRESSION
     call infniv(ifm, niv)
@@ -112,17 +106,12 @@ subroutine pecage(resu, modele, nbocc)
 !     &                              CHGEOM, CHCARA, CHHARM, IRET )
 !      IF ( IRET .NE. 0 ) GOTO 9999
     call megeom(modele, chgeom)
-    zero = 0.0d0
-    orig(1) = zero
-    orig(2) = zero
-    orig(3) = zero
     noma = chgeom(1:8)
-    mlggma = noma//'.GROUPEMA'
     ndim = 3
     call dismoi('Z_CST', modele, 'MODELE', repk=k8b)
     if (k8b(1:3) .eq. 'OUI') ndim = 2
 !
-    call exlim3('CARA_GEOM', 'V', modele, ligrel)
+    call exlim3('CARA_GEOM', 'V', modele, ligrel, cellExtra)
 !     --- CALCUL DE L'OPTION ---
     chelem = '&&PECAGE.CARA_GEOM'
     lpain(1) = 'PGEOMER'
@@ -158,95 +147,24 @@ subroutine pecage(resu, modele, nbocc)
     call tbajli(resu, 3, noparr(nbparr-2:nbparr), [ibid], [r8b], &
                 [c16b], valk, 0)
 !
-    AS_ALLOCATE(vr=trav1, size=mxvale)
-    do iocc = 1, nbocc
-!
-        call getvtx('CARA_GEOM', 'TOUT', iocc=iocc, nbval=0, nbret=nt)
-        call getvtx('CARA_GEOM', 'GROUP_MA', iocc=iocc, nbval=0, nbret=ng)
-        call getvtx('CARA_GEOM', 'MAILLE', iocc=iocc, nbval=0, nbret=nm)
-!
-        do i = 1, nbparr
-            valpar(i) = r8vide()
-        end do
-        valk(1) = '????????'
-        valk(2) = '????????'
-!
-        if (nt .ne. 0) then
-            call pemica(chelem, mxvale, trav1, 0, [ibid], &
-                        orig, iorig, icage)
-            call pecag2(ndim, nsymx, nsymy, np, xyp, &
-                        trav1, valpar)
-            call pecag3(ndim, nsymx, nsymy, noma, 'TOUT', &
-                        0, k8b, valpar)
-            valk(1) = noma
-            valk(2) = 'TOUT'
-            call tbajli(resu, nbparc, noparr, [ibid], valpar, &
-                        [c16b], valk, 0)
-        end if
-!
-        if (ng .ne. 0) then
-            nbgrma = -ng
-            call wkvect('&&PECAGE_GROUPM', 'V V K24', nbgrma, jgr)
-            call getvtx('CARA_GEOM', 'GROUP_MA', iocc=iocc, nbval=nbgrma, vect=zk24(jgr), &
-                        nbret=ng)
-            valk(2) = 'GROUP_MA'
-            do ig = 1, nbgrma
-                call jeexin(jexnom(mlggma, zk24(jgr+ig-1)), iret)
-                if (iret .eq. 0) then
-                    call utmess('F', 'UTILITAI3_46', sk=zk24(jgr+ig-1))
-                    goto 20
-                end if
-                call jelira(jexnom(mlggma, zk24(jgr+ig-1)), 'LONUTI', nbma)
-                if (nbma .eq. 0) then
-                    call utmess('A', 'UTILITAI3_47', sk=zk24(jgr+ig-1))
-                    goto 20
-                end if
-                call jeveuo(jexnom(noma//'.GROUPEMA', zk24(jgr+ig-1)), 'L', jad)
-                call pemica(chelem, mxvale, trav1, nbma, zi(jad), &
-                            orig, iorig, icage)
-                call pecag2(ndim, nsymx, nsymy, np, xyp, &
-                            trav1, valpar)
-                call pecag3(ndim, nsymx, nsymy, noma, 'GROUP_MA', &
-                            1, zk24(jgr+ig-1), valpar)
-                valk(1) = zk24(jgr+ig-1)
-                call tbajli(resu, nbparc, noparr, [ibid], valpar, &
-                            [c16b], valk, 0)
-20              continue
-            end do
-            call jedetr('&&PECAGE_GROUPM')
-        end if
-!
-        if (nm .ne. 0) then
-            nbmail = -nm
-            call wkvect('&&PECAGE_MAILLE', 'V V K8', nbmail, jma)
-            call getvtx('CARA_GEOM', 'MAILLE', iocc=iocc, nbval=nbmail, vect=zk8(jma), &
-                        nbret=nm)
-            valk(2) = 'MAILLE'
-            call jelira(noma//'.TYPMAIL', 'LONMAX', nbMaiT)
-            do im = 1, nbmail
-                nume = char8_to_int(zk8(jma+im-1))
-                if ((nume .gt. nbMaiT) .or. (nume .le. 0)) then
-                    call utmess('A', 'UTILITAI3_49', sk=zk8(jma+im-1))
-                    goto 30
-                end if
-                call pemica(chelem, mxvale, trav1, 1, [nume], &
-                            orig, iorig, icage)
-                call pecag2(ndim, nsymx, nsymy, np, xyp, &
-                            trav1, valpar)
-                call pecag3(ndim, nsymx, nsymy, noma, 'MAILLE', &
-                            nbmail, zk8(jma), valpar)
-                valk(1) = zk8(jma+im-1)
-                call tbajli(resu, nbparc, noparr, [ibid], valpar, &
-                            [c16b], valk, 0)
-30              continue
-            end do
-!
-            call jedetr('&&PECAGE_MAILLE')
-        end if
+    call createRows(noma, option, 1, nbocc, ASTER_FALSE, rows)
+    AS_ALLOCATE(vr=vale, size=max(1, mxvale*rows%nbRow))
+    call pemica(chelem, rows, mxvale, 1, vale)
+    do iRow = 1, rows%nbRow
+        valpar(:) = r8vide()
+        call pecag2(ndim, nsymx, nsymy, np, xyp, &
+                    vale(mxvale*(iRow-1)+1:mxvale*iRow), valpar)
+        call pecag3(ndim, nsymx, nsymy, noma, rows%entity(iRow), &
+                    1, rows%name(iRow), valpar)
+        valk(1) = rows%name(iRow)
+        valk(2) = rows%entity(iRow)
+        call tbajli(resu, nbparc, noparr, [ibid], valpar, &
+                    [c16b], valk, 0)
     end do
+    call deleteRows(rows)
 !
     call detrsd('CHAM_ELEM', '&&PECAGE.CARA_GEOM')
-    AS_DEALLOCATE(vr=trav1)
+    AS_DEALLOCATE(vr=vale)
 !
     call jedema()
 end subroutine

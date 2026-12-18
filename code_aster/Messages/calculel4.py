@@ -176,11 +176,6 @@ Contactez le support technique.
  TYPE_RESU inconnu:  %(k1)s
 """
     ),
-    53: _(
-        """
- longueurs des modes locaux incompatibles entre eux.
-"""
-    ),
     57: _(
         """
  Aucune des mailles du maillage 1 fournies ne permet d'effectuer la projection souhaitée.
