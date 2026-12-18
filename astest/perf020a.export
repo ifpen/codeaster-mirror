@@ -6,3 +6,4 @@ P mpi_nbnoeud 1
 P testlist submit verification parallel
 
 F comm perf020a.py D 1
+F nom perf020a.81 D 0
