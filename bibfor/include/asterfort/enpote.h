@@ -17,18 +17,18 @@
 ! --------------------------------------------------------------------
 !
 interface
-    subroutine simtep(materPara, &
+    subroutine enpote(materPara, &
                       nno, ndim, nbsig, npg, &
                       jvGaussWeight, jvBaseFunc, jvDBaseFunc, &
                       nodeCoor, nodeDisp, &
                       time, nharm, &
-                      sigmEner)
+                      enerPote)
         use MaterialPara_type
         type(Material_Para), intent(inout) :: materPara
         integer(kind=8), intent(in) :: nno, ndim, nbsig, npg
         integer(kind=8), intent(in) :: jvGaussWeight, jvBaseFunc, jvDBaseFunc
         real(kind=8), intent(in) :: nodeCoor(ndim*nno), nodeDisp(ndim*nno)
         real(kind=8), intent(in) :: time, nharm
-        real(kind=8), intent(out) :: sigmEner(nbsig*npg)
-    end subroutine simtep
+        real(kind=8), intent(out) :: enerPote
+    end subroutine enpote
 end interface

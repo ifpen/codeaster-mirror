@@ -24,13 +24,11 @@ subroutine te0286(option, nomte)
 !
 #include "asterc/r8vide.h"
 #include "asterfort/assert.h"
-#include "asterfort/bsigmc.h"
 #include "asterfort/elrefe_info.h"
-#include "asterfort/ethdst.h"
+#include "asterfort/enpote.h"
 #include "asterfort/jevech.h"
 #include "asterfort/lteatt.h"
 #include "asterfort/nbsigm.h"
-#include "asterfort/simtep.h"
 #include "asterfort/tecach.h"
 #include "jeveux.h"
 !
@@ -48,14 +46,13 @@ subroutine te0286(option, nomte)
 !
     character(len=8), parameter :: fami = 'RIGI'
     real(kind=8), parameter :: zero = 0.d0
-    real(kind=8) :: sigmEner(162), bsigmEner(81)
     real(kind=8) :: time, nharm
     integer(kind=8) :: jvGaussWeight, jvBaseFunc, jvDBaseFunc
     integer(kind=8) :: jvGeom, jvHarmon, jvMaterc, jvDisp
     integer(kind=8) :: jvEner
-    integer(kind=8) :: i, iret
+    integer(kind=8) :: iret
     integer(kind=8) :: nbsig, ndim, ndimGeom, nno, npg
-    real(kind=8) :: enerTherTher, enerPote
+    real(kind=8) :: enerPote
     type(Material_Para) :: materPara
 !
 ! --------------------------------------------------------------------------------------------------
@@ -99,32 +96,13 @@ subroutine te0286(option, nomte)
 ! - Current displacements (nodes)
     call jevech('PDEPLAR', 'L', jvDisp)
 
-! - Compute "real" stress tensor at Gauss points
-    call simtep(materPara, &
+! - Compute potential energy
+    call enpote(materPara, &
                 nno, ndim, nbsig, npg, &
                 jvGaussWeight, jvBaseFunc, jvDBaseFunc, &
                 zr(jvGeom), zr(jvDisp), &
                 time, nharm, &
-                sigmEner)
-
-! - CALCUL DU VECTEUR DES FORCES INTERNES (BT*SIGMA)
-    call bsigmc(nno, ndim, nbsig, npg, jvGaussWeight, &
-                jvBaseFunc, jvDBaseFunc, zr(jvGeom), nharm, sigmEner, &
-                bsigmEner)
-
-! - CALCUL DU TERME EPSTH_T*D*EPSTH
-    call ethdst(materPara, &
-                nno, ndim, nbsig, npg, &
-                jvGaussWeight, jvBaseFunc, jvDBaseFunc, &
-                zr(jvGeom), time, &
-                enerTherTher)
-
-! - CALCUL DE L'ENERGIE POTENTIELLE : 1/2*UT*K*U - UT*FTH + 1/2*EPSTHT*D*EPSTH
-    enerPote = 0.d0
-    do i = 1, ndim*nno
-        enerPote = enerPote+bsigmEner(i)*zr(jvDisp+i-1)
-    end do
-    enerPote = enerPote+0.5d0*enerTherTher
+                enerPote)
 
 ! - Save energy
     call jevech('PENERDR', 'E', jvEner)

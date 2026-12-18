@@ -337,4 +337,71 @@ TEST_TABLE(
     FILTRE=_F(NOM_PARA="INTERVALLE", VALE_I=4),
 )
 
+# ENER_POT, dilatation libre d'un materiau orthotrope : energie nulle
+
+ORTHO = DEFI_MATERIAU(
+    ELAS_ORTH=_F(
+        E_L=2.0e5,
+        E_T=1.0e5,
+        E_N=5.0e4,
+        NU_LT=0.1,
+        NU_LN=0.1,
+        NU_TN=0.1,
+        G_LT=3.0e4,
+        G_LN=4.0e4,
+        G_TN=2.0e4,
+        ALPHA_L=1.0e-4,
+        ALPHA_T=3.0e-4,
+        ALPHA_N=5.0e-4,
+    )
+)
+
+TEMP = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=MA,
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=50.0),
+)
+
+CHORT = AFFE_MATERIAU(
+    MAILLAGE=MA,
+    AFFE=_F(TOUT="OUI", MATER=ORTHO),
+    AFFE_VARC=_F(TOUT="OUI", NOM_VARC="TEMP", CHAM_GD=TEMP, VALE_REF=10.0),
+)
+
+REPERE = AFFE_CARA_ELEM(MODELE=MO, MASSIF=_F(GROUP_MA="VOLUME", ANGL_REP=(30.0, 20.0, 10.0)))
+
+MA = DEFI_GROUP(
+    reuse=MA,
+    MAILLAGE=MA,
+    CREA_GROUP_NO=(
+        _F(NOM="PT_O", OPTION="ENV_SPHERE", POINT=(0.0, 0.0, 0.0), RAYON=0.01, PRECISION=0.01),
+        _F(NOM="PT_X", OPTION="ENV_SPHERE", POINT=(1.0, 0.0, 0.0), RAYON=0.01, PRECISION=0.01),
+        _F(NOM="PT_Y", OPTION="ENV_SPHERE", POINT=(0.0, 1.0, 0.0), RAYON=0.01, PRECISION=0.01),
+    ),
+)
+
+ISOSTA = AFFE_CHAR_CINE(
+    MODELE=MO,
+    MECA_IMPO=(
+        _F(GROUP_NO="PT_O", DX=0.0, DY=0.0, DZ=0.0),
+        _F(GROUP_NO="PT_X", DY=0.0, DZ=0.0),
+        _F(GROUP_NO="PT_Y", DZ=0.0),
+    ),
+)
+
+DILAT = MECA_STATIQUE(MODELE=MO, CHAM_MATER=CHORT, CARA_ELEM=REPERE, EXCIT=_F(CHARGE=ISOSTA))
+
+EDIL = POST_ELEM(RESULTAT=DILAT, ENER_POT=_F(TOUT="OUI"))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    CRITERE="ABSOLU",
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    ORDRE_GRANDEUR=10.0,
+    NOM_PARA="TOTALE",
+    TABLE=EDIL,
+)
+
 FIN()
