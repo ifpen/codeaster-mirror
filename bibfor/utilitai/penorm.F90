@@ -17,18 +17,16 @@
 ! --------------------------------------------------------------------
 
 subroutine penorm(resu, modele)
+    use postElem_module, only: getStores
     implicit none
 #include "asterf_types.h"
 #include "jeveux.h"
 #include "asterfort/alchml.h"
-#include "asterfort/assert.h"
 #include "asterfort/calc_coor_elga.h"
 #include "asterfort/calc_norm_coef.h"
 #include "asterfort/calc_norm_elem.h"
-#include "asterfort/calcul.h"
 #include "asterfort/celces.h"
 #include "asterfort/cescel.h"
-#include "asterfort/cesred.h"
 #include "asterfort/chpchd.h"
 #include "asterfort/chsut1.h"
 #include "asterfort/cnocns.h"
@@ -40,7 +38,6 @@ subroutine penorm(resu, modele)
 #include "asterfort/dismoi.h"
 #include "asterfort/exlim1.h"
 #include "asterfort/getvid.h"
-#include "asterfort/getvis.h"
 #include "asterfort/getvr8.h"
 #include "asterfort/getvtx.h"
 #include "asterfort/infniv.h"
@@ -53,10 +50,7 @@ subroutine penorm(resu, modele)
 #include "asterfort/mesomm.h"
 #include "asterfort/nopar2.h"
 #include "asterfort/reliem.h"
-#include "asterfort/rsadpa.h"
 #include "asterfort/rsexch.h"
-#include "asterfort/rsorac.h"
-#include "asterfort/rsutnu.h"
 #include "asterfort/tbajli.h"
 #include "asterfort/tbajpa.h"
 #include "asterfort/tbcrsd.h"
@@ -75,27 +69,30 @@ subroutine penorm(resu, modele)
     character(len=8) :: typpar(nbpmax)
     character(len=16) :: nompar(nbpmax)
 !
-    integer(kind=8) :: ibid, iret, nbmato, nr, nd, np, nc, ni, no, nli, nlo, nb_coef_user
-    integer(kind=8) :: jno, jin, j_coef_user, tord(1)
-    integer(kind=8) :: nbpar, inum, numo, iresma, nbordr, jlicmp, jlicm1, jma
+    integer(kind=8) :: ibid, iret, nbmato, nr, nd, nb_coef_user
+    integer(kind=8) :: j_coef_user
+    integer(kind=8) :: nbpar, numo, iresma, jlicmp, jlicm1, jma
     integer(kind=8) :: nbmaf, nbma_tot
     integer(kind=8) :: jlicm2, i, nncp, nbma, jvalk, jvalr, jvali, ncmpm, ifm, niv
     integer(kind=8) :: nb_cmp_act, nfiss, ndim
-    real(kind=8) :: prec, inst, vnorm(1)
+    real(kind=8) :: inst, vnorm(1)
     complex(kind=8) :: c16b
-    aster_logical :: exiord, filtr, l_pmesh, l_copied
+    aster_logical :: filtr, l_pmesh, l_copied
     character(len=4) :: tych, ki, exirdm
-    character(len=8) :: mailla, k8b, resuco, typmcl(1), tout
-    character(len=8) :: nomgd, crit
+    character(len=8) :: mailla, resuco, typmcl(1), tout
+    character(len=8) :: nomgd
     character(len=8) :: nopar, infoma
     character(len=16) :: tynorm
-    character(len=19) :: knum, kins, lisins, cham2, chamtm, celmod, ligrel
+    character(len=19) :: cham2, chamtm, celmod, ligrel
     character(len=19) :: liscoe, field_resu, chamg, cham_in_resu
     character(len=19) :: cham1, chgaus, chgeom, chcalc
     character(len=16) :: optio2, nomcha, valk, mocles(1)
     character(len=24) :: mesmai, mesmaf, valr, vali
     character(len=24) :: coefca, valk2(5), grouma
     character(len=24) :: list_cmp, list_cmp_neut
+    integer(kind=8) :: nbStore, iStore
+    integer(kind=8), pointer :: listStore(:) => null()
+    real(kind=8), pointer :: listTime(:) => null()
 !     ------------------------------------------------------------------
 !
     call jemarq()
@@ -106,8 +103,6 @@ subroutine penorm(resu, modele)
     valr = '&&PENORM.VALR'
     vali = '&&PENORM.VALI'
     valk = '&&PENORM.VALK'
-    knum = '&&PENORM.NUME_ORDRE'
-    kins = '&&PENORM.INST'
     mesmai = '&&PENORM.MES_MAILLES'
     mesmaf = '&&PENORM.MAIL_FILTRE'
     cham1 = '&&PENORM.CHAM1'
@@ -122,7 +117,6 @@ subroutine penorm(resu, modele)
     field_resu = '&&PENORM.NORM_L2'
     chgaus = '&&PENORM.CHGAUS'
     chgeom = '&&PENORM.CHGEOM'
-    exiord = .false.
     filtr = .false.
     nb_cmp_act = 0
 !
@@ -142,12 +136,6 @@ subroutine penorm(resu, modele)
     call getvid('NORME', 'RESULTAT', iocc=1, scal=resuco, nbret=nr)
     call getvid('NORME', 'CHAM_GD', iocc=1, scal=chamg, nbret=nd)
 !
-    call getvr8('NORME', 'PRECISION', iocc=1, scal=prec, nbret=np)
-    call getvtx('NORME', 'CRITERE', iocc=1, scal=crit, nbret=nc)
-    call getvr8('NORME', 'INST', iocc=1, nbval=0, nbret=ni)
-    call getvis('NORME', 'NUME_ORDRE', iocc=1, nbval=0, nbret=no)
-    call getvid('NORME', 'LIST_INST', iocc=1, nbval=0, nbret=nli)
-    call getvid('NORME', 'LIST_ORDRE', iocc=1, nbval=0, nbret=nlo)
     call getvtx('NORME', 'TYPE_NORM', iocc=1, scal=tynorm, nbret=iret)
     call getvr8('NORME', 'COEF_MULT', iocc=1, nbval=0, nbret=nb_coef_user)
     if (nb_coef_user .ne. 0) then
@@ -158,49 +146,16 @@ subroutine penorm(resu, modele)
     end if
 !
     if (nd .ne. 0) then
-!
-        nbordr = 1
-        call wkvect(knum, 'V V I', nbordr, jno)
-        zi(jno) = 1
-        exiord = .true.
         if (nb_coef_user .ne. 0) then
             call dismoi('NOM_GD', chamg, 'CHAMP', repk=nomgd, arret='C', ier=iret)
             if (nomgd(1:6) .ne. 'NEUT_R') then
                 call utmess('F', 'POSTELEM_2')
             end if
         end if
-    else
-!
-!       -- NUME_ORDRE --
-        if (no .ne. 0) then
-            exiord = .true.
-            nbordr = -no
-            call wkvect(knum, 'V V I', nbordr, jno)
-            call getvis('NORME', 'NUME_ORDRE', iocc=1, nbval=nbordr, vect=zi(jno), nbret=iret)
-!       -- LIST_ORDRE --
-        else if (nlo .ne. 0) then
-            exiord = .true.
-            call getvid('NORME', 'LIST_ORDRE', iocc=1, scal=lisins, nbret=iret)
-            call jeveuo(lisins//'.VALE', 'L', jno)
-            call jelira(lisins//'.VALE', 'LONMAX', nbordr)
-!       -- INST --
-        else if (ni .ne. 0) then
-            nbordr = -ni
-            call wkvect(kins, 'V V R', nbordr, jin)
-            call getvr8('NORME', 'INST', iocc=1, nbval=nbordr, vect=zr(jin), nbret=iret)
-!       -- LIST_INST --
-        else if (nli .ne. 0) then
-            call getvid('NORME', 'LIST_INST', iocc=1, scal=lisins, nbret=iret)
-            call jeveuo(lisins//'.VALE', 'L', jin)
-            call jelira(lisins//'.VALE', 'LONMAX', nbordr)
-!       -- TOUT_ORDRE --
-        else
-            exiord = .true.
-            call rsutnu(resuco, ' ', 0, knum, nbordr, prec, crit, iret)
-            call jeveuo(knum, 'L', jno)
-        end if
-!
     end if
+    if (nr .eq. 0) resuco = ' '
+    call getStores(resuco, 'NORME', 1, 0.d0, nbStore, listStore, listTime, &
+                   lUserOrder=ASTER_TRUE)
 !
 ! --- 3- CREATION DE LA TABLE
 !     =======================
@@ -294,26 +249,17 @@ subroutine penorm(resu, modele)
     end if
 !
 ! --- 6- BOUCLE SUR LES NUMEROS D'ORDRE
-    do inum = 1, nbordr
+    do iStore = 1, nbStore
         l_copied = .false.
+        numo = listStore(iStore)
+        inst = listTime(iStore)
         if (nr .ne. 0) then
-            if (exiord) then
-                numo = zi(jno+inum-1)
-                call rsadpa(resuco, 'L', 1, 'INST', numo, 0, sjv=jin, styp=k8b)
-                inst = zr(jin)
-            else
-                inst = zr(jin+inum-1)
-                call rsorac(resuco, 'INST', 0, zr(jin+inum-1), k8b, c16b, prec, crit, &
-                            tord, 1_8, iret)
-                numo = tord(1)
-            end if
             call getvtx('NORME', 'NOM_CHAM', iocc=1, scal=nomcha, nbret=iret)
             if (iret .eq. 0) call utmess('F', 'POSTELEM_4')
             call rsexch(' ', resuco, nomcha, numo, cham_in_resu, iret)
             if (iret .ne. 0) cycle
             cham2 = cham_in_resu
         else
-            numo = nbordr
             cham2 = chamg
             nomcha = chamg(1:16)
         end if
@@ -369,8 +315,8 @@ subroutine penorm(resu, modele)
             call cescel(chamtm, ligrel, optio2, nopar, 'OUI', nncp, 'V', cham2, 'F', ibid)
             call detrsd('CHAM_ELEM_S', chamtm)
         else if (tych(1:4) .eq. 'ELGA') then
-            optio2 = 'TOU_INI_ELGA'
-            call nopar2(optio2, 'NEUT_R', 'OUT', nopar)
+            optio2 = 'NORME_L2'
+            nopar = 'PCHAMPG'
             call cescel(chamtm, ligrel, optio2, nopar, 'OUI', nncp, 'V', cham1, 'F', ibid)
             call detrsd('CHAM_ELEM_S', chamtm)
         end if
@@ -396,14 +342,7 @@ subroutine penorm(resu, modele)
             call detrsd('CHAMP', celmod)
         end if
 !
-!      REDUCTION DU CHAMP EN FONCTION DES MAILLES --
-!
-        call celces(cham1, 'V', chamtm)
-        call cesred(chamtm, nbma, zi(jma), 0, [k8b], 'V', chamtm)
-        optio2 = 'NORME_L2'
-        nopar = 'PCHAMPG'
-        call cescel(chamtm, ligrel, optio2, nopar, 'OUI', nncp, 'V', cham1, 'F', ibid)
-        call detrsd('CHAM_ELEM_S', chamtm)
+!      LE LIGREL NE CONTIENT QUE LES MAILLES SELECTIONNEES --
 !
         call calc_norm_elem('L2', ligrel, coefca, chgaus, chcalc, cham1, field_resu)
         call mesomm(field_resu, 1, vr=vnorm)
@@ -452,7 +391,5 @@ subroutine penorm(resu, modele)
     call detrsd('LIGREL', ligrel)
     call detrsd('CHAM_ELEM', chgaus)
     call jedetr(mesmai)
-    call jedetr(knum)
-    if (ni .ne. 0) call jedetr(kins)
     call jedema()
 end subroutine
