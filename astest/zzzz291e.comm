@@ -26,6 +26,16 @@ DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
 MA = CA.ParallelMesh.buildCube(refine=3)
 
+# COIN, COIN2 : une maille, absente d'un des sous-domaines, qui contient pourtant des mailles du modele
+MA = DEFI_GROUP(
+    reuse=MA,
+    MAILLAGE=MA,
+    CREA_GROUP_MA=(
+        _F(NOM="COIN", OPTION="SPHERE", TYPE_MAILLE="3D", POINT=(0.0, 0.0, 0.0), RAYON=0.01),
+        _F(NOM="COIN2", OPTION="SPHERE", TYPE_MAILLE="3D", POINT=(1.0, 1.0, 1.0), RAYON=0.01),
+    ),
+)
+
 # RANG0 : mailles du premier sous-domaine, qui sont toutes fantomes dans l'autre
 MA.setGroupOfCells("RANG0", np.where(np.array(MA.getCellsOwner()) == 0)[0].tolist())
 
@@ -157,6 +167,40 @@ TEST_TABLE(
     NOM_PARA="MAX_DY",
     TABLE=MIMA,
     FILTRE=_F(NOM_PARA="GROUP_MA", VALE_K="S13"),
+)
+
+# ENER_POT
+
+EPOT = POST_ELEM(RESULTAT=RESU, INST=1.0, ENER_POT=_F(GROUP_MA=("BOTTOM", "VOLUME")))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=10.0,
+    VALE_REFE=10.0,
+    NOM_PARA="TOTALE",
+    TABLE=EPOT,
+    FILTRE=_F(NOM_PARA="LIEU", VALE_K="VOLUME"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=100.0,
+    VALE_REFE=100.0,
+    NOM_PARA="POUR_CENT",
+    TABLE=EPOT,
+    FILTRE=_F(NOM_PARA="LIEU", VALE_K="VOLUME"),
+)
+
+PCOI = POST_ELEM(RESULTAT=RESU, INST=1.0, ENER_POT=_F(GROUP_MA="COIN"))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE", VALE_CALC=100.0, VALE_REFE=100.0, NOM_PARA="POUR_CENT", TABLE=PCOI
+)
+
+PCOI2 = POST_ELEM(RESULTAT=RESU, INST=1.0, ENER_POT=_F(GROUP_MA="COIN2"))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE", VALE_CALC=100.0, VALE_REFE=100.0, NOM_PARA="POUR_CENT", TABLE=PCOI2
 )
 
 # VOLUMOGRAMME

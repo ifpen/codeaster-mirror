@@ -137,8 +137,6 @@ subroutine op0107()
     call getfac('ENER_POT', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call peepot(tablOut, &
                     model, materField, materCode, caraElem, numeHarm, &
                     nbFactorKeyword)
@@ -147,8 +145,6 @@ subroutine op0107()
     call getfac('ENER_CIN', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call peecin(tablOut, &
                     model, materField, materCode, caraElem, numeHarm, &
                     nbFactorKeyword)

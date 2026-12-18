@@ -88,7 +88,7 @@ subroutine simtep(materPara, &
                 VARC_STRAIN_TEMP, sigmTher)
 
 ! - Compute "real" stress
-    sigmEner = 0.5d0*sigm-sigmTher
+    sigmEner = 0.5d0*sigm(1:nbsig*npg)-sigmTher(1:nbsig*npg)
 
 !
 end subroutine
