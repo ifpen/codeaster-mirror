@@ -26,10 +26,15 @@
 
 #include "astercxx.h"
 
-#include "aster_pybind.h"
+#include "aster_pytypes.h"
 
 #include "LinearAlgebra/AssemblyMatrix.h"
 #include "Loads/PhysicalQuantity.h"
+
+#ifdef ASTER_HAVE_PETSC
+#include "petscksp.h"
+#include "petscmat.h"
+#endif
 
 /** @brief Turns PETSc off */
 void petscFinalize();
@@ -37,19 +42,17 @@ void petscFinalize();
 /** @brief Turns PETSc on with options */
 void petscInitializeWithOptions( const std::string &options = "" );
 
-/** @brief Convert an AssemblyMatrix object to a PETSc Mat object */
+#ifdef ASTER_HAVE_PETSC4PY
+py::object matrixToPy( Mat matr );
+#endif
+
+/** @brief Convert an AssemblyMatrix object to a petsc4py Mat object */
+/* This function "consumes" the template */
 template < class T >
 py::object assemblyMatrixToPetsc( const T matr, const bool *local ) {
 #ifdef ASTER_HAVE_PETSC4PY
-    py::object petsc_matr = py::module_::import( "petsc4py.PETSc" ).attr( "Mat" )();
-
     Mat conv = matr->toPetsc( *local );
-
-    struct PyPetscMatObject *pyx_mat = (struct PyPetscMatObject *)( petsc_matr.ptr() );
-    pyx_mat->mat = conv;
-    py::object result = py::reinterpret_steal< py::object >( (PyObject *)pyx_mat );
-    petsc_matr.release();
-    return result;
+    return matrixToPy( conv );
 #else
     PyErr_SetString( PyExc_NotImplementedError, "petsc4py is not available" );
     throw py::error_already_set();

@@ -23,7 +23,9 @@
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
 #pragma once
-#include "aster_pybind.h"
+
+#include "aster_pytypes.h"
+
 #ifdef ASTER_HAVE_PETSC
 #include "petsc.h"
 #include "petscsystypes.h"

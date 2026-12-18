@@ -23,6 +23,8 @@
  */
 #include "Utilities/PetscRedistribute.h"
 
+#include "aster_pybind.h"
+
 /**
  * @brief Based on a subcommunicator and the global number of rows,
  *        this function returns the rows index set of each proc.

@@ -22,8 +22,9 @@
  *   You should have received a copy of the GNU General Public License
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
-
 #include "Utilities/PetscApplyFactorOnSubBlocks.h"
+
+#include "aster_pybind.h"
 
 #ifdef ASTER_HAVE_PETSC
 /* Helper: build J = { rows having any nonzero in B } */

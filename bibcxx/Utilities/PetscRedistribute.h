@@ -21,7 +21,11 @@
  *   You should have received a copy of the GNU General Public License
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
-#include "aster_pybind.h"
+
+#pragma once
+
+#include "aster_pytypes.h"
+
 #ifdef ASTER_HAVE_PETSC
 #include "petsc.h"
 #include "petscsystypes.h"
