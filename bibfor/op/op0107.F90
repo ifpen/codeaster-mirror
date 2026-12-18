@@ -99,7 +99,6 @@ subroutine op0107()
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model)
         call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call peaire(tablOut, mesh, nbFactorKeyword)
     end if
 !

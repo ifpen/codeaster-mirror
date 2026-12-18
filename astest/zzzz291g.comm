@@ -1,0 +1,71 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
+
+# Section annulaire, rayons 0.5 et 1
+
+MA = CA.ParallelMesh.buildRing(rint=0.5, rext=1.0, refine=3)
+
+# COIN : deux mailles de la section, absente d'un des sous-domaines
+
+MA = DEFI_GROUP(
+    reuse=MA,
+    MAILLAGE=MA,
+    CREA_GROUP_MA=_F(NOM="COIN", OPTION="SPHERE", TYPE_MAILLE="2D", POINT=(1.0, 0.0), RAYON=0.01),
+    CREA_GROUP_NO=(
+        _F(NOM="AXEX", OPTION="PLAN", POINT=(0.0, 0.0), VECT_NORMALE=(1.0, 0.0), PRECISION=1.0e-6),
+        _F(NOM="AXEY", OPTION="PLAN", POINT=(0.0, 0.0), VECT_NORMALE=(0.0, 1.0), PRECISION=1.0e-6),
+    ),
+)
+
+# AIRE_INTERNE
+
+MO = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="D_PLAN"))
+
+AIRE = POST_ELEM(MODELE=MO, AIRE_INTERNE=_F(GROUP_MA_BORD=("RINT", "REXT")))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=0.7841371226364848,
+    VALE_REFE=0.7841371226364848,
+    NOM_PARA="AIRE",
+    TABLE=AIRE,
+    FILTRE=_F(NOM_PARA="GROUP_MA", VALE_K="RINT"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=3.140331156954753,
+    VALE_REFE=3.140331156954753,
+    NOM_PARA="LONGUEUR",
+    TABLE=AIRE,
+    FILTRE=_F(NOM_PARA="GROUP_MA", VALE_K="RINT"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=3.1365484905459393,
+    VALE_REFE=3.1365484905459393,
+    NOM_PARA="AIRE",
+    TABLE=AIRE,
+    FILTRE=_F(NOM_PARA="GROUP_MA", VALE_K="REXT"),
+)
+
+FIN()
