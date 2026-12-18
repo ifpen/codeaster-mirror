@@ -92,8 +92,6 @@ subroutine op0107()
     call getfac('CHAR_LIMITE', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, mateco=materCode)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call pechli(tablOut, model, materCode)
     end if
 !
@@ -201,8 +199,6 @@ subroutine op0107()
     call getfac('RICE_TRACEY', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, nh=numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call peritr(tablOut, model, numeHarm, nbFactorKeyword)
     end if
 !

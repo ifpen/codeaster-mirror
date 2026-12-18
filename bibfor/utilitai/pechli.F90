@@ -17,6 +17,7 @@
 ! --------------------------------------------------------------------
 
 subroutine pechli(resu, modele, mateco)
+    use postElem_module, only: getStores
     implicit none
 #include "jeveux.h"
 #include "asterf_types.h"
@@ -25,13 +26,12 @@ subroutine pechli(resu, modele, mateco)
 #include "asterfort/detrsd.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/getvid.h"
-#include "asterfort/getvr8.h"
 #include "asterfort/getvtx.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jedetr.h"
 #include "asterfort/jemarq.h"
 #include "asterfort/jerecu.h"
-#include "asterfort/jeveuo.h"
 #include "asterfort/mecact.h"
 #include "asterfort/megeom.h"
 #include "asterfort/memaxm.h"
@@ -39,7 +39,6 @@ subroutine pechli(resu, modele, mateco)
 #include "asterfort/rsadpa.h"
 #include "asterfort/rsexch.h"
 #include "asterfort/rsexpa.h"
-#include "asterfort/rsutnu.h"
 #include "asterfort/tbajli.h"
 #include "asterfort/tbajpa.h"
 #include "asterfort/tbcrsd.h"
@@ -55,16 +54,18 @@ subroutine pechli(resu, modele, mateco)
 ! ----------------------------------------------------------------------
 !
     aster_logical :: chrcst
-    integer(kind=8) :: i, iret, jinst, jpilo
-    integer(kind=8) :: nbord, jord, numord
-    real(kind=8) :: chlim(3), chmax(3), inst, eta, prec, valer(4), f0u, m
+    integer(kind=8) :: i, iret, jpilo
+    integer(kind=8) :: nbord, numord
+    integer(kind=8), pointer :: listStore(:) => null()
+    real(kind=8), pointer :: listTime(:) => null()
+    real(kind=8) :: chlim(3), chmax(3), inst, eta, valer(4), f0u, m
     complex(kind=8) :: c16b
 !
-    character(len=8) :: crit, result, lpain(4), lpaout(1)
+    character(len=8) :: result, lpain(4), lpaout(1)
     character(len=8) :: k8b, typarr(5), chli(3)
     character(len=16) :: option, noparr(5)
     character(len=24) :: ligrmo, chgeom, depla, chtime
-    character(len=24) :: lchin(4), lchout(1), lisord
+    character(len=24) :: lchin(4), lchout(1)
     character(len=72) :: rep
 !
 ! ----------------------------------------------------------------------
@@ -72,7 +73,6 @@ subroutine pechli(resu, modele, mateco)
 !
     call jemarq()
     c16b = (0.d0, 0.d0)
-    lisord = '&&PECHLI.VECTORDR'
     chtime = '&&PECHLI.CH_INST_R'
     f0u = 0
 !
@@ -124,14 +124,10 @@ subroutine pechli(resu, modele, mateco)
 !
 ! -- EXTRACTION DES NUMEROS D'ORDRE DU CALCUL
 !
-    call getvr8(' ', 'PRECISION', scal=prec, nbret=iret)
-    call getvtx(' ', 'CRITERE', scal=crit, nbret=iret)
-    call rsutnu(result, ' ', 0, lisord, nbord, &
-                prec, crit, iret)
-    if (iret .ne. 0) then
+    call getStores(result, ' ', 1, 0.d0, nbord, listStore, listTime)
+    if (nbord .eq. 0) then
         call utmess('F', 'POSTELEM_1', sk=result)
     end if
-    call jeveuo(lisord, 'L', jord)
 !
 !
 ! -- CALCUL DES CHARGES LIMITES AUX DIFFERENTS INSTANTS
@@ -141,15 +137,13 @@ subroutine pechli(resu, modele, mateco)
         call jerecu('V')
 !
 !      EXTRACTION DU CHAMP DE DEPLACEMENT
-        numord = zi(jord-1+i)
+        numord = listStore(i)
         call rsexch('F', result, 'DEPL', numord, depla, &
                     iret)
 !
 !
 !      CREACTION DE LA CARTE DE L INSTANT DE CALCUL
-        call rsadpa(result, 'L', 1, 'INST', numord, &
-                    0, sjv=jinst, styp=k8b)
-        inst = zr(jinst)
+        inst = listTime(i)
         call mecact('V', chtime, 'MODELE', ligrmo, 'INST_R', &
                     ncmp=1, nomcmp='INST', sr=inst)
 
@@ -179,7 +173,7 @@ subroutine pechli(resu, modele, mateco)
 !       CHLIM(2) : CHAR_LIMI_ESTIM
 !       CHLIM(3) : MAX UTILE AU CALCUL DE CHAR_LIMI_ESTIM
 !
-        call mesomm(lchout(1), 3, vr=chlim)
+        call mesomm(lchout(1), 3, vr=chlim, local=isParallelMesh(chgeom(1:8)))
 !
         chli(1) = 'CHLI1'
         chli(2) = 'CHLI2'

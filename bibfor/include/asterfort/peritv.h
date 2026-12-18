@@ -18,15 +18,14 @@
 #include "asterf_types.h"
 !
 interface
-    subroutine peritv(tablOut, field, lLocal, lResult, numeStore, inst, &
-                      name, entity, nbCell, listCell, lnrsr0)
+    subroutine peritv(tablOut, field, lLocal, lResult, numeStore, inst, rows, lnrsr0)
+        use postElem_module, only: PostElemRows
         character(len=*), intent(in) :: tablOut
         character(len=19), intent(in) :: field
         aster_logical, intent(in) :: lLocal, lResult
         integer(kind=8), intent(in) :: numeStore
         real(kind=8), intent(in) :: inst
-        character(len=*), intent(in) :: name, entity
-        integer(kind=8), intent(in) :: nbCell, listCell(*)
-        real(kind=8), intent(inout) :: lnrsr0
+        type(PostElemRows), intent(in) :: rows
+        real(kind=8), intent(inout) :: lnrsr0(rows%nbRow)
     end subroutine peritv
 end interface
