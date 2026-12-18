@@ -26,7 +26,6 @@ subroutine te0146(option, nomte)
 #include "asterfort/assert.h"
 #include "asterfort/clcplq.h"
 #include "asterfort/jevech.h"
-#include "asterfort/sandwich.h"
 #include "asterfort/tecach.h"
 #include "asterfort/utmess.h"
 #include "jeveux.h"
@@ -53,13 +52,9 @@ subroutine te0146(option, nomte)
 !                   1 = BAEL91, 2 = EUROCODE 2
 !     METH2D     CHOIX DE METHODE POUR LE CALCUL DU FERRAILLAGE DES
 !                   ELEMENTS 2D
-!                   1 = CapraMaury, 2 = Sandwich/Multicouches
-!     THITER     ANGLE D'ITERATION DANS LE CAS DU CALCUL DU FERRAILLAGE DES PLAQUES
-!                   (POUR LA METHODE SANDWICH, IL S'AGIT DE L'INCLINAISON DES BIELLES)
-!                   (POUR LA METHODE CAPRA-MAURY, IL S'AGIT DE L'ORIENTATION DES FACETTES)
-!     COND109    PRISE EN COMPTE OU PAS DE LA CLAUSE §109 POUR LE CALCUL
-!                   DE RESISTANCE DANS LA METHODE SANDWICH
-!                   1 = OUI, 2 = NON
+!                   1 = CapraMaury
+!     THITER     ANGLE D'ITERATION POUR L'ORIENTATION DES FACETTES
+!     EPITER     PAS D'ITERATION EN POURCENTAGE DE LA HAUTEUR DE LA SECTION
 !     TYPSTRU    TYPE DE STRUCTURE :
 !                   0 = 2D, 1 = 1D
 !     FERRSYME   FERRAILLAGE SYMETRIQUE?
@@ -168,11 +163,11 @@ subroutine te0146(option, nomte)
     real(kind=8) :: astirr, rhocrit, datcrit, lcrit, construc
     real(kind=8) :: wmaxi, wmaxs, wmaxyi, wmaxys, wmaxzi, wmaxzs, sigelsqp, kt
     real(kind=8) :: phixi, phixs, phiyi, phiys, phizi, phizs
-    real(kind=8) :: reinf, shear, stirrups, thiter, epiter, aphiter
+    real(kind=8) :: reinf, shear, stirrups, thiter, epiter
     integer(kind=8) :: ierrl, ierrt, jefge, jfer1, jfer2, itab(7)
     integer(kind=8) :: typcmb, typco, ferrmin, typdiag, ferrsyme, epucisa
     integer(kind=8) ::  clacier, uc, um, ferrminfiss, effechel
-    integer(kind=8) :: ino, icmp, iret, comp, meth2D, cond109, precs, nno
+    integer(kind=8) :: ino, icmp, iret, comp, meth2D, precs, nno
     integer(kind=8) :: compress, ferrcomp, typstru, nb
     real(kind=8) :: k, hs, N, M, Asmininf, Asminsup, Act, kc, k1, sigma_c, m1
     real(kind=8) ::  chi0, fctm, unite_m, unite_pa, b
@@ -208,10 +203,10 @@ subroutine te0146(option, nomte)
 !
 !       -- RECUPERATION DES DONNEES DE L'UTILISATEUR :
 !       ----------------------------------------------
-!     FER1_R = 'TYPCOMB','CODIF','METH2D','THITER','EPITER','APHITER',
-!                  1        2        3        4        5        6
-!              'COND109','TYPSTRU','FERRSYME','SLSYME',
-!                  7         8          9        10
+!     FER1_R = 'TYPCOMB','CODIF','METH2D','THITER','EPITER','ASMINFIS','ECHELLE',
+!                  1        2        3        4        5        6          7
+!              'TYPSTRU','FERRSYME','SLSYME',
+!                  8          9        10
 !              'FERRCOMP','EPUCISA','FERRMIN','RHOLMIN','RHOTMIN',
 !                  11        12         13        14       15
 !              'COMPRESS','CEQUI','ENROBI','ENROBS','ENROBYI','ENROBYS',
@@ -226,17 +221,13 @@ subroutine te0146(option, nomte)
 !                 43       44        45       46       47      48      49
 !              'WMAXYI','WMAXYS','WMAXZI','WMAXZS','SIGELSQP','KT',
 !                 50       51       52       53        54      55
-!              'PHIXI','PHIXS','PHIYI','PHIYS','PHIZI','PHIZS', 'ASMINFIS',
-!                 56      57      58      59      60      61       62
-!              'ECHELLE'
-!                 63
+!              'PHIXI','PHIXS','PHIYI','PHIYS','PHIZI','PHIZS'
+!                 56      57      58      59      60      61
     typcmb = nint(zr(jfer1-1+1))
     typco = nint(zr(jfer1-1+2))
     meth2D = nint(zr(jfer1-1+3))
     thiter = zr(jfer1-1+4)
     epiter = zr(jfer1-1+5)
-    aphiter = zr(jfer1-1+6)
-    cond109 = nint(zr(jfer1-1+7))
     typstru = nint(zr(jfer1-1+8))
     ferrsyme = nint(zr(jfer1-1+9))
     slsyme = zr(jfer1-1+10)
@@ -291,8 +282,8 @@ subroutine te0146(option, nomte)
     phiys = zr(jfer1-1+59)
     phizi = zr(jfer1-1+60)
     phizs = zr(jfer1-1+61)
-    ferrminfiss = nint(zr(jfer1-1+62))
-    effechel = nint(zr(jfer1-1+63))
+    ferrminfiss = nint(zr(jfer1-1+6))
+    effechel = nint(zr(jfer1-1+7))
 
     !Only option '2D'
     if (typstru .eq. 1.d0) then
@@ -307,11 +298,6 @@ subroutine te0146(option, nomte)
 !   VERIFICATION DE LA COHERENCE DES PARAMETRES
     if (ht .le. enrobi .or. ht .le. enrobs) then
         call utmess('F', 'CALCULEL_72')
-    end if
-    if (meth2D .eq. 2.d0) then
-    if ((epiter .le. 0.d0) .or. (epiter .gt. 0.2)) then
-        call utmess('F', 'CALCULEL7_32')
-    end if
     end if
 
 !
@@ -338,19 +324,8 @@ subroutine te0146(option, nomte)
                     fbeton, clacier, uc, um, &
                     wmaxi, wmaxs, sigelsqp, kt, phixi, phixs, phiyi, phiys, &
                     ht, effrts, dnsits, ierrl, ierrt)
-    elseif (meth2D .eq. 2.d0) then
-        if (typcmb .eq. 0) then
-            if (typco .eq. 1.d0) then
-                compress = 0
-            end if
-            call sandwich(enrobi, enrobs, facier, fbeton, gammas, gammac, &
-                          thiter, epiter, aphiter, cond109, &
-                          ferrcomp, ferrsyme, slsyme, &
-                          epucisa, ferrmin, rholmin, rhotmin, compress, &
-                          alphacc, eys, typdiag, clacier, &
-                          uc, um, &
-                          ht, effrts, dnsits, ierrl, ierrt)
-        end if
+    else
+        ASSERT(.false.)
     end if
 !
 !       -- CALCUL DE LA DENSITE VOLUMIQUE D'ARMATURE :
@@ -444,38 +419,6 @@ subroutine te0146(option, nomte)
         dnsvol = -1.d0
         construc = -1.d0
     end if
-
-    if (ierrl .eq. 2001) then
-!       ELU-Sandwich : équilibre non possible
-!       on passe par Capra-Maury...
-        call utmess('A', 'CALCULEL7_34')
-        !dnsvol = -1.d0
-        !construc = -1.d0
-    end if
-
-    if (ierrl .eq. 2002) then
-!       ELU-Sandwich : section trop comprimée
-!       on fixe toutes les densités de ferraillage de l'élément à -1
-        call utmess('A', 'CALCULEL7_35')
-        dnsvol = -1.d0
-        construc = -1.d0
-    end if
-
-    if (ierrl .eq. 2003) then
-!       ELU-Sandwich : ferraillage symétrique non possible!
-!       on fixe toutes les densités de ferraillage de l'élément à -1
-        call utmess('A', 'CALCULEL7_28')
-        dnsvol = -1.d0
-        construc = -1.d0
-    end if
-
-    if (ierrt .eq. 2004) then
-!       ELU-Sandwich BETON TROP CISAILLE : densité transversale fixée à -1 pour l'élément
-        call utmess('A', 'CALCULEL7_36')
-        dnsvol = -1.d0
-        construc = -1.d0
-    end if
-!
 
     ! Minimum steel for crack control
     if ((ferrminfiss .eq. 1) .or. ferrminfiss .eq. 2) then
