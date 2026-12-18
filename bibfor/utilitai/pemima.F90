@@ -32,11 +32,10 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
 #include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jedetr.h"
-#include "asterfort/jeexin.h"
 #include "asterfort/jelira.h"
 #include "asterfort/jemarq.h"
 #include "asterfort/jeveuo.h"
-#include "asterfort/jexnom.h"
+#include "asterfort/pegrma.h"
 #include "asterfort/pemaxe.h"
 #include "asterfort/pemaxn.h"
 #include "asterfort/rsadpa.h"
@@ -46,7 +45,6 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
 #include "asterfort/tbajpa.h"
 #include "asterfort/tbcrsd.h"
 #include "asterfort/umalma.h"
-#include "asterfort/utmess.h"
 #include "asterfort/wkvect.h"
 !
     integer(kind=8) :: nbocc, indch
@@ -71,7 +69,7 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
     character(len=16), parameter :: nompar(nbpar) = ['CHAMP_GD  ', 'NUME_ORDRE', 'INST      ']
     character(len=19) :: knum, cham, kins, lisins
     character(len=24) :: nomcha, nomlieu
-    aster_logical :: exiord, l_pmesh
+    aster_logical :: exiord, l_pmesh, lSkip
     character(len=8), pointer :: cmp(:) => null()
     character(len=24), pointer :: v_gma(:) => null()
     integer(kind=8), pointer :: v_lma(:) => null()
@@ -216,28 +214,8 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
                 call wkvect('&&PEMIMA_GMA', 'V V K24', nbgma, vk24=v_gma)
                 call getvtx('MINMAX', 'GROUP_MA', iocc, nbval=nbgma, vect=v_gma)
                 do igm = 1, nbgma
-                    call jeexin(jexnom(mailla//'.GROUPEMA', v_gma(igm)), iret)
-                    if (iret .eq. 0) then
-                        if (.not. l_pmesh) then
-                            call utmess('A', 'UTILITAI3_46', sk=v_gma(igm))
-                            cycle
-                        end if
-                    end if
-                    nbma = 0
-                    if (iret .ne. 0) then
-                        call jelira(jexnom(mailla//'.GROUPEMA', v_gma(igm)), 'LONUTI', nbma)
-                    end if
-                    if (nbma .eq. 0) then
-                        if (.not. l_pmesh) then
-                            call utmess('A', 'UTILITAI3_47', sk=v_gma(igm))
-                            cycle
-                        end if
-                    end if
-                    if (nbma .ne. 0) then
-                        call jeveuo(jexnom(mailla//'.GROUPEMA', v_gma(igm)), 'L', vi=v_lma)
-                    else
-                        AS_ALLOCATE(vi=v_lma, size=1)
-                    end if
+                    call pegrma(mailla, v_gma(igm), nbma, v_lma, lSkip)
+                    if (lSkip) cycle
                     if (tych(1:2) .eq. 'EL') then
                         call pemaxe(resu, nomcha, grpma, v_gma(igm), modele, &
                                     cham, nbcmp, cmp, numo, inst, nbma, v_lma)
@@ -245,15 +223,12 @@ subroutine pemima(indch, chamgd, resu, modele, nbocc)
                         call pemaxn(resu, nomcha, grpma, v_gma(igm), modele, &
                                     cham, nbcmp, cmp, numo, inst, nbma, v_lma)
                     end if
-                    if (nbma .eq. 0) then
-                        AS_DEALLOCATE(vi=v_lma)
-                    end if
                 end do
 !
 ! --- UNION
                 if (nbgma > 1) then
                     call umalma(mailla, v_gma, nbgma, v_allma, nbtot)
-                    ASSERT(nbtot > 0)
+                    ASSERT(nbtot > 0 .or. l_pmesh)
                     if (tych(1:2) .eq. 'EL') then
                         call pemaxe(resu, nomcha, grpma, union, modele, &
                                     cham, nbcmp, cmp, numo, inst, nbtot, v_allma)

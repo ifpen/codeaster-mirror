@@ -77,7 +77,6 @@ subroutine memaxm(typmx, champ, nocmp, nbcmp, lcmp, &
 ! ----------------------------------------------------------------------
 !     ------------------------------------------------------------------
     integer(kind=8) :: iret
-    integer(kind=8) :: longt
     character(len=8) :: kmpic, typ1, nomgd, tsca, tych, mesh
     integer(kind=8) :: jcesd, jcesl, jcesv, nel, iel, nbpt, nbsspt, ncmp
     integer(kind=8) :: ipt, isp, icmp, ncp, iicmp, iadr1
@@ -234,9 +233,9 @@ subroutine memaxm(typmx, champ, nocmp, nbcmp, lcmp, &
     call dismoi('MPI_COMPLET', champ, 'CHAMP', repk=kmpic)
     if (kmpic .eq. 'NON' .or. isParallelMesh(mesh)) then
         if (lmax) then
-            call asmpi_comm_vect('MPI_MAX', 'R', nbval=longt, vr=vr)
+            call asmpi_comm_vect('MPI_MAX', 'R', nbval=nbcmp, vr=vr)
         else
-            call asmpi_comm_vect('MPI_MIN', 'R', nbval=longt, vr=vr)
+            call asmpi_comm_vect('MPI_MIN', 'R', nbval=nbcmp, vr=vr)
         end if
     end if
 !

@@ -19,8 +19,12 @@
 subroutine cnsdot(cns1z, cns2z, pscal, ier)
     implicit none
 #include "jeveux.h"
+#include "asterf_types.h"
+#include "asterfort/asmpi_comm_vect.h"
+#include "asterfort/asmpi_info.h"
 #include "asterfort/assert.h"
 #include "asterfort/dismoi.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jemarq.h"
 #include "asterfort/jeveuo.h"
@@ -42,6 +46,7 @@ subroutine cnsdot(cns1z, cns2z, pscal, ier)
 ! CETTE ROUTINE BOUCLE SUR TOUS LES DDLS DE CNS1 ET CNS2PSCAL=0
 !  POUR IN IN CNS1 :
 !      CMP1=CNS2
+! SUR UN PARALLEL_MESH, CHAQUE NOEUD EST COMPTE PAR SON PROPRIETAIRE ET LA SOMME EST GLOBALE
 !-----------------------------------------------------------------------
 !
 !     ------------------------------------------------------------------
@@ -60,6 +65,9 @@ subroutine cnsdot(cns1z, cns2z, pscal, ier)
     real(kind=8), pointer :: cnsv2(:) => null()
     integer(kind=8), pointer :: cnsd1(:) => null()
     integer(kind=8), pointer :: cnsd2(:) => null()
+    integer(kind=8), pointer :: noex(:) => null()
+    aster_logical :: l_pmesh
+    mpi_int :: mrank
 !     ------------------------------------------------------------------
     call jemarq()
 !
@@ -110,9 +118,17 @@ subroutine cnsdot(cns1z, cns2z, pscal, ier)
 !
 !     CALCUL DE LA SOMME DES PRODUITS DES CMPS :
 !     -------------------------------------------
+    l_pmesh = isParallelMesh(ma1)
+    if (l_pmesh) then
+        call jeveuo(ma1//'.NOEX', 'L', vi=noex)
+        call asmpi_info(rank=mrank)
+    end if
     pscal = 0.d0
     ier = 0
     do ino = 1, nbno
+        if (l_pmesh) then
+            if (noex(ino) .ne. to_aster_int(mrank)) cycle
+        end if
         do k = 1, ncmp
             if (zl(jcnsl1-1+(ino-1)*ncmp+k)) then
                 if (.not. zl(jcnsl2-1+(ino-1)*ncmp+k)) then
@@ -134,5 +150,6 @@ subroutine cnsdot(cns1z, cns2z, pscal, ier)
     end do
 !
 40  continue
+    if (l_pmesh) call asmpi_comm_vect('MPI_SUM', 'R', scr=pscal)
     call jedema()
 end subroutine

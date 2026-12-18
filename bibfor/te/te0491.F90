@@ -151,7 +151,7 @@ subroutine te0491(option, nomte)
     integer(kind=8) :: idconm, idene1, idene2, jvDisp, ideplm, jvDispPrev
     integer(kind=8) :: jvDBaseFunc, jvSigm, jvSigmPrev, jvVari, kpg, jvGeom, jvMaterc
     integer(kind=8) :: jvGaussWeight, jvBaseFunc, jprol, jvale, jvTime
-    integer(kind=8) :: nbsig, nbsig2, nbval, nbvari, ndim, nno, npg, nbEpsi
+    integer(kind=8) :: nbsig, nbval, nbvari, ndim, nno, npg, nbEpsi
     integer(kind=8) :: iret, iret1, i, jtab(7)
     real(kind=8) :: airep, c1, c2, deuxmu, dsde, e
     real(kind=8) :: lame, mu, vecp(3, 3), epm(3)
@@ -161,7 +161,7 @@ subroutine te0491(option, nomte)
     real(kind=8) :: rprim, sigeq, sigy, tempg, trepsm, trsig
     real(kind=8) :: volume, welas, wtotal
     real(kind=8) :: sigmEner(nbsgm), epsdv(nbsgm)
-    real(kind=8) :: epsiElas(nbsgm), epsiPlas(nbsgm), x(nbsgm)
+    real(kind=8) :: epsiElas(nbsgm), epsiPlas(nbsgm)
     real(kind=8) :: epsim(nbsgm), delta(nbsgm), sigmm(nbsgm)
     real(kind=8) :: epsi(nbsgm), epssm(mxcmel), epss(mxcmel)
     real(kind=8) :: time, integ, integ1
@@ -684,18 +684,6 @@ subroutine te0491(option, nomte)
             epsiPlas(5) = epsiMeca(5+(kpg-1)*nbsig)-epsiElas(5)
             epsiPlas(6) = epsiMeca(6+(kpg-1)*nbsig)-epsiElas(6)
 
-            if (relaName .eq. 'VMIS_CINE_LINE') then
-                nbsig2 = 7
-                ASSERT(jvVari .ne. 1)
-                do i = 1, nbsig
-                    x(i) = zr(jvVari+(kpg-1)*nbsig2+i-1)
-                end do
-                sigmEner = 0.d0
-                do i = 1, nbsig
-                    sigmEner(i) = sigmEner(i)-x(i)
-                end do
-            end if
-
 ! --------- CALCUL DU TRAVAIL PLASTIQUE AU POINT D'INTEGRATION COURANT
             enerPlas = sigmEner(1)*epsiPlas(1)+ &
                        sigmEner(2)*epsiPlas(2)+ &
@@ -716,7 +704,7 @@ subroutine te0491(option, nomte)
                 sigy = propVale(2)
 
 ! ------------- CALCUL DE LA DEFORMATION PLASTIQUE EQUIVALENTE
-                epseq = sqrt(trois/deux*( &
+                epseq = sqrt(deux/trois*( &
                              epsiPlas(1)*epsiPlas(1)+ &
                              epsiPlas(2)*epsiPlas(2)+ &
                              epsiPlas(3)*epsiPlas(3)+ &

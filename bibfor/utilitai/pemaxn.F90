@@ -30,6 +30,7 @@ subroutine pemaxn(resu, nomcha, lieu, nomlie, modele, &
 #include "asterc/r8maem.h"
 #include "asterfort/as_allocate.h"
 #include "asterfort/as_deallocate.h"
+#include "asterfort/asmpi_comm_vect.h"
 #include "asterfort/asmpi_info.h"
 #include "asterfort/assert.h"
 #include "asterfort/cnocns.h"
@@ -46,6 +47,7 @@ subroutine pemaxn(resu, nomcha, lieu, nomlie, modele, &
 #include "asterfort/tbajli.h"
 #include "asterfort/tbajpa.h"
 #include "asterfort/tbexip.h"
+#include "asterfort/utmess.h"
 #include "asterfort/wkvect.h"
 #include "asterfort/int_to_char8.h"
 !
@@ -184,7 +186,6 @@ subroutine pemaxn(resu, nomcha, lieu, nomlie, modele, &
 !
     do i = 1, nbcmp
         map_nucmp(i) = indik8(cesc, nomcmp(i), 1, nbcmpm)
-        ASSERT(map_nucmp(i) .gt. 0)
         loc_vmax(i) = -r8maem()
         loc_vmin(i) = r8maem()
         loc_nmax(i) = -1
@@ -198,6 +199,7 @@ subroutine pemaxn(resu, nomcha, lieu, nomlie, modele, &
         if (list_no(ino) == 1) then
             do i = 1, nbcmp
                 icmp = map_nucmp(i)
+                if (icmp .eq. 0) cycle
                 if (zl(jcesl+(ino-1)*nbcmpm+icmp-1)) then
                     val = cnsv(1+(ino-1)*nbcmpm+icmp-1)
                     if (val .gt. loc_vmax(i)) then
@@ -211,6 +213,12 @@ subroutine pemaxn(resu, nomcha, lieu, nomlie, modele, &
                 end if
             end do
         end if
+    end do
+!
+! --- LA COMPOSANTE DOIT EXISTER SUR AU MOINS UN SOUS-DOMAINE
+    if (l_pmesh) call asmpi_comm_vect('MPI_MAX', 'I', nbval=nbcmp, vi=map_nucmp)
+    do i = 1, nbcmp
+        if (map_nucmp(i) .eq. 0) call utmess('F', 'CHAMPS_3', sk=nomcmp(i))
     end do
 !
 ! --- NOMMAGE DES NOEUDS LOCAUX

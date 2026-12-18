@@ -260,9 +260,9 @@ subroutine dxiner(plateCara, &
 ! --- AFFECTATION DU VECTEUR DES COORDONNEES DU CENTRE DE GRAVITE
 ! --- DANS LE REPERE GLOBAL :
 !     ---------------------
-    cdg(1) = xg
-    cdg(2) = yg
-    cdg(3) = zg
+    cdg(1) = xg+plateCara%offset*pgl(3, 1)
+    cdg(2) = yg+plateCara%offset*pgl(3, 2)
+    cdg(3) = zg+plateCara%offset*pgl(3, 3)
 !
 ! --- CALCUL DE LA MASSE DE L'ELEMENT :
 !     -------------------------------

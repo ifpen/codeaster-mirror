@@ -21,6 +21,8 @@ subroutine pemica(champ, long, vr, nbmail, nummai, &
     implicit none
 #include "asterf_types.h"
 #include "jeveux.h"
+#include "asterc/r8miem.h"
+#include "asterc/r8prem.h"
 #include "asterc/r8rddg.h"
 #include "asterfort/as_allocate.h"
 #include "asterfort/as_deallocate.h"
@@ -80,7 +82,6 @@ subroutine pemica(champ, long, vr, nbmail, nummai, &
 !
     champ2 = champ
     rddg = r8rddg()
-    epsi = 1.d-12
 !
 !
 !     -- ON VERIFIE QUE LE CHAM_ELEM N'EST PAS TROP DYNAMIQUE :
@@ -171,7 +172,7 @@ subroutine pemica(champ, long, vr, nbmail, nummai, &
     end do
 !
 !     --- CENTRE DE GRAVITE ---
-    if (abs(vr(1)) .gt. 1.d-6) then
+    if (abs(vr(1)) .gt. r8miem()) then
         vr(2) = vr(2)/vr(1)
         vr(3) = vr(3)/vr(1)
         vr(4) = vr(4)/vr(1)
@@ -262,6 +263,7 @@ subroutine pemica(champ, long, vr, nbmail, nummai, &
     end if
 !
     nbvec = 3
+    epsi = r8miem()+r8prem()*abs(vr(1))*dot_product(vr(2:4), vr(2:4))
     if (abs(vr(5)) .lt. epsi .and. abs(vr(6)) .lt. epsi .and. abs(vr(7)) .lt. epsi .and. &
         abs(vr(8)) .lt. epsi .and. abs(vr(9)) .lt. epsi .and. abs(vr(10)) .lt. epsi) then
         vr(11) = 0.d0

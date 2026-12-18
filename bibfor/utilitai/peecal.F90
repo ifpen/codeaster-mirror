@@ -88,7 +88,8 @@ subroutine peecal(tych, resu, nomcha, lieu, nomlie, list_ma, nbma, &
     integer(kind=8) :: nucmp, jcmpgd, ncmpm, iad, jintr, jintk
     integer(kind=8) :: ipt, nbsp, nbpt, icmp, ima, nbpara, nume_ma
     integer(kind=8) :: ico, ind1, ind2, ifm, niv, ier, type_cell, nbnott(3)
-    real(kind=8) :: vol, val, inst, volpt, rang, nbproc
+    integer(kind=8) :: rang
+    real(kind=8) :: vol, val, inst, volpt
     complex(kind=8) :: cbid
     character(len=8) :: noma, k8b, nomgd, nomva, type_inte
     character(len=4) :: dejain
@@ -103,7 +104,7 @@ subroutine peecal(tych, resu, nomcha, lieu, nomlie, list_ma, nbma, &
     integer(kind=8), pointer :: v_model_elem(:) => null()
     integer(kind=8), pointer :: v_type_cell(:) => null()
     integer(kind=8), pointer :: v_maex(:) => null()
-    mpi_int :: mrank, mnbproc
+    mpi_int :: mrank
 ! -------------------------------------------------------------------------
     call jemarq()
     cbid = (0.d0, 0.d0)
@@ -116,9 +117,8 @@ subroutine peecal(tych, resu, nomcha, lieu, nomlie, list_ma, nbma, &
     l_pmesh = isParallelMesh(noma)
     if (l_pmesh) then
         call jeveuo(noma//'.MAEX', 'L', vi=v_maex)
-        call asmpi_info(rank=mrank, size=mnbproc)
+        call asmpi_info(rank=mrank)
         rang = to_aster_int(mrank)
-        nbproc = to_aster_int(mnbproc)
     end if
 
     call jeveuo(ligrel//'.REPE', 'L', vi=repe)
@@ -262,15 +262,15 @@ subroutine peecal(tych, resu, nomcha, lieu, nomlie, list_ma, nbma, &
             end do
 
         end do
-        if (ico .eq. 0 .and. nbma .ne. 0) then
-            valk(3) = nomcmp(icmp)
-            call utmess('F', 'UTILITAI7_12', nk=3, valk=valk)
-        end if
-!
 ! --- Sum Value in HPC
         if (l_pmesh) then
             call asmpi_comm_vect("MPI_SUM", 'R', scr=vol)
             call asmpi_comm_vect("MPI_SUM", 'R', scr=val)
+            call asmpi_comm_vect("MPI_SUM", 'I', sci=ico)
+        end if
+        if (ico .eq. 0) then
+            valk(3) = nomcp2(icmp)
+            call utmess('F', 'UTILITAI7_12', nk=3, valk=valk)
         end if
 !
         if (icmp .eq. 1) zr(jintr+icmp+ind2-1) = vol

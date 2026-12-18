@@ -70,7 +70,7 @@ subroutine umalma(mesh, list_grpma, nb_grpma, list_ma, nb_ma)
 !
 ! --- Get list of cells
 !
-        AS_ALLOCATE(vi=v_allma, size=nbmatot)
+        AS_ALLOCATE(vi=v_allma, size=max(1, nbmatot))
         nbmatot = 0
         do igr = 1, nb_grpma
             grpma = list_grpma(igr)
@@ -105,7 +105,7 @@ subroutine umalma(mesh, list_grpma, nb_grpma, list_ma, nb_ma)
             end if
         end do
 !
-        AS_ALLOCATE(vi=list_ma, size=nb_ma)
+        AS_ALLOCATE(vi=list_ma, size=max(1, nb_ma))
         list_ma(1:nb_ma) = v_allma(1:nb_ma)
 !
         AS_DEALLOCATE(vi=v_allma)

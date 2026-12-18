@@ -32,6 +32,7 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
 #include "asterc/r8maem.h"
 #include "asterfort/as_allocate.h"
 #include "asterfort/as_deallocate.h"
+#include "asterfort/asmpi_comm_vect.h"
 #include "asterfort/asmpi_info.h"
 #include "asterfort/assert.h"
 #include "asterfort/celces.h"
@@ -217,6 +218,12 @@ subroutine pemaxe(resu, nomcha, lieu, nomlie, modele, &
                 end do
             end do
         end if
+    end do
+!
+! --- LA COMPOSANTE DOIT EXISTER SUR AU MOINS UN SOUS-DOMAINE
+    if (l_pmesh) call asmpi_comm_vect('MPI_MAX', 'I', nbval=nbcmp, vi=map_nucmp)
+    do i = 1, nbcmp
+        if (map_nucmp(i) .eq. 0) call utmess('F', 'CHAMPS_3', sk=nomcmp(i))
     end do
 !
 ! --- NOMMAGE DES MAILLES LOCALES

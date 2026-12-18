@@ -39,12 +39,12 @@ subroutine peeint(tableOut, model, nbocc)
 #include "asterfort/jedema.h"
 #include "asterfort/jedetr.h"
 #include "asterfort/jeexin.h"
-#include "asterfort/jelira.h"
 #include "asterfort/jemarq.h"
 #include "asterfort/jenonu.h"
 #include "asterfort/jeveuo.h"
 #include "asterfort/jexnom.h"
 #include "asterfort/peecal.h"
+#include "asterfort/pegrma.h"
 #include "asterfort/rsexch.h"
 #include "asterfort/rsGetOneBehaviourFromResult.h"
 #include "asterfort/rsSelectStoringIndex.h"
@@ -95,7 +95,7 @@ subroutine peeint(tableOut, model, nbocc)
     character(len=19) :: fieldInput
     character(len=24) :: fieldName, groupName
     aster_logical :: convToNeut, lFromField, lFromResult, lVariName, lCmpOk, l_pmesh, l_empty
-    aster_logical :: l_newlig
+    aster_logical :: l_newlig, lSkip
     integer(kind=8) :: filterTypeNume
     character(len=8) :: filterTypeName
     character(len=8), pointer :: cmpNameNode(:) => null(), cmpNameNeut(:) => null()
@@ -178,6 +178,7 @@ subroutine peeint(tableOut, model, nbocc)
             end if
             if (nbCellFilter .eq. 0) then
                 if (.not. l_pmesh) call utmess('F', 'PREPOST2_8')
+                l_empty = ASTER_TRUE
             else
                 call utmess('I', 'PREPOST2_7', si=(nbCellUser-nbCellFilter))
             end if
@@ -361,20 +362,8 @@ subroutine peeint(tableOut, model, nbocc)
                 call getvtx(factorKeyword, 'GROUP_MA', iocc=iocc, nbval=nbGroup, vect=groupCell)
                 do iGroup = 1, nbGroup
                     groupName = groupCell(iGroup)
-                    call jeexin(jexnom(mesh//'.GROUPEMA', groupName), iret)
-                    if (iret .eq. 0 .and. .not. l_empty) then
-                        call utmess('A', 'UTILITAI3_46', sk=groupName)
-                        cycle
-                    end if
-                    nbCellCompute = 0
-                    if (.not. l_empty) then
-                        call jelira(jexnom(mesh//'.GROUPEMA', groupName), 'LONUTI', nbCellCompute)
-                        if (nbCellCompute .eq. 0) then
-                            call utmess('A', 'UTILITAI3_47', sk=groupName)
-                            cycle
-                        end if
-                        call jeveuo(jexnom(mesh//'.GROUPEMA', groupName), 'L', vi=cellCompute)
-                    end if
+                    call pegrma(mesh, groupName, nbCellCompute, cellCompute, lSkip)
+                    if (lSkip) cycle
                     call peecal(fieldSupp, tableOut, fieldName, &
                                 locaNameGroup, groupName, &
                                 cellCompute, nbCellCompute, &
@@ -386,7 +375,7 @@ subroutine peeint(tableOut, model, nbocc)
 ! --- UNION
                 if (nbGroup > 1) then
                     call umalma(mesh, groupCell, nbGroup, cellCompute, nbCellCompute)
-                    ASSERT(nbCellCompute > 0)
+                    ASSERT(nbCellCompute > 0 .or. l_pmesh)
                     call peecal(fieldSupp, tableOut, fieldName, &
                                 locaNameGroup, locaNameUnion, &
                                 cellCompute, nbCellCompute, &

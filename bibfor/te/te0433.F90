@@ -127,12 +127,12 @@ subroutine te0433(option, nomte)
             x(i) = zr(jvGeom+3*(i-1))
             y(i) = zr(jvGeom+3*i-2)
             z(i) = zr(jvGeom+3*i-1)
+            if (lexc) then
+                x(i) = x(i)+plateOrie%gridNorm(1)
+                y(i) = y(i)+plateOrie%gridNorm(2)
+                z(i) = z(i)+plateOrie%gridNorm(3)
+            end if
         end do
-        if (lexc) then
-            x(i) = x(i)+plateOrie%gridNorm(1)
-            y(i) = y(i)+plateOrie%gridNorm(2)
-            z(i) = z(i)+plateOrie%gridNorm(3)
-        end if
         cdg = 0.d0
         matine = 0.d0
     end if

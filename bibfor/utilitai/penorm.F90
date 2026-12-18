@@ -78,7 +78,7 @@ subroutine penorm(resu, modele)
     integer(kind=8) :: ibid, iret, nbmato, nr, nd, np, nc, ni, no, nli, nlo, nb_coef_user
     integer(kind=8) :: jno, jin, j_coef_user, tord(1)
     integer(kind=8) :: nbpar, inum, numo, iresma, nbordr, jlicmp, jlicm1, jma
-    integer(kind=8) :: nbmaf
+    integer(kind=8) :: nbmaf, nbma_tot
     integer(kind=8) :: jlicm2, i, nncp, nbma, jvalk, jvalr, jvali, ncmpm, ifm, niv
     integer(kind=8) :: nb_cmp_act, nfiss, ndim
     real(kind=8) :: prec, inst, vnorm(1)
@@ -274,23 +274,24 @@ subroutine penorm(resu, modele)
         iresma = ndim
     end if
     if (filtr) then
-        call utflmd(mailla, mesmai, nbma, iresma, ' ', nbmaf, mesmaf)
-        if (nbmaf .gt. 0) then
-            call jedetr(mesmai)
-            nbma = nbmaf
-            mesmai = mesmaf
-        else
-            call utmess('F', 'PREPOST2_6')
-        end if
+        nbmaf = 0
+        if (nbma .gt. 0) call utflmd(mailla, mesmai, nbma, iresma, ' ', nbmaf, mesmaf)
+        call jedetr(mesmai)
+        nbma = nbmaf
+        mesmai = mesmaf
     end if
-!
-    call jeveuo(mesmai, 'L', jma)
-    call exlim1(zi(jma), nbma, modele, 'V', ligrel)
-    call dismlg('EXI_RDM', ligrel, ibid, exirdm, iret)
-    if (exirdm .eq. 'OUI') call utmess('F', 'UTILITAI8_60')
+    nbma_tot = nbma
+    if (l_pmesh) call asmpi_comm_vect('MPI_SUM', 'I', sci=nbma_tot)
+    if (nbma_tot .eq. 0) call utmess('F', 'PREPOST2_6')
 !
 ! --- 5- PRE-CALCUL DES COORDONNEES AUX POINTS DE GAUSS (INVARIANT)
-    call calc_coor_elga(modele, ligrel, chgeom, chgaus)
+    if (nbma .gt. 0) then
+        call jeveuo(mesmai, 'L', jma)
+        call exlim1(zi(jma), nbma, modele, 'V', ligrel)
+        call dismlg('EXI_RDM', ligrel, ibid, exirdm, iret)
+        if (exirdm .eq. 'OUI') call utmess('F', 'UTILITAI8_60')
+        call calc_coor_elga(modele, ligrel, chgeom, chgaus)
+    end if
 !
 ! --- 6- BOUCLE SUR LES NUMEROS D'ORDRE
     do inum = 1, nbordr
@@ -360,6 +361,8 @@ subroutine penorm(resu, modele)
         if (tych(1:4) .eq. 'NOEU') then
             call cnscno(chamtm, ' ', 'OUI', 'V', cham2, 'F', iret)
             call detrsd('CHAM_NO_S', chamtm)
+        else if (nbma .eq. 0) then
+            call detrsd('CHAM_ELEM_S', chamtm)
         else if (tych(1:4) .eq. 'ELNO') then
             optio2 = 'TOU_INI_ELNO'
             call nopar2(optio2, 'NEUT_R', 'OUT', nopar)
@@ -371,6 +374,10 @@ subroutine penorm(resu, modele)
             call cescel(chamtm, ligrel, optio2, nopar, 'OUI', nncp, 'V', cham1, 'F', ibid)
             call detrsd('CHAM_ELEM_S', chamtm)
         end if
+!
+!      UN SOUS-DOMAINE SANS MAILLE NE PARTICIPE PLUS QU'A LA SOMME
+        vnorm(1) = 0.d0
+        if (nbma .eq. 0) goto 800
 !
 !      CHANGEMENT DE DISCRETISATION DU CHAMP --
 !
@@ -400,6 +407,7 @@ subroutine penorm(resu, modele)
 !
         call calc_norm_elem('L2', ligrel, coefca, chgaus, chcalc, cham1, field_resu)
         call mesomm(field_resu, 1, vr=vnorm)
+800     continue
         if (l_pmesh) call asmpi_comm_vect("MPI_SUM", 'R', scr=vnorm(1))
 !
         if (nompar(1) .eq. 'RESULTAT') then

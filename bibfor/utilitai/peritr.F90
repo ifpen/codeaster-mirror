@@ -34,10 +34,8 @@ subroutine peritr(tablOutZ, &
 #include "asterfort/getvr8.h"
 #include "asterfort/getvtx.h"
 #include "asterfort/infniv.h"
-#include "asterfort/int_to_char8.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jedetr.h"
-#include "asterfort/jeexin.h"
 #include "asterfort/jelira.h"
 #include "asterfort/jemarq.h"
 #include "asterfort/jenonu.h"
@@ -47,17 +45,18 @@ subroutine peritr(tablOutZ, &
 #include "asterfort/jexnom.h"
 #include "asterfort/mecact.h"
 #include "asterfort/mecham.h"
-#include "asterfort/memaxm.h"
-#include "asterfort/memoy.h"
+#include "asterfort/pegrma.h"
+#include "asterfort/peritv.h"
 #include "asterfort/rsadpa.h"
 #include "asterfort/rsexch.h"
 #include "asterfort/rsutnu.h"
-#include "asterfort/tbajli.h"
 #include "asterfort/tbajpa.h"
 #include "asterfort/tbcrsd.h"
 #include "asterfort/utmess.h"
 #include "asterfort/wkvect.h"
 #include "jeveux.h"
+#include "asterfort/as_allocate.h"
+#include "asterfort/as_deallocate.h"
 !
     character(len=*), intent(in) :: tablOutZ
     character(len=*), intent(in) :: modelZ
@@ -76,17 +75,16 @@ subroutine peritr(tablOutZ, &
     character(len=19) :: lchin(nbFieldInMax), lchout(nbFieldOut)
 !
     integer(kind=8) :: nbFieldIn
-    integer(kind=8) :: cellNume, long
+    integer(kind=8) :: long
     integer(kind=8) :: ifm, niv, iFactorKeyword, np, nq, n1, n2, iret, nbret
-    integer(kind=8) :: iStore, jvPara, lvale, nt, nm, nc
-    integer(kind=8) :: ng, kk, nbgrma, jgr, ig, nbma, jad, nbmail, jma, im, nume, ier
+    integer(kind=8) :: iStore, jvPara, nt, nm, nc
+    integer(kind=8) :: ng, nbgrma, jgr, ig, nbma, nbmail, jma, im, nume, ier
     integer(kind=8) :: numeStore, nbStore, nbMaiT
-    integer(kind=8), parameter :: mxvale = 5
-    real(kind=8) :: vr(mxvale)
-    real(kind=8) :: prec, inst, rsr0, volu, numema, triax, lnrsr0
-    real(kind=8) :: rtval(2), valer(3)
-    character(len=8) :: k8b, mesh, result, crit, cellName, nommai
-    character(len=8) :: valek(2)
+    integer(kind=8) :: nbRow, iRow
+    integer(kind=8), pointer :: listCell(:) => null()
+    real(kind=8), pointer :: lnrsr0(:) => null()
+    real(kind=8) :: prec, inst
+    character(len=8) :: k8b, mesh, result, crit
     character(len=16) :: resultType, option, optcal(2), toptca(2)
     character(len=19), parameter :: chelem = '&&PERITR.RITR'
     character(len=19), parameter :: varnul = '&&PERITR.VARNUL'
@@ -97,10 +95,9 @@ subroutine peritr(tablOutZ, &
     character(len=19), parameter :: listTimeJv = '&&PERITR.INSTANT'
     real(kind=8), pointer :: listTime(:) => null()
     character(len=24) :: chgeom, chharm, ligrel
-    character(len=24) :: compor, nomma2
+    character(len=24) :: compor
     character(len=24) :: sigm, varipg, varimg, depla, riceOpt
-    complex(kind=8) :: c16b
-    aster_logical :: lFieldUser, lResultUser
+    aster_logical :: lFieldUser, lResultUser, lLocal, lSkip
     integer(kind=8), parameter :: nbParaResu = 6, nbParaField = 4
     character(len=16), parameter :: tablRParaName(nbParaResu) = &
                                     (/'NUME_ORDRE      ', 'INST            ', &
@@ -116,9 +113,6 @@ subroutine peritr(tablOutZ, &
     character(len=8), parameter :: tablFParaType(nbParaField) = &
                                    (/'K24', 'K8 ', &
                                      'R  ', 'R  '/)
-    character(len=8), parameter :: tabcmp(5) = (/'TRIAX ', 'RSR0  ', &
-                                                 'VOLU  ', 'NUMEMA', &
-                                                 'DEPSEQ'/)
     character(len=16), parameter :: fieldTypePara(3) = &
                                     (/'NOEU#DEPL_R', 'NOEU#TEMP_R', 'ELEM#ENER_R'/)
 !
@@ -128,7 +122,6 @@ subroutine peritr(tablOutZ, &
     call infniv(ifm, niv)
 
 ! - Initializations
-    c16b = (0.d0, 0.d0)
     inst = 0.d0
     option = factorKeyword
     lpain = ' '
@@ -203,11 +196,19 @@ subroutine peritr(tablOutZ, &
         call tbajpa(tablOutZ, nbParaResu, tablRParaName, tablRParaType)
     end if
 
+! - Logarithm of the growth rate of each set of cells, cumulated on the storing indexes
+    nbRow = nbFactorKeyword
+    do iFactorKeyword = 1, nbFactorKeyword
+        call getvtx(factorKeyword, 'GROUP_MA', iocc=iFactorKeyword, nbval=0, nbret=ng)
+        call getvtx(factorKeyword, 'MAILLE', iocc=iFactorKeyword, nbval=0, nbret=nm)
+        nbRow = nbRow-ng-nm
+    end do
+    AS_ALLOCATE(vr=lnrsr0, size=nbRow)
+    lLocal = optcal(2) .eq. 'OUI'
+
 ! - Create field
-    lnrsr0 = 0.d0
     call mecact('V', varipr, 'MAILLA', mesh, 'NEUT_R', &
                 ncmp=1, nomcmp='X1', sr=0.d0)
-    call wkvect('&&PERITR.TRAV1', 'V V R', mxvale, lvale)
     do iStore = 1, nbStore
         call jemarq()
         call jerecu('V')
@@ -215,7 +216,6 @@ subroutine peritr(tablOutZ, &
 ! ----- Current storing index
         numeStore = listStore(iStore)
         inst = listTime(iStore)
-        valer(1) = inst
 !
         call rsexch(' ', result, 'COMPORTEMENT', numeStore, compor, iret)
         if (lResultUser) then
@@ -267,6 +267,7 @@ subroutine peritr(tablOutZ, &
                     nbFieldOut, lchout, lpaout, &
                     'V', 'OUI')
 !
+        iRow = 0
         do iFactorKeyword = 1, nbFactorKeyword
             call getvtx(option(1:11), 'TOUT', iocc=iFactorKeyword, nbval=0, nbret=nt)
             call getvem(mesh, 'MAILLE', option(1:11), 'MAILLE', iFactorKeyword, &
@@ -274,47 +275,9 @@ subroutine peritr(tablOutZ, &
             call getvem(mesh, 'GROUP_MA', option(1:11), 'GROUP_MA', iFactorKeyword, &
                         0, k8b, ng)
             if (nt .ne. 0) then
-                if (optcal(2) .eq. 'OUI') then
-                    call memaxm('MAX', chelem, 'RSR0', mxvale, tabcmp, vr, 0, [0])
-                    do kk = 1, mxvale
-                        zr(lvale+kk-1) = vr(kk)
-                    end do
-                else
-                    call memoy(chelem, 1, chelem, 3, vr, &
-                               0, [0])
-                    zr(lvale) = vr(1)
-                    zr(lvale+2) = vr(2)
-                    triax = zr(lvale)
-                    call memoy(chelem, 5, chelem, 3, vr, &
-                               0, [0])
-                    zr(lvale+4) = vr(1)
-                    lnrsr0 = lnrsr0+0.283d0*sign(1.d0, triax)*exp(1.5d0*abs(triax))*zr(lvale+4)
-                    zr(lvale+1) = exp(lnrsr0)
-                    zr(lvale+3) = 0.d0
-                end if
-                rsr0 = zr(lvale+1)
-                volu = zr(lvale+2)
-                numema = zr(lvale+3)
-                if (optcal(2) .eq. 'OUI') then
-                    cellNume = nint(numema)
-                    cellName = int_to_char8(cellNume)
-                    valek(1) = cellName
-                    valek(2) = 'MAILLE'
-                else
-                    valek(1) = mesh
-                    valek(2) = 'TOUT'
-                end if
-                rtval(1) = rsr0
-                rtval(2) = volu
-                if (lResultUser) then
-                    valer(2) = rtval(1)
-                    valer(3) = rtval(2)
-                    call tbajli(tablOutZ, nbParaResu, tablRParaName, [numeStore], valer, &
-                                [c16b], valek, 0)
-                else
-                    call tbajli(tablOutZ, nbParaField, tablFParaName, [numeStore], rtval, &
-                                [c16b], valek, 0)
-                end if
+                iRow = iRow+1
+                call peritv(tablOutZ, chelem, lLocal, lResultUser, numeStore, inst, &
+                            mesh, 'TOUT', 0, [0], lnrsr0(iRow))
             end if
             if (ng .ne. 0) then
                 nbgrma = -ng
@@ -322,61 +285,11 @@ subroutine peritr(tablOutZ, &
                 call getvem(mesh, 'GROUP_MA', option(1:11), 'GROUP_MA', iFactorKeyword, &
                             nbgrma, zk24(jgr), ng)
                 do ig = 1, nbgrma
-                    nomma2 = zk24(jgr+ig-1)
-                    call jeexin(jexnom(mesh//'.GROUPEMA', nomma2), iret)
-                    if (iret .eq. 0) then
-                        call utmess('A', 'UTILITAI3_46', sk=nomma2)
-                        cycle
-                    end if
-                    call jelira(jexnom(mesh//'.GROUPEMA', nomma2), 'LONUTI', nbma)
-                    if (nbma .eq. 0) then
-                        call utmess('A', 'UTILITAI3_47', sk=nomma2)
-                        cycle
-                    end if
-                    call jeveuo(jexnom(mesh//'.GROUPEMA', nomma2), 'L', jad)
-                    if (optcal(2) .eq. 'OUI') then
-                        call memaxm('MAX', chelem, 'RSR0', mxvale, tabcmp, &
-                                    vr, nbma, zi(jad))
-                        do kk = 1, mxvale
-                            zr(lvale+kk-1) = vr(kk)
-                        end do
-                    else
-                        call memoy(chelem, 1, chelem, 3, vr, &
-                                   nbma, zi(jad))
-                        zr(lvale) = vr(1)
-                        zr(lvale+2) = vr(2)
-                        triax = zr(lvale)
-                        call memoy(chelem, 5, chelem, 3, vr, &
-                                   nbma, zi(jad))
-                        zr(lvale+4) = vr(1)
-                        lnrsr0 = lnrsr0+0.283d0*sign(1.d0, triax)*exp(1.5d0*abs(triax))*zr(lval&
-                                 &e+4)
-                        zr(lvale+1) = exp(lnrsr0)
-                        zr(lvale+3) = 0.d0
-                    end if
-                    rsr0 = zr(lvale+1)
-                    volu = zr(lvale+2)
-                    numema = zr(lvale+3)
-                    if (optcal(2) .eq. 'OUI') then
-                        cellNume = nint(numema)
-                        cellName = int_to_char8(cellNume)
-                        valek(1) = cellName
-                        valek(2) = 'MAILLE'
-                    else
-                        valek(1) = mesh
-                        valek(2) = 'TOUT'
-                    end if
-                    rtval(1) = rsr0
-                    rtval(2) = volu
-                    if (lResultUser) then
-                        valer(2) = rtval(1)
-                        valer(3) = rtval(2)
-                        call tbajli(tablOutZ, nbParaResu, tablRParaName, [numeStore], valer, &
-                                    [c16b], valek, 0)
-                    else
-                        call tbajli(tablOutZ, nbParaField, tablFParaName, [numeStore], rtval, &
-                                    [c16b], valek, 0)
-                    end if
+                    iRow = iRow+1
+                    call pegrma(mesh, zk24(jgr+ig-1), nbma, listCell, lSkip)
+                    if (lSkip) cycle
+                    call peritv(tablOutZ, chelem, lLocal, lResultUser, numeStore, inst, &
+                                zk24(jgr+ig-1), 'GROUP_MA', nbma, listCell, lnrsr0(iRow))
                 end do
                 call jedetr('&&PERITR_GROUPM')
             end if
@@ -387,55 +300,14 @@ subroutine peritr(tablOutZ, &
                             nbmail, zk8(jma), nm)
                 call jelira(mesh//'.TYPMAIL', 'LONMAX', nbMaiT)
                 do im = 1, nbmail
-                    nommai = zk8(jma+im-1)
-                    nume = char8_to_int(nommai)
+                    iRow = iRow+1
+                    nume = char8_to_int(zk8(jma+im-1))
                     if ((nume .gt. nbMaiT) .or. (nume .le. 0)) then
                         call utmess('A', 'UTILITAI3_49', sk=zk8(jma+im-1))
                         cycle
                     end if
-                    if (optcal(2) .eq. 'OUI') then
-                        call memaxm('MAX', chelem, 'RSR0', mxvale, tabcmp, &
-                                    vr, 1, [nume])
-                        do kk = 1, mxvale
-                            zr(lvale+kk-1) = vr(kk)
-                        end do
-                    else
-                        call memoy(chelem, 1, chelem, 3, vr, &
-                                   1, [nume])
-                        zr(lvale) = vr(1)
-                        zr(lvale+2) = vr(2)
-                        triax = zr(lvale)
-                        call memoy(chelem, 5, chelem, 3, vr, &
-                                   1, [nume])
-                        zr(lvale+4) = vr(1)
-                        lnrsr0 = lnrsr0+0.283d0*sign(1.d0, triax)*exp(1.5d0*abs(triax))*zr(lval&
-                                 &e+4)
-                        zr(lvale+1) = exp(lnrsr0)
-                        zr(lvale+3) = 0.d0
-                    end if
-                    rsr0 = zr(lvale+1)
-                    volu = zr(lvale+2)
-                    numema = zr(lvale+3)
-                    if (optcal(2) .eq. 'OUI') then
-                        cellNume = nint(numema)
-                        cellName = int_to_char8(cellNume)
-                        valek(1) = cellName
-                        valek(2) = 'MAILLE'
-                    else
-                        valek(1) = mesh
-                        valek(2) = 'TOUT'
-                    end if
-                    rtval(1) = rsr0
-                    rtval(2) = volu
-                    if (lResultUser) then
-                        valer(2) = rtval(1)
-                        valer(3) = rtval(2)
-                        call tbajli(tablOutZ, nbParaResu, tablRParaName, [numeStore], valer, &
-                                    [c16b], valek, 0)
-                    else
-                        call tbajli(tablOutZ, nbParaField, tablFParaName, [numeStore], rtval, &
-                                    [c16b], valek, 0)
-                    end if
+                    call peritv(tablOutZ, chelem, lLocal, lResultUser, numeStore, inst, &
+                                zk8(jma+im-1), 'MAILLE', 1, [nume], lnrsr0(iRow))
                 end do
                 call jedetr('&&PERITR_MAILLE')
             end if
@@ -451,7 +323,7 @@ subroutine peritr(tablOutZ, &
 ! - MENAGE
     call jedetr(listStoreJv)
     call jedetr(listTimeJv)
-    call jedetr('&&PERITR.TRAV1')
+    AS_DEALLOCATE(vr=lnrsr0)
     call detrsd('CHAMP_GD', varnul)
     call detrsd('CHAMP_GD', '&&PERITR.SDRPR')
     call detrsd('CHAMP_GD', varipr)
