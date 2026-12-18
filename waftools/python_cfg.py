@@ -76,39 +76,6 @@ def check_numpy(self):
     if not self.env["PYTHON"]:
         self.fatal("load python tool first")
     self.check_python_module("numpy")
-    self.check_numpy_headers()
-
-
-@Configure.conf
-def check_numpy_headers(self):
-    if not self.env["PYTHON"]:
-        self.fatal("load python tool first")
-    self.start_msg("Checking for numpy includes")
-    # retrieve includes dir from numpy module
-    cmd = self.env.PYTHON + ["-c", "\nimport numpy\nprint(numpy.get_include())"]
-    numpy_includes = self.cmd_and_log(cmd, shell=False).strip()
-    self.end_msg(numpy_includes)
-    self.start_msg("Checking for numpy arrayobject.h")
-    # Bad path formating on msys2
-    if self.is_defined("ASTER_PLATFORM_MINGW") and not self.is_defined("ASTER_PLATFORM_MSYS2"):
-        incs = PureWindowsPath(numpy_includes)
-        parts = list(incs.parts)
-        if incs.anchor:
-            parts[0] = incs.root
-        for i, sub in enumerate(parts):
-            if sub == "lib":
-                parts[i] = "Lib"
-        numpy_includes = PureWindowsPath(*parts).as_posix()
-    # check the given includes dirs
-    self.check(
-        feature="c",
-        header_name="Python.h numpy/arrayobject.h",
-        includes=[numpy_includes],
-        use="PYEMBED",
-        uselib_store="NUMPY",
-        errmsg="Could not find the numpy development headers",
-    )
-    self.end_msg(numpy_includes)
 
 
 @Configure.conf

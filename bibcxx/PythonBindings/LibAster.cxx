@@ -25,7 +25,6 @@
 
 #include "astercxx.h"
 
-#include "aster_numpy.h"
 #include "aster_pybind.h"
 
 // Please keep '*Interface.h' files in alphabetical order to ease merging
@@ -189,14 +188,7 @@
 #include "Supervis/Exceptions.h"
 // Please keep '*Interface.h' files in alphabetical order to ease merging
 
-void *numpyInitialize() {
-    import_array();
-    return NULL;
-}
-
 PYBIND11_MODULE( _libaster, mod ) {
-    numpyInitialize();
-
     // hide c++ signatures
     py::options options;
     // options.disable_function_signatures();
