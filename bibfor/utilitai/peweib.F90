@@ -19,6 +19,7 @@
 !
 subroutine peweib(resu, modele, mate, mateco, cara, chmat, &
                   nh, nbocc, iresu, nomcmd)
+    use postElem_module, only: PostElemRows, createRows, deleteRows, getStores, sumRows
     implicit none
 #include "asterf_types.h"
 #include "jeveux.h"
@@ -29,38 +30,28 @@ subroutine peweib(resu, modele, mate, mateco, cara, chmat, &
 #include "asterfort/copisd.h"
 #include "asterfort/detrsd.h"
 #include "asterfort/exlim3.h"
-#include "asterfort/getvem.h"
 #include "asterfort/getvid.h"
 #include "asterfort/getvr8.h"
 #include "asterfort/getvtx.h"
 #include "asterfort/infniv.h"
 #include "asterfort/jedema.h"
-#include "asterfort/jedetr.h"
-#include "asterfort/jeexin.h"
 #include "asterfort/jelira.h"
 #include "asterfort/jemarq.h"
-#include "asterfort/jenonu.h"
 #include "asterfort/jerecu.h"
 #include "asterfort/jeveuo.h"
-#include "asterfort/jexnom.h"
 #include "asterfort/mecact.h"
 #include "asterfort/mecham.h"
-#include "asterfort/mesomm.h"
 #include "asterfort/rccome.h"
-#include "asterfort/rsadpa.h"
 #include "asterfort/rsexch.h"
-#include "asterfort/rsutnu.h"
 #include "asterfort/tbajli.h"
 #include "asterfort/tbajpa.h"
 #include "asterfort/tbcrsd.h"
 #include "asterfort/utmess.h"
 #include "asterfort/vrcins.h"
-#include "asterfort/wkvect.h"
 #include "asterfort/as_deallocate.h"
 #include "asterfort/as_allocate.h"
-#include "asterfort/char8_to_int.h"
 !
-    integer(kind=8) :: iresu, nh, nbocc
+    integer(kind=8) :: iresu, nh, nbocc, cellExtra
     character(len=*) :: resu, modele, mate, mateco, cara, nomcmd
 !     OPERATEUR   POST_ELEM
 !     ( TRAITEMENT DU MOT CLE-FACTEUR "WEIBULL" )
@@ -69,34 +60,39 @@ subroutine peweib(resu, modele, mate, mateco, cara, chmat, &
 !     ------------------------------------------------------------------
 !
     real(kind=8) :: valr(3)
-    integer(kind=8) :: nbparr, nbpard, nbmtcm, inum, nbout
+    integer(kind=8) :: nbparr, nbpard, nbmtcm, nbout
     integer(kind=8) :: vali
-    integer(kind=8) :: ibid, ibik, mxvale, ifm, niv
-    integer(kind=8) :: nd, ng, ni, nm, np, nq, nr, nt, i, n1, n2, n3
+    integer(kind=8) :: ibid, ibik, ifm, niv
+    integer(kind=8) :: nd, ni, np, nq, nr, i, n1, n2, n3
     integer(kind=8) :: no, nlo, nli
-    integer(kind=8) :: iret, nbordr, jord, jins, nc, nbgrma, jgr, ig, nbma, jad
-    integer(kind=8) :: nbmail, jma, im, nume, imc, ier
-    integer(kind=8) :: numord, iainst, iord, nbmtrc, nbin, iocc, nbMaiT
-    parameter(mxvale=3, nbparr=7, nbpard=5)
-    real(kind=8) :: rtval(mxvale), prec, inst, valer(4), vref, coesym, mref, sref, probaw
+    integer(kind=8) :: iret, nbordr
+    integer(kind=8) :: imc, ier
+    integer(kind=8) :: numord, iord, nbmtrc, nbin
+    parameter(nbparr=7, nbpard=5)
+    real(kind=8) :: inst, valer(4), vref, coesym, mref, sref
     real(kind=8) :: sigmaw
     character(len=1) :: base
     character(len=2) :: codret
     character(len=11) :: k11
-    character(len=8) :: k8b, noma, resul, crit, chmat, nommai, typarr(nbparr), typard(nbpard)
-    character(len=8) :: lpain(9), lpaout(2), valek(2)
+    character(len=8) :: noma, resul, chmat, typarr(nbparr), typard(nbpard)
+    character(len=8) :: lpain(9), lpaout(2)
     character(len=16) :: typres, option, optio2, optcal(2), toptca(2), nomrc, noparr(nbparr)
     character(len=16) :: nopard(nbpard), motcl1, motcl2, motcl3
-    character(len=19) :: chelem, knum, kins, tabtyp(3), chvarc
+    character(len=19) :: chelem, tabtyp(3), chvarc
     character(len=24) :: chgeom, chharm
-    character(len=24) :: valk(2), nomgrm
-    character(len=24) :: mlggma, ligrel, lchin(9), compor
+    character(len=24) :: valk(2)
+    character(len=24) :: ligrel, lchin(9), compor
     character(len=24) :: lchout(2), contg, defog, varig, ssoup
-    character(len=24) :: kvalrc, kvalrk, vale2(2)
+    character(len=24) :: kvalrc, kvalrk
     aster_logical :: opti
     complex(kind=8) :: c16b
     character(len=8), pointer :: l_nom_mat(:) => null()
     real(kind=8), pointer :: trav1(:) => null()
+    type(PostElemRows) :: rows
+    integer(kind=8) :: iRow
+    integer(kind=8), pointer :: listStore(:) => null()
+    real(kind=8), pointer :: listTime(:) => null()
+    aster_logical :: lHasTime
 !
     data noparr/'NUME_ORDRE', 'INST', 'LIEU', 'ENTITE', 'SIGMA_WEIBULL',&
      &     'PROBA_WEIBULL', 'SIGMA_WEIBULL**M'/
@@ -142,8 +138,8 @@ subroutine peweib(resu, modele, mate, mateco, cara, chmat, &
     nli = 0
     if (.not. opti) then
         call getvr8(' ', 'NUME_ORDRE', scal=inst, nbret=no)
-        call getvr8(' ', 'LIST_ORDRE', scal=inst, nbret=nlo)
-        call getvr8(' ', 'LIST_INST', scal=inst, nbret=nli)
+        call getvid(' ', 'LIST_ORDRE', nbval=0, nbret=nlo)
+        call getvid(' ', 'LIST_INST', nbval=0, nbret=nli)
         inst = 0.d0
         call getvr8(' ', 'INST', scal=inst, nbret=ni)
         if ((ni .ne. 0) .or. (no .ne. 0) .or. (nli .ne. 0) .or. (nlo .ne. 0)) then
@@ -173,67 +169,38 @@ subroutine peweib(resu, modele, mate, mateco, cara, chmat, &
                 chgeom, chharm, iret)
     if (iret .ne. 0) goto 100
     noma = chgeom(1:8)
-    mlggma = noma//'.GROUPEMA'
 !
-    call exlim3(motcl3, 'V', modele, ligrel)
+    call exlim3(motcl3, 'V', modele, ligrel, cellExtra)
 !
 !     CREATION CARTE CONSTANTE ET NULLE SUR TOUT LE MAILLAGE
     call mecact('V', '&&PEWEIB.SIGIE', 'MAILLA', noma, 'DOMA_R', &
                 ncmp=1, nomcmp='DOMA', sr=0.d0)
 !
-    knum = '&&PEWEIB.NUME_ORDRE'
-    kins = '&&PEWEIB.INSTANT'
     if (nd .ne. 0) then
-        nbordr = 1
-        call wkvect(knum, 'V V I', nbordr, jord)
-        zi(jord) = 1
-        call wkvect(kins, 'V V R', nbordr, jins)
-        zr(jins) = inst
-        call tbcrsd(resu, base)
-        call tbajpa(resu, nbpard, nopard, typard)
+        resul = ' '
     else
         call gettco(resul, typres)
         if (typres(1:9) .ne. 'EVOL_NOLI') then
             call utmess('F', 'UTILITAI3_84')
         end if
-!
-        np = 0
-        if (.not. opti) then
-            call getvr8(motcl2, 'PRECISION', scal=prec, nbret=np)
-        else
-            call getvr8(motcl2, 'PRECISION', iocc=iresu, scal=prec, nbret=np)
-        end if
-        nc = 0
-        if (.not. opti) then
-            call getvtx(motcl2, 'CRITERE', scal=crit, nbret=nc)
-        else
-            call getvtx(motcl2, 'CRITERE', iocc=iresu, scal=crit, nbret=nc)
-        end if
-!
-        if (.not. opti) then
-            call rsutnu(resul, motcl2, 1, knum, nbordr, &
-                        prec, crit, iret)
-        else
-            call rsutnu(resul, motcl2, iresu, knum, nbordr, &
-                        prec, crit, iret)
-        end if
-!
-        if (iret .ne. 0) goto 90
-        call jeveuo(knum, 'L', jord)
-!        --- ON RECUPERE LES INSTANTS ---
-        call wkvect(kins, 'V V R', nbordr, jins)
-        call jenonu(jexnom(resul//'           .NOVA', 'INST'), iret)
-        if (iret .ne. 0) then
-            do iord = 1, nbordr
-                numord = zi(jord+iord-1)
-                call rsadpa(resul, 'L', 1, 'INST', numord, &
-                            0, sjv=iainst, styp=k8b)
-                zr(jins+iord-1) = zr(iainst)
-            end do
-        end if
-        call tbcrsd(resu, base)
+    end if
+    call getStores(resul, motcl2, merge(iresu, 1, opti), inst, nbordr, listStore, listTime, &
+                   lHasTime)
+    if (nbordr .eq. 0) goto 100
+    call tbcrsd(resu, base)
+    if (nd .ne. 0) then
+        call tbajpa(resu, nbpard, nopard, typard)
+    else
         call tbajpa(resu, nbparr, noparr, typarr)
     end if
+!
+!   -- LIGNES DE LA TABLE
+    if (opti) then
+        call createRows(noma, motcl3, iresu, iresu, ASTER_FALSE, rows)
+    else
+        call createRows(noma, motcl3, 1, nbocc, ASTER_FALSE, rows)
+    end if
+    AS_ALLOCATE(vr=trav1, size=max(1, rows%nbRow))
 !
 !     --- VERIF D'HOMOGENEITE WEIBULL ---
 !
@@ -285,12 +252,11 @@ subroutine peweib(resu, modele, mate, mateco, cara, chmat, &
         call utmess('I', 'UTILITAI6_62', nr=3, valr=valr)
     end if
 !
-    AS_ALLOCATE(vr=trav1, size=mxvale)
     do iord = 1, nbordr
         call jemarq()
         call jerecu('V')
-        numord = zi(jord+iord-1)
-        inst = zr(jins+iord-1)
+        numord = listStore(iord)
+        inst = listTime(iord)
         valer(1) = inst
 !
         call rsexch(' ', resul, 'COMPORTEMENT', numord, compor, &
@@ -359,118 +325,21 @@ subroutine peweib(resu, modele, mate, mateco, cara, chmat, &
 !        RECOPIE DE SIGIS DANS SIGIE
         call copisd('CHAMP_GD', 'V', '&&PEWEIB.SIGIS', '&&PEWEIB.SIGIE')
 !
-        do iocc = 1, nbocc
-            if (.not. opti) then
-                inum = iocc
+        call sumRows(chelem, rows, 1, trav1)
+        do iRow = 1, rows%nbRow
+            call getvr8(motcl3, 'COEF_MULT', iocc=rows%iocc(iRow), scal=coesym, nbret=n1)
+            sigmaw = coesym*trav1(iRow)*(sref**mref)
+            valer(2) = sigmaw**(1.0d0/mref)
+            valer(3) = 1.0d0-exp(-coesym*trav1(iRow))
+            valer(4) = sigmaw
+            valk(1) = rows%name(iRow)
+            valk(2) = rows%entity(iRow)
+            if (nr .ne. 0) then
+                call tbajli(resu, nbparr, noparr, [numord], valer, &
+                            [c16b], valk, 0)
             else
-                inum = iresu
-            end if
-            call getvtx(motcl3, 'TOUT', iocc=inum, nbval=0, nbret=nt)
-            call getvem(noma, 'MAILLE', motcl3, 'MAILLE', inum, &
-                        0, k8b, nm)
-            call getvem(noma, 'GROUP_MA', motcl3, 'GROUP_MA', inum, &
-                        0, k8b, ng)
-            call getvr8(motcl3, 'COEF_MULT', iocc=inum, scal=coesym, nbret=n1)
-!
-            if (nt .ne. 0) then
-                call mesomm(chelem, mxvale, vr=trav1)
-                probaw = coesym*trav1(1)
-                sigmaw = probaw*(sref**mref)
-                probaw = 1.0d0-exp(-probaw)
-                rtval(3) = sigmaw
-                rtval(2) = probaw
-                rtval(1) = sigmaw**(1.0d0/mref)
-                valek(1) = noma
-                valek(2) = 'TOUT'
-                if (nr .ne. 0) then
-                    valer(2) = rtval(1)
-                    valer(3) = rtval(2)
-                    valer(4) = rtval(3)
-                    call tbajli(resu, nbparr, noparr, [numord], valer, &
-                                [c16b], valek, 0)
-                else
-                    call tbajli(resu, nbpard, nopard, [numord], rtval, &
-                                [c16b], valek, 0)
-                end if
-            end if
-!
-            if (ng .ne. 0) then
-                nbgrma = -ng
-                call wkvect('&&PEWEIB_GROUPM', 'V V K24', nbgrma, jgr)
-                call getvem(noma, 'GROUP_MA', motcl3, 'GROUP_MA', inum, &
-                            nbgrma, zk24(jgr), ng)
-                vale2(2) = 'GROUP_MA'
-                do ig = 1, nbgrma
-                    nomgrm = zk24(jgr+ig-1)
-                    call jeexin(jexnom(mlggma, nomgrm), iret)
-                    if (iret .eq. 0) then
-                        call utmess('A', 'UTILITAI3_46', sk=nomgrm)
-                        goto 50
-                    end if
-                    call jelira(jexnom(mlggma, nomgrm), 'LONUTI', nbma)
-                    if (nbma .eq. 0) then
-                        call utmess('A', 'UTILITAI3_47', sk=nomgrm)
-                        goto 50
-                    end if
-                    call jeveuo(jexnom(mlggma, nomgrm), 'L', jad)
-                    call mesomm(chelem, mxvale, vr=trav1, nbma=nbma, linuma=zi(jad))
-                    sigmaw = coesym*trav1(1)*(sref**mref)
-                    probaw = sigmaw/(sref**mref)
-                    probaw = 1.0d0-exp(-probaw)
-                    rtval(3) = sigmaw
-                    rtval(2) = probaw
-                    rtval(1) = sigmaw**(1.0d0/mref)
-                    vale2(1) = nomgrm
-                    if (nr .ne. 0) then
-                        valer(2) = rtval(1)
-                        valer(3) = rtval(2)
-                        valer(4) = rtval(3)
-                        call tbajli(resu, nbparr, noparr, [numord], valer, &
-                                    [c16b], vale2, 0)
-                    else
-                        call tbajli(resu, nbpard, nopard, [numord], rtval, &
-                                    [c16b], vale2, 0)
-                    end if
-50                  continue
-                end do
-                call jedetr('&&PEWEIB_GROUPM')
-            end if
-!
-            if (nm .ne. 0) then
-                nbmail = -nm
-                call wkvect('&&PEWEIB_MAILLE', 'V V K8', nbmail, jma)
-                call getvem(noma, 'MAILLE', motcl3, 'MAILLE', inum, &
-                            nbmail, zk8(jma), nm)
-                valek(2) = 'MAILLE'
-                call jelira(noma//'.TYPMAIL', 'LONMAX', nbMaiT)
-                do im = 1, nbmail
-                    nommai = zk8(jma+im-1)
-                    nume = char8_to_int(nommai)
-                    if ((nume .gt. nbMaiT) .or. (nume .le. 0)) then
-                        call utmess('A', 'UTILITAI3_49', sk=zk8(jma+im-1))
-                        goto 60
-                    end if
-                    call mesomm(chelem, mxvale, vr=trav1, nbma=1, linuma=[nume])
-                    probaw = coesym*trav1(1)
-                    sigmaw = probaw*(sref**mref)
-                    probaw = 1.0d0-exp(-probaw)
-                    rtval(3) = sigmaw
-                    rtval(2) = probaw
-                    rtval(1) = sigmaw**(1.0d0/mref)
-                    valek(1) = nommai
-                    if (nr .ne. 0) then
-                        valer(2) = rtval(1)
-                        valer(3) = rtval(2)
-                        valer(4) = rtval(3)
-                        call tbajli(resu, nbparr, noparr, [numord], valer, &
-                                    [c16b], valek, 0)
-                    else
-                        call tbajli(resu, nbpard, nopard, [numord], rtval, &
-                                    [c16b], valek, 0)
-                    end if
-60                  continue
-                end do
-                call jedetr('&&PEWEIB_MAILLE')
+                call tbajli(resu, nbpard, nopard, [numord], valer(2), &
+                            [c16b], valk, 0)
             end if
         end do
 !
@@ -479,11 +348,9 @@ subroutine peweib(resu, modele, mate, mateco, cara, chmat, &
         call jedema()
     end do
 ! FIN BOUCLE SUR LES NUMEROS D ORDRE
-90  continue
 !
 ! -- MENAGE
-    call jedetr('&&PEWEIB.NUME_ORDRE')
-    call jedetr('&&PEWEIB.INSTANT')
+    call deleteRows(rows)
     call detrsd('CHAMP_GD', '&&PEWEIB.SIGIE')
     call detrsd('CHAMP_GD', '&&PEWEIB.SIGIS')
     AS_DEALLOCATE(vr=trav1)

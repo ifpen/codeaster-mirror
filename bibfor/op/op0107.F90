@@ -194,8 +194,6 @@ subroutine op0107()
     call getfac('WEIBULL', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call peweib(tablOut, model, materField, materCode, caraElem, k8b, &
                     numeHarm, nbFactorKeyword, 0, nomcmd)
     end if
