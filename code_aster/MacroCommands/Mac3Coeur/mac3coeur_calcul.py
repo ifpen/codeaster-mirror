@@ -158,6 +158,7 @@ class Mac3CoeurCalcul:
         self._kinematic_cond = NULL
         self._char_ini_comp = NULL
         self._null_sigma_field = NULL
+        self._masses = NULL
 
     def _prepare_data(self, **kwargs):
         """Prepare the data for the calculation"""
@@ -195,33 +196,40 @@ class Mac3CoeurCalcul:
         for ac in self.coeur.collAC:
             self.compute_ac_mass(ac)
 
-    def compute_core_mass(self):
+    @property
+    @cached_property
+    def masses(self):
+        """Mass of the core and masses of the groups of each assembly (all computed at once)"""
+        types = ("CR", "TG", "ES", "EI", "GR")
+        assemblies = [ac.pos_aster for ac in self.coeur.collAC]
 
-        MASSE_TOT = POST_ELEM(
+        MASSES = POST_ELEM(
             MODELE=self.model,
             CHAM_MATER=self.cham_mater_free,
             CARA_ELEM=self.carael,
-            MASS_INER=_F(TOUT="OUI"),
+            MASS_INER=[_F(TOUT="OUI")]
+            + [_F(GROUP_MA=[f"{typ}_{pos}" for typ in types]) for pos in assemblies],
         )
-        mtot_core = MASSE_TOT.EXTR_TABLE().values()["MASSE"][0]
+
+        # rows: the core, then for each assembly its groups followed by their union
+        tab = MASSES.EXTR_TABLE().values()
+        rows = list(zip(tab["LIEU"], tab["MASSE"]))
+        size = len(types) + 1
+        return rows[0][1], {
+            pos: dict(rows[1 + i * size : 1 + (i + 1) * size]) for i, pos in enumerate(assemblies)
+        }
+
+    def compute_core_mass(self):
+
+        mtot_core, _ = self.masses
         UTMESS("I", "COEUR0_9", valr=mtot_core)
 
         return mtot_core
 
     def compute_ac_mass(self, ac):
 
-        pos = ac.pos_aster
-        cells_with_mass = [f"CR_{pos}", f"TG_{pos}", f"ES_{pos}", f"EI_{pos}", f"GR_{pos}"]
-
-        MASSE_AC = POST_ELEM(
-            MODELE=self.model,
-            CHAM_MATER=self.cham_mater_free,
-            CARA_ELEM=self.carael,
-            MASS_INER=_F(GROUP_MA=cells_with_mass),
-        )
-
-        tab_ac = MASSE_AC.EXTR_TABLE().values()
-        val_ac = dict(zip(tab_ac["LIEU"], tab_ac["MASSE"]))
+        _, masses_ac = self.masses
+        val_ac = masses_ac[ac.pos_aster].copy()
         mtot_ac = val_ac.pop("UNION_GROUP_MA")
         mtot_dan = mtot_ac * 9.81 / 10.0
 
