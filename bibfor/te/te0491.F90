@@ -279,15 +279,17 @@ subroutine te0491(option, nomte)
 ! - Set local coordinate system from user
     call getUserLCS(ndim, nno, jvGeom, materPara%lcsPara)
 
-! - Compute mechanical strains
-    strainType = STRAIN_TYPE_SMALL
-    lStrainMeca = ASTER_TRUE
-    call epsvmc(nno, ndim, nbEpsi, npg, &
-                jvGaussWeight, jvBaseFunc, jvDBaseFunc, &
-                zr(jvGeom), zr(jvDisp), &
-                time, nharm, &
-                strainType, lStrainMeca, materPara, &
-                epsiMeca)
+! - Compute mechanical strains (indicators only)
+    if (option(1:5) .eq. 'INDIC') then
+        strainType = STRAIN_TYPE_SMALL
+        lStrainMeca = ASTER_TRUE
+        call epsvmc(nno, ndim, nbEpsi, npg, &
+                    jvGaussWeight, jvBaseFunc, jvDBaseFunc, &
+                    zr(jvGeom), zr(jvDisp), &
+                    time, nharm, &
+                    strainType, lStrainMeca, materPara, &
+                    epsiMeca)
+    end if
 
     if (option .eq. 'INDIC_ENER' .or. option .eq. 'ENEL_ELEM' .or. &
         option .eq. 'ENER_TOTALE' .or. option .eq. 'ENTR_ELEM') then
