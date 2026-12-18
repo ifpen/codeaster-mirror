@@ -24,7 +24,6 @@ subroutine cafond(load, mesh, model, geomDime, valeType)
 #include "LoadTypes_type.h"
 #include "jeveux.h"
 #include "asterc/getfac.h"
-#include "asterfort/asmpi_comm_vect.h"
 #include "asterfort/asmpi_info.h"
 #include "asterfort/assert.h"
 #include "asterfort/calcul.h"
@@ -77,7 +76,7 @@ subroutine cafond(load, mesh, model, geomDime, valeType)
     character(len=24), parameter :: listCellSect = '&&CAFOND.LISTSECT'
     character(len=16), parameter :: option = 'CARA_SECT_POUT3'
     character(len=19), parameter :: ligrel = '&&CAFOND.LIGREL'
-    integer(kind=8) :: npres, iocc, ii
+    integer(kind=8) :: npres, iocc
     integer(kind=8) :: ifm, niv, val_nb, jvalv
     integer(kind=8) :: rang
     aster_logical :: isPMesh
@@ -162,9 +161,6 @@ subroutine cafond(load, mesh, model, geomDime, valeType)
 
 ! ----- Multiplicative ratio of pressure
         mate_area = cara_geom(1)
-        if (isPMesh) then
-            call asmpi_comm_vect('MPI_SUM', 'R', scr=mate_area)
-        end if
         coef_mult = -hole_area/mate_area
         if (niv .eq. 2) then
             write (ifm, *) 'SURFACE DU TROU    ', hole_area

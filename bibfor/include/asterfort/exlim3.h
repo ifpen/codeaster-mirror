@@ -19,10 +19,11 @@
 !
 !
 interface
-    subroutine exlim3(motfaz, base, modelz, ligrel)
+    subroutine exlim3(motfaz, base, modelz, ligrel, cellExtra)
         character(len=*) :: motfaz
         character(len=*) :: base
         character(len=*) :: modelz
         character(len=*) :: ligrel
+        integer(kind=8), optional, intent(out) :: cellExtra
     end subroutine exlim3
 end interface

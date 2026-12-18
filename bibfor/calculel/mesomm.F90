@@ -21,6 +21,8 @@ subroutine mesomm(champ, long, vi, vr, vc, &
     implicit none
 #include "asterf_types.h"
 #include "jeveux.h"
+#include "asterfort/as_allocate.h"
+#include "asterfort/as_deallocate.h"
 #include "asterfort/asmpi_comm_vect.h"
 #include "asterfort/asmpi_info.h"
 #include "asterfort/assert.h"
@@ -66,6 +68,9 @@ subroutine mesomm(champ, long, vi, vr, vc, &
 ! in  : linuma :  liste des numeros des mailles
 ! -- Si nbma et linuma ne sont pas fournis, on calcule sur TOUS les elements.
 !
+! in  : local  :  sur un parallel_mesh : chaque maille est comptee par son proprietaire et la
+!                 somme est globale
+!
 ! out : vi     :  vecteur contenant la "somme" du champ si la grandeur
 !                 est entiere.
 ! out : vr     :  vecteur contenant la "somme" du champ si la grandeur
@@ -83,12 +88,13 @@ subroutine mesomm(champ, long, vi, vr, vc, &
     aster_logical :: first
     integer(kind=8) :: i, iavale, ibid, icoef, idecgr, iel, ier1, ier2
     integer(kind=8) :: im, inum, jceld, jligr, k, nbgr, nel, numel1, iexi, nbmail
-    integer(kind=8) :: rang, nbproc
+    integer(kind=8) :: rang, nbCell
+    integer(kind=8), pointer :: mask(:) => null()
     integer(kind=8), pointer :: maex(:) => null()
     character(len=8), pointer :: lgrf(:) => null()
     character(len=24), pointer :: celk(:) => null()
     aster_logical :: b_local
-    mpi_int :: mrank, msize
+    mpi_int :: mrank
 !
     call jemarq()
 !
@@ -131,9 +137,8 @@ subroutine mesomm(champ, long, vi, vr, vc, &
             call jeveuo(ligrel//'.LGRF', 'L', vk8=lgrf)
             mesh = lgrf(1)
             call jeveuo(mesh//'.MAEX', 'L', vi=maex)
-            call asmpi_info(rank=mrank, size=msize)
+            call asmpi_info(rank=mrank)
             rang = to_aster_int(mrank)
-            nbproc = to_aster_int(msize)
         else
             b_local = .false.
         end if
@@ -158,6 +163,7 @@ subroutine mesomm(champ, long, vi, vr, vc, &
 !     2- ON VERIFIE LES LONGUEURS:
 !     ----------------------------
     first = .true.
+    longt = 0
     nbgr = nbgrel(ligrel)
     do j = 1, nbgr
         mode = zi(jceld-1+zi(jceld-1+4+j)+2)
@@ -197,67 +203,45 @@ subroutine mesomm(champ, long, vi, vr, vc, &
     if (typch .eq. 'CHML') then
 !        -- (CAS DES CHAM_ELEM):
         call jeveuo(champ2//'.CELV', 'L', iavale)
-        if (b_local) then
-            call jeveuo(ligrel//'.LIEL', 'L', jligr)
+        call jeveuo(ligrel//'.LIEL', 'L', jligr)
+        if (present(nbma)) then
+            call dismoi('NOM_MAILLA', ligrel, 'LIGREL', repk=mesh)
+            call dismoi('NB_MA_MAILLA', mesh, 'MAILLAGE', repi=nbCell)
+            AS_ALLOCATE(vi=mask, size=nbCell)
+            mask(:) = 0
+            do im = 1, nbma
+                mask(linuma(im)) = 1
+            end do
         end if
-        if (nbmail .eq. 0) then
-            inum = 0
-            do j = 1, nbgr
-                mode = zi(jceld-1+zi(jceld-1+4+j)+2)
-                if (mode .eq. 0) goto 50
-                nel = nbelem(ligrel, j)
-                idecgr = zi(jceld-1+zi(jceld-1+4+j)+8)
-                do k = 1, nel
-                    if (b_local) then
-                        iel = zi(jligr+inum+k-1)
-                        if (maex(iel) .ne. rang) cycle
+        inum = 0
+        do j = 1, nbgr
+            nel = nbelem(ligrel, j)
+            mode = zi(jceld-1+zi(jceld-1+4+j)+2)
+            if (mode .eq. 0) goto 50
+            idecgr = zi(jceld-1+zi(jceld-1+4+j)+8)
+            do k = 1, nel
+                iel = zi(jligr+inum+k-1)
+                if (present(nbma)) then
+                    if (iel .le. 0) cycle
+                    if (mask(iel) .eq. 0) cycle
+                end if
+                if (b_local) then
+                    if (maex(iel) .ne. rang) cycle
+                end if
+                do i = 1, longt
+                    if (scal(1:1) .eq. 'I') then
+                        vi(i) = vi(i)+zi(iavale-1+idecgr+(k-1)*longt+i-1)
+                    else if (scal(1:1) .eq. 'R') then
+                        vr(i) = vr(i)+zr(iavale-1+idecgr+(k-1)*longt+i-1)
+                    else if (scal(1:1) .eq. 'C') then
+                        vc(i) = vc(i)+zc(iavale-1+idecgr+(k-1)*longt+i-1)
                     end if
-                    do i = 1, longt
-                        if (scal(1:1) .eq. 'I') then
-                            vi(i) = vi(i)+zi(iavale-1+idecgr+(k-1)*longt+i-1)
-                        else if (scal(1:1) .eq. 'R') then
-                            vr(i) = vr(i)+zr(iavale-1+idecgr+(k-1)*longt+i-1)
-                        else if (scal(1:1) .eq. 'C') then
-                            vc(i) = vc(i)+zc(iavale-1+idecgr+(k-1)*longt+i-1)
-                        end if
-                    end do
                 end do
-50              continue
-                inum = inum+nel+1
             end do
-        else
-            call jeveuo(ligrel//'.LIEL', 'L', jligr)
-            if (b_local) then
-                ASSERT(.false.)
-            end if
-            do im = 1, nbmail
-                inum = 0
-                do j = 1, nbgr
-                    mode = zi(jceld-1+zi(jceld-1+4+j)+2)
-                    if (mode .eq. 0) goto 79
-                    nel = nbelem(ligrel, j)
-                    idecgr = zi(jceld-1+zi(jceld-1+4+j)+8)
-                    do k = 1, nel
-                        iel = zi(jligr+inum+k-1)
-                        if (iel .ne. linuma(im)) goto 70
-                        do i = 1, longt
-                            if (scal(1:1) .eq. 'I') then
-                                vi(i) = vi(i)+zi(iavale-1+idecgr+(k-1)*longt+i-1)
-                            else if (scal(1:1) .eq. 'R') then
-                                vr(i) = vr(i)+zr(iavale-1+idecgr+(k-1)*longt+i-1)
-                            else if (scal(1:1) .eq. 'C') then
-                                vc(i) = vc(i)+zc(iavale-1+idecgr+(k-1)*longt+i-1)
-                            end if
-                        end do
-                        goto 90
-70                      continue
-                    end do
-79                  continue
-                    inum = inum+nel+1
-                end do
-90              continue
-            end do
-        end if
+50          continue
+            inum = inum+nel+1
+        end do
+        AS_DEALLOCATE(vi=mask)
 !
     else if (typch .eq. 'RESL') then
         if (b_local) then
@@ -296,12 +280,12 @@ subroutine mesomm(champ, long, vi, vr, vc, &
                 numel1 = 0
                 do j = 1, nbgr
                     mode = zi(jceld-1+zi(jceld-1+4+j)+2)
+                    nel = nbelem(ligrel, j)
                     if (mode .eq. 0) goto 149
                     call jaexin(jexnum(champ2//'.RESL', j), iexi)
-                    if (iexi .eq. 0) goto 150
+                    if (iexi .eq. 0) goto 149
                     call jeveuo(jexnum(champ2//'.RESL', j), 'L', iavale)
                     ncmpel = digdel(mode)
-                    nel = nbelem(ligrel, j)
                     numel1 = numel1+nel
                     do k = 1, nel
                         iel = zi(jligr+inum+k-1)
@@ -321,7 +305,6 @@ subroutine mesomm(champ, long, vi, vr, vc, &
                     end do
 149                 continue
                     inum = inum+nel+1
-150                 continue
                 end do
 160             continue
             end do
@@ -332,11 +315,11 @@ subroutine mesomm(champ, long, vi, vr, vc, &
 !
 !     -- IL FAUT COMMUNIQUER LE RESULTAT ENTRE LES PROCS :
     call dismoi('MPI_COMPLET', champ, 'CHAMP', repk=kmpic)
-    if (kmpic .eq. 'NON') then
+    if (kmpic .eq. 'NON' .or. b_local) then
         if (scal(1:1) .eq. 'I') then
-            call asmpi_comm_vect('MPI_SUM', 'I', nbval=longt, vi=vi)
+            call asmpi_comm_vect('MPI_SUM', 'I', nbval=long, vi=vi)
         else if (scal(1:1) .eq. 'R') then
-            call asmpi_comm_vect('MPI_SUM', 'R', nbval=longt, vr=vr)
+            call asmpi_comm_vect('MPI_SUM', 'R', nbval=long, vr=vr)
         else if (scal(1:1) .eq. 'C') then
             ASSERT(.false.)
         end if
