@@ -19,10 +19,11 @@
 interface
     subroutine convertFieldNodeToNeutElem(model,&
                                           ligrel    , fieldNode  , fieldElemNeut,&
-                                          nbCmpField, cmpNameNode, cmpNameNeut)
+                                          nbCmpField, cmpNameNode, cmpNameNeut, cmpName)
         character(len=8), intent(in) :: model
         character(len=*), intent(in) :: ligrel, fieldNode, fieldElemNeut
         integer(kind=8), intent(out) :: nbCmpField
         character(len=8), pointer :: cmpNameNode(:), cmpNameNeut(:)
+        character(len=8), optional, intent(in) :: cmpName(:)
     end subroutine convertFieldNodeToNeutElem
 end interface

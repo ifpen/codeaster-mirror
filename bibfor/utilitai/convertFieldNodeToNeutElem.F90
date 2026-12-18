@@ -18,7 +18,7 @@
 !
 subroutine convertFieldNodeToNeutElem(model, &
                                       ligrel, fieldNode, fieldElemNeut, &
-                                      nbCmpField, cmpNameNode, cmpNameNeut)
+                                      nbCmpField, cmpNameNode, cmpNameNeut, cmpName)
 !
     implicit none
 !
@@ -28,6 +28,7 @@ subroutine convertFieldNodeToNeutElem(model, &
 #include "asterfort/chsut1.h"
 #include "asterfort/cnocns.h"
 #include "asterfort/cnscno.h"
+#include "asterfort/cnsred.h"
 #include "asterfort/codent.h"
 #include "asterfort/detrsd.h"
 #include "asterfort/dismoi.h"
@@ -40,12 +41,14 @@ subroutine convertFieldNodeToNeutElem(model, &
     character(len=*), intent(in) :: ligrel, fieldNode, fieldElemNeut
     integer(kind=8), intent(out) :: nbCmpField
     character(len=8), pointer :: cmpNameNode(:), cmpNameNeut(:)
+    character(len=8), optional, intent(in) :: cmpName(:)
 !
 ! --------------------------------------------------------------------------------------------------
 !
 ! Utility
 !
-! Convert nodal field to neutral elementary field
+! Convert nodal field to neutral elementary field (restricted to components cmpName if given)
+! On a subdomain without cells (ligrel = ' '), only the (collective) nodal part is done
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -57,6 +60,7 @@ subroutine convertFieldNodeToNeutElem(model, &
     character(len=8) :: paraName, physName
     character(len=8), pointer :: cnsc(:) => null()
     integer(kind=8) :: iCmp, ibid, iret
+    logical, allocatable :: lCmp(:)
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -65,6 +69,13 @@ subroutine convertFieldNodeToNeutElem(model, &
 ! - Convert nodal field to get name of components
 !
     call cnocns(fieldNode, 'V', fieldNodeS)
+    if (present(cmpName)) then
+! ----- Keep only the components of the field: the missing ones must not become zeros
+        call jeveuo(fieldNodeS//'.CNSC', 'L', vk8=cnsc)
+        lCmp = [(any(cnsc .eq. cmpName(iCmp)), iCmp=1, size(cmpName))]
+        call cnsred(fieldNodeS, 0, [0], count(lCmp, kind=8), pack(cmpName, lCmp), &
+                    'V', fieldNodeS)
+    end if
     call jeveuo(fieldNodeS//'.CNSC', 'L', vk8=cnsc)
     call jelira(fieldNodeS//'.CNSC', 'LONMAX', nbCmpField)
     AS_ALLOCATE(vk8=cmpNameNode, size=nbCmpField)
@@ -80,6 +91,10 @@ subroutine convertFieldNodeToNeutElem(model, &
     call chsut1(fieldNodeS, 'NEUT_R', nbCmpField, cmpNameNode, cmpNameNeut, 'V', fieldNodeS)
     call cnscno(fieldNodeS, ' ', 'NON', 'V', fieldNodeNeut, 'F', ibid)
     call detrsd('CHAM_NO_S', fieldNodeS)
+    if (ligrel .eq. ' ') then
+        call detrsd('CHAMP', fieldNodeNeut)
+        goto 999
+    end if
 !
 ! - Create new field on cell
 !
@@ -95,5 +110,6 @@ subroutine convertFieldNodeToNeutElem(model, &
     call chpchd(fieldNodeNeut, 'ELGA', fieldElemRefe, 'OUI', 'V', fieldElemNeut, model)
     call detrsd('CHAMP', fieldElemRefe)
     call detrsd('CHAMP', fieldNodeNeut)
+999 continue
 !
 end subroutine

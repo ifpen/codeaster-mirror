@@ -17,12 +17,17 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
+import numpy as np
+
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
 # Cube unite en traction uniforme : DY = 0.01 * INST * y, SIYY = 2000 * INST
 # Les aretes S13 et S78 et certaines faces sont absentes d'un des sous-domaines
 
 MA = CA.ParallelMesh.buildCube(refine=3)
+
+# RANG0 : mailles du premier sous-domaine, qui sont toutes fantomes dans l'autre
+MA.setGroupOfCells("RANG0", np.where(np.array(MA.getCellsOwner()) == 0)[0].tolist())
 
 MO = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
 
@@ -92,6 +97,19 @@ TEST_TABLE(
     NOM_PARA="VOL",
     TABLE=INTE,
     FILTRE=_F(NOM_PARA="GROUP_MA", VALE_K="S78"),
+)
+
+# INTEGRALE, groupe dont un sous-domaine n'a que des mailles fantomes
+
+INTE0 = POST_ELEM(
+    MODELE=MO,
+    RESULTAT=RESU,
+    INST=1.0,
+    INTEGRALE=_F(GROUP_MA="RANG0", NOM_CHAM="SIEF_ELGA", NOM_CMP="SIYY", TYPE_MAILLE="3D"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE", VALE_CALC=2000.0, VALE_REFE=2000.0, NOM_PARA="MOYE_SIYY", TABLE=INTE0
 )
 
 # NORME

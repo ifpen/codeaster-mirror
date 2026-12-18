@@ -1,0 +1,74 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
+
+# Cube unite en traction uniforme suivant y, elastoplastique : EPYY = 0.01
+
+MA = CA.ParallelMesh.buildCube(refine=2)
+
+MO = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
+
+ACIER = DEFI_MATERIAU(ELAS=_F(E=2.0e5, NU=0.3), ECRO_LINE=_F(D_SIGM_EPSI=2000.0, SY=200.0))
+
+CHMAT = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(TOUT="OUI", MATER=ACIER))
+
+CHARG = AFFE_CHAR_CINE(
+    MODELE=MO,
+    MECA_IMPO=(
+        _F(GROUP_MA="BACK", DX=0.0),
+        _F(GROUP_MA="LEFT", DY=0.0),
+        _F(GROUP_MA="BOTTOM", DZ=0.0),
+        _F(GROUP_MA="RIGHT", DY=0.01),
+    ),
+)
+
+RAMPE = DEFI_FONCTION(NOM_PARA="INST", VALE=(0.0, 0.0, 1.0, 1.0))
+
+LINST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=2))
+
+RESU = STAT_NON_LINE(
+    MODELE=MO,
+    CHAM_MATER=CHMAT,
+    EXCIT=_F(CHARGE=CHARG, FONC_MULT=RAMPE),
+    COMPORTEMENT=_F(RELATION="VMIS_ISOT_LINE"),
+    INCREMENT=_F(LIST_INST=LINST),
+    SOLVEUR=_F(METHODE="MUMPS"),
+)
+
+# INTEGRALE, NOM_VARI
+
+INTE = POST_ELEM(
+    MODELE=MO,
+    RESULTAT=RESU,
+    INST=1.0,
+    INTEGRALE=_F(
+        GROUP_MA="VOLUME", NOM_CHAM="VARI_ELGA", NOM_VARI=("EPSPEQ", "INDIPLAS"), TYPE_MAILLE="3D"
+    ),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE", VALE_CALC=0.00891, VALE_REFE=0.00891, NOM_PARA="INTE_EPSPEQ", TABLE=INTE
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE", VALE_CALC=1.0, VALE_REFE=1.0, NOM_PARA="INTE_INDIPLAS", TABLE=INTE
+)
+
+FIN()
