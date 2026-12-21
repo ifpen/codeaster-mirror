@@ -752,7 +752,7 @@ TEST_RESU(
             GROUP_MA="coque",
             POINT=1,
             SOUS_POINT=1,
-            VALE_CALC=200.00000000000009,
+            VALE_CALC=200.0,
             CRITERE="RELATIF",
         ),
     )

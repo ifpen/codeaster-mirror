@@ -43,6 +43,9 @@ module endo_fiss_tc_module
 
 ! --------------------------------------------------------------------------------------------------
 
+    ! DEBUG
+    aster_logical, parameter:: DBG = ASTER_FALSE
+
     ! Variables internes
     integer(kind=8), parameter:: ENDO = 1
     integer(kind=8), parameter:: ENDOTRAC = 2
@@ -102,6 +105,7 @@ module endo_fiss_tc_module
         type(UNILATERAL):: unil
         type(CRIT_TENS) :: critTens
         type(EIGMAX_REG):: critComp
+        real(kind=8)    :: trunc_zero
     contains
         procedure, pass:: Init
         procedure, pass:: Integrate
@@ -150,6 +154,9 @@ contains
 ! precvg    required accuracy (with respect to stress level))
 ! --------------------------------------------------------------------------------------------------
 
+        ! Small real for controlling truncation error
+        self%trunc_zero = 10.d0*r8prem()
+
         self%rigi = option .eq. 'RIGI_MECA_TANG' .or. option .eq. 'RIGI_MECA_ELAS' &
                     .or. option .eq. 'FULL_MECA' .or. option .eq. 'FULL_MECA_ELAS'
         self%vari = option .eq. 'FULL_MECA_ELAS' .or. option .eq. 'FULL_MECA' &
@@ -168,7 +175,7 @@ contains
 
         ! Viscous regularisation
         if (self%mat%IsViscEndo()) then
-            if (self%deltat .lt. self%mat%tau_v*r8prem()) then
+            if (self%deltat .lt. 2.d0*self%mat%tau_v*self%trunc_zero) then
                 call utmess('F', 'COMPOR1_96', sr=self%deltat/self%mat%tau_v)
             end if
             self%coef_v = self%mat%tau_v/self%deltat
@@ -459,19 +466,39 @@ contains
 
         ! Non singular Upper bound in case of viscosity
         if (self%mat%IsViscEndo()) then
-            a_max = min(a_ult, self%am+self%ViscInverse(g_am/s_am))
+            da_max = self%ViscInverse(g_am/s_am)
+            a_max = min(a_ult, self%am+da_max)
+
+            ! In case of truncation error
+            if (da_max .le. 0.5d0*self%trunc_zero) then
+                if (DBG) then
+                    write (6, *) 'a_min  = ', a_min
+                    write (6, *) 'g_am   = ', g_am
+                    write (6, *) 's_am   = ', s_am
+                    write (6, *) 'da_max = ', da_max
+                    write (6, *) 'a_max  = ', a_max
+                    write (6, *) 'da_app = ', a_max-a_min
+                end if
+                da_max = (1+self%coef_v*self%trunc_zero)/(2.d0*self%coef_v)
+                a_max = min(a_ult, a_min+da_max)
+                if (DBG) then
+                    write (6, *) 'da_max = ', da_max
+                    write (6, *) 'a_max  = ', a_max
+                    write (6, *) 'da_app = ', a_max-a_min
+                end if
+                ASSERT(self%IsViscAdmissible(a_max-self%am))
+            end if
         else
             a_max = a_ult
         end if
         equ_max = self%FS(a_max)-self%FG(a_max)
 
         ! Secant estimation
-        a = a_min-equ_min/(equ_max-equ_min)*(a_max-a_min)
-        a = min(max(a_min, a), a_max)
-
         ASSERT(a_min .lt. a_max)
         ASSERT(equ_min .lt. 0)
         ASSERT(equ_max .ge. 0)
+        a = a_min-equ_min/(equ_max-equ_min)*(a_max-a_min)
+        a = min(max(a_min, a), a_max)
 
         do iter = 1, self%itemax
             equ = self%FS(a)-self%FG(a)
@@ -946,6 +973,7 @@ contains
         ASSERT(self%mat%IsViscEndo())
         ASSERT(v .ge. 1.d0)
         delta_a = (v-1.d0)/(self%coef_v*v)
+        ASSERT(delta_a .ge. 0)
     end function ViscInverse
 
     ! ----------------------------------------------------------------------------------------------
