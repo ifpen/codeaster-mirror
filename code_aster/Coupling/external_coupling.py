@@ -344,6 +344,7 @@ class SaturneCoupling(ExternalCoupling):
     """
 
     _use_CFEMDEC = False
+    _version = "0.0.0"
 
     __setattr__ = no_new_attributes(object.__setattr__)
 
@@ -400,6 +401,13 @@ class SaturneCoupling(ExternalCoupling):
         """
 
         self._use_CFEMDEC = bool(self.MPI.COUPLING_COMM_WORLD.recv(0, "ALGOP", self.MPI.INT))
+        # version of coupling in code_saturne: for backward compatibility
+        self._version = self.MPI.COUPLING_COMM_WORLD.recv(0, "VERSION", self.MPI.CHAR)
+
+        if not self.at_least(1, 0, 0):
+            raise RuntimeError(
+                f"Minimal version of coupling supported is 1.0.0: current version is {self._version}"
+            )
 
         self._params.nb_iter = self.MPI.COUPLING_COMM_WORLD.recv(0, "NBSSIT", self.MPI.INT)
         self._params.adapt_step = bool(self.MPI.COUPLING_COMM_WORLD.recv(0, "TADAPT", self.MPI.INT))
@@ -412,6 +420,22 @@ class SaturneCoupling(ExternalCoupling):
         self._params.set_values(
             {"init_time": init_time, "final_time": final_time, "delta_t": delta_t, "nb_step": 1}
         )
+
+    def at_least(self, major, minor=0, patch=0):
+        """Check whether the coupling protocol version is at least the given version.
+
+        Arguments:
+            major (int): Major version number.
+            minor (int): Minor version number.
+            patch (int): Patch version number.
+
+        Returns:
+            bool: True if the coupling version is greater than or equal
+                to the requested version.
+        """
+        version = tuple(int(v) for v in self._version.split("."))
+
+        return version >= (major, minor, patch)
 
     def run(self, solver):
         """Execute the coupling loop.

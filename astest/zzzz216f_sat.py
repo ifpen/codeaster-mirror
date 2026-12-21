@@ -33,6 +33,7 @@ class FakeSaturne(ExternalCoupling):
     def __init__(self, debug=False, use_CFEMDEC=False):
         super().__init__("code_saturne", True, debug)
         self._use_CFEMDEC = use_CFEMDEC
+        self._version = "1.0.0"
 
     def setup(self, interface, **params):
         """Initialize the coupling.
@@ -47,6 +48,9 @@ class FakeSaturne(ExternalCoupling):
         coupling_frequency = 1
         if "coupling_frequency" in params:
             coupling_frequency = params["coupling_frequency"]
+
+        if "version" in params:
+            self._version = params["version"]
 
         self.additional_params = {"coupling_frequency": coupling_frequency}
 
@@ -72,6 +76,8 @@ class FakeSaturne(ExternalCoupling):
         self._params.set_values(params)
 
         self.MPI.COUPLING_COMM_WORLD.send(0, "ALGOP", int(self._use_CFEMDEC), self.MPI.INT)
+        # use same verion than code_saturne: _coupling_version in cs_aster_coupling.cpp
+        self.MPI.COUPLING_COMM_WORLD.send(0, "VERSION", "1.0.0", self.MPI.CHAR)
 
         nb_step = (self._params.final_time - self._params.init_time) / self._params.delta_t
 
