@@ -23,8 +23,8 @@
 """
 
 import numpy as NP
-from libaster import GeneralizedAssemblyMatrixComplex, GeneralizedAssemblyMatrixReal
 
+from .._core import GeneralizedAssemblyMatrixComplex, GeneralizedAssemblyMatrixReal
 from ..Objects.Serialization import InternalStateBuilder
 from ..Supervis import AsterError
 from ..Utilities import injector

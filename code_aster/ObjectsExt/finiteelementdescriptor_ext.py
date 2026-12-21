@@ -22,8 +22,7 @@
 *****************************************
 """
 
-from libaster import FiniteElementDescriptor
-
+from .._core import FiniteElementDescriptor
 from ..Utilities import injector
 
 

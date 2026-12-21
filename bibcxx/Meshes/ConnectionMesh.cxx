@@ -24,6 +24,7 @@
 #include "Meshes/ConnectionMesh.h"
 
 #include "aster_fort_mesh.h"
+#include "aster_pybind.h"
 
 #include "IOManager/AsterToMedWriter.h"
 #include "ParallelUtilities/AsterMPI.h"

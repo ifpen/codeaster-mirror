@@ -22,8 +22,7 @@
 *************************************************
 """
 
-import libaster
-
+from .. import _core
 from ..Objects import MedVector
 from ..Utilities import deprecate, injector
 
@@ -36,7 +35,7 @@ class ExtendedMedVector:
         Returns:
             ndarray (float): read-only values.
         """
-        return libaster._medVectorToNumpy(self)
+        return _core._medVectorToNumpy(self)
 
     def getValues(self):
         deprecate("getValues", 3, help="Use 'toNumpy()' instead.", level=3)

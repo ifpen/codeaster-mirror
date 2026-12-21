@@ -21,6 +21,7 @@
 #include "LinearAlgebra/BaseElementaryVector.h"
 
 #include "aster_fort_calcul.h"
+#include "aster_pybind.h"
 
 #include "Supervis/CommandSyntax.h"
 #include "Supervis/Exceptions.h"
@@ -120,3 +121,8 @@ void BaseElementaryVector::addSubstructuring(
         CALLO_SS2MME( getModel()->getName(), getName(), base );
     }
 };
+
+/* Pickling support */
+py::tuple BaseElementaryVector::_getState() const {
+    return py::make_tuple( this->getName(), this->getModel() );
+}

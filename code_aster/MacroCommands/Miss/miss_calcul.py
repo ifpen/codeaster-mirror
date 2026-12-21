@@ -37,9 +37,9 @@ import socket
 import traceback
 from math import cos, pi, sin
 
-import aster
 import numpy as NP
 
+from ..._core import aster
 from ...Cata.Syntax import _F
 from ...CodeCommands import IMPR_MACR_ELEM, MACR_ELEM_DYNA
 from ...Helpers.LogicalUnit import LogicalUnitFile

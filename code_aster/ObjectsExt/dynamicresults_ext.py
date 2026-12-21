@@ -22,8 +22,7 @@
 **************************************************
 """
 
-from libaster import TransientGeneralizedResult
-
+from .._core import TransientGeneralizedResult
 from ..Utilities import injector
 
 # aslint: disable=C4014

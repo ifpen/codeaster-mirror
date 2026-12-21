@@ -19,8 +19,7 @@
 
 from itertools import chain
 
-from libaster import DataStructure
-
+from .._core import DataStructure
 from ..Utilities import logger
 
 

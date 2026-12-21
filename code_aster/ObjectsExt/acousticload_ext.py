@@ -22,8 +22,7 @@
 **********************************************************************************
 """
 
-from libaster import AcousticLoadComplex
-
+from .._core import AcousticLoadComplex
 from ..Utilities import injector
 
 

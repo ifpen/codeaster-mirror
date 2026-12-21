@@ -22,8 +22,7 @@ import cmath
 import math
 import os
 
-import aster
-
+from .._core import aster
 from ..Cata.Syntax import _F
 from ..CodeCommands import CALC_FONCTION
 from ..Messages import UTMESS

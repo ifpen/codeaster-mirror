@@ -26,6 +26,7 @@
 
 #include "aster_fort_calcul.h"
 #include "aster_fort_superv.h"
+#include "aster_pybind.h"
 
 #include "Discretization/Calcul.h"
 #include "Loads/DirichletBC.h"
@@ -174,3 +175,9 @@ DiscreteComputation::createWaveTypeFluidField( const ASTERINTEGER onde_flui ) co
 
     return field;
 };
+
+/* Pickling support */
+DiscreteComputation::DiscreteComputation( const py::tuple &tup )
+    : DiscreteComputation( tup[0].cast< PhysicalProblemPtr >() ) {};
+
+py::tuple DiscreteComputation::_getState() const { return py::make_tuple( _phys_problem ); };

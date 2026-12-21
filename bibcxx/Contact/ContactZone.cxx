@@ -23,6 +23,7 @@
 #include "Contact/ContactZone.h"
 
 #include "aster_fort_mesh.h"
+#include "aster_pybind.h"
 
 #include "Meshes/MeshPairing.h"
 #include "Messages/Messages.h"

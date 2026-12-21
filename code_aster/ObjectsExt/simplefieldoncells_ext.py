@@ -23,10 +23,10 @@ Simple Fields defined on cells of elements
 ********************************************************************
 """
 
-import libaster
 import numpy as np
 import numpy.ma as ma
 
+from .. import _core
 from ..MedUtils.MedConverter import fromMedFileField1TSCells, toMedCouplingField
 from ..Objects import SimpleFieldOnCellsComplex, SimpleFieldOnCellsReal
 from ..Utilities import injector
@@ -121,7 +121,7 @@ class ExtendedSimpleFieldOnCellsReal:
                 - description (ndarray[int]): Field description (CESD).
                 - fe_type (ndarray[int]): FE type of each cell, 0 if none (CESM).
         """
-        return libaster._simpleFieldOnCellsToNumpyReal(self)
+        return _core._simpleFieldOnCellsToNumpyReal(self)
 
     def getValues(self, copy=True):
         """
@@ -272,4 +272,4 @@ class ExtendedSimpleFieldOnCellsComplex:
                 - description (ndarray[int]): Field description (CESD).
                 - fe_type (ndarray[int]): FE type of each cell, 0 if none (CESM).
         """
-        return libaster._simpleFieldOnCellsToNumpyComplex(self)
+        return _core._simpleFieldOnCellsToNumpyComplex(self)

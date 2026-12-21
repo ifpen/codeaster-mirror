@@ -22,8 +22,7 @@
 *****************************************
 """
 
-from libaster import Contact
-
+from .._core import Contact
 from ..Utilities import injector
 
 

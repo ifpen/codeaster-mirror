@@ -22,3 +22,24 @@
  */
 
 #include "DataFields/SimpleFieldOnCells.h"
+
+#include "aster_pybind.h"
+
+/* Pickling support */
+template < class ValueType >
+SimpleFieldOnCells< ValueType >::SimpleFieldOnCells( const py::tuple &tup )
+    : SimpleFieldOnCells( tup[0].cast< std::string >(), tup[1].cast< BaseMeshPtr >() ) {
+    build();
+};
+
+template < class ValueType >
+py::tuple SimpleFieldOnCells< ValueType >::_getState() const {
+    return py::make_tuple( getName(), getMesh() );
+};
+
+template SimpleFieldOnCells< ASTERDOUBLE >::SimpleFieldOnCells( const py::tuple &tup );
+template py::tuple SimpleFieldOnCells< ASTERDOUBLE >::_getState() const;
+template SimpleFieldOnCells< ASTERCOMPLEX >::SimpleFieldOnCells( const py::tuple &tup );
+template py::tuple SimpleFieldOnCells< ASTERCOMPLEX >::_getState() const;
+template SimpleFieldOnCells< ASTERINTEGER >::SimpleFieldOnCells( const py::tuple &tup );
+template py::tuple SimpleFieldOnCells< ASTERINTEGER >::_getState() const;

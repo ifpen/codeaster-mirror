@@ -23,6 +23,8 @@
 
 #include "DataFields/FieldOnCells.h"
 
+#include "aster_pybind.h"
+
 template <>
 FieldOnCellsReal FieldOnCellsReal::transform( py::object &func ) const {
     if ( !PyCallable_Check( func.ptr() ) )
@@ -212,3 +214,24 @@ ASTERINTEGER FieldOnCellsReal::compareShape( const FieldOnCellsRealPtr fieldMode
 
     return iret;
 }
+
+/* Pickling support */
+template < class ValueType >
+FieldOnCells< ValueType >::FieldOnCells( const py::tuple &tup )
+    : FieldOnCells( tup[0].cast< std::string >(), tup[1].cast< FiniteElementDescriptorPtr >() ) {
+    this->updateValuePointers();
+};
+
+template < class ValueType >
+py::tuple FieldOnCells< ValueType >::_getState() const {
+    return py::make_tuple( getName(), getDescription() );
+};
+
+template FieldOnCells< ASTERDOUBLE >::FieldOnCells( const py::tuple &tup );
+template py::tuple FieldOnCells< ASTERDOUBLE >::_getState() const;
+template FieldOnCells< ASTERINTEGER >::FieldOnCells( const py::tuple &tup );
+template py::tuple FieldOnCells< ASTERINTEGER >::_getState() const;
+template FieldOnCells< ASTERCOMPLEX >::FieldOnCells( const py::tuple &tup );
+template py::tuple FieldOnCells< ASTERCOMPLEX >::_getState() const;
+template FieldOnCells< JeveuxChar8 >::FieldOnCells( const py::tuple &tup );
+template py::tuple FieldOnCells< JeveuxChar8 >::_getState() const;

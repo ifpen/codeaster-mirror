@@ -27,8 +27,7 @@ import shutil
 import tarfile
 from glob import glob
 
-import aster
-
+from .._core import aster
 from ..Cata.Syntax import _F
 from ..CodeCommands import DEFI_FICHIER, EXEC_LOGICIEL, IMPR_RESU, LIRE_CHAMP, LIRE_MAILLAGE
 from ..Messages import UTMESS

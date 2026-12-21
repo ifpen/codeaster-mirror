@@ -20,8 +20,7 @@
 
 import numpy
 
-from libaster import AsterError
-
+from ..._core import AsterError
 from ...CodeCommands import MAC_MODES, MACRO_EXPANS
 from ...Messages import UTMESS
 from ...Supervis import CO

@@ -22,9 +22,8 @@
 *************************************************
 """
 
-import libaster
-from libaster import DataStructure
-
+from .. import _core
+from .._core import DataStructure
 from ..CodeCommands import COPIER
 from ..Objects.Serialization import InternalStateBuilder
 from ..Utilities import import_object, injector
@@ -115,7 +114,7 @@ class ExtendedDataStructure:
         Warning: Use only for debugging! Supported datastructures in
         ``PythonBindings/DebugInterface.cxx``.
         """
-        return libaster.use_count(self)
+        return _core.use_count(self)
 
     def __eq__(self, other):
         """Tell if *other* is a *DataStructure* and points to the same object.

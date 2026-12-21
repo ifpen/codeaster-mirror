@@ -20,8 +20,8 @@ import sys
 from math import cos, sin
 
 import numpy as np
-from libaster import projectionAlongDirection
 
+from .._core import projectionAlongDirection
 from ..CodeCommands import CREA_TABLE, DEFI_GROUP, COPIER
 from ..Messages import UTMESS, MasquerAlarme, RetablirAlarme
 from ..Objects.table_py import Table
@@ -544,7 +544,7 @@ class TableCoupes(Table):
 
         Args:
             revol_list (dict): dictionary containing the keywords given by the user
-            mesh (libaster.Mesh): the mesh of the structure
+            mesh (_core.Mesh): the mesh of the structure
         """
         group_mail_list = mesh.getGroupsOfCells()
         missing_name, missing_group = None, None

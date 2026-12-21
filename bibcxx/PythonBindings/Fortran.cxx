@@ -193,6 +193,6 @@ int asmpi_split( const int parent, int color, std::string name ) {
 }
 
 void set_option( const std::string &option, const ASTERINTEGER value ) {
-    py::object method = py::cast< py::object >( GetJdcAttr( (char *)"set_option" ) );
+    py::object method = py::cast< py::object >( GetJdcAttr( "set_option" ) );
     py::object none = method( option, value );
 }

@@ -21,6 +21,8 @@
 
 #include "Contact/ContactParameter.h"
 
+#include "aster_pybind.h"
+
 ContactParameter::ContactParameter( const py::tuple &tup ) : ContactParameter() {
     int i = -1;
     _algo = tup[++i].cast< ContactAlgo >();

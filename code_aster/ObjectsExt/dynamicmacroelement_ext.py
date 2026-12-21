@@ -24,8 +24,7 @@
 
 import numpy
 
-from libaster import DynamicMacroElement
-
+from .._core import DynamicMacroElement
 from ..Utilities import injector
 
 

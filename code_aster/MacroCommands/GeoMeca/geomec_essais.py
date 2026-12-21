@@ -21,7 +21,7 @@ import math as M
 
 import numpy as NP
 
-from libaster import AsterError
+from ..._core import AsterError
 from ...Messages import UTMESS
 
 from ...Behaviours import catalc

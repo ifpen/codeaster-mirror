@@ -26,6 +26,7 @@
 #include "Materials/MaterialField.h"
 
 #include "aster_fort_superv.h"
+#include "aster_pybind.h"
 
 #include "Results/TransientResult.h"
 #include "Supervis/CommandSyntax.h"
@@ -373,4 +374,12 @@ void MaterialField::updateExtStateVariablesObjects() {
 bool MaterialField::updateInternalState() {
     updateExtStateVariablesObjects();
     return true;
+};
+
+/* Pickling support */
+PartOfMaterialField::PartOfMaterialField( const py::tuple &tup )
+    : PartOfMaterialField( tup[0].cast< listOfMaterials >(), tup[1].cast< MeshEntityPtr >() ) {};
+
+py::tuple PartOfMaterialField::_getState() const {
+    return py::make_tuple( _vectOfMater, _meshEntity );
 };

@@ -25,6 +25,8 @@
 
 #include "Modeling/Partition.h"
 
+#include "Utilities/Tools.h"
+
 const char *const ModelSplitingMethodNames[nbModelSplitingMethod] = { "CENTRALISE", "SOUS_DOMAINE",
                                                                       "GROUP_ELEM" };
 const char *const GraphPartitionerNames[nbGraphPartitioner] = { "SCOTCH", "METIS" };

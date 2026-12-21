@@ -30,7 +30,7 @@ complex numbers (:py:class:`FieldOnCellsComplex`).
 import os.path as osp
 import subprocess
 
-from libaster import FieldOnCellsReal, FieldOnCellsLong, FieldOnCellsChar8, FieldOnCellsComplex
+from .._core import FieldOnCellsReal, FieldOnCellsLong, FieldOnCellsChar8, FieldOnCellsComplex
 from ..Utilities import injector, force_list
 from ..Utilities import MPI, ExecutionParameter, SharedTmpdir
 

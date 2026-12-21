@@ -27,8 +27,7 @@ import sys
 import traceback
 from subprocess import PIPE
 
-from libaster import AsterError
-
+from .._core import AsterError
 from ..Messages import UTMESS
 from ..Utilities import config
 

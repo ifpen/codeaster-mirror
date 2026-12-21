@@ -24,6 +24,7 @@
 
 #include "Supervis/CommandSyntax.h"
 
+#include "aster_pybind.h"
 #include "shared_vars.h"
 
 #include "Utilities/CapyConvertibleValue.h"
@@ -33,7 +34,7 @@ PyObject *CommandSyntax::py = NULL;
 
 void _check_py() {
     if ( CommandSyntax::py == NULL ) {
-        CommandSyntax::py = GetJdcAttr( (char *)"syntax" );
+        CommandSyntax::py = GetJdcAttr( "syntax" );
     }
 }
 

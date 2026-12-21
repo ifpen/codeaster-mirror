@@ -33,31 +33,14 @@
 
 #include "aster.h"
 
-#include "aster_core_module.h"
-#include "aster_fonctions_module.h"
-#include "aster_module.h"
-
 #include <stdio.h>
 
 #ifndef _MAIN_
 #define _MAIN_ main
 #endif
 
-void initAsterModules() {
-    // Python 3.12 raises an error if PyImport_AppendInittab is called after Py_Initialize
-    if ( !Py_IsInitialized() ) {
-        PyImport_AppendInittab( "aster_core", PyInit_aster_core );
-        PyImport_AppendInittab( "aster", PyInit_aster );
-
-        /* Module définissant des opérations sur les objets fonction_sdaster */
-        PyImport_AppendInittab( "aster_fonctions", PyInit_aster_fonctions );
-    }
-}
-
 int _MAIN_( int argc, char **argv ) {
     int ierr;
-
-    initAsterModules();
 
     wchar_t **wargv = PyMem_Malloc( sizeof( wchar_t * ) * argc );
     int i;

@@ -22,8 +22,7 @@
 ************************************************************************
 """
 
-from libaster import EntityType, MaterialField
-
+from .._core import EntityType, MaterialField
 from ..Utilities import injector
 from ..Objects.Serialization import InternalStateBuilder
 

@@ -34,8 +34,7 @@ is equivalent.
 import gc
 import sys
 
-import libaster
-
+from .. import _core
 from ..Supervis import ExecuteCommand, FinalizeOptions, saveObjects
 from ..Supervis.code_file import Tracking
 from ..Utilities import ExecutionParameter, Options, haveMPI, logger
@@ -69,7 +68,7 @@ class Closer(ExecuteCommand):
         Arguments:
             keywords (dict): User keywords
         """
-        if cls._is_finalized or not libaster.jeveux_status():
+        if cls._is_finalized or not _core.jeveux_status():
             return
         # it seems a good idea to force pending deletions
         gc.collect()
@@ -105,16 +104,16 @@ class Closer(ExecuteCommand):
     def _call_oper(self, dummy):
         """Save objects that exist in the context of the caller.
 
-        The memory manager is closed when :mod:`libaster` is unloaded.
+        The memory manager is closed when :mod:`code_aster._core` is unloaded.
         """
         # Ensure that `saveObjects` has not been already called
-        if libaster.jeveux_status():
+        if _core.jeveux_status():
             if not self._atexit:
                 # 1: here, 2: exec_, 3: parent.exec_, 4: run_, 5: run, 6: cls.run, 7: user space
                 saveObjects(level=7, options=self._options)
             else:
                 # called "atexit", objects may be deleted, only close database
-                libaster.jeveux_finalize(0)
+                _core.jeveux_finalize(0)
         Tracking.stop_timer(ExecutionParameter().timer)
         logger.info(repr(ExecutionParameter().timer))
 

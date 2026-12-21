@@ -22,9 +22,7 @@
 ****************************************************
 """
 
-import aster
-from libaster import GeneralizedModel
-
+from .._core import GeneralizedModel, aster
 from ..Utilities import injector
 
 

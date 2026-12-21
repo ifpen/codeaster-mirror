@@ -25,6 +25,8 @@
 
 #include "astercxx.h"
 
+#include "aster_pybind.h"
+
 #include "Materials/ExternalStateVariables.h"
 
 void exportExternalStateVariablesToPython( py::module_ &mod );

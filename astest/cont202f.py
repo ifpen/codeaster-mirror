@@ -17,7 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-from libaster import ContactPairing, ContactComputation, PairingMethod
+from code_aster.Objects import ContactPairing, ContactComputation, PairingMethod
 from code_aster.Commands import *
 from code_aster import CA
 from code_aster.visu.Pairing import asterPairingProcess as APP

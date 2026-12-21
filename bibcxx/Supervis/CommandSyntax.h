@@ -25,10 +25,9 @@
 
 #include "aster.h"
 
+#include "PythonBindings/FortranParameters.h"
 #include "Utilities/CapyConvertibleValue.h"
 #include "Utilities/SyntaxDictionary.h"
-
-extern "C" PyObject *GetJdcAttr( _IN char * );
 
 /**
  * @class CommandSyntax

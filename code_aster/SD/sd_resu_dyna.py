@@ -18,8 +18,7 @@
 # --------------------------------------------------------------------
 
 
-import aster
-
+from .._core import aster
 from . import *
 from .sd_interf_dyna_clas import sd_interf_dyna_clas
 from .sd_matr_asse import sd_matr_asse

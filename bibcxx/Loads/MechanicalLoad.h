@@ -105,13 +105,9 @@ class MechanicalLoad : public DataStructure, public ListOfTables {
           _poidsMaille( getName() + ".POIDS_MAILLE" ) {};
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    MechanicalLoad( const py::tuple &tup )
-        : MechanicalLoad( tup[0].cast< std::string >(), tup[1].cast< ModelPtr >(),
-                          tup[2].cast< FiniteElementDescriptorPtr >() ) {}
+    MechanicalLoad( const py::tuple &tup );
 
-    py::tuple _getState() const {
-        return py::make_tuple( getName(), getModel(), getFiniteElementDescriptor() );
-    };
+    py::tuple _getState() const;
 
     /**
      * @brief Get the model

@@ -22,9 +22,7 @@
 *****************************************
 """
 
-import aster
-from libaster import ListOfIntegers
-
+from .._core import ListOfIntegers, aster
 from ..Utilities import injector
 
 

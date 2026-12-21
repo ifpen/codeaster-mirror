@@ -22,8 +22,7 @@
 *****************************************
 """
 
-from libaster import MechanicalDirichletBC, ThermalDirichletBC, AcousticDirichletBC
-
+from .._core import MechanicalDirichletBC, ThermalDirichletBC, AcousticDirichletBC
 from ..Utilities import injector
 
 

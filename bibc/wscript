@@ -100,6 +100,8 @@ def add_linkflags(self, linkflags, dest="LINKFLAGS"):
 
 
 PYMAIN = "supervis/python.c"
+# location of the Python module '_libaster' relative to site-packages
+CORE_SUBDIR = Path("code_aster", "_core")
 
 
 def build(self):
@@ -128,30 +130,34 @@ def post_install_links(ctx):
         return
 
     asterlibdir = Path(ctx.env.SITEPACKAGESDIR)
+    extlib = "pyd" if ctx.env.ASTER_PLATFORM_MINGW else "so"
 
-    extlib = "so"
-    mods = ["aster", "aster_core", "aster_fonctions"]
-    libaster = "libaster.so"
-    if ctx.env.ASTER_PLATFORM_MINGW:
-        extlib = "pyd"
-        mods.extend(["libaster", "libAsterGC"])
-        libaster = "aster.dll"
+    # remove the top-level modules of the previous layout,
+    # the Python module is now 'code_aster._core._libaster'
+    for name in ("aster", "aster_core", "aster_fonctions", "libaster"):
+        path = asterlibdir / f"{name}.{extlib}"
+        if path.is_symlink() or path.exists():
+            path.unlink()
+            Logs.info(f"Removed obsolete file: {path}")
 
-    libaster_path = asterlibdir / libaster
+    if not ctx.env.ASTER_PLATFORM_MINGW:
+        return
+
+    libaster_path = asterlibdir / "aster.dll"
     if not libaster_path.exists():
         Logs.warn(f"{libaster_path} not found")
         return
 
-    for linkname in (f"{mod}.{extlib}" for mod in mods):
-        linkpath = asterlibdir / linkname
-
-        if linkpath.exists():
+    links = [asterlibdir / f"libAsterGC.{extlib}", asterlibdir / CORE_SUBDIR / f"_libaster.{extlib}"]
+    for linkpath in links:
+        linkpath.parent.mkdir(parents=True, exist_ok=True)
+        if linkpath.is_symlink() or linkpath.exists():
             linkpath.unlink()
         if ctx.env.ASTER_PLATFORM_MSYS2:
             os.link(libaster_path, linkpath)
             Logs.info(f"Created hardlink: {linkpath}")
         else:
-            os.symlink(libaster_path.name, linkpath)
+            os.symlink(os.path.relpath(libaster_path, linkpath.parent), linkpath)
             Logs.info(f"Created symlink: {linkpath}")
 
 
@@ -207,12 +213,24 @@ def build_libaster(self, env):
     if env.BUILD_MFRONT:
         use.append("astermfront")
 
-    # Determine install path for aster.dll
-    # On MSVC, DLLs go to BINDIR, on other platforms to SITEPACKAGESDIR
+    # On Windows, 'aster.dll' goes to BINDIR (MSVC) or to SITEPACKAGESDIR (MinGW)
+    # and '_libaster.pyd' is a link to it.
+    # On other platforms, the Python module '_libaster.so' is directly
+    # installed in the 'code_aster._core' package.
+    target = "aster"
+    rpath = ["$ORIGIN"]
     if self.env.ASTER_PLATFORM_MSVC64:
         install_path = env.ASTERBINDIR
-    else:
+    elif self.env.ASTER_PLATFORM_MINGW:
         install_path = env.SITEPACKAGESDIR
+    else:
+        target = "_libaster"
+        install_path = osp.join(env.SITEPACKAGESDIR, CORE_SUBDIR)
+        # to find the other code_aster libraries
+        for libdir in (env.ASTERLIBDIR, env.LIBPATH_ASTERGC):
+            rpath.append(osp.join("$ORIGIN", osp.relpath(libdir, install_path)))
+        env = env.derive()
+        env.cxxshlib_PATTERN = "%s.so"
 
     # {bibfor, bibc, bibcxx}/*.o
     if self.env.ASTER_PLATFORM_MINGW:
@@ -224,10 +242,10 @@ def build_libaster(self, env):
     self(
         features="cxx cxxshlib",
         name="asterlib",
-        target="aster",
-        rpath="$ORIGIN",
+        target=target,
+        rpath=rpath,
         source=PYMAIN,
-        defines="_MAIN_=_unused_main_",  #'ASTER_WITHOUT_PYMOD',
+        defines="_MAIN_=_unused_main_",
         env=env.derive(),
         use=use,
         install_path=install_path,

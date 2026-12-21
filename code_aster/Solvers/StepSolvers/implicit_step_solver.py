@@ -17,8 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-from libaster import deleteTemporaryObjects
-
+from ..._core import deleteTemporaryObjects
 from ...Utilities import profile
 from ..TimeIntegrators import TimeScheme
 from .meca_dyna_step_solver import MecaDynaStepSolver

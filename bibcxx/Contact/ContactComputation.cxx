@@ -21,6 +21,8 @@
 
 #include "Contact/ContactComputation.h"
 
+#include "aster_pybind.h"
+
 #include "DataFields/FieldOnCellsBuilder.h"
 #include "DataFields/FieldOnNodes.h"
 #include "Discretization/Calcul.h"
@@ -230,3 +232,9 @@ ContactComputation::contactCoefficient() const {
 
     return std::make_pair( fieldCont, fieldFric );
 };
+
+/* Pickling support */
+ContactComputation::ContactComputation( const py::tuple &tup )
+    : ContactComputation( tup[0].cast< ContactNewPtr >() ) {};
+
+py::tuple ContactComputation::_getState() const { return py::make_tuple( _contact ); };

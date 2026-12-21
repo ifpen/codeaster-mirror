@@ -17,11 +17,11 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-import aster
 import numpy as NP
 from numpy import linalg
 from typing import List
 
+from ..._core import aster
 from ...CodeCommands import CREA_CHAMP
 from ...Utilities import disable_fpe
 

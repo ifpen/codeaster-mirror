@@ -109,9 +109,8 @@ class DiscreteComputation {
     ~DiscreteComputation() {};
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    DiscreteComputation( const py::tuple &tup )
-        : DiscreteComputation( tup[0].cast< PhysicalProblemPtr >() ) {};
-    py::tuple _getState() const { return py::make_tuple( _phys_problem ); };
+    DiscreteComputation( const py::tuple &tup );
+    py::tuple _getState() const;
 
     /** @brief Compute nodal field for external state variables RHS */
     std::variant< ElementaryVectorRealPtr, FieldOnNodesRealPtr > getExternalStateVariablesForces(

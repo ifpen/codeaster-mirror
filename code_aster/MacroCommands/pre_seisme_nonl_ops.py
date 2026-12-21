@@ -21,8 +21,7 @@ import pprint
 import sys
 import traceback
 
-from libaster import AsterError
-
+from .._core import AsterError
 from ..Cata.Syntax import _F
 from ..CodeCommands import (
     AFFE_CARA_ELEM,

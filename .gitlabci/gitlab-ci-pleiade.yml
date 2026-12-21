@@ -108,7 +108,7 @@ doc_html:
   artifacts:
     when: always
     paths:
-      - doc/_automatic_/libaster.pyi
+      - doc/_automatic_/code_aster
       - install/share/doc/html/*
       - build/mpi/doc_html.log
     expire_in: 3 days

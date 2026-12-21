@@ -28,8 +28,7 @@ This allows to continue to use the *TimesList* for legacy operators and the
 *TimeStepper* for new ones.
 """
 
-from libaster import TimesList
-
+from .._core import TimesList
 from ..Objects.Serialization import InternalStateBuilder
 from ..Solvers import TimeStepper
 from ..Utilities import injector

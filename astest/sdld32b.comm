@@ -205,7 +205,7 @@ def testResultsAtTimeSteps(
     r"""Test results at given time steps
 
     Args:
-        resu (:class:`libaster.NonLinearResult`): result
+        resu (:class:`code_aster.Objects.NonLinearResult`): result
 
         inst_test (:class:`list`): time steps
 

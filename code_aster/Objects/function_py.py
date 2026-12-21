@@ -23,7 +23,7 @@ from math import exp, log
 import numpy as NP
 import numpy.fft as FFT
 
-from libaster import AsterError
+from .._core import AsterError
 from ..Utilities import is_complex, is_float_or_int, is_number, is_sequence
 
 

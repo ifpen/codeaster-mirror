@@ -22,7 +22,7 @@
 ********************************************************************
 """
 
-from libaster import EquationNumbering
+from .._core import EquationNumbering
 from ..Objects.Serialization import InternalStateBuilder
 from ..Utilities import injector
 

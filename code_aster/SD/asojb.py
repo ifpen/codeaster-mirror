@@ -27,8 +27,7 @@ import pydoc
 import sys
 import traceback
 
-import aster
-
+from .._core import aster
 from .ascheckers import CheckLog
 from .asnom import SDNom
 from .basetype import Type

@@ -22,3 +22,4 @@ This definition can be added directly in
     index_DataStructure
     index_ObjectsExt
     index_Others
+    /autoapi/code_aster/_core/_libaster/index

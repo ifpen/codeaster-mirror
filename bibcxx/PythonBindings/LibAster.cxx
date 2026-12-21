@@ -25,14 +25,15 @@
 
 #include "astercxx.h"
 
-#include "aster_init.h"
-#include "aster_numpy.h"
 #include "aster_pybind.h"
 
 // Please keep '*Interface.h' files in alphabetical order to ease merging
 #include "PythonBindings/AcousticLoadInterface.h"
 #include "PythonBindings/AcousticModeResultInterface.h"
 #include "PythonBindings/AssemblyMatrixInterface.h"
+#include "PythonBindings/AsterCoreModuleInterface.h"
+#include "PythonBindings/AsterFonctionsModuleInterface.h"
+#include "PythonBindings/AsterModuleInterface.h"
 #include "PythonBindings/AsterToMedWriterInterface.h"
 #include "PythonBindings/BaseAssemblyMatrixInterface.h"
 #include "PythonBindings/BaseDOFNumberingInterface.h"
@@ -187,15 +188,7 @@
 #include "Supervis/Exceptions.h"
 // Please keep '*Interface.h' files in alphabetical order to ease merging
 
-void *numpyInitialize() {
-    import_array();
-    return NULL;
-}
-
-PYBIND11_MODULE( libaster, mod ) {
-    numpyInitialize();
-    initAsterModules();
-
+PYBIND11_MODULE( _libaster, mod ) {
     // hide c++ signatures
     py::options options;
     // options.disable_function_signatures();
@@ -206,6 +199,11 @@ PYBIND11_MODULE( libaster, mod ) {
 
     // Definition of exceptions, thrown from 'Exceptions.cxx'/uexcep
     createExceptions( mod );
+
+    // submodules
+    exportAsterModuleToPython( mod );
+    exportAsterCoreModuleToPython( mod );
+    exportAsterFonctionsModuleToPython( mod );
 
     mod.def( "raiseAsterError", &raiseAsterError, py::arg( "idmess" ) = "VIDE_1",
              py::arg( "valk" ) = VectorString(), py::arg( "vali" ) = VectorLong(),

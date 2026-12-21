@@ -19,9 +19,7 @@
 
 import math
 
-import aster
-from libaster import AsterError, ConvergenceError
-
+from ..._core import AsterError, ConvergenceError, aster
 from ...Cata.Syntax import _F
 from ...CodeCommands import (
     CREA_CHAMP,

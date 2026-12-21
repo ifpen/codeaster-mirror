@@ -28,7 +28,7 @@
 
 #include "astercxx.h"
 
-#include "aster_pybind.h"
+#include "aster_pytypes.h"
 
 #include <exception>
 #include <string>
@@ -73,6 +73,10 @@ using IntegrationErrorCpp = ErrorCpp< ASTER_INTEGRATION_ERROR >;
 using SolverErrorCpp = ErrorCpp< ASTER_SOLVER_ERROR >;
 using ContactErrorCpp = ErrorCpp< ASTER_CONTACT_ERROR >;
 using TimeLimitErrorCpp = ErrorCpp< ASTER_TIMELIMIT_ERROR >;
+
+namespace pybind11 {
+class module_;
+}
 
 void createExceptions( py::module_ &mod );
 

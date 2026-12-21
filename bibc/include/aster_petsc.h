@@ -16,41 +16,26 @@
 /* along with code_aster.  If not, see <http://www.gnu.org/licenses/>.  */
 /* -------------------------------------------------------------------- */
 
-#ifndef ASTER_MODULE_H_
-#define ASTER_MODULE_H_
+#ifndef ASTER_PETSC_H_
+#define ASTER_PETSC_H_
 
 #include "aster.h"
-/*
- *   PUBLIC FUNCTIONS
- *
- */
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#ifdef __FILE_NAME__
-#define PATH __FILE_NAME__
-#else
-#define PATH __FILE__
+#ifdef ASTER_HAVE_PETSC
+extern void charToPetscArgcArgv( char *, const char *, char **, int * );
+
+extern void DEFSP( ASTER_PETSC_INITIALIZE, aster_petsc_initialize, _IN char *, _IN STRING_SIZE,
+                   ASTERINTEGER * );
+
+extern void DEF0( ASTER_PETSC_FINALIZE, aster_petsc_finalize );
 #endif
-
-extern PyObject *PyInit_aster( void );
-
-extern void PRE_myabort( _IN const char *nomFichier, _IN const int numeroLigne,
-                         _IN const char *message );
-#define MYABORT( message ) PRE_myabort( PATH, __LINE__, message )
-
-#define CALL_ISJVUP() CALL0( ISJVUP, isjvup )
-extern ASTERINTEGER DEF0( ISJVUP, isjvup );
-
-extern void CALLP( XFINI, xfini, _IN ASTERINTEGER * );
-
-extern void getvpy( const char *, const char *, const int, PyObject ** );
 
 #ifdef __cplusplus
 }
 #endif
 
-/* FIN ASTER_MODULE_H */
-#endif
+#endif /* ASTER_PETSC_H_ */

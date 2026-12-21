@@ -22,3 +22,7 @@
  */
 
 #include "Results/GeneralizedResult.h"
+
+// Explicit instantiations (declared as extern template in the header)
+template class GeneralizedResult< ASTERDOUBLE >;
+template class GeneralizedResult< ASTERCOMPLEX >;

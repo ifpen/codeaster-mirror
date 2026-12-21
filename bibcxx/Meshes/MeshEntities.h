@@ -24,7 +24,7 @@
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "aster_pybind.h"
+#include "aster_pytypes.h"
 
 #include "MemoryManager/JeveuxCollection.h"
 
@@ -74,9 +74,8 @@ class VirtualMeshEntity {
         : _names( names ), _type( type ) {};
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    VirtualMeshEntity( const py::tuple &tup )
-        : VirtualMeshEntity( tup[0].cast< VectorString >(), tup[1].cast< EntityType >() ) {};
-    py::tuple _getState() const { return py::make_tuple( _names, _type ); };
+    VirtualMeshEntity( const py::tuple &tup );
+    py::tuple _getState() const;
 
     /**
      * @brief Obtenir le nom de l'entite

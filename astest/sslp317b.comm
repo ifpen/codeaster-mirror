@@ -19,8 +19,6 @@
 
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
-import aster
-
 # MODELISATION B : RAFFINEMENT AVEC UN CRITERE EN DISTANCE
 
 # dans cette modelisation, on montre plutot la methodologie pour obtenir un maillage bien raffine

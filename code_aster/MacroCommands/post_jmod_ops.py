@@ -20,7 +20,7 @@
 # Responsible Person: Jefri Draup
 import numpy as np
 import copy
-import aster
+from .._core import aster
 from ..Cata.Syntax import _F
 from ..Messages import UTMESS, MasquerAlarme, RetablirAlarme
 from ..Utilities.misc import get_titre_concept

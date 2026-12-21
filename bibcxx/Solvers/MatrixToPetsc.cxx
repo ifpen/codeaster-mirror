@@ -26,7 +26,9 @@
 #include "Solvers/MatrixToPetsc.h"
 
 #include "aster_fort_petsc.h"
-#include "aster_module.h"
+#include "aster_pybind.h"
+
+#include "PythonBindings/FortranSupervis.h"
 
 #ifdef ASTER_HAVE_PETSC
 void petscFinalize() {
@@ -50,6 +52,18 @@ void petscInitializeWithOptions( const std::string &options ) {
 #endif
 
 #ifdef ASTER_HAVE_PETSC4PY
+
+/* export a PETSc Mat to a petsc4py.Mat */
+py::object matrixToPy( Mat conv ) {
+    py::object petsc_matr = py::module_::import( "petsc4py.PETSc" ).attr( "Mat" )();
+
+    struct PyPetscMatObject *pyx_mat = (struct PyPetscMatObject *)( petsc_matr.ptr() );
+    pyx_mat->mat = conv;
+    py::object result = py::reinterpret_steal< py::object >( (PyObject *)pyx_mat );
+    petsc_matr.release();
+    return result;
+}
+
 void DEFPPP( CREATE_CUSTOM_KSP, create_custom_ksp, _OUT KSP *ksp, _IN Mat *mat,
              _OUT ASTERINTEGER *ierr ) {
 

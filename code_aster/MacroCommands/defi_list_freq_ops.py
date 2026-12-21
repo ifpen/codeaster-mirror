@@ -254,7 +254,7 @@ class FrequencyBandOptimizationAlgorithm(object):
         r"""Run algorithm
 
         Returns:
-            (:class:`libaster.Table`): result table
+            (:class:`_core.Table`): result table
         """
         ### Initialization
         bins = np.linspace(self.freq_min, self.freq_max, self.n_init + 1)  # initial bins

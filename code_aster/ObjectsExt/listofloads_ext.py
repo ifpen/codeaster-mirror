@@ -22,8 +22,7 @@
 *****************************************
 """
 
-from libaster import ListOfLoads
-
+from .._core import ListOfLoads
 from ..Utilities import injector
 
 

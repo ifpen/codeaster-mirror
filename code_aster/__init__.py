@@ -58,7 +58,7 @@ Here is the diagram of the packages organization:
 
 """
 
-__all__ = ("libaster", "rc", "__version__")
+__all__ = ("rc", "__version__")
 
 # image generated with:
 #   diagr_import --pkg --grp -g doc/img/diagr_code_aster.svg \
@@ -86,17 +86,10 @@ if sys.platform == "win32" and python_version >= (3, 8):
                 print(os.add_dll_directory(os.path.abspath(path)))
 
 try:
-    # embedded modules must be imported before libaster
-    # because there are set up by initAsterModules
-    import aster
-    import aster_core
-    import aster_fonctions
-    import libaster
+    # load the compiled module
+    from . import _core
 
-    # setup, do not keep references here...
-    del aster, aster_core, aster_fonctions, libaster
-
-    # ... except for rc and package info
+    # rc and package info
     from .Utilities.rc import rc
     from .Utilities.version import __version__
 except ImportError:

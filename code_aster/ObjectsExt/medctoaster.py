@@ -18,10 +18,10 @@
 # --------------------------------------------------------------------
 
 import os
-import libaster
 import numpy as np
 from collections import OrderedDict
 
+from .. import _core
 from ..Messages import UTMESS
 from ..Utilities import MPI, Timer, no_new_attributes
 from ..Utilities import medcoupling as medc
@@ -142,8 +142,8 @@ class MEDCouplingMeshHelper:
             # remplissage direct des objets du maillage, sans tableau intermédiaire ;
             # JEVEUX peut déplacer ses objets : aucun appel à JEVEUX ne doit avoir lieu
             # entre l'allocation et la fin du remplissage
-            med_to_aster_conn = libaster.getMedToAsterConnectivity()
-            coords, connect = libaster._allocateDefinition(
+            med_to_aster_conn = _core.getMedToAsterConnectivity()
+            coords, connect = _core._allocateDefinition(
                 as_mesh, max(self._space_dim, 2), self.numberOfNodes, self.cellsdim, self.types
             )
             self._fill_definition(coords, connect, med_to_aster_conn)
@@ -153,10 +153,10 @@ class MEDCouplingMeshHelper:
         # 3. groupes ; un IncompleteMesh reçoit à la place les familles et leurs groupes
         if not as_mesh.isIncomplete():
             with timer("groups of cells"):
-                libaster._setGroupsOfCells(as_mesh, self.groupsOfCells)
+                _core._setGroupsOfCells(as_mesh, self.groupsOfCells)
 
             with timer("groups of nodes"):
-                libaster._setGroupsOfNodes(as_mesh, self.groupsOfNodes)
+                _core._setGroupsOfNodes(as_mesh, self.groupsOfNodes)
 
         else:
             with timer("families"):
@@ -672,7 +672,7 @@ def _medc_to_aster_types():
     """
     return {
         medc.MEDFileUMesh.ConvertFromMEDFileGeoType(med_t): aster_t
-        for med_t, aster_t in libaster.getMedToAsterTypes().items()
+        for med_t, aster_t in _core.getMedToAsterTypes().items()
     }
 
 

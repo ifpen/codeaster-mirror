@@ -25,9 +25,9 @@ import sys
 import time
 from datetime import datetime
 
-import aster
 import numpy
 
+from .._core import aster
 from ..Messages import UTMESS
 from ..Utilities import (
     ExecutionParameter,

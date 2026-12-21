@@ -22,8 +22,7 @@
 *****************************************
 """
 
-from libaster import DOFNumbering
-
+from .._core import DOFNumbering
 from ..Utilities import injector
 import functools
 from ..Objects.Serialization import InternalStateBuilder

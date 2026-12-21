@@ -26,7 +26,7 @@ Some of them are not available with a sequential version.
 Some others are only defined if a prerequisite is well configured.
 """
 
-import libaster
+from .. import _core
 from .datastructure_py import UnavailableObject
 
 
@@ -61,7 +61,7 @@ def add_undefined(store):
         "PtScotchPartitioner",
     )
     for obj in _names:
-        store[obj] = getattr(libaster, obj, type(obj, (UnavailableObject,), {}))
+        store[obj] = getattr(_core, obj, type(obj, (UnavailableObject,), {}))
 
 
 add_undefined(globals())

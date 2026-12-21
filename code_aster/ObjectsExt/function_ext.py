@@ -25,8 +25,8 @@
 from math import pi
 
 import numpy as NP
-from libaster import Function, FunctionComplex
 
+from .._core import Function, FunctionComplex
 from ..Objects.function_py import t_fonction, t_fonction_c
 from ..Objects.table_graph import Graph
 from ..Utilities import accept_array, injector

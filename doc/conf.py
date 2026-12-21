@@ -10,6 +10,7 @@
 # All configuration values have a default; values that are commented out
 # serve to show the default.
 
+import importlib.util
 import os
 import os.path as osp
 import re
@@ -34,6 +35,29 @@ paths = [
 ]
 
 sys.path = paths + sys.path
+
+# Name of the compiled module
+COMPILED = "code_aster._core._libaster"
+
+
+def preload_compiled_module():
+    """Load the installed compiled module.
+
+    ``code_aster`` is imported from the source tree that does not contain
+    the compiled module.
+    """
+    relpath = osp.join(*COMPILED.split(".")) + ".so"
+    paths = [osp.join(base, relpath) for base in sys.path]
+    paths = [path for path in paths if osp.isfile(path)]
+    if not paths:
+        return
+    spec = importlib.util.spec_from_file_location(COMPILED, paths[0])
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[COMPILED] = module
+    spec.loader.exec_module(module)
+
+
+preload_compiled_module()
 
 # -- General configuration ------------------------------------------------
 extensions = [
@@ -78,15 +102,18 @@ today_fmt = "%Y"
 # directories to ignore when looking for source files.
 exclude_patterns = ["_build"]
 
-autodoc_mock_imports = ["aster", "aster_core"]
 autodoc_member_order = "bysource"
 
-autoapi_dirs = ["./_automatic_"]
+# stubs of the compiled module, in 'code_aster/_core/_libaster'
+autoapi_dirs = ["./_automatic_/code_aster"]
+autoapi_python_use_implicit_namespaces = True
+autoapi_file_patterns = ["*.pyi"]
+autoapi_add_toctree_entry = False
 autoapi_keep_files = True
 
 
 def purge_libaster(app, env):
-    """Remove objects from libaster.
+    """Remove objects from the compiled module.
 
     It avoids "multiple targets found" warnings for objects that also exist
     in ``code_aster.Objects``.
@@ -96,18 +123,17 @@ def purge_libaster(app, env):
     py = env.domains["py"]
     pyobjs = py.objects
 
+    prefix = COMPILED + "."
     for name in list(pyobjs):
-        name_path = name.split(".")
-        if len(name_path) < 2:
+        if not name.startswith(prefix):
             continue
-        if name_path[0] == "libaster" and name_path[1] in DSNAMES:
+        if name[len(prefix) :].split(".")[0] in DSNAMES:
             del pyobjs[name]
-            continue
     del pyobjs["code_aster.Cata.Language.DataStructure.DataStructure"]
 
 
 def patch_autoapi_rst(app, env, docnames):
-    """Patch ``libaster/index.rst``.
+    """Patch the ``index.rst`` file of the compiled module.
 
     Some overloads are not correctly documented by pybind11(-stubgen).
     For example:
@@ -115,7 +141,7 @@ def patch_autoapi_rst(app, env, docnames):
     .. code-block:: rst
         assemble(elemMatrix: collections.abc.Sequence[ElementaryMatrix < double, ...],
     """
-    rst = Path(app.srcdir) / "autoapi" / "libaster" / "index.rst"
+    rst = Path(app.srcdir) / "autoapi" / Path(*COMPILED.split(".")) / "index.rst"
 
     if not rst.exists():
         return

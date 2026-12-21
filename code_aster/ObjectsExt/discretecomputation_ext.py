@@ -22,13 +22,12 @@
 ******************************************************
 """
 
-from libaster import (
+from .._core import (
     AssemblyMatrixDisplacementReal,
     AssemblyMatrixPressureComplex,
     AssemblyMatrixTemperatureReal,
     DiscreteComputation,
 )
-
 from ..Solvers import Residuals
 from ..Supervis import IntegrationError
 from ..Utilities import injector, profile, MPI

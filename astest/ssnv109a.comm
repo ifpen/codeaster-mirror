@@ -21,8 +21,6 @@ DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
 import numpy as np
 
-import libaster
-
 
 def int_fct(x, f):
     """Retourne l'intégrale de la fonction discrétisée sur les x

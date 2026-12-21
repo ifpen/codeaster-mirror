@@ -22,7 +22,6 @@ from code_aster import CA
 
 DEBUT(CODE="OUI", ERREUR=_F(ERREUR_F="EXCEPTION"))
 
-import aster
 from code_aster.Messages import MessageLog
 import re
 

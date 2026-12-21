@@ -51,21 +51,20 @@ class ElementaryVector : public GenericElementaryVector< ValueType > {
     ElementaryVector() : ElementaryVector( nullptr ) {};
 
     // /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    ElementaryVector( const py::tuple &tup )
-        : ElementaryVector( tup[0].cast< std::string >(), tup[1].cast< ModelPtr >() ) {};
+    ElementaryVector( const py::tuple &tup );
 };
 
 /** @typedef Elementary vector for displacement-double */
-template class ElementaryVector< ASTERDOUBLE, Displacement >;
+extern template class ElementaryVector< ASTERDOUBLE, Displacement >;
 typedef ElementaryVector< ASTERDOUBLE, Displacement > ElementaryVectorDisplacementReal;
 typedef std::shared_ptr< ElementaryVectorDisplacementReal > ElementaryVectorDisplacementRealPtr;
 
 /** @typedef Elementary vector for temperature-double */
-template class ElementaryVector< ASTERDOUBLE, Temperature >;
+extern template class ElementaryVector< ASTERDOUBLE, Temperature >;
 typedef ElementaryVector< ASTERDOUBLE, Temperature > ElementaryVectorTemperatureReal;
 typedef std::shared_ptr< ElementaryVectorTemperatureReal > ElementaryVectorTemperatureRealPtr;
 
 /** @typedef Elementary vector for pressure-complex */
-template class ElementaryVector< ASTERCOMPLEX, Pressure >;
+extern template class ElementaryVector< ASTERCOMPLEX, Pressure >;
 typedef ElementaryVector< ASTERCOMPLEX, Pressure > ElementaryVectorPressureComplex;
 typedef std::shared_ptr< ElementaryVectorPressureComplex > ElementaryVectorPressureComplexPtr;

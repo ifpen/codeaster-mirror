@@ -29,8 +29,7 @@ Each line starts with a prefix defining the type of information:
 
 import os
 
-import libaster
-
+from .. import _core
 from ..Cata.Language.SyntaxObjects import IDS
 from ..Cata.SyntaxUtils import value_is_sequence
 from ..Utilities import MPI, is_float, is_int
@@ -73,8 +72,8 @@ def _write_code(line):
     # only on proc #0
     if MPI.ASTER_COMM_WORLD.rank != 0:
         return
-    if libaster.jeveux_status():
-        libaster.affich("CODE", line)
+    if _core.jeveux_status():
+        _core.affich("CODE", line)
     else:
         with open("fort.15", "a") as fcode:
             fcode.write(line + "\n")

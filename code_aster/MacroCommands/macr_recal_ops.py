@@ -22,8 +22,7 @@ import copy
 
 import numpy as NP
 
-from libaster import onFatalError
-
+from .._core import onFatalError
 from ..CodeCommands import DEFI_LIST_REEL
 from ..Messages import UTMESS
 from .Recal import reca_algo, reca_calcul_aster, reca_interp, reca_message, reca_utilitaires, recal

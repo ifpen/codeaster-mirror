@@ -16,12 +16,12 @@
 # You should have received a copy of the GNU General Public License
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
+from ..._core import Mesh, PairingMethod
 from ...Objects import MeshPairing
 import os
 import numpy as np
 import pickle
 from pathlib import Path
-from libaster import Mesh, PairingMethod
 from ...Utilities import no_new_attributes
 
 ## -----------------------------------------------------------
@@ -57,7 +57,7 @@ class AsterPairingProcess:
         Arguments:
             groupMaSlv (str): Name of the group of the contact slave interface.
             groupMaMas (str): Name of the group of the contact master interface.
-            asterMesh (libaster.Mesh): aster Mesh considered for pairing.
+            asterMesh (_core.Mesh): aster Mesh considered for pairing.
         """
         self._checkConsistency(groupMaSlv, groupMaMas, asterMesh)
         self._groupMaSlv = groupMaSlv
@@ -81,7 +81,7 @@ class AsterPairingProcess:
             raise TypeError(f"groupMaMas must be a string, not {type(groupMaMas).__name__}")
         if not isinstance(asterMesh, Mesh):
             raise TypeError(
-                f"asterMesh must be a libaster.Mesh object, not {type(asterMesh).__name__}"
+                f"asterMesh must be a _core.Mesh object, not {type(asterMesh).__name__}"
             )
 
     def setMethod(self, method="BrutForce"):

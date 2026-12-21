@@ -21,8 +21,7 @@
 import os.path
 import pprint
 
-import aster
-from libaster import AsterError
+from .._core import AsterError, aster
 from ..Messages import UTMESS
 
 from ..CodeCommands import CALC_FONC_INTERP, DEFI_LIST_REEL

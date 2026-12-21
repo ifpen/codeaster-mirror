@@ -23,7 +23,8 @@
 """
 
 import numpy as NP
-from libaster import (
+
+from .._core import (
     AssemblyMatrixDisplacementComplex,
     AssemblyMatrixDisplacementReal,
     AssemblyMatrixEliminatedReal,
@@ -33,7 +34,6 @@ from libaster import (
     AssemblyMatrixTemperatureReal,
     assemblyMatrixToPetsc,
 )
-
 from ..Objects.Serialization import InternalStateBuilder
 from ..Utilities import PETSc, injector, profile
 

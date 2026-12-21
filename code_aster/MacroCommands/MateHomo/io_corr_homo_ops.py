@@ -22,7 +22,7 @@
 LIRE_CORR_HOMO and IMPR_CORR_HOMO read and print the corrector fields in a MED file.
 """
 
-from libaster import Physics, Modelings
+from ..._core import Physics, Modelings
 from ...Cata.Syntax import _F
 from ...CodeCommands import LIRE_RESU, IMPR_RESU
 from ...Objects import Model, ThermalResultDict, ElasticResultDict

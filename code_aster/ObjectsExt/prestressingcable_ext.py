@@ -22,8 +22,7 @@
 ****************************************************************
 """
 
-from libaster import PrestressingCable
-
+from .._core import PrestressingCable
 from ..Utilities import injector
 
 

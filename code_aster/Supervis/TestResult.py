@@ -24,8 +24,7 @@ This module defines objects for the testing feature.
 import re
 from glob import glob
 
-import aster
-
+from .._core import aster
 from ..Messages import UTMESS
 from ..Utilities import force_list
 

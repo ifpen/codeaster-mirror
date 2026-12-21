@@ -21,8 +21,7 @@
 This module gives common utilities for PETSc.
 """
 
-from libaster import petscFinalize, petscInitialize
-
+from .._core import petscFinalize, petscInitialize
 from ..Utilities import PETSc
 
 

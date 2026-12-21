@@ -22,10 +22,8 @@
 **********************************************************************************
 """
 
-import aster
-import libaster
-from libaster import ElementaryCharacteristics
-
+from .. import _core
+from .._core import ElementaryCharacteristics, aster
 from ..Utilities import injector
 
 
@@ -63,4 +61,4 @@ class ExtendedElementaryCharacteristics:
         fed = model.getFiniteElementDescriptor()
         if cells is not None:
             fed = fed.restrict([cell - 1 for cell in cells])
-        return libaster.getSubPointsCoordinates(model, fed, self, localization)
+        return _core.getSubPointsCoordinates(model, fed, self, localization)

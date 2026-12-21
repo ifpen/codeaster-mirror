@@ -17,15 +17,12 @@
 /* -------------------------------------------------------------------- */
 
 /*
- * Because of "cyclic" dependencies between the python modules (aster, aster_core)
- * and libaster, libaster.so contains `modules`.o and `modules`.o are linked
- * against libaster.so.
- * So when a global variable is set from Python to C it is stored in the symbols
- * of the `module`. And when this same variable is accessed from Fortran it is
- * taken in the symbols of libaster.so.
+ * Global variables exchanged between Python and Fortran/C (execution
+ * parameters, message logger, current command...) with their access methods.
  *
- * Before a wider refactoring here are defined these exchanged variables with
- * their access methods.
+ * Historically, they were needed because of "cyclic" dependencies between
+ * the python modules (aster, aster_core) and libaster. These modules are now
+ * submodules of _libaster.
  */
 
 #include "shared_vars.h"

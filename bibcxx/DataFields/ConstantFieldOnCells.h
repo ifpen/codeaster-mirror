@@ -154,7 +154,7 @@ class ConstantFieldOnCells : public DataField {
     void fortranAddValues( const ASTERINTEGER &code, const std::string &grp,
                            const std::string &mode, const ASTERINTEGER &nma,
                            const JeveuxVectorLong &limanu, const JeveuxVectorChar8 &component,
-                           JeveuxVector< ValueType > &values ) {
+                           const JeveuxVector< ValueType > &values ) {
         if ( ( code == -1 || code == -3 ) && !_FEDesc )
             throw std::runtime_error(
                 "Build of ConstantFieldOnCells impossible, FiniteElementDescriptor is missing" );
@@ -286,15 +286,9 @@ class ConstantFieldOnCells : public DataField {
     };
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    ConstantFieldOnCells( const py::tuple &tup )
-        : ConstantFieldOnCells( tup[0].cast< std::string >(), tup[1].cast< BaseMeshPtr >(),
-                                tup[2].cast< FiniteElementDescriptorPtr >() ) {
-        this->updateValuePointers();
-    };
+    ConstantFieldOnCells( const py::tuple &tup );
 
-    py::tuple _getState() const {
-        return py::make_tuple( getName(), getMesh(), getFiniteElementDescriptor() );
-    };
+    py::tuple _getState() const;
 
     /**
      * @brief Destructeur

@@ -20,7 +20,7 @@
 
 from code_aster.Commands import *
 from code_aster import CA
-import libaster
+from code_aster.Objects import debugJeveuxExists
 
 CA.init("--test", ERREUR=_F(ALARME="EXCEPTION"))
 test = CA.TestCase()
@@ -34,73 +34,73 @@ def tco(obj):
 # mesh
 mesh = LIRE_MAILLAGE(UNITE=20, FORMAT="MED")
 tc0 = tco(mesh)
-test.assertTrue(libaster.debugJeveuxExists(tc0), msg="mesh / " + tc0)
+test.assertTrue(debugJeveuxExists(tc0), msg="mesh / " + tc0)
 
 # del mesh
 # gc.collect()
 DETRUIRE(NOM=mesh)
-test.assertFalse(libaster.debugJeveuxExists(tc0), msg="mesh / " + tc0)
+test.assertFalse(debugJeveuxExists(tc0), msg="mesh / " + tc0)
 
 # mesh < model
 mesh = LIRE_MAILLAGE(UNITE=20, FORMAT="MED")
 tc0 = tco(mesh)
-test.assertTrue(libaster.debugJeveuxExists(tc0), msg="mesh / " + tc0)
+test.assertTrue(debugJeveuxExists(tc0), msg="mesh / " + tc0)
 
 model = AFFE_MODELE(MAILLAGE=(mesh,), AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
 tc1 = tco(model)
-test.assertTrue(libaster.debugJeveuxExists(tc1), msg="model / " + tc1)
+test.assertTrue(debugJeveuxExists(tc1), msg="model / " + tc1)
 
 # del mesh
 # gc.collect()
 DETRUIRE(NOM=mesh)
-test.assertTrue(libaster.debugJeveuxExists(tc0), msg="mesh / " + tc0)
+test.assertTrue(debugJeveuxExists(tc0), msg="mesh / " + tc0)
 
 # del model
 # gc.collect()
 DETRUIRE(NOM=model)
-test.assertFalse(libaster.debugJeveuxExists(tc0), msg="mesh / " + tc0)
-test.assertFalse(libaster.debugJeveuxExists(tc1), msg="model / " + tc1)
+test.assertFalse(debugJeveuxExists(tc0), msg="mesh / " + tc0)
+test.assertFalse(debugJeveuxExists(tc1), msg="model / " + tc1)
 
 # mesh < model, material < fieldmat
 mesh = LIRE_MAILLAGE(UNITE=20, FORMAT="MED")
 tc0 = tco(mesh)
-test.assertTrue(libaster.debugJeveuxExists(tc0), msg="mesh / " + tc0)
+test.assertTrue(debugJeveuxExists(tc0), msg="mesh / " + tc0)
 
 model = AFFE_MODELE(MAILLAGE=(mesh,), AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
 tc1 = tco(model)
-test.assertTrue(libaster.debugJeveuxExists(tc1), msg="model / " + tc1)
+test.assertTrue(debugJeveuxExists(tc1), msg="model / " + tc1)
 
 material = DEFI_MATERIAU(ELAS=_F(E=2000, NU=0.3))
 tc2 = tco(material)
-test.assertTrue(libaster.debugJeveuxExists(tc2), msg="material / " + tc2)
+test.assertTrue(debugJeveuxExists(tc2), msg="material / " + tc2)
 
 fieldmat = AFFE_MATERIAU(MAILLAGE=mesh, MODELE=model, AFFE=_F(TOUT="OUI", MATER=material))
 tc3 = tco(fieldmat)
-test.assertTrue(libaster.debugJeveuxExists(tc3), msg="fieldmat / " + tc3)
+test.assertTrue(debugJeveuxExists(tc3), msg="fieldmat / " + tc3)
 
 # del mesh
 # gc.collect()
 DETRUIRE(NOM=mesh)
-test.assertTrue(libaster.debugJeveuxExists(tc0), msg="mesh / " + tc0)
+test.assertTrue(debugJeveuxExists(tc0), msg="mesh / " + tc0)
 
 # del model
 # gc.collect()
 DETRUIRE(NOM=model)
-test.assertTrue(libaster.debugJeveuxExists(tc0), msg="mesh / " + tc0)
-test.assertTrue(libaster.debugJeveuxExists(tc1), msg="model / " + tc1)
+test.assertTrue(debugJeveuxExists(tc0), msg="mesh / " + tc0)
+test.assertTrue(debugJeveuxExists(tc1), msg="model / " + tc1)
 
 # del material
 # gc.collect()
 DETRUIRE(NOM=material)
-test.assertTrue(libaster.debugJeveuxExists(tc2), msg="material / " + tc2)
+test.assertTrue(debugJeveuxExists(tc2), msg="material / " + tc2)
 
 # del fieldmat
 # gc.collect()
 DETRUIRE(NOM=fieldmat)
-test.assertFalse(libaster.debugJeveuxExists(tc0), msg="mesh / " + tc0)
-test.assertFalse(libaster.debugJeveuxExists(tc1), msg="model / " + tc1)
-test.assertFalse(libaster.debugJeveuxExists(tc2), msg="material / " + tc2)
-test.assertFalse(libaster.debugJeveuxExists(tc2), msg="fieldmat / " + tc3)
+test.assertFalse(debugJeveuxExists(tc0), msg="mesh / " + tc0)
+test.assertFalse(debugJeveuxExists(tc1), msg="model / " + tc1)
+test.assertFalse(debugJeveuxExists(tc2), msg="material / " + tc2)
+test.assertFalse(debugJeveuxExists(tc2), msg="fieldmat / " + tc3)
 
 # check for dependencies accessors
 mesh = LIRE_MAILLAGE(UNITE=20, FORMAT="MED")

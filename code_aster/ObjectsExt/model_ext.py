@@ -22,8 +22,7 @@
 *****************************************
 """
 
-from libaster import Model
-
+from .._core import Model
 from ..Utilities import injector
 
 

@@ -17,8 +17,8 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-import libaster
 import numpy as np
+from ... import _core
 from ...Utilities import MPI, medcoupling as medc
 
 
@@ -43,7 +43,7 @@ def _cell_blocks(cells_types, aster_flat_conn, aster_to_med_types):
     for first, last in zip([0] + bounds, bounds + [len(cells_types)]):
         aster_type = int(cells_types[first])
         if aster_type not in aster_to_med_types:
-            aster_type_name = libaster.getCellTypeName(aster_type)
+            aster_type_name = _core.getCellTypeName(aster_type)
             raise RuntimeError(f"Unknown Aster cell type: {aster_type_name}")
         med_type = aster_to_med_types[aster_type]
         mc_type = medc.MEDFileUMesh.ConvertFromMEDFileGeoType(med_type)
@@ -96,16 +96,16 @@ def convertMesh2MedCoupling(as_mesh, spacedim_3d=False):
     coords = medc.DataArrayDouble(coords_np)
     coords.setInfoOnComponents(["{} [INCONNU]".format(chr(ord("X") + i)) for i in range(space_dim)])
 
-    aster_to_med_types = libaster.getAsterToMedTypes()
-    aster_to_med_conn = libaster.getAsterToMedConnectivity()
+    aster_to_med_types = _core.getAsterToMedTypes()
+    aster_to_med_conn = _core.getAsterToMedConnectivity()
 
     # -------------------------------------------------------------------------
     # 2. MAILLES : vues sans copie sur le maillage aster
     # -------------------------------------------------------------------------
     # JEVEUX peut déplacer ses objets : aucun appel à JEVEUX ne doit avoir lieu tant que
     # ces vues sont utilisées (jusqu'à la fin de l'étape 3)
-    cells_types = libaster._typesToNumpy(as_mesh)
-    aster_flat_conn = libaster._connectivityToNumpy(as_mesh)
+    cells_types = _core._typesToNumpy(as_mesh)
+    aster_flat_conn = _core._connectivityToNumpy(as_mesh)
     num_cells = len(cells_types)
 
     if num_cells == 0:
@@ -186,7 +186,7 @@ def convertMesh2MedCoupling(as_mesh, spacedim_3d=False):
     groups_cells_per_dim = {dim: [] for dim in present_dims}
     # tous les groupes en un seul appel : l'accès groupe par groupe dans une collection
     # dispersée JEVEUX coûte un parcours de toute la collection
-    for group_name, raw_cells in libaster._groupsOfCellsToNumpy(as_mesh).items():
+    for group_name, raw_cells in _core._groupsOfCellsToNumpy(as_mesh).items():
         valid_mask = raw_cells > 0
         if not np.any(valid_mask):
             continue
@@ -213,7 +213,7 @@ def convertMesh2MedCoupling(as_mesh, spacedim_3d=False):
     # 5. TRAITEMENT DES GROUPES DE NŒUDS (Toujours rattachés au niveau 1)
     # -------------------------------------------------------------------------
     groups_nodes = []
-    for group_name, raw_nodes in libaster._groupsOfNodesToNumpy(as_mesh).items():
+    for group_name, raw_nodes in _core._groupsOfNodesToNumpy(as_mesh).items():
         valid_mask = raw_nodes > 0
         if np.any(valid_mask):
             # Décalage 1-based (Aster) vers 0-based (MEDCoupling)

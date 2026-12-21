@@ -17,8 +17,7 @@
 # You should have received a copy of the GNU General Public License
 # along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
 
-from libaster import deleteTemporaryObjects, resetFortranLoggingLevel, setFortranLoggingLevel
-
+from .._core import deleteTemporaryObjects, resetFortranLoggingLevel, setFortranLoggingLevel
 from ..Objects import (
     AssemblyMatrixDisplacementReal,
     DiscreteComputation,

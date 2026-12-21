@@ -16,16 +16,27 @@
 /* along with code_aster.  If not, see <http://www.gnu.org/licenses/>.  */
 /* -------------------------------------------------------------------- */
 
-#ifndef ASTER_FONCTIONS_MODULE_H_
-#define ASTER_FONCTIONS_MODULE_H_
+#ifndef EXECUTION_OPTIONS_H_
+#define EXECUTION_OPTIONS_H_
 
 #include "aster.h"
-/*
- *   PUBLIC FUNCTIONS
- *
- */
 
-extern PyObject *PyInit_aster_fonctions( void );
-
-/* FIN ASTER_FONCTIONS_MODULE_H */
+#ifdef __cplusplus
+extern "C" {
 #endif
+
+extern void reset_tpmax();
+extern double get_tpmax();
+
+extern void DEFSPP( GTOPTI, gtopti, _IN char *, STRING_SIZE, _OUT ASTERINTEGER *,
+                    _OUT ASTERINTEGER * );
+extern void DEFSPP( GTOPTR, gtoptr, _IN char *, STRING_SIZE, _OUT ASTERDOUBLE *,
+                    _OUT ASTERINTEGER * );
+extern void DEFSSP( GTOPTK, gtoptk, _IN char *, STRING_SIZE, _OUT char *, STRING_SIZE,
+                    _OUT ASTERINTEGER * );
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* EXECUTION_OPTIONS_H_ */

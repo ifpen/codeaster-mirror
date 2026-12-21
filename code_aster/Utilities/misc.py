@@ -33,10 +33,9 @@ import warnings
 from pathlib import Path
 from subprocess import Popen
 
-import aster
-
 from run_aster.config import CFG
 
+from .._core import aster
 from .logger import logger
 from .mpi_utils import MPI
 from .strfunc import convert, maximize_lines

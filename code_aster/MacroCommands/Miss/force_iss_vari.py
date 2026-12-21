@@ -19,10 +19,10 @@
 
 from math import pi, sqrt
 
-import aster
 import numpy as NP
 from numpy import linalg
 
+from ..._core import aster
 from ...CodeCommands import CREA_CHAMP, LIRE_FORC_MISS, LIRE_IMPE_MISS
 from ...Utilities import disable_fpe
 from ..Utils.signal_correlation_utils import CALC_COHE, calc_dist2, get_group_nom_coord

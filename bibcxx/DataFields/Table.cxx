@@ -23,6 +23,8 @@
 
 #include "DataFields/Table.h"
 
+#include "Utilities/Tools.h"
+
 Table::Table( const std::string &name, const std::string type )
     : DataStructure( name, 19, type ),
       _memoryLocation( JeveuxVectorChar8( getName() + ".TBBA" ) ),

@@ -50,12 +50,11 @@ RE2 = re.compile(r"%\(([^irk].*?)\)[\.0-9\-\+ ]*[a-zA-Z]", re.M)
 RE_UNAUTH = [re.compile(r"([*#=\+\-!/\?<>&@]{4})", re.M)]
 
 try:
-    import aster
-
     from code_aster.Cata.Syntax import _F
     from code_aster.Commands import CREA_TABLE, TEST_TABLE
+    from code_aster.Messages import MessageLog
 
-    loginfo = partial(aster.affiche, "MESSAGE")
+    loginfo = partial(MessageLog.affiche, "MESSAGE")
 except ImportError:
 
     def loginfo(msg):
@@ -179,7 +178,7 @@ class AspellCall:
         self.rdr = MPR.Process(target=read_file, args=(self.out, self.queue))
         self.rdr.start()
         init = self.queue.get()
-        assert "aspell" in init.lower(), "aspell probably failed to start: \n" "%s" % init
+        assert "aspell" in init.lower(), "aspell probably failed to start: \n%s" % init
         # all characters except alphabetic ones are separators
         self._rxspl = re.compile(r"[ _0123456789\W]+", re.M | re.I | re.UNICODE)
 
@@ -328,9 +327,7 @@ def get_personal_dict():
         with open(cawl, "r") as fper:
             cnt.extend(fper.read().splitlines()[1:])
     else:
-        raise IOError(
-            "no such file: {0}\nAn updated devtools repository is " "required!".format(cawl)
-        )
+        raise IOError("no such file: {0}\nAn updated devtools repository is required!".format(cawl))
     fd, _pws = tempfile.mkstemp(dir=os.getcwd())
     with open(fd, "w") as fobj:
         fobj.write(os.linesep.join([line for line in cnt if line.strip()]))
@@ -484,7 +481,7 @@ def supv002_ops(self, ERREUR, **kwargs):
             "A",
             "CATAMESS_1",
             valk=(
-                "Liste des erreurs qui n'apparaissent plus " "(à supprimer du mot-clé ERREUR) :",
+                "Liste des erreurs qui n'apparaissent plus (à supprimer du mot-clé ERREUR) :",
                 str(torm),
             ),
         )

@@ -17,6 +17,8 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
+from code_aster.Commands import *
+from code_aster.Utilities import ExecutionParameter
 
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
 
@@ -59,14 +61,12 @@ T22 = 287.0
 
 TREF = 20.0
 
-import aster_core
-
 
 def include_maillage(MAILLAGE):
     """Fonction pour chercher le maillage confidentiel"""
     import os.path as osp
 
-    rcdir = aster_core.get_option("rcdir")
+    rcdir = ExecutionParameter().get_option("rcdir")
     return osp.join(rcdir, "tests_data", MAILLAGE)
 
 

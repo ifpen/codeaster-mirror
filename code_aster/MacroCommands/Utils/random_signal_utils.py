@@ -38,7 +38,7 @@ Acce2SRO               ---      calculate response spectrum of a seismic signal
 from math import cos, exp, log, pi, sqrt
 
 import numpy as NP
-import aster_fonctions
+from ..._core import aster_fonctions
 from ...Messages import UTMESS
 
 from ...Objects.function_py import t_fonction

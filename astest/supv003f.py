@@ -41,7 +41,7 @@ test.assertGreaterEqual(params.get_option("tpmax"), 123 * 0.9)
 params.set_option("tpmax", 60.0)
 test.assertEqual(params.get_option("tpmax"), 60)
 
-# FIN does nothing: done when libaster is lost
+# FIN does nothing: done when the compiled module is unloaded
 FIN()
 
 test.printSummary()

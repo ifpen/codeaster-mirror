@@ -20,6 +20,8 @@
 
 #include "Modeling/HHO.h"
 
+#include "aster_pybind.h"
+
 #include "DataFields/FieldConverter.h"
 #include "Discretization/Calcul.h"
 
@@ -386,3 +388,8 @@ FieldOnNodesRealPtr HHO::static_decondensation( const AssemblyMatrixDisplacement
 
     return uT;
 };
+
+/* Pickling support */
+HHO::HHO( const py::tuple &tup ) : HHO( tup[0].cast< PhysicalProblemPtr >() ) {};
+
+py::tuple HHO::_getState() const { return py::make_tuple( _phys_problem ); };

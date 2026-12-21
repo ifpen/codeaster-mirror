@@ -22,8 +22,8 @@
 **********************************************
 """
 
+from .._core import Function2D
 from ..Objects.function_py import t_fonction, t_nappe
-from libaster import Function2D
 
 from ..Utilities import injector
 

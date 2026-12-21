@@ -21,7 +21,6 @@
 POURSUITE(CODE="OUI")
 
 import numpy as NP
-import aster
 
 ############################################################
 ################  Bilan energetique  #######################

@@ -24,7 +24,7 @@
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "aster_pybind.h"
+#include "aster_pytypes.h"
 
 #include <iostream>
 #include <memory>
@@ -90,16 +90,8 @@ class MedVector {
     MedVector() : _curVal( ElementValue( _vector ) ) {};
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    MedVector( const py::tuple &tup ) : MedVector() {
-        _vector = tup[0].cast< std::vector< TypeName > >();
-        _cumSize = tup[1].cast< std::vector< int > >();
-        _cmps = tup[2].cast< std::vector< int > >();
-        _cmpNb = tup[3].cast< int >();
-        _cmpName = tup[4].cast< std::vector< std::string > >();
-    };
-    py::tuple _getState() const {
-        return py::make_tuple( _vector, _cumSize, _cmps, _cmpNb, _cmpName );
-    };
+    MedVector( const py::tuple &tup );
+    py::tuple _getState() const;
 
     /** @brief end vector definition -> vector allocation */
     void endDefinition() {

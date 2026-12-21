@@ -21,7 +21,7 @@ import numpy as NP
 
 from code_aster.Commands import *
 from code_aster import CA
-from libaster import PairingMethod
+from code_aster.Objects import PairingMethod
 
 DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"), INFO=1)
 

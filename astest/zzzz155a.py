@@ -18,7 +18,7 @@
 # --------------------------------------------------------------------
 
 
-import libaster
+from code_aster import _core
 
 from code_aster.CA import MPI
 from code_aster.Commands import *
@@ -166,7 +166,7 @@ elif rank == 3:
 # connectivité allouée à la taille de ses mailles
 for mesh in (outMesh, outMesh2, outMesh3, outMesh4):
     size = sum(len(cell) for cell in mesh.getConnectivity())
-    test.assertEqual(len(libaster._connectivityToNumpy(mesh)), size)
+    test.assertEqual(len(_core._connectivityToNumpy(mesh)), size)
 
 checkMesh = CA.Mesh()
 checkMesh.readMedFile("fort.20")

@@ -29,7 +29,7 @@ from math import pi
 import numpy as NP
 from numpy.fft import ifft
 
-import aster
+from ..._core import aster
 from ...Messages import UTMESS
 
 from ...Cata.Syntax import _F

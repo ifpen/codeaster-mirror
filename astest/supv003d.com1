@@ -17,11 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-# aslint: disable=C2024
-
 POURSUITE(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"))
-
-import aster
 
 L00 = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=2.0, NOMBRE=DEUX))
 
@@ -38,8 +34,8 @@ TEST_FONCTION(
     )
 )
 
-tupl00 = aster.getvectjev(L00.getName() + "           .VALE")
-tupl01 = aster.getvectjev(L01.getName() + "           .VALE")
+tupl00 = L00.getValues()
+tupl01 = L01.getValues()
 tupl02 = tupl00 + tupl01
 
 FOL = DEFI_FONCTION(NOM_PARA="X", NOM_RESU="Y", VALE=tupl02)

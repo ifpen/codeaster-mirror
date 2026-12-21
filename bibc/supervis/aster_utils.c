@@ -19,7 +19,7 @@
 #include "aster_utils.h"
 
 #include "aster_fort_utils.h"
-#include "aster_module.h"
+#include "supervis_utils.h"
 
 /*
  * Fonctions de manipulation des chaines de caractères pour échange avec le Fortran.

@@ -9,7 +9,7 @@ Files structures
 ================
 
 The definition of exposed methods of the *DataStructure* objects is included
-into the ``libaster.so``. The main file is
+into the Python module ``code_aster/_core/_libaster.so``. The main file is
 :file:`bibcxx/PythonBindings/LibAster.cxx` that exports all symbols.
 
 By convention, one file is created per derivated *DataStructure* object named

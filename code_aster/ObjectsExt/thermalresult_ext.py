@@ -22,8 +22,7 @@
 ****************************************************
 """
 
-from libaster import ThermalResult
-
+from .._core import ThermalResult
 from ..Utilities import injector
 from ..ObjectsExt.result_ext import ResultStateBuilder
 

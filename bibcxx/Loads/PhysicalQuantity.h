@@ -26,7 +26,7 @@
 
 #include "astercxx.h"
 
-#include "aster_pybind.h"
+#include "aster_pytypes.h"
 
 #include "Functions/Function.h"
 #include "Utilities/CapyConvertibleValue.h"
@@ -469,11 +469,8 @@ class PhysicalQuantity {
     PhysicalQuantity() {};
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    PhysicalQuantity( const py::tuple &tup ) : PhysicalQuantity() {
-        _compAndVal = tup[0].cast< MapOfCompAndVal >();
-        _values = tup[1].cast< std::vector< ValueType > >();
-    };
-    py::tuple _getState() const { return py::make_tuple( _compAndVal, _values ); };
+    PhysicalQuantity( const py::tuple &tup );
+    py::tuple _getState() const;
 
     /**
      * @function hasComponent
@@ -543,77 +540,77 @@ class PhysicalQuantity {
  **********************************************************/
 
 /** @typedef ForceReal FORC_R */
-template class PhysicalQuantity< ASTERDOUBLE, Force >;
+extern template class PhysicalQuantity< ASTERDOUBLE, Force >;
 typedef PhysicalQuantity< ASTERDOUBLE, Force > ForceReal;
 typedef std::shared_ptr< ForceReal > ForceRealPtr;
 
 /** @typedef StructuralForceReal  */
-template class PhysicalQuantity< ASTERDOUBLE, StructuralForce >;
+extern template class PhysicalQuantity< ASTERDOUBLE, StructuralForce >;
 typedef PhysicalQuantity< ASTERDOUBLE, StructuralForce > StructuralForceReal;
 typedef std::shared_ptr< StructuralForceReal > StructuralForceRealPtr;
 
 /** @typedef LocalBeamForceReal  */
-template class PhysicalQuantity< ASTERDOUBLE, LocalBeamForce >;
+extern template class PhysicalQuantity< ASTERDOUBLE, LocalBeamForce >;
 typedef PhysicalQuantity< ASTERDOUBLE, LocalBeamForce > LocalBeamForceReal;
 typedef std::shared_ptr< LocalBeamForceReal > LocalBeamForceRealPtr;
 
 /** @typedef LocalShellForceReal  */
-template class PhysicalQuantity< ASTERDOUBLE, LocalShellForce >;
+extern template class PhysicalQuantity< ASTERDOUBLE, LocalShellForce >;
 typedef PhysicalQuantity< ASTERDOUBLE, LocalShellForce > LocalShellForceReal;
 typedef std::shared_ptr< LocalShellForceReal > LocalShellForceRealPtr;
 
 /** @typedef DisplacementReal DEPL_R */
-template class PhysicalQuantity< ASTERDOUBLE, Displacement >;
+extern template class PhysicalQuantity< ASTERDOUBLE, Displacement >;
 typedef PhysicalQuantity< ASTERDOUBLE, Displacement > DisplacementReal;
 typedef std::shared_ptr< DisplacementReal > DisplacementRealPtr;
 
 /** @typedef PressureReal Pression */
-template class PhysicalQuantity< ASTERDOUBLE, Pressure >;
+extern template class PhysicalQuantity< ASTERDOUBLE, Pressure >;
 typedef PhysicalQuantity< ASTERDOUBLE, Pressure > PressureReal;
 typedef std::shared_ptr< PressureReal > PressureRealPtr;
 
 /** @typedef PressureComplex Pression */
-template class PhysicalQuantity< ASTERCOMPLEX, Pressure >;
+extern template class PhysicalQuantity< ASTERCOMPLEX, Pressure >;
 typedef PhysicalQuantity< ASTERCOMPLEX, Pressure > PressureComplex;
 typedef std::shared_ptr< PressureComplex > PressureComplexPtr;
 
 /** @typedef TemperatureReal Temperature */
-template class PhysicalQuantity< ASTERDOUBLE, Temperature >;
+extern template class PhysicalQuantity< ASTERDOUBLE, Temperature >;
 typedef PhysicalQuantity< ASTERDOUBLE, Temperature > TemperatureReal;
 typedef std::shared_ptr< TemperatureReal > TemperatureRealPtr;
 
 /** @typedef TemperatureFunction Temperature */
-template class PhysicalQuantity< FunctionPtr, Temperature >;
+extern template class PhysicalQuantity< FunctionPtr, Temperature >;
 typedef PhysicalQuantity< FunctionPtr, Temperature > TemperatureFunction;
 typedef std::shared_ptr< TemperatureFunction > TemperatureFunctionPtr;
 
 /** @typedef ImpedanceReal Impedance */
-template class PhysicalQuantity< ASTERDOUBLE, Impedance >;
+extern template class PhysicalQuantity< ASTERDOUBLE, Impedance >;
 typedef PhysicalQuantity< ASTERDOUBLE, Impedance > ImpedanceReal;
 typedef std::shared_ptr< ImpedanceReal > ImpedanceRealPtr;
 
 /** @typedef ImpedanceComplex Impedance */
-template class PhysicalQuantity< ASTERCOMPLEX, Impedance >;
+extern template class PhysicalQuantity< ASTERCOMPLEX, Impedance >;
 typedef PhysicalQuantity< ASTERCOMPLEX, Impedance > ImpedanceComplex;
 typedef std::shared_ptr< ImpedanceComplex > ImpedanceComplexPtr;
 
 /** @typedef NormalSpeedReal Normal Speed  */
-template class PhysicalQuantity< ASTERDOUBLE, NormalSpeed >;
+extern template class PhysicalQuantity< ASTERDOUBLE, NormalSpeed >;
 typedef PhysicalQuantity< ASTERDOUBLE, NormalSpeed > NormalSpeedReal;
 typedef std::shared_ptr< NormalSpeedReal > NormalSpeedRealPtr;
 
 /** @typedef NormalSpeedComplex Normal Speed  */
-template class PhysicalQuantity< ASTERCOMPLEX, NormalSpeed >;
+extern template class PhysicalQuantity< ASTERCOMPLEX, NormalSpeed >;
 typedef PhysicalQuantity< ASTERCOMPLEX, NormalSpeed > NormalSpeedComplex;
 typedef std::shared_ptr< NormalSpeedComplex > NormalSpeedComplexPtr;
 
 /** @typedef HeatFluxReal Normal Speed  */
-template class PhysicalQuantity< ASTERDOUBLE, HeatFlux >;
+extern template class PhysicalQuantity< ASTERDOUBLE, HeatFlux >;
 typedef PhysicalQuantity< ASTERDOUBLE, HeatFlux > HeatFluxReal;
 typedef std::shared_ptr< HeatFluxReal > HeatFluxRealPtr;
 
 /** @typedef HydraulicFluxReal Normal Speed  */
-template class PhysicalQuantity< ASTERDOUBLE, HydraulicFlux >;
+extern template class PhysicalQuantity< ASTERDOUBLE, HydraulicFlux >;
 typedef PhysicalQuantity< ASTERDOUBLE, HydraulicFlux > HydraulicFluxReal;
 typedef std::shared_ptr< HydraulicFluxReal > HydraulicFluxRealPtr;
 #endif /* PHYSICALQUANTITY_H_ */

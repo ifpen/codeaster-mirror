@@ -23,6 +23,8 @@
 
 #include "Utilities/SyntaxDictionary.h"
 
+#include "aster_pybind.h"
+
 PyObject *SyntaxMapContainer::convertToPythonDictionnary( PyObject *returnDict ) const {
     if ( returnDict == NULL )
         returnDict = PyDict_New();

@@ -21,8 +21,8 @@
 
 #include "aster.h"
 
-#include "aster_module.h"
 #include "asterc_debug.h"
+#include "supervis_utils.h"
 
 #include "Supervis/Exceptions.h"
 

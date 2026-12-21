@@ -26,7 +26,7 @@ A singleton object :py:class:`.ExecutionParameter` is created during the
 initialization. Its main feature is to parse and store the arguments read from
 the command line or passed to the :py:func:`~code_aster.CodeCommands.debut.init`
 function.
-It also stores Python objects that have to be available from :py:mod:`libaster`.
+It also stores Python objects that have to be available from :py:mod:`code_aster._core`.
 They will be available though properties of the :py:class:`.ExecutionParameter`
 object.
 
@@ -48,10 +48,9 @@ try:
 except ImportError:
     yaml = None
 
-import libaster
-
 from run_aster.export import Export
 
+from .. import _core
 from .as_timer import Timer
 from .base_utils import Singleton, no_new_attributes, config
 from .compatibility import deprecate
@@ -187,7 +186,7 @@ class ExecutionParameter(metaclass=Singleton):
         if option in self._args:
             self._args[option] = value
             if option == "tpmax":
-                libaster.reset_tpmax()
+                _core.reset_tpmax()
             elif option == "numthreads":
                 os.environ["OMP_NUM_THREADS"] = str(value)
         elif value is not None:
@@ -562,9 +561,9 @@ class ExecutionParameter(metaclass=Singleton):
         self._command_counter += 1
         return self._command_counter
 
-    # register objects callable from libaster
+    # register objects callable from the compiled module
     def register_global_object(self, key, obj):
-        """Register an object to be callable from libaster.
+        """Register an object to be callable from the compiled module.
 
         Arguments:
             key (str): Access key.
@@ -660,6 +659,6 @@ def get_program_path(program):
 @contextmanager
 def disable_fpe():
     """Context manager to locally disable FPE interception."""
-    libaster.matfpe(-1)
+    _core.matfpe(-1)
     yield
-    libaster.matfpe(1)
+    _core.matfpe(1)

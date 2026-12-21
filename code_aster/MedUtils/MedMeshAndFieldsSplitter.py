@@ -17,9 +17,9 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-import libaster
 from enum import Enum, auto
 
+from .. import _core
 from ..Objects import (
     FieldCharacteristics,
     IncompleteMesh,
@@ -67,8 +67,8 @@ def convertMedFieldToAster(
     """
     fieldValues = medField.toNumpy()
     compName = medField.getComponentName()
-    toMedGeoType = libaster.getAsterToMedTypes()
-    med2aster_connect = libaster.getMedToAsterConnectivity()
+    toMedGeoType = _core.getAsterToMedTypes()
+    med2aster_connect = _core.getMedToAsterConnectivity()
     fieldComp = componentToFill if componentToFill is not None else compName
 
     if len(compName) != len(fieldComp):
@@ -253,7 +253,7 @@ def _splitMeshAndFieldsFromMedFile(
     nBalancer = returnTuple[3]
 
     cellTypes = outMesh.getAllMedCellsTypes()
-    toAsterGeoType = libaster.getMedToAsterTypes()
+    toAsterGeoType = _core.getMedToAsterTypes()
     asterTypes = [toAsterGeoType[item] for item in cellTypes]
     cellTypes = [x for _, x in sorted(zip(asterTypes, cellTypes))]
 

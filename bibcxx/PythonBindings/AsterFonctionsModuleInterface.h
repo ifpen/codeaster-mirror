@@ -1,4 +1,9 @@
+#ifndef ASTERFONCTIONSMODULEINTERFACE_H_
+#define ASTERFONCTIONSMODULEINTERFACE_H_
+
 /**
+ * @file AsterFonctionsModuleInterface.h
+ * @brief Definition of the 'aster_fonctions' submodule of _libaster
  * @section LICENCE
  *   Copyright (C) 1991 - 2026  EDF www.code-aster.org
  *
@@ -18,4 +23,10 @@
  *   along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "MemoryManager/NumpyAccess.h"
+#include "astercxx.h"
+
+#include "aster_pybind.h"
+
+void exportAsterFonctionsModuleToPython( py::module_ &mod );
+
+#endif /* ASTERFONCTIONSMODULEINTERFACE_H_ */

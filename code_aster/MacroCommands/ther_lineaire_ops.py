@@ -17,8 +17,7 @@
 # You should have received a copy of the GNU General Public License
 # along with Code_Aster.  If not, see <http://www.gnu.org/licenses/>.
 
-from libaster import deleteCachedObjects, resetFortranLoggingLevel, setFortranLoggingLevel
-
+from .._core import deleteCachedObjects, resetFortranLoggingLevel, setFortranLoggingLevel
 from ..CodeCommands import CALC_CHAMP
 from ..Objects import (
     HHO,

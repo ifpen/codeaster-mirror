@@ -55,10 +55,8 @@ class PartOfMaterialField {
         : _vectOfMater( vectOfMater ), _meshEntity( entity ) {};
 
     /** @brief restricted constructor (Set) and method (Get) to support pickling */
-    PartOfMaterialField( const py::tuple &tup )
-        : PartOfMaterialField( tup[0].cast< listOfMaterials >(),
-                               tup[1].cast< MeshEntityPtr >() ) {};
-    py::tuple _getState() const { return py::make_tuple( _vectOfMater, _meshEntity ); };
+    PartOfMaterialField( const py::tuple &tup );
+    py::tuple _getState() const;
 
     /** @brief Get the VectorOfMaterial of PartOfMaterialField */
     listOfMaterials getVectorOfMaterial() const { return _vectOfMater; };

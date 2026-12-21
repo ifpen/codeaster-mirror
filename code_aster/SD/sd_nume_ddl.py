@@ -17,8 +17,7 @@
 # along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 # --------------------------------------------------------------------
 
-import aster
-
+from .._core import aster
 from . import *
 from .sd_nume_ddl_gd import sd_nume_ddl_gd
 from .sd_nume_ddl_gene import sd_nume_ddl_gene

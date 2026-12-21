@@ -29,18 +29,17 @@ By default, arguments are those read from the command line and those passed
 If the command line arguments are not set for code_aster, they can be ignored
 with ``CA.init(..., noargv=True)``.
 
-Some Python objects that have to be available from :py:mod:`libaster` are
+Some Python objects that have to be available from :py:mod:`code_aster._core` are
 passed during the initialization to the
 :py:class:`~code_aster.Utilities.ExecutionParameter.ExecutionParameter`.
 """
 
 from functools import partial
 
-import aster_core
-import libaster
-
 from run_aster.run import copy_datafiles
 
+from .. import _core
+from .._core import aster_core
 from ..Behaviours import catalc
 from ..Cata.Syntax import tr
 from ..Helpers import LogicalUnitFile
@@ -75,7 +74,7 @@ class ExecutionStarter:
 
         Attributes:
             set_args_callback (func): Callback to assign parameters values after
-                parsing arguments (but before the libaster initialization).
+                parsing arguments (but before the initialization of the compiled module).
             argv (list[str], None): List of command line arguments
                 (defaults to sys.argv).
             fcomm (int, optional): Id of the MPI communicator.
@@ -100,7 +99,7 @@ class ExecutionStarter:
         params.register_global_object("getran", Random.get_number)
         copy_datafiles(params.export.datafiles)
         aster_core.register(params, MessageLog)
-        libaster.jeveux_init(fcomm)
+        _core.jeveux_init(fcomm)
         cls._is_initialized = True
         return True
 
@@ -198,7 +197,7 @@ class Starter(ExecuteCommand):
         if params.option & Options.SlaveMode:
             stop_with = "EXCEPTION"
         # must be the first call to correctly set 'vini' in onerrf
-        libaster.onFatalError(stop_with)
+        _core.onFatalError(stop_with)
 
         debug = keywords.get("DEBUG")
         if debug:

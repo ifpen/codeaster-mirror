@@ -20,8 +20,8 @@
 
 # La classe CalcEssaiModifStruct permet de gerer les calculs de modification structurale
 #
-from libaster import AsterError
 
+from ..._core import AsterError
 from ...Cata.Syntax import _F
 from ...CodeCommands import (
     AFFE_CARA_ELEM,

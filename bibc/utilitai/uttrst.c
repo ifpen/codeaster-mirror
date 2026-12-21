@@ -18,8 +18,8 @@
 
 #include "aster.h"
 
-#include "aster_core_module.h"
 #include "aster_fort_utils.h"
+#include "execution_options.h"
 
 /*! Temps(sec) total restant pour ce processus */
 void DEFP( UTTRST, uttrst, ASTERDOUBLE *t_rst ) {

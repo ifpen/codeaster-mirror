@@ -27,6 +27,9 @@
 #include "astercxx.h"
 
 #include "aster_pybind.h"
+#include "execution_options.h"
+
+#include "PythonBindings/FortranParameters.h"
 
 void jeveux_init( int fcomm = 0 );
 
@@ -65,11 +68,5 @@ VectorInt asmpi_info( const int comm );
 int asmpi_split( const int parent, int color, std::string name );
 
 void set_option( const std::string &option, const ASTERINTEGER value );
-
-// from aster_core_module
-extern "C" {
-void reset_tpmax();
-extern PyObject *GetJdcAttr( _IN char * );
-}
 
 #endif

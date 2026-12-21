@@ -36,7 +36,7 @@
 import gc
 import weakref
 
-import libaster
+from code_aster import _core
 import numpy as np
 
 from code_aster.Commands import *
@@ -367,10 +367,10 @@ grno = mesh.getGroupsOfNodes()[0]
 grma = mesh.getGroupsOfCells()[0]
 arrays = {
     "coordinates": mesh.getCoordinates().toNumpy(),
-    "types": libaster._typesToNumpy(mesh),
-    "connectivity": libaster._connectivityToNumpy(mesh),
-    "group of nodes": libaster._groupOfNodesToNumpy(mesh, grno),
-    "group of cells": libaster._groupOfCellsToNumpy(mesh, grma),
+    "types": _core._typesToNumpy(mesh),
+    "connectivity": _core._connectivityToNumpy(mesh),
+    "group of nodes": _core._groupOfNodesToNumpy(mesh, grno),
+    "group of cells": _core._groupOfCellsToNumpy(mesh, grma),
 }
 refs = {key: array.copy() for key, array in arrays.items()}
 ref = weakref.ref(mesh)
