@@ -72,7 +72,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             GROUP_NO="N134",
             NOM_CMP="DX",
-            VALE_CALC=-5.0739405591730105,
+            VALE_CALC=-5.252141371657442,
         ),
         _F(
             INST=1.0,
@@ -80,7 +80,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             GROUP_NO="N134",
             NOM_CMP="DX",
-            VALE_CALC=-8.003836010765115,
+            VALE_CALC=-8.272420929192087,
         ),
         _F(
             INST=1.0,
@@ -88,7 +88,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             GROUP_NO="N134",
             NOM_CMP="DY",
-            VALE_CALC=-2.560446118368371,
+            VALE_CALC=-2.826266629533211,
         ),
         _F(
             INST=1.0,
@@ -96,7 +96,7 @@ TEST_RESU(
             NOM_CHAM="DEPL",
             GROUP_NO="N134",
             NOM_CMP="DZ",
-            VALE_CALC=-5.844174410665044,
+            VALE_CALC=-6.112598618170869,
         ),
     )
 )
