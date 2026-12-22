@@ -1,0 +1,407 @@
+# coding=utf-8
+# --------------------------------------------------------------------
+# Copyright (C) 1991 - 2026 - EDF - www.code-aster.org
+# This file is part of code_aster.
+#
+# code_aster is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# code_aster is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
+# --------------------------------------------------------------------
+
+import numpy as np
+
+DEBUT(CODE="OUI", DEBUG=_F(SDVERI="OUI"))
+
+# Cube unite en traction uniforme : DY = 0.01 * INST * y, SIYY = 2000 * INST
+# Les aretes S13 et S78 et certaines faces sont absentes d'un des sous-domaines
+
+MA = CA.ParallelMesh.buildCube(refine=3)
+
+# COIN, COIN2 : une maille, absente d'un des sous-domaines, qui contient pourtant des mailles du modele
+MA = DEFI_GROUP(
+    reuse=MA,
+    MAILLAGE=MA,
+    CREA_GROUP_MA=(
+        _F(NOM="COIN", OPTION="SPHERE", TYPE_MAILLE="3D", POINT=(0.0, 0.0, 0.0), RAYON=0.01),
+        _F(NOM="COIN2", OPTION="SPHERE", TYPE_MAILLE="3D", POINT=(1.0, 1.0, 1.0), RAYON=0.01),
+    ),
+)
+
+# RANG0 : mailles du premier sous-domaine, qui sont toutes fantomes dans l'autre
+MA.setGroupOfCells("RANG0", np.where(np.array(MA.getCellsOwner()) == 0)[0].tolist())
+
+MO = AFFE_MODELE(MAILLAGE=MA, AFFE=_F(TOUT="OUI", PHENOMENE="MECANIQUE", MODELISATION="3D"))
+
+ACIER = DEFI_MATERIAU(ELAS=_F(E=2.0e5, NU=0.0, RHO=1000.0))
+
+CHMAT = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(TOUT="OUI", MATER=ACIER))
+
+CHARG = AFFE_CHAR_CINE(
+    MODELE=MO,
+    MECA_IMPO=(_F(GROUP_MA="LEFT", DX=0.0, DY=0.0, DZ=0.0), _F(GROUP_MA="RIGHT", DY=0.01)),
+)
+
+RAMPE = DEFI_FONCTION(NOM_PARA="INST", VALE=(0.0, 0.0, 1.0, 1.0))
+
+LINST = DEFI_LIST_REEL(DEBUT=0.0, INTERVALLE=_F(JUSQU_A=1.0, NOMBRE=2))
+
+RESU = MECA_STATIQUE(
+    MODELE=MO, CHAM_MATER=CHMAT, EXCIT=_F(CHARGE=CHARG, FONC_MULT=RAMPE), LIST_INST=LINST
+)
+
+RESU = CALC_CHAMP(reuse=RESU, RESULTAT=RESU, FORCE="FORC_NODA")
+
+# TRAV_EXT
+
+TRAV = POST_ELEM(RESULTAT=RESU, TRAV_EXT=_F())
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=10.0,
+    VALE_REFE=10.0,
+    NOM_PARA="TRAV_ELAS",
+    TABLE=TRAV,
+    FILTRE=_F(NOM_PARA="INST", VALE=1.0),
+)
+
+# INTEGRALE
+
+INTE = POST_ELEM(
+    MODELE=MO,
+    RESULTAT=RESU,
+    INST=1.0,
+    INTEGRALE=_F(GROUP_MA=("S13", "S78"), NOM_CHAM="DEPL", NOM_CMP="DY", TYPE_MAILLE="1D"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=1.0,
+    VALE_REFE=1.0,
+    NOM_PARA="VOL",
+    TABLE=INTE,
+    FILTRE=_F(NOM_PARA="GROUP_MA", VALE_K="S13"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=0.005,
+    VALE_REFE=0.005,
+    NOM_PARA="INTE_DY",
+    TABLE=INTE,
+    FILTRE=_F(NOM_PARA="GROUP_MA", VALE_K="S13"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=1.0,
+    VALE_REFE=1.0,
+    NOM_PARA="VOL",
+    TABLE=INTE,
+    FILTRE=_F(NOM_PARA="GROUP_MA", VALE_K="S78"),
+)
+
+# INTEGRALE, groupe dont un sous-domaine n'a que des mailles fantomes
+
+INTE0 = POST_ELEM(
+    MODELE=MO,
+    RESULTAT=RESU,
+    INST=1.0,
+    INTEGRALE=_F(GROUP_MA="RANG0", NOM_CHAM="SIEF_ELGA", NOM_CMP="SIYY", TYPE_MAILLE="3D"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE", VALE_CALC=2000.0, VALE_REFE=2000.0, NOM_PARA="MOYE_SIYY", TABLE=INTE0
+)
+
+# NORME
+
+NORM = POST_ELEM(
+    NORME=_F(
+        GROUP_MA="BOTTOM",
+        RESULTAT=RESU,
+        INST=1.0,
+        NOM_CHAM="DEPL",
+        TYPE_NORM="L2",
+        TYPE_MAILLE="2D",
+    )
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=0.005773502691896258,
+    VALE_REFE=0.005773502691896258,
+    NOM_PARA="VALE_NORM",
+    TABLE=NORM,
+)
+
+# MINMAX
+
+MIMA = POST_ELEM(
+    MINMAX=_F(
+        GROUP_MA=("S13", "RIGHT"), MODELE=MO, RESULTAT=RESU, INST=1.0, NOM_CHAM="DEPL", NOM_CMP="DY"
+    )
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=0.01,
+    VALE_REFE=0.01,
+    NOM_PARA="MIN_DY",
+    TABLE=MIMA,
+    FILTRE=_F(NOM_PARA="GROUP_MA", VALE_K="RIGHT"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=0.01,
+    VALE_REFE=0.01,
+    NOM_PARA="MAX_DY",
+    TABLE=MIMA,
+    FILTRE=_F(NOM_PARA="GROUP_MA", VALE_K="S13"),
+)
+
+# ENER_POT
+
+EPOT = POST_ELEM(RESULTAT=RESU, INST=1.0, ENER_POT=_F(GROUP_MA=("BOTTOM", "VOLUME")))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=10.0,
+    VALE_REFE=10.0,
+    NOM_PARA="TOTALE",
+    TABLE=EPOT,
+    FILTRE=_F(NOM_PARA="LIEU", VALE_K="VOLUME"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=100.0,
+    VALE_REFE=100.0,
+    NOM_PARA="POUR_CENT",
+    TABLE=EPOT,
+    FILTRE=_F(NOM_PARA="LIEU", VALE_K="VOLUME"),
+)
+
+PCOI = POST_ELEM(RESULTAT=RESU, INST=1.0, ENER_POT=_F(GROUP_MA="COIN"))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE", VALE_CALC=100.0, VALE_REFE=100.0, NOM_PARA="POUR_CENT", TABLE=PCOI
+)
+
+PCOI2 = POST_ELEM(RESULTAT=RESU, INST=1.0, ENER_POT=_F(GROUP_MA="COIN2"))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE", VALE_CALC=100.0, VALE_REFE=100.0, NOM_PARA="POUR_CENT", TABLE=PCOI2
+)
+
+# ENER_ELAS
+
+ENEL = POST_ELEM(RESULTAT=RESU, INST=1.0, ENER_ELAS=_F(GROUP_MA=("BOTTOM", "VOLUME")))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=10.0,
+    VALE_REFE=10.0,
+    NOM_PARA="TOTALE",
+    TABLE=ENEL,
+    FILTRE=_F(NOM_PARA="LIEU", VALE_K="VOLUME"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=10.0,
+    VALE_REFE=10.0,
+    NOM_PARA="TOTALE",
+    TABLE=ENEL,
+    FILTRE=_F(NOM_PARA="LIEU", VALE_K="UNION_GROUP_MA"),
+)
+
+# MASS_INER
+
+MASS = POST_ELEM(MODELE=MO, CHAM_MATER=CHMAT, MASS_INER=_F(GROUP_MA=("BOTTOM", "VOLUME")))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=1000.0,
+    VALE_REFE=1000.0,
+    NOM_PARA="MASSE",
+    TABLE=MASS,
+    FILTRE=_F(NOM_PARA="LIEU", VALE_K="VOLUME"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=0.5,
+    VALE_REFE=0.5,
+    NOM_PARA="CDG_X",
+    TABLE=MASS,
+    FILTRE=_F(NOM_PARA="LIEU", VALE_K="VOLUME"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=166.66666666666666,
+    VALE_REFE=166.66666666666666,
+    NOM_PARA="IX_G",
+    TABLE=MASS,
+    FILTRE=_F(NOM_PARA="LIEU", VALE_K="VOLUME"),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=1000.0,
+    VALE_REFE=1000.0,
+    NOM_PARA="MASSE",
+    TABLE=MASS,
+    FILTRE=_F(NOM_PARA="LIEU", VALE_K="UNION_GROUP_MA"),
+)
+
+MCOI = POST_ELEM(MODELE=MO, CHAM_MATER=CHMAT, MASS_INER=_F(GROUP_MA="COIN"))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE", VALE_CALC=1.953125, VALE_REFE=1.953125, NOM_PARA="MASSE", TABLE=MCOI
+)
+
+# MASS_INER, masse tres faible
+
+LEGER = DEFI_MATERIAU(ELAS=_F(E=2.0e5, NU=0.0, RHO=1.0e-12))
+
+CHLEG = AFFE_MATERIAU(MAILLAGE=MA, AFFE=_F(TOUT="OUI", MATER=LEGER))
+
+MLEG = POST_ELEM(MODELE=MO, CHAM_MATER=CHLEG, MASS_INER=_F(TOUT="OUI"))
+
+TEST_TABLE(REFERENCE="ANALYTIQUE", VALE_CALC=0.5, VALE_REFE=0.5, NOM_PARA="CDG_X", TABLE=MLEG)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=1.6666666666666666e-13,
+    VALE_REFE=1.6666666666666666e-13,
+    NOM_PARA="IX_PRIN_G",
+    TABLE=MLEG,
+)
+
+# VOLUMOGRAMME
+
+VOLU1 = POST_ELEM(
+    MODELE=MO,
+    RESULTAT=RESU,
+    INST=1.0,
+    VOLUMOGRAMME=_F(
+        GROUP_MA="BOTTOM", NOM_CHAM="DEPL", NOM_CMP="DY", TYPE_MAILLE="2D", NB_INTERV=1
+    ),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE", VALE_CALC=100.0, VALE_REFE=100.0, NOM_PARA="DISTRIBUTION", TABLE=VOLU1
+)
+
+VOLU4 = POST_ELEM(
+    MODELE=MO,
+    RESULTAT=RESU,
+    INST=1.0,
+    VOLUMOGRAMME=_F(
+        GROUP_MA="BOTTOM",
+        NOM_CHAM="DEPL",
+        NOM_CMP="DY",
+        TYPE_MAILLE="2D",
+        NB_INTERV=4,
+        BORNES=(0.0, 0.01),
+        NORME="ABSOLU",
+    ),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=0.25,
+    VALE_REFE=0.25,
+    NOM_PARA="DISTRIBUTION",
+    TABLE=VOLU4,
+    FILTRE=_F(NOM_PARA="INTERVALLE", VALE_I=1),
+)
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    VALE_CALC=0.25,
+    VALE_REFE=0.25,
+    NOM_PARA="DISTRIBUTION",
+    TABLE=VOLU4,
+    FILTRE=_F(NOM_PARA="INTERVALLE", VALE_I=4),
+)
+
+# ENER_POT, dilatation libre d'un materiau orthotrope : energie nulle
+
+ORTHO = DEFI_MATERIAU(
+    ELAS_ORTH=_F(
+        E_L=2.0e5,
+        E_T=1.0e5,
+        E_N=5.0e4,
+        NU_LT=0.1,
+        NU_LN=0.1,
+        NU_TN=0.1,
+        G_LT=3.0e4,
+        G_LN=4.0e4,
+        G_TN=2.0e4,
+        ALPHA_L=1.0e-4,
+        ALPHA_T=3.0e-4,
+        ALPHA_N=5.0e-4,
+    )
+)
+
+TEMP = CREA_CHAMP(
+    TYPE_CHAM="NOEU_TEMP_R",
+    OPERATION="AFFE",
+    MAILLAGE=MA,
+    AFFE=_F(TOUT="OUI", NOM_CMP="TEMP", VALE=50.0),
+)
+
+CHORT = AFFE_MATERIAU(
+    MAILLAGE=MA,
+    AFFE=_F(TOUT="OUI", MATER=ORTHO),
+    AFFE_VARC=_F(TOUT="OUI", NOM_VARC="TEMP", CHAM_GD=TEMP, VALE_REF=10.0),
+)
+
+REPERE = AFFE_CARA_ELEM(MODELE=MO, MASSIF=_F(GROUP_MA="VOLUME", ANGL_REP=(30.0, 20.0, 10.0)))
+
+MA = DEFI_GROUP(
+    reuse=MA,
+    MAILLAGE=MA,
+    CREA_GROUP_NO=(
+        _F(NOM="PT_O", OPTION="ENV_SPHERE", POINT=(0.0, 0.0, 0.0), RAYON=0.01, PRECISION=0.01),
+        _F(NOM="PT_X", OPTION="ENV_SPHERE", POINT=(1.0, 0.0, 0.0), RAYON=0.01, PRECISION=0.01),
+        _F(NOM="PT_Y", OPTION="ENV_SPHERE", POINT=(0.0, 1.0, 0.0), RAYON=0.01, PRECISION=0.01),
+    ),
+)
+
+ISOSTA = AFFE_CHAR_CINE(
+    MODELE=MO,
+    MECA_IMPO=(
+        _F(GROUP_NO="PT_O", DX=0.0, DY=0.0, DZ=0.0),
+        _F(GROUP_NO="PT_X", DY=0.0, DZ=0.0),
+        _F(GROUP_NO="PT_Y", DZ=0.0),
+    ),
+)
+
+DILAT = MECA_STATIQUE(MODELE=MO, CHAM_MATER=CHORT, CARA_ELEM=REPERE, EXCIT=_F(CHARGE=ISOSTA))
+
+EDIL = POST_ELEM(RESULTAT=DILAT, ENER_POT=_F(TOUT="OUI"))
+
+TEST_TABLE(
+    REFERENCE="ANALYTIQUE",
+    CRITERE="ABSOLU",
+    VALE_CALC=0.0,
+    VALE_REFE=0.0,
+    ORDRE_GRANDEUR=10.0,
+    NOM_PARA="TOTALE",
+    TABLE=EDIL,
+)
+
+FIN()

@@ -20,6 +20,8 @@ subroutine pecag2(ndim, nsymx, nsymy, np, xyp, &
                   vale, valpar)
     implicit none
 #include "asterf_types.h"
+#include "asterc/r8miem.h"
+#include "asterc/r8prem.h"
 #include "asterc/r8rddg.h"
 #include "asterfort/jacobi.h"
 #include "asterfort/orien2.h"
@@ -40,7 +42,7 @@ subroutine pecag2(ndim, nsymx, nsymy, np, xyp, &
     real(kind=8) :: ixr2, iyr2, ixpri2, iypri2, ixpr2p, iypr2p
 !     ------------------------------------------------------------------
 !
-    epsi = 1.d-12
+    epsi = r8miem()+r8prem()*abs(vale(1))*dot_product(vale(2:4), vale(2:4))
 !
     aire = vale(1)
     cdgx = vale(2)

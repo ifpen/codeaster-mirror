@@ -16,24 +16,31 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-subroutine exlim4(motfaz, base, ligrel, ligrelOut)
+subroutine exlim4(motfaz, base, ligrel, ligrelOut, cellExtra)
     implicit none
+#include "asterf_types.h"
 #include "jeveux.h"
 #include "asterc/getexm.h"
 #include "asterc/getfac.h"
 #include "asterfort/as_allocate.h"
 #include "asterfort/as_deallocate.h"
 #include "asterfort/assert.h"
+#include "asterfort/asmpi_comm_vect.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/exlim2.h"
 #include "asterfort/getvtx.h"
 #include "asterfort/gnomsd.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/jedetr.h"
+#include "asterfort/jelira.h"
 #include "asterfort/jeveuo.h"
+#include "asterfort/jexnum.h"
+#include "asterfort/nbgrel.h"
 #include "asterfort/reliem1.h"
 #include "asterfort/wkvect.h"
     character(len=*) :: motfaz, base
     character(len=19) :: ligrel, ligrelOut
+    integer(kind=8), optional, intent(out) :: cellExtra
 ! ======================================================================
 ! BUT  :  SCRUTER LES MOTS CLE TOUT/GROUP_MA/MAILLE POUR CREER
 !         UN LIGREL "REDUIT" A PARTIR DU LIGREL
@@ -51,19 +58,25 @@ subroutine exlim4(motfaz, base, ligrel, ligrelOut)
 !             - IL NE FAUT PAS LE DETRUIRE !
 !          - PARFOIS ON EN CREE UN NOUVEAU SUR LA BASE 'BASE'
 !             - LE NOM DU LIGRELOUT EST OBTENU PAR GNOMSD
+! OUT : cellExtra : MAILLE NON SELECTIONNEE GARDEE DANS LIGRELOUT (0 SI AUCUNE)
 !     -----------------------------------------------------------------
 !
     integer(kind=8) :: n1, nbma, nocc, nbmat, iocc
-    integer(kind=8) :: k, numa, jlima
+    integer(kind=8) :: k, i, numa, jlima, dimloc, dimglo, choix
     character(len=8) :: noma, k8bid
     character(len=16) :: motfac, motcle(2), typmcl(2)
     character(len=19) :: ligr
     character(len=24) :: noojb
     integer(kind=8), pointer :: lima1(:) => null()
     integer(kind=8), pointer :: vnuma(:) => null()
+    integer(kind=8), pointer :: liel(:) => null()
+    integer(kind=8), pointer :: typmail(:) => null()
+    integer(kind=8), pointer :: tmdim(:) => null()
+    aster_logical :: lExtra
 !     -----------------------------------------------------------------
 !
     motfac = motfaz
+    if (present(cellExtra)) cellExtra = 0
     ASSERT(motfac .ne. ' ')
     call getfac(motfac, nocc)
     ASSERT(nocc .gt. 0)
@@ -93,6 +106,7 @@ subroutine exlim4(motfaz, base, ligrel, ligrelOut)
 !        OCCURRENCES :
 !     ----------------------------------------------------------------
     AS_ALLOCATE(vi=vnuma, size=nbmat)
+    lExtra = present(cellExtra) .and. isParallelMesh(noma)
 !
     motcle(1) = 'GROUP_MA'
     motcle(2) = 'MAILLE'
@@ -102,6 +116,7 @@ subroutine exlim4(motfaz, base, ligrel, ligrelOut)
     do iocc = 1, nocc
         call reliem1(ligrel, noma, 'NU_MAILLE', motfac, iocc, &
                      2, motcle, typmcl, '&&EXLIM3.LIMA1', nbma)
+        if (nbma .eq. 0 .and. lExtra) cycle
         ASSERT(nbma .gt. 0)
         call jeveuo('&&EXLIM3.LIMA1', 'L', vi=lima1)
         do k = 1, nbma
@@ -110,6 +125,37 @@ subroutine exlim4(motfaz, base, ligrel, ligrelOut)
         end do
         call jedetr('&&EXLIM3.LIMA1')
     end do
+!   -- si un sous-domaine n'a pas de maille selectionnee de la dimension des autres sous-domaines,
+!      il garde une maille de plus grande dimension (l'option doit y etre calculee), a exclure des
+!      sommes sur ligrelOut
+    if (lExtra) then
+        call jeveuo(noma//'.TYPMAIL', 'L', vi=typmail)
+        call jeveuo('&CATA.TM.TMDIM', 'L', vi=tmdim)
+        dimloc = -1
+        do k = 1, nbmat
+            if (vnuma(k) .eq. 1) dimloc = max(dimloc, tmdim(typmail(k)))
+        end do
+        dimglo = dimloc
+        call asmpi_comm_vect('MPI_MAX', 'I', sci=dimglo)
+        if (dimloc .lt. dimglo) then
+            choix = -1
+            numa = 0
+            do k = 1, nbgrel(ligr)
+                call jeveuo(jexnum(ligr//'.LIEL', k), 'L', vi=liel)
+                call jelira(jexnum(ligr//'.LIEL', k), 'LONMAX', nbma)
+                do i = 1, nbma-1
+                    if (liel(i) .le. 0) cycle
+                    n1 = tmdim(typmail(liel(i)))
+                    if (n1 .le. choix) cycle
+                    choix = n1
+                    numa = liel(i)
+                end do
+            end do
+            ASSERT(numa .gt. 0)
+            vnuma(numa) = 1
+            cellExtra = numa
+        end if
+    end if
 !
 !
 !     -- ON FABRIQUE LA LISTE DES NUMEROS DE MAILLES POUR EXLIM1 :

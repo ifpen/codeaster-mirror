@@ -312,7 +312,6 @@ subroutine te0339(option, nomte)
             call dfdm3d(nno, kp, ipoids, idfde, zr(igeom), &
                         poids)
             dvpg = poids
-            volu = volu+dvpg
 !
 !           2.4.2 CALCUL DE LA TRIAXIALITE LOCALE
 !           -------------------------------------
@@ -342,13 +341,9 @@ subroutine te0339(option, nomte)
             zr(isdrpr+kp-1) = lrsr0p
             if (crois .gt. rsr0) then
                 rsr0 = crois
+                volu = dvpg
             end if
         end do
-!       ON SORT LE VOLUME ASSOCIE A LA "SOUS-MAILLE" (CF DOC R)
-!       PLUTOT QU ECRIRE UN POIDS RELATIF DE PT DE GAUSS,
-!       VARIABLE SUIVANT LE PG QUI "ACCROCHE" LE MAX,
-!       ON SORT LE SOUS-VOLUME MOYEN PAR PG :
-        volu = volu/dvpg
 !
 !     2.5 TRAITEMENT DES OPTIONS INVALIDES
 !     ------------------------------------

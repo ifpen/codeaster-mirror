@@ -24,6 +24,7 @@ subroutine memaxm(typmx, champ, nocmp, nbcmp, lcmp, &
 #include "asterc/r8nnem.h"
 #include "asterf_types.h"
 #include "asterfort/asmpi_comm_vect.h"
+#include "asterfort/asmpi_info.h"
 #include "asterfort/assert.h"
 #include "asterfort/carces.h"
 #include "asterfort/celces.h"
@@ -77,15 +78,17 @@ subroutine memaxm(typmx, champ, nocmp, nbcmp, lcmp, &
 ! ----------------------------------------------------------------------
 !     ------------------------------------------------------------------
     integer(kind=8) :: iret
-    integer(kind=8) :: longt
     character(len=8) :: kmpic, typ1, nomgd, tsca, tych, mesh
     integer(kind=8) :: jcesd, jcesl, jcesv, nel, iel, nbpt, nbsspt, ncmp
     integer(kind=8) :: ipt, isp, icmp, ncp, iicmp, iadr1
     integer(kind=8) :: iadr2, iel1
-    real(kind=8) :: valr, vmima
+    integer(kind=8) :: maxtr, rank, nbproc, rkextr
+    real(kind=8) :: valr, vmima, vmimag
+    mpi_int :: mrank, msize
     character(len=19) :: chams, cham19
     integer(kind=8) :: tncomp(nbcmp)
-    aster_logical :: copi, lmax, labs, lreel
+    aster_logical :: copi, lmax, labs, lreel, lpmesh
+    integer(kind=8), pointer :: maex(:) => null()
     character(len=8), pointer :: cesc(:) => null()
     character(len=8), pointer :: cesk(:) => null()
 !     ------------------------------------------------------------------
@@ -123,6 +126,11 @@ subroutine memaxm(typmx, champ, nocmp, nbcmp, lcmp, &
     call dismoi('TYPE_SCA', nomgd, 'GRANDEUR', repk=tsca)
     ASSERT(tsca .eq. 'R' .or. tsca .eq. 'I')
     lreel = tsca .eq. 'R'
+    lpmesh = isParallelMesh(mesh)
+    call asmpi_info(rank=mrank, size=msize)
+    rank = to_aster_int(mrank)
+    nbproc = to_aster_int(msize)
+    if (lpmesh) call jeveuo(mesh//'.MAEX', 'L', vi=maex)
 !
 !
 !
@@ -178,12 +186,16 @@ subroutine memaxm(typmx, champ, nocmp, nbcmp, lcmp, &
     end if
 !
 !
+    maxtr = 0
     do iel = 1, nel
 !
         if (nbmail .le. 0) then
             iel1 = iel
         else
             iel1 = numail(iel)
+        end if
+        if (lpmesh) then
+            if (maex(iel1) .ne. rank) cycle
         end if
 !
 !       NOMBRE DE PTS ET SSPTS POUR CHAQUE ELEMENT
@@ -208,6 +220,7 @@ subroutine memaxm(typmx, champ, nocmp, nbcmp, lcmp, &
                     if ((.not. lmax) .and. (valr .lt. vmima)) copi = .true.
                     if (copi) then
                         vmima = valr
+                        maxtr = iel1
                         do iicmp = 1, nbcmp
                             call cesexi('C', jcesd, jcesl, iel1, ipt, &
                                         isp, tncomp(iicmp), iadr2)
@@ -232,11 +245,21 @@ subroutine memaxm(typmx, champ, nocmp, nbcmp, lcmp, &
 !
 !     -- IL FAUT PARFOIS COMMUNIQUER LE RESULTAT ENTRE LES PROCS :
     call dismoi('MPI_COMPLET', champ, 'CHAMP', repk=kmpic)
-    if (kmpic .eq. 'NON' .or. isParallelMesh(mesh)) then
+    if (kmpic .eq. 'NON' .or. lpmesh) then
+!       -- LES COMPOSANTES SONT CELLES DU PROC OU L'EXTREMUM EST ATTEINT :
+        vmimag = vmima
         if (lmax) then
-            call asmpi_comm_vect('MPI_MAX', 'R', nbval=longt, vr=vr)
+            call asmpi_comm_vect('MPI_MAX', 'R', scr=vmimag)
         else
-            call asmpi_comm_vect('MPI_MIN', 'R', nbval=longt, vr=vr)
+            call asmpi_comm_vect('MPI_MIN', 'R', scr=vmimag)
+        end if
+        rkextr = nbproc
+        copi = vmima .le. vmimag
+        if (lmax) copi = vmima .ge. vmimag
+        if (maxtr .ne. 0 .and. copi) rkextr = rank
+        call asmpi_comm_vect('MPI_MIN', 'I', sci=rkextr)
+        if (rkextr .lt. nbproc) then
+            call asmpi_comm_vect('BCAST', 'R', nbval=nbcmp, bcrank=rkextr, vr=vr)
         end if
     end if
 !

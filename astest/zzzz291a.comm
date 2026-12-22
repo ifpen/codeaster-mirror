@@ -19,7 +19,7 @@
 
 import math
 
-DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION"), DEBUG=_F(SDVERI="OUI"))
+DEBUT(CODE="OUI", ERREUR=_F(ALARME="EXCEPTION", ERREUR_F="EXCEPTION"), DEBUG=_F(SDVERI="OUI"))
 # =======================================================================
 #
 # Ce test purement informatique sert a valider la programmation relative
@@ -354,6 +354,54 @@ TEST_TABLE(
     TABLE=TEST3,
     VALE_CALC=(100.0,),
 )
+
+# INST de la table : instant archive, et non instant demande
+
+TEST4 = POST_ELEM(
+    MINMAX=_F(
+        NOM_CHAM="SIEF_ELGA",
+        NOM_CMP="SIYY",
+        RESULTAT=RESU,
+        GROUP_MA="CUBE",
+        INST=1.01,
+        PRECISION=0.1,
+    )
+)
+
+TEST_TABLE(REFERENCE="ANALYTIQUE", NOM_PARA="INST", TABLE=TEST4, VALE_CALC=1.0, VALE_REFE=1.0)
+
+# composante absente d'un champ aux noeuds : erreur
+
+IS_OK = 0
+try:
+    TEST5 = POST_ELEM(
+        RESULTAT=RESU,
+        MODELE=MO,
+        INTEGRALE=_F(NOM_CHAM="DEPL", NOM_CMP=("DX", "DRX"), TOUT="OUI", TYPE_MAILLE="3D"),
+    )
+except CA.AsterError as err:
+    if err.id_message == "UTILITAI7_12":
+        IS_OK = 1
+
+# instant ou groupe introuvable : erreur
+
+try:
+    TEST6 = POST_ELEM(MINMAX=_F(NOM_CHAM="DEPL", NOM_CMP="DX", RESULTAT=RESU, TOUT="OUI", INST=1.5))
+except CA.AsterError as err:
+    if err.id_message == "UTILITAI8_56":
+        IS_OK += 1
+
+try:
+    TEST7 = POST_ELEM(
+        MINMAX=_F(NOM_CHAM="DEPL", NOM_CMP="DX", RESULTAT=RESU, GROUP_MA=("CUBE", "ABSENT"))
+    )
+except CA.AsterError as err:
+    if err.id_message == "MODELISA7_77":
+        IS_OK += 1
+
+TABOK = CREA_TABLE(LISTE=_F(PARA="TEST", LISTE_I=IS_OK))
+
+TEST_TABLE(REFERENCE="ANALYTIQUE", NOM_PARA="TEST", TABLE=TABOK, VALE_CALC_I=3, VALE_REFE_I=3)
 
 # champ SIGM_ELNO
 

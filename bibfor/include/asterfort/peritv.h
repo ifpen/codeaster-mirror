@@ -15,20 +15,17 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
+#include "asterf_types.h"
 !
 interface
-    subroutine simtep(materPara, &
-                      nno, ndim, nbsig, npg, &
-                      jvGaussWeight, jvBaseFunc, jvDBaseFunc, &
-                      nodeCoor, nodeDisp, &
-                      time, nharm, &
-                      sigmEner)
-        use MaterialPara_type
-        type(Material_Para), intent(inout) :: materPara
-        integer(kind=8), intent(in) :: nno, ndim, nbsig, npg
-        integer(kind=8), intent(in) :: jvGaussWeight, jvBaseFunc, jvDBaseFunc
-        real(kind=8), intent(in) :: nodeCoor(ndim*nno), nodeDisp(ndim*nno)
-        real(kind=8), intent(in) :: time, nharm
-        real(kind=8), intent(out) :: sigmEner(nbsig*npg)
-    end subroutine simtep
+    subroutine peritv(tablOut, field, lLocal, lResult, numeStore, inst, rows, lnrsr0)
+        use postElem_module, only: PostElemRows
+        character(len=*), intent(in) :: tablOut
+        character(len=19), intent(in) :: field
+        aster_logical, intent(in) :: lLocal, lResult
+        integer(kind=8), intent(in) :: numeStore
+        real(kind=8), intent(in) :: inst
+        type(PostElemRows), intent(in) :: rows
+        real(kind=8), intent(inout) :: lnrsr0(rows%nbRow)
+    end subroutine peritv
 end interface

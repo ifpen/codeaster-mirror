@@ -24,11 +24,13 @@ subroutine pecag3(ndim, nsymx, nsymy, noma, motcle, &
 #include "asterc/r8dgrd.h"
 #include "asterc/r8maem.h"
 #include "asterfort/jedema.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/jelira.h"
 #include "asterfort/jemarq.h"
 #include "asterfort/jeveuo.h"
-#include "asterfort/jexnom.h"
 #include "asterfort/jexnum.h"
+#include "asterfort/pegrma.h"
+#include "asterfort/asmpi_comm_vect.h"
 #include "asterfort/utmess.h"
 #include "asterfort/char8_to_int.h"
 !
@@ -43,12 +45,14 @@ subroutine pecag3(ndim, nsymx, nsymy, noma, motcle, &
 !
 !
     character(len=8) :: noma8
-    character(len=24) :: mlggma, mlgval, mlgcox
+    character(len=24) :: mlgval, mlgcox
+    integer(kind=8), pointer :: listCell(:) => null()
+    aster_logical :: lSkip
 !     ------------------------------------------------------------------
 !
 !-----------------------------------------------------------------------
     integer(kind=8) :: i, ibid, ig, im, in, jcoor, jdes
-    integer(kind=8) :: jgro, nbma, nbno, nbnoeu, numail, nuno
+    integer(kind=8) :: nbma, nbno, nbnoeu, numail, nuno
     real(kind=8) :: alpha, cdx, cdy, cosa, r
     real(kind=8) :: rmax, rx, ry, sina, tamp, x, x0
     real(kind=8) :: xmax, xmin, y, y0, ymax, ymin, zmax
@@ -56,7 +60,6 @@ subroutine pecag3(ndim, nsymx, nsymy, noma, motcle, &
 !-----------------------------------------------------------------------
     call jemarq()
     noma8 = noma
-    mlggma = noma8//'.GROUPEMA'
     mlgcox = noma8//'.CONNEX'
     mlgval = noma8//'.COORDO    .VALE'
     call jeveuo(mlgval, 'L', jcoor)
@@ -123,10 +126,9 @@ subroutine pecag3(ndim, nsymx, nsymy, noma, motcle, &
 !
     else if (motcle(1:8) .eq. 'GROUP_MA') then
         do ig = 1, nbmail
-            call jeveuo(jexnom(mlggma, noment(ig)), 'L', jgro)
-            call jelira(jexnom(mlggma, noment(ig)), 'LONUTI', nbma)
+            call pegrma(noma8, noment(ig), nbma, listCell, lSkip)
             do im = 1, nbma
-                numail = zi(jgro+im-1)
+                numail = listCell(im)
                 call jeveuo(jexnum(mlgcox, numail), 'L', jdes)
                 call jelira(jexnum(mlgcox, numail), 'LONMAX', nbno)
                 do in = 1, nbno
@@ -146,6 +148,13 @@ subroutine pecag3(ndim, nsymx, nsymy, noma, motcle, &
                 end do
             end do
         end do
+    end if
+    if (isParallelMesh(noma8)) then
+        call asmpi_comm_vect('MPI_MAX', 'R', scr=xmax)
+        call asmpi_comm_vect('MPI_MAX', 'R', scr=ymax)
+        call asmpi_comm_vect('MPI_MAX', 'R', scr=rmax)
+        call asmpi_comm_vect('MPI_MIN', 'R', scr=xmin)
+        call asmpi_comm_vect('MPI_MIN', 'R', scr=ymin)
     end if
     rx = max(abs(xmax), (abs(xmin)))
     ry = max(abs(ymax), (abs(ymin)))

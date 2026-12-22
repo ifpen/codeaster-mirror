@@ -16,13 +16,14 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 
-subroutine exlim3(motfaz, base, modelz, ligrel)
+subroutine exlim3(motfaz, base, modelz, ligrel, cellExtra)
     implicit none
 #include "jeveux.h"
 #include "asterfort/assert.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/exlim4.h"
     character(len=*) :: motfaz, base, modelz, ligrel
+    integer(kind=8), optional, intent(out) :: cellExtra
 ! ======================================================================
 ! BUT  :  SCRUTER LES MOTS CLE TOUT/GROUP_MA/MAILLE POUR CREER
 !         UN LIGREL "REDUIT" A PARTIR DU LIGREL DU MODELE MODELZ
@@ -40,6 +41,7 @@ subroutine exlim3(motfaz, base, modelz, ligrel)
 !             - IL NE FAUT PAS LE DETRUIRE !
 !          - PARFOIS ON EN CREE UN NOUVEAU SUR LA BASE 'BASE'
 !             - LE NOM DU LIGREL EST OBTENU PAR GNOMSD
+! OUT : cellExtra : VOIR EXLIM4
 !     -----------------------------------------------------------------
 !
     character(len=8) :: modele
@@ -51,7 +53,7 @@ subroutine exlim3(motfaz, base, modelz, ligrel)
     ASSERT(modele .ne. ' ')
 !
     call dismoi('NOM_LIGREL', modele, 'MODELE', repk=ligrmo)
-    call exlim4(motfaz, base, ligrmo, ligrel)
+    call exlim4(motfaz, base, ligrmo, ligrel, cellExtra)
 !
 !
 end subroutine

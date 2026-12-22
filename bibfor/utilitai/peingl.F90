@@ -15,13 +15,13 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-! aslint: disable=W1501
 !
 subroutine peingl(tablOutZ, &
                   modelZ, materFieldZ, materCodeZ, caraElemZ, numeHarm, &
                   nbFactorKeyword, factorKeywordZ)
 !
     use coorSyst_module, only: setOrieFields
+    use postElem_module, only: PostElemRows, createRows, deleteRows, getStores, sumRows
     implicit none
 !
 #include "asterc/r8prem.h"
@@ -29,9 +29,8 @@ subroutine peingl(tablOutZ, &
 #include "asterfort/alchml.h"
 #include "asterfort/as_allocate.h"
 #include "asterfort/as_deallocate.h"
-#include "asterfort/assert.h"
+#include "asterfort/asmpi_comm_vect.h"
 #include "asterfort/calcul.h"
-#include "asterfort/char8_to_int.h"
 #include "asterfort/codent.h"
 #include "asterfort/detrsd.h"
 #include "asterfort/dismoi.h"
@@ -40,34 +39,24 @@ subroutine peingl(tablOutZ, &
 #include "asterfort/exixfe.h"
 #include "asterfort/exlim3.h"
 #include "asterfort/gettco.h"
-#include "asterfort/getvem.h"
 #include "asterfort/getvid.h"
-#include "asterfort/getvr8.h"
-#include "asterfort/getvtx.h"
+#include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jedetr.h"
-#include "asterfort/jeexin.h"
 #include "asterfort/jelira.h"
 #include "asterfort/jemarq.h"
-#include "asterfort/jenonu.h"
 #include "asterfort/jerecu.h"
 #include "asterfort/jeveuo.h"
 #include "asterfort/jexnom.h"
-#include "asterfort/jexnum.h"
 #include "asterfort/mecham.h"
-#include "asterfort/mesomm.h"
-#include "asterfort/rsadpa.h"
 #include "asterfort/rsexch.h"
-#include "asterfort/rsutnu.h"
 #include "asterfort/setStructFields.h"
 #include "asterfort/tbajli.h"
 #include "asterfort/tbajpa.h"
 #include "asterfort/tbcrsd.h"
-#include "asterfort/umalma.h"
 #include "asterfort/utmess.h"
 #include "asterfort/vrcins.h"
 #include "asterfort/vrcref.h"
-#include "asterfort/wkvect.h"
 #include "asterfort/xajcin.h"
 #include "jeveux.h"
 !
@@ -195,40 +184,38 @@ subroutine peingl(tablOutZ, &
 !
 ! --------------------------------------------------------------------------------------------------
 !
-    real(kind=8), parameter :: zero = 0.d0
     integer(kind=8), parameter :: nbFieldInMax = 100, nbFieldOutMax = 2
     character(len=8) :: lpain(nbFieldInMax), lpaout(nbFieldOutMax)
     character(len=19) :: lchin(nbFieldInMax), lchout(nbFieldOutMax)
 !
-    integer(kind=8) :: nbFieldIn, nbFieldOut
+    integer(kind=8) :: nbFieldIn, nbFieldOut, cellExtra
     integer(kind=8) :: nbStore, iStore, numeStore, numeStorePrev
-    integer(kind=8) :: iret, jvPara, nt, nbRet
-    integer(kind=8) :: ng, nbgrma, jgr, ig, nbCell, jad, nbCellil, jma, im, iFactorKeyword, nume
-    integer(kind=8) :: ivari, nm, ngdmax, nec, dg, ncmpmx, igd, idebgd
-    integer(kind=8) :: nbgrma_tot, nbmail_tot, deca, deca_ma, nbtot, nbMaiT, iCell
-    real(kind=8) :: work(5), indic1, volume, inst, valr(6), prec
-    real(kind=8) :: energy_tout
+    integer(kind=8) :: iret, nbRet
+    integer(kind=8) :: nbCell
+    integer(kind=8) :: ivari, ngdmax, nec, dg, ncmpmx, igd, idebgd
+    integer(kind=8) :: iRow, iCell, iCumu
+    real(kind=8) :: inst, valr(6)
     complex(kind=8) :: c16b
     character(len=19), parameter :: chvarc = '&&PEECIN.VARC', chvref = '&&PEINGL.CHVARC.REF'
-    character(len=19), parameter :: listStoreJv = '&&PEINGL.NUME_ORDRE'
     integer(kind=8), pointer :: listStore(:) => null()
-    character(len=19), parameter :: listTimeJv = '&&PEECIN.INSTANT'
     real(kind=8), pointer :: listTime(:) => null()
     character(len=2) :: codret
-    character(len=8) :: result, crit, mesh, nommai, vk8(2), numeStorePrevStr
-    character(len=8) :: numeStoreStr, k8b, physQuanName
+    character(len=8) :: result, mesh, numeStorePrevStr
+    character(len=8) :: numeStoreStr, physQuanName
     character(len=16) :: resultType, factorKeyword, modelLigrel, compt, option
     character(len=19) :: ligrel, compor
     character(len=24) :: chgeom, caraElem, chharm, chvari, chdepl
-    character(len=24) :: vk24(2), nomgrm, chsig
+    character(len=24) :: vk24(2), chsig
     character(len=24) :: chsigm, chdepm, chbid
     aster_logical :: evol
     integer(kind=8), pointer :: ptma(:) => null()
     integer(kind=8), pointer :: desc(:) => null()
     character(len=16), pointer :: vale(:) => null()
-    real(kind=8), pointer :: energy_grpma(:) => null()
-    real(kind=8), pointer :: energy_ma(:) => null()
-    integer(kind=8), pointer :: v_allma(:) => null()
+    type(PostElemRows) :: rows
+    integer(kind=8) :: nbCmp
+! - Values of the rows, and volume (INDIC_*) or energy of the previous storing index (ENER_*)
+    real(kind=8), pointer :: rowVale(:) => null(), rowRefe(:) => null()
+    aster_logical :: lCumu, l_pmesh, lHasTime
     aster_logical :: lxfem
     integer(kind=8) :: nbParaResu
     integer(kind=8), parameter :: nbParaResuMax = 9
@@ -252,8 +239,7 @@ subroutine peingl(tablOutZ, &
     factorKeyword = factorKeywordZ
     option = factorKeywordZ
     caraElem = caraElemZ
-    work = zero
-    valr = zero
+    valr = 0.d0
     call dismoi('NOM_LIGREL', modelZ, 'MODELE', repk=modelLigrel)
     call exixfe(modelZ, iret)
     lxfem = iret .ne. 0
@@ -287,28 +273,8 @@ subroutine peingl(tablOutZ, &
         end if
     end if
 
-! - Comptage des groupes et mailles demandes
     call dismoi('NOM_MAILLA', modelZ, 'MODELE', repk=mesh)
-    nbgrma_tot = 0
-    nbmail_tot = 0
-    do iFactorKeyword = 1, nbFactorKeyword
-        call getvem(mesh, 'GROUP_MA', factorKeyword, 'GROUP_MA', iFactorKeyword, 0, k8b, ng)
-        if (ng < 0) then
-            nbgrma_tot = nbgrma_tot-ng+1
-        end if
-        call getvem(mesh, 'MAILLE', factorKeyword, 'MAILLE', iFactorKeyword, 0, k8b, nm)
-        if (nm < 0) then
-            nbmail_tot = nbmail_tot-nm
-        end if
-    end do
-    nbgrma_tot = max(1_8, nbgrma_tot)
-    nbmail_tot = max(1_8, nbmail_tot)
-
-    AS_ALLOCATE(vr=energy_grpma, size=nbgrma_tot)
-    AS_ALLOCATE(vr=energy_ma, size=nbmail_tot)
-    energy_tout = 0.d0
-    energy_grpma(:) = 0.d0
-    energy_ma(:) = 0.d0
+    l_pmesh = isParallelMesh(mesh)
 
 ! - RECUPERATION DU RESULTAT A TRAITER
     call getvid(' ', 'RESULTAT', scal=result, nbret=nbret)
@@ -321,25 +287,9 @@ subroutine peingl(tablOutZ, &
         call utmess('F', 'UTILITAI3_77')
     end if
 
-! - Get parameters to create list of time steps
-    call getvr8(' ', 'PRECISION', scal=prec, nbret=nbRet)
-    call getvtx(' ', 'CRITERE', scal=crit, nbret=nbRet)
-
-! - Create list of store index
-    call rsutnu(result, ' ', 0, listStoreJv, nbStore, prec, crit, iret)
-    if (iret .ne. 0) goto 70
-    call jeveuo(listStoreJv, 'L', vi=listStore)
-
-! - Create list of time steps
-    call wkvect(listTimeJv, 'V V R', nbStore, vr=listTime)
-    call jenonu(jexnom(result//'           .NOVA', 'INST'), iret)
-    if (iret .ne. 0) then
-        do iStore = 1, nbStore
-            numeStore = listStore(iStore)
-            call rsadpa(result, 'L', 1, 'INST', numeStore, 0, sjv=jvPara)
-            listTime(iStore) = zr(jvPara)
-        end do
-    end if
+! - Get storing indexes
+    call getStores(result, ' ', 1, 0.d0, nbStore, listStore, listTime, lHasTime)
+    if (nbStore .eq. 0) goto 80
 
 ! - Prepare input fields
     call mecham(option, modelZ, numeHarm, &
@@ -348,11 +298,18 @@ subroutine peingl(tablOutZ, &
     mesh = chgeom(1:8)
     call dismoi('NB_MA_MAILLA', mesh, 'MAILLAGE', repi=nbCell)
 !
-    call exlim3(factorKeyword, 'V', modelZ, ligrel)
+    call exlim3(factorKeyword, 'V', modelZ, ligrel, cellExtra)
 
 ! - Create output table
     call tbcrsd(tablOutZ, 'G')
     call tbajpa(tablOutZ, nbParaResu, tablParaName, tablParaType)
+
+! - Get rows of the table
+    call createRows(mesh, factorKeyword, 1, nbFactorKeyword, ASTER_TRUE, rows)
+    nbCmp = merge(1, 5, factorKeyword(1:6) .eq. 'INDIC_')
+    AS_ALLOCATE(vr=rowVale, size=nbCmp*max(1, rows%nbRow))
+    AS_ALLOCATE(vr=rowRefe, size=max(1, rows%nbRow))
+    rowRefe = 0.d0
 
     do iStore = 1, nbStore
         call jemarq()
@@ -555,404 +512,39 @@ subroutine peingl(tablOutZ, &
                     nbFieldOut, lchout, lpaout, &
                     'V', 'OUI')
 
-        deca = 0
-        deca_ma = 0
-        do iFactorKeyword = 1, nbFactorKeyword
-            work = 0.d0
-            valr(2:6) = 0.d0
+! ----- L'energie totale est incrementale, sauf pour ELAS et VMIS_ISOT_*
+        iCumu = 0
+        if (factorKeyword .eq. 'ENER_TOTALE' .and. compt(1:9) .ne. 'VMIS_ISOT' .and. &
+            compt(1:4) .ne. 'ELAS') iCumu = 1
+        if (l_pmesh) call asmpi_comm_vect('MPI_MAX', 'I', sci=iCumu)
+        lCumu = iCumu .eq. 1
 !
-! ---   RECUPERATION DES MAILLES POUR LESQUELLES ON VA CALCULER
-! ---   L'INDICATEUR :
-!       ------------
-            call getvtx(factorKeyword, 'TOUT', iocc=iFactorKeyword, nbval=0, nbret=nt)
-            call getvem(mesh, 'MAILLE', factorKeyword, 'MAILLE', iFactorKeyword, &
-                        0, k8b, nm)
-            call getvem(mesh, 'GROUP_MA', factorKeyword, 'GROUP_MA', iFactorKeyword, &
-                        0, k8b, ng)
-!
-! ---   TRAITEMENT DU MOT CLE "TOUT" ,LA QUANTITE EST CALCULEE
-! ---   SUR TOUT LE MODELE :
-!       ------------------
-            if (nt .ne. 0) then
-                if (factorKeyword .eq. 'INDIC_ENER' .or. &
-                    factorKeyword .eq. 'INDIC_SEUIL') then
-!
-! ---     SOMMATION DES INTEGRALES SUIVANTES SUR LE MODELE
-! ---     LA PREMIERE INTEGRALE CALCULEE EST :
-! ---     SOMME_DOMAINE((1 - PSI(EPS)/OMEGA(EPS,VARI)).DV
-! ---     LA SECONDE INTEGRALE CALCULEE EST LE VOLUME :
-!         -------------------------------------------
-                    call mesomm(lchout(1), 1, vr=work(1))
-                    call mesomm(lchout(2), 1, vr=work(2))
-!
-                    indic1 = work(1)
-                    volume = work(2)
-!
-                    if (indic1 .le. 1.0d4*r8prem()) then
-                        indic1 = zero
+        call sumRows(lchout(1), rows, nbCmp, rowVale)
+        if (factorKeyword(1:6) .eq. 'INDIC_') call sumRows(lchout(2), rows, 1, rowRefe)
+        do iRow = 1, rows%nbRow
+            valr(2:1+nbCmp) = rowVale(nbCmp*(iRow-1)+1:nbCmp*iRow)
+            if (factorKeyword(1:6) .eq. 'INDIC_') then
+                if (rowRefe(iRow) .le. r8prem()) then
+                    if (rows%entity(iRow) .eq. 'TOUT') call utmess('F', 'UTILITAI3_80')
+                    if (rows%entity(iRow) .eq. 'GROUP_MA') then
+                        call utmess('F', 'UTILITAI3_81', sk=rows%name(iRow))
                     end if
-!
-                    if (volume .le. r8prem()) then
-                        call utmess('F', 'UTILITAI3_80')
-                    end if
-!
-                    valr(2) = indic1/volume
-                    vk8(1) = mesh
-                    vk8(2) = 'TOUT'
-!
-                else if (factorKeyword .eq. 'ENER_ELAS' .or. &
-                         factorKeyword .eq. 'ENER_ELTR' .or. &
-                         factorKeyword .eq. 'ENER_TOTALE' .or. &
-                         factorKeyword .eq. 'ENER_DISS') then
-!
-! ---          SOMMATION DE L'ENERGIE ( ELASTIQUE OU TOTALE)
-! ---          SUR LE MODELE :
-!              -------------
-                    if (factorKeyword .eq. 'ENER_TOTALE' .or. &
-                        factorKeyword .eq. 'ENER_DISS') then
-                        call mesomm(lchout(1), 1, vr=work(1))
-                    else
-                        call mesomm(lchout(1), 5, vr=work(1))
-                    end if
-! ---  BOUCLE SUR LES PAS DE TEMPS ON SOMME LES TERMES DE
-! ---  L ENERGIE TOTAL
-                    if ((compt(1:9) .ne. 'VMIS_ISOT') .and. (compt(1:4) .ne. 'ELAS') .and. &
-                        (factorKeyword .ne. 'ENER_ELAS' .and. &
-                         factorKeyword .ne. 'ENER_ELTR') .and. &
-                        (factorKeyword .ne. 'ENER_DISS')) then
-                        energy_tout = energy_tout+work(1)
-                    else
-                        energy_tout = work(1)
-                    end if
-!
-                    vk8(1) = mesh
-                    vk8(2) = 'TOUT'
-                    valr(2) = energy_tout
-                    if (factorKeyword .eq. 'ENER_ELAS' .or. &
-                        factorKeyword .eq. 'ENER_ELTR' .or. &
-                        factorKeyword .eq. 'ENER_TOTALE') then
-                        valr(3) = work(2)
-                        valr(4) = work(3)
-                        if (factorKeyword .eq. 'ENER_ELAS') then
-! ---    AJOUT INUTILE POUR L INSTANT PUISQUE WORK(4) ET WORK(5)
-!        SONT NULS. EN PREVISION DU CALCUL DE L ENERGIE ELASTIQUE
-!        DE CISAILLEMENT ET DE COUPLAGE MEMBRANE FLEXION POUR LES
-!        PLAQUES EN MECA STATIQUE UNIQUEMENT, SI ON L AUTORISE
-!        UN JOUR.
-                            valr(5) = work(4)
-                            valr(6) = work(5)
-                        end if
-                    end if
-!
+                    call utmess('F', 'UTILITAI3_82', sk=rows%name(iRow))
                 end if
-!
-! ---    ECRITURE DE L'INDICATEUR OU DE L'ENERGIE DANS LA TABLE :
-!        ------------------------------------------------------
-                call tbajli(tablOutZ, nbParaResu, tablParaName, [numeStore], valr, &
-                            [c16b], vk8, 0)
+                if (valr(2) .le. 1.0d4*r8prem()) valr(2) = 0.d0
+                valr(2) = valr(2)/rowRefe(iRow)
+            else if (lCumu) then
+                valr(2) = valr(2)+rowRefe(iRow)
+                rowRefe(iRow) = valr(2)
+            else
+                rowRefe(iRow) = valr(2)
             end if
-!
-! ---   TRAITEMENT DU MOT CLE "GROUP_MA" ,LA QUANTITE EST CALCULEE
-! ---   SUR LE GROUP_MA COURANT :
-!       -----------------------
-            if (ng .ne. 0) then
-                nbgrma = -ng
-                call wkvect('&&PEINGL_GROUPM', 'V V K24', nbgrma, jgr)
-                call getvem(mesh, 'GROUP_MA', factorKeyword, 'GROUP_MA', iFactorKeyword, &
-                            nbgrma, zk24(jgr), ng)
-!
-! ---     BOUCLE SUR LES GROUPES DE MAILLES :
-!         ---------------------------------
-                vk24(2) = 'GROUP_MA'
-                do ig = 1, nbgrma
-                    nomgrm = zk24(jgr+ig-1)
-                    call jeexin(jexnom(mesh//'.GROUPEMA', nomgrm), iret)
-                    if (iret .eq. 0) then
-                        call utmess('F', 'UTILITAI3_46', sk=nomgrm)
-                    end if
-                    call jelira(jexnom(mesh//'.GROUPEMA', nomgrm), 'LONUTI', nbCell)
-                    if (nbCell .eq. 0) then
-                        call utmess('F', 'UTILITAI3_47', sk=nomgrm)
-                    end if
-                    call jeveuo(jexnom(mesh//'.GROUPEMA', nomgrm), 'L', jad)
-!
-                    deca = deca+1
-                    if (factorKeyword .eq. 'INDIC_ENER' .or. &
-                        factorKeyword .eq. 'INDIC_SEUIL') then
-!
-! ---      SOMMATION DES INTEGRALES SUIVANTES SUR LES
-! ---      MAILLES DU GROUP_ MA
-! ---      LA PREMIERE INTEGRALE CALCULEE EST :
-! ---      SOMME_DOMAINE((1 - PSI(EPS)/OMEGA(EPS,VARI)).DV
-! ---      LA SECONDE INTEGRALE CALCULEE EST LE VOLUME :
-!          -------------------------------------------
-                        call mesomm(lchout(1), 1, vr=work(1), nbma=nbCell, linuma=zi(jad))
-                        call mesomm(lchout(2), 1, vr=work(2), nbma=nbCell, linuma=zi(jad))
-!
-                        indic1 = work(1)
-                        volume = work(2)
-!
-                        if (indic1 .le. 1.0d4*r8prem()) then
-                            indic1 = zero
-                        end if
-!
-                        if (volume .le. r8prem()) then
-                            call utmess('F', 'UTILITAI3_81', sk=nomgrm)
-                        end if
-!
-                        valr(2) = indic1/volume
-                        vk24(1) = nomgrm
-!
-                    else if (factorKeyword .eq. 'ENER_ELAS' .or. &
-                             factorKeyword .eq. 'ENER_ELTR' .or. &
-                             factorKeyword .eq. 'ENER_TOTALE' .or. &
-                             factorKeyword .eq. 'ENER_DISS') then
-!
-! ---          SOMMATION DE L'ENERGIE ( ELASTIQUE OU TOTALE)
-! ---          SUR LE MODELE :
-!              -------------
-                        if (factorKeyword .eq. 'ENER_TOTALE' .or. &
-                            factorKeyword .eq. 'ENER_DISS') then
-                            call mesomm(lchout(1), 1, vr=work(1), nbma=nbCell, linuma=zi(jad))
-                        else
-                            call mesomm(lchout(1), 5, vr=work, nbma=nbCell, linuma=zi(jad))
-                        end if
-!
-! ---  BOUCLE SUR LES PAS DE TEMPS ON SOMME LES TERMES DE
-! ---  L ENERGIE TOTAL
-!
-                        if ((compt(1:9) .ne. 'VMIS_ISOT') .and. (compt(1:4) .ne. 'ELAS') .and. &
-                            (factorKeyword .ne. 'ENER_ELAS' .and. &
-                             factorKeyword .ne. 'ENER_ELTR') .and. &
-                            (factorKeyword .ne. 'ENER_DISS')) then
-!
-                            energy_grpma(deca) = energy_grpma(deca)+work(1)
-                        else
-                            energy_grpma(deca) = work(1)
-                        end if
-!
-                        vk24(1) = nomgrm
-                        valr(2) = energy_grpma(deca)
-                        if (factorKeyword .eq. 'ENER_ELAS' .or. &
-                            factorKeyword .eq. 'ENER_ELTR' .or. &
-                            factorKeyword .eq. 'ENER_TOTALE') then
-                            valr(3) = work(2)
-                            valr(4) = work(3)
-                            if (factorKeyword .eq. 'ENER_ELAS') then
-! ---    AJOUT INUTILE POUR L INSTANT PUISQUE WORK(4) ET WORK(5)
-!        SONT NULS. EN PREVISION DU CALCUL DE L ENERGIE ELASTIQUE
-!        DE CISAILLEMENT ET DE COUPLAGE MEMBRANE FLEXION POUR LES
-!        PLAQUES EN MECA STATIQUE UNIQUEMENT, SI ON L AUTORISE
-!        UN JOUR.
-                                valr(5) = work(4)
-                                valr(6) = work(5)
-                            end if
-                        end if
-                    end if
-!
-!
-! ---    ECRITURE DE L'INDICATEUR OU DE L'ENERGIE DANS LA TABLE :
-!        ------------------------------------------------------
-!
-! ---      ECRITURE DE L'INDICATEUR DANS LA TABLE :
-!          --------------------------------------
-                    call tbajli(tablOutZ, nbParaResu, tablParaName, [numeStore], valr, &
-                                [c16b], vk24, 0)
-                end do
-!
-! --- UNION
-                if (nbgrma > 1) then
-                    nomgrm = "UNION_GROUP_MA"
-                    call umalma(mesh, zk24(jgr), nbgrma, v_allma, nbtot)
-                    ASSERT(nbtot > 0)
-                    deca = deca+1
-                    if (factorKeyword .eq. 'INDIC_ENER' .or. &
-                        factorKeyword .eq. 'INDIC_SEUIL') then
-!
-! ---      SOMMATION DES INTEGRALES SUIVANTES SUR LES
-! ---      MAILLES DU GROUP_ MA
-! ---      LA PREMIERE INTEGRALE CALCULEE EST :
-! ---      SOMME_DOMAINE((1 - PSI(EPS)/OMEGA(EPS,VARI)).DV
-! ---      LA SECONDE INTEGRALE CALCULEE EST LE VOLUME :
-!          -------------------------------------------
-                        call mesomm(lchout(1), 1, vr=work(1), nbma=nbtot, linuma=v_allma)
-                        call mesomm(lchout(2), 1, vr=work(2), nbma=nbtot, linuma=v_allma)
-!
-                        indic1 = work(1)
-                        volume = work(2)
-!
-                        if (indic1 .le. 1.0d4*r8prem()) then
-                            indic1 = zero
-                        end if
-!
-                        if (volume .le. r8prem()) then
-                            call utmess('F', 'UTILITAI3_81', sk=nomgrm)
-                        end if
-!
-                        valr(2) = indic1/volume
-                        vk24(1) = nomgrm
-!
-                    else if (factorKeyword .eq. 'ENER_ELAS' .or. &
-                             factorKeyword .eq. 'ENER_ELTR' .or. &
-                             factorKeyword .eq. 'ENER_TOTALE' .or. &
-                             factorKeyword .eq. 'ENER_DISS') then
-!
-! ---          SOMMATION DE L'ENERGIE ( ELASTIQUE OU TOTALE)
-! ---          SUR LE MODELE :
-!              -------------
-                        if (factorKeyword .eq. 'ENER_TOTALE' .or. &
-                            factorKeyword .eq. 'ENER_DISS') then
-                            call mesomm(lchout(1), 1, vr=work(1), nbma=nbtot, linuma=v_allma)
-                        else
-                            call mesomm(lchout(1), 5, vr=work, nbma=nbtot, linuma=v_allma)
-                        end if
-!
-! ---  BOUCLE SUR LES PAS DE TEMPS ON SOMME LES TERMES DE
-! ---  L ENERGIE TOTAL
-!
-                        if ((compt(1:9) .ne. 'VMIS_ISOT') .and. (compt(1:4) .ne. 'ELAS') .and. &
-                            (factorKeyword .ne. 'ENER_ELAS' .and. &
-                             factorKeyword .ne. 'ENER_ELTR') .and. &
-                            (factorKeyword .ne. 'ENER_DISS')) then
-!
-                            energy_grpma(deca) = energy_grpma(deca)+work(1)
-                        else
-                            energy_grpma(deca) = work(1)
-                        end if
-!
-                        vk24(1) = nomgrm
-                        valr(2) = energy_grpma(deca)
-                        if (factorKeyword .eq. 'ENER_ELAS' .or. &
-                            factorKeyword .eq. 'ENER_ELTR' .or. &
-                            factorKeyword .eq. 'ENER_TOTALE') then
-                            valr(3) = work(2)
-                            valr(4) = work(3)
-                            if (factorKeyword .eq. 'ENER_ELAS') then
-! ---    AJOUT INUTILE POUR L INSTANT PUISQUE WORK(4) ET WORK(5)
-!        SONT NULS. EN PREVISION DU CALCUL DE L ENERGIE ELASTIQUE
-!        DE CISAILLEMENT ET DE COUPLAGE MEMBRANE FLEXION POUR LES
-!        PLAQUES EN MECA STATIQUE UNIQUEMENT, SI ON L AUTORISE
-!        UN JOUR.
-                                valr(5) = work(4)
-                                valr(6) = work(5)
-                            end if
-                        end if
-                    end if
-!
-!
-! ---    ECRITURE DE L'INDICATEUR OU DE L'ENERGIE DANS LA TABLE :
-!        ------------------------------------------------------
-!
-! ---      ECRITURE DE L'INDICATEUR DANS LA TABLE :
-!          --------------------------------------
-                    call tbajli(tablOutZ, nbParaResu, tablParaName, [numeStore], valr, &
-                                [c16b], vk24, 0)
-                    AS_DEALLOCATE(vi=v_allma)
-                end if
-!
-                call jedetr('&&PEINGL_GROUPM')
-            end if
-!
-! ---   TRAITEMENT DU MOT CLE "MAILLE" ,L'INDICATEUR EST CALCULE
-! ---   SUR LA MAILLE COURANTE :
-!       ----------------------
-            if (nm .ne. 0) then
-                nbCellil = -nm
-                call wkvect('&&PEINGL_MAILLE', 'V V K8', nbCellil, jma)
-                call getvem(mesh, 'MAILLE', factorKeyword, 'MAILLE', iFactorKeyword, &
-                            nbCellil, zk8(jma), nm)
-!
-! ---    BOUCLE SUR LES MAILLES :
-!        ----------------------
-                vk8(2) = 'MAILLE'
-                call jelira(mesh//'.TYPMAIL', 'LONMAX', nbMaiT)
-                do im = 1, nbCellil
-                    deca_ma = deca_ma+1
-                    nommai = zk8(jma+im-1)
-                    nume = char8_to_int(nommai)
-                    if ((nume .gt. nbMaiT) .or. (nume .le. 0)) then
-                        call utmess('A', 'UTILITAI3_49', sk=zk8(jma+im-1))
-                        cycle
-                    end if
-!
-                    if (factorKeyword .eq. 'INDIC_ENER' .or. &
-                        factorKeyword .eq. 'INDIC_SEUIL') then
-!
-! ---      LES INTEGRALES SONT CALCULEES SUR LA MAILLE COURANTE
-! ---      LA PREMIERE INTEGRALE CALCULEE EST :
-! ---      SOMME_DOMAINE((1 - PSI(EPS)/OMEGA(EPS,VARI)).DV
-! ---      LA SECONDE INTEGRALE CALCULEE EST LE VOLUME :
-!          -------------------------------------------
-                        call mesomm(lchout(1), 1, vr=work(1), nbma=1, linuma=[nume])
-                        call mesomm(lchout(2), 1, vr=work(2), nbma=1, linuma=[nume])
-!
-                        indic1 = work(1)
-                        volume = work(2)
-!
-                        if (indic1 .le. 1.0d4*r8prem()) then
-                            indic1 = zero
-                        end if
-!
-                        if (volume .le. r8prem()) then
-                            call utmess('F', 'UTILITAI3_82', sk=nommai)
-                        end if
-!
-                        valr(2) = indic1/volume
-                        vk8(1) = nommai
-!
-                    else if (factorKeyword .eq. 'ENER_ELAS' .or. &
-                             factorKeyword .eq. 'ENER_ELTR' .or. &
-                             factorKeyword .eq. 'ENER_TOTALE' .or. &
-                             factorKeyword .eq. 'ENER_DISS') then
-!
-! ---          SOMMATION DE L'ENERGIE ( ELASTIQUE OU TOTALE)
-! ---          SUR LE MODELE :
-!              -------------
-                        if (factorKeyword .eq. 'ENER_TOTALE' .or. &
-                            factorKeyword .eq. 'ENER_DISS') then
-                            call mesomm(lchout(1), 1, vr=work(1), nbma=1, linuma=[nume])
-                        else
-                            call mesomm(lchout(1), 5, vr=work, nbma=1, linuma=[nume])
-                        end if
-!
-                        if ((compt(1:9) .ne. 'VMIS_ISOT') .and. (compt(1:4) .ne. 'ELAS') .and. &
-                            (factorKeyword .ne. 'ENER_ELAS' .and. &
-                             factorKeyword .ne. 'ENER_ELTR')) then
-!
-                            energy_ma(deca_ma) = energy_ma(deca_ma)+work(1)
-                        else
-                            energy_ma(deca_ma) = work(1)
-                        end if
-!
-                        valr(2) = energy_ma(deca_ma)
-                        vk8(1) = nommai
-                        if (factorKeyword .eq. 'ENER_ELAS' .or. &
-                            factorKeyword .eq. 'ENER_ELTR' .or. &
-                            factorKeyword .eq. 'ENER_TOTALE') then
-                            valr(3) = work(2)
-                            valr(4) = work(3)
-                            if (factorKeyword .eq. 'ENER_ELAS') then
-! ---    AJOUT INUTILE POUR L INSTANT PUISQUE WORK(4) ET WORK(5)
-!        SONT NULS. EN PREVISION DU CALCUL DE L ENERGIE ELASTIQUE
-!        DE CISAILLEMENT ET DE COUPLAGE MEMBRANE FLEXION POUR LES
-!        PLAQUES EN MECA STATIQUE UNIQUEMENT, SI ON L AUTORISE
-!        UN JOUR.
-                                valr(5) = work(4)
-                                valr(6) = work(5)
-                            end if
-                        end if
-!
-                    end if
-!
-! ---      ECRITURE DE L'INDICATEUR DANS LA TABLE :
-!          --------------------------------------
-                    call tbajli(tablOutZ, nbParaResu, tablParaName, [numeStore], valr, &
-                                [c16b], vk8, 0)
-                end do
-!
-                call jedetr('&&PEINGL_MAILLE')
-            end if
+            vk24(1) = rows%name(iRow)
+            vk24(2) = rows%entity(iRow)
+            call tbajli(tablOutZ, nbParaResu, tablParaName, [numeStore], valr, &
+                        [c16b], vk24, 0)
         end do
+!
         call jedetr('&&MECHTI.CH_INST_R')
         call detrsd('CHAM_ELEM', chvarc)
         call detrsd('CHAM_ELEM', chvref)
@@ -961,9 +553,9 @@ subroutine peingl(tablOutZ, &
         end if
         call jedema()
     end do
-70  continue
-    call jedetr(listStoreJv)
-    call jedetr(listTimeJv)
+    call deleteRows(rows)
+    AS_DEALLOCATE(vr=rowVale)
+    AS_DEALLOCATE(vr=rowRefe)
     call jedetr('&&PEINGL.INDIC')
     call jedetr('&&PEINGL.VOLUME')
     call jedetr('&&MEHARM.NUME_HARM')
@@ -972,7 +564,5 @@ subroutine peingl(tablOutZ, &
     end if
 !
 80  continue
-    AS_DEALLOCATE(vr=energy_grpma)
-    AS_DEALLOCATE(vr=energy_ma)
     call jedema()
 end subroutine

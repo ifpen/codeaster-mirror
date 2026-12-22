@@ -42,8 +42,7 @@ subroutine te0157(option, nomte)
 !
     integer(kind=8) :: jv_geom, jv_mate, jv_mass
     integer(kind=8) :: npg, nno
-    integer(kind=8) :: i, j, k, ipg
-    real(kind=8) :: xxi, yyi, xyi
+    integer(kind=8) :: i, k, ipg
     real(kind=8) :: poids, volume, rho
     real(kind=8) :: xg, yg, depi
     real(kind=8) :: r, x(9), y(9)
@@ -103,21 +102,17 @@ subroutine te0157(option, nomte)
             poids = poids*r
         end if
         volume = volume+poids
+        xg = 0.d0
+        yg = 0.d0
         do i = 1, nno
-            zr(jv_mass+1) = zr(jv_mass+1)+poids*x(i)*zr(ivf+k+i-1)
-            zr(jv_mass+2) = zr(jv_mass+2)+poids*y(i)*zr(ivf+k+i-1)
-            xxi = 0.d0
-            xyi = 0.d0
-            yyi = 0.d0
-            do j = 1, nno
-                xxi = xxi+x(i)*zr(ivf+k+i-1)*x(j)*zr(ivf+k+j-1)
-                xyi = xyi+x(i)*zr(ivf+k+i-1)*y(j)*zr(ivf+k+j-1)
-                yyi = yyi+y(i)*zr(ivf+k+i-1)*y(j)*zr(ivf+k+j-1)
-            end do
-            matine(1) = matine(1)+poids*yyi
-            matine(2) = matine(2)+poids*xyi
-            matine(3) = matine(3)+poids*xxi
+            xg = xg+x(i)*zr(ivf+k+i-1)
+            yg = yg+y(i)*zr(ivf+k+i-1)
         end do
+        zr(jv_mass+1) = zr(jv_mass+1)+poids*xg
+        zr(jv_mass+2) = zr(jv_mass+2)+poids*yg
+        matine(1) = matine(1)+poids*yg*yg
+        matine(2) = matine(2)+poids*xg*yg
+        matine(3) = matine(3)+poids*xg*xg
     end do
 !
     if (l_axis) then

@@ -21,36 +21,25 @@ subroutine pemain(tablOutZ, &
                   nbFactorKeyword, deformZ)
 !
     use coorSyst_module, only: setOrieFields
+    use postElem_module, only: PostElemRows, createRows, deleteRows
     implicit none
 !
 #include "asterfort/as_allocate.h"
 #include "asterfort/as_deallocate.h"
-#include "asterfort/assert.h"
 #include "asterfort/calcul.h"
-#include "asterfort/char8_to_int.h"
 #include "asterfort/detrsd.h"
 #include "asterfort/exlim3.h"
-#include "asterfort/getvem.h"
 #include "asterfort/getvr8.h"
-#include "asterfort/getvtx.h"
 #include "asterfort/infniv.h"
 #include "asterfort/jedema.h"
-#include "asterfort/jedetr.h"
-#include "asterfort/jeexin.h"
-#include "asterfort/jelira.h"
 #include "asterfort/jemarq.h"
-#include "asterfort/jeveuo.h"
-#include "asterfort/jexnom.h"
 #include "asterfort/mecham.h"
 #include "asterfort/pemica.h"
 #include "asterfort/setStructFields.h"
 #include "asterfort/tbajli.h"
 #include "asterfort/tbajpa.h"
 #include "asterfort/tbcrsd.h"
-#include "asterfort/umalma.h"
-#include "asterfort/utmess.h"
 #include "asterfort/vtgpld.h"
-#include "asterfort/wkvect.h"
 #include "jeveux.h"
 !
     character(len=*), intent(in) :: tablOutZ
@@ -71,22 +60,22 @@ subroutine pemain(tablOutZ, &
     character(len=8) :: lpain(nbFieldInMax), lpaout(nbFieldOut)
     character(len=19) :: lchin(nbFieldInMax), lchout(nbFieldOut)
 !
-    integer(kind=8) :: nbFieldIn
-    integer(kind=8) :: ibid, iret, iFactorKeyword, nt, ng, nr, nm, nbgrma, jgr, ig, nbma, jad
-    integer(kind=8) :: nbmail, jma, im, nume, ifm, niv, iorig
-    integer(kind=8) :: icage, nbtot, nbMaiT, nre
+    integer(kind=8) :: nbFieldIn, cellExtra
+    integer(kind=8) :: ibid, iret, iFactorKeyword, nr
+    integer(kind=8) :: ifm, niv
     integer(kind=8), parameter :: nbValeR1 = 16, nbValeR2 = 25
     integer(kind=8) :: nbValeR
-    real(kind=8) :: zero, orig(3), r8b
-    character(len=8) :: k8b, mesh, valk(2)
+    real(kind=8) :: orig(3), pg(3)
+    character(len=8) :: mesh
     character(len=19), parameter :: chelem = '&&PEMAIN.MASS_INER'
     character(len=24), parameter :: chgeo2 = '&&PEMAIN.CH_GEOMER'
     character(len=19) :: chdef
-    character(len=24) :: valk2(2)
+    character(len=24) :: valk(2)
     character(len=24) :: chgeom, chharm, ligrel
     complex(kind=8) :: c16b
-    real(kind=8), pointer :: trav1(:) => null()
-    integer(kind=8), pointer :: v_allma(:) => null()
+    real(kind=8), pointer :: vale(:) => null(), vr(:) => null()
+    type(PostElemRows) :: rows
+    integer(kind=8) :: iRow
 !
     integer(kind=8), parameter :: nbParaResu1 = 18, nbParaResu2 = 27
     integer(kind=8) :: nbParaResu
@@ -116,9 +105,6 @@ subroutine pemain(tablOutZ, &
 ! - Initializations
     ibid = 0
     c16b = (0.d0, 0.d0)
-    icage = 0
-    zero = 0.0d0
-    r8b = 0.0d0
     chdef = deformZ
     lpain = ' '
     lchin = ' '
@@ -132,7 +118,7 @@ subroutine pemain(tablOutZ, &
     if (iret .ne. 0) goto 60
     mesh = chgeom(1:8)
 !
-    call exlim3(option, 'V', modelZ, ligrel)
+    call exlim3(option, 'V', modelZ, ligrel, cellExtra)
 
 ! - Add input fields
     lpain(1) = 'PGEOMER'
@@ -180,97 +166,35 @@ subroutine pemain(tablOutZ, &
     call tbcrsd(tablOutZ, 'G')
     call tbajpa(tablOutZ, nbParaResu, tablParaName, tablParaType)
 !
-    AS_ALLOCATE(vr=trav1, size=nbValeR)
-    do iFactorKeyword = 1, nbFactorKeyword
-        iorig = 0
-        orig = zero
-        call getvtx(option, 'TOUT', iocc=iFactorKeyword, nbval=0, nbret=nt)
-        call getvem(mesh, 'GROUP_MA', option, 'GROUP_MA', iFactorKeyword, &
-                    0, k8b, ng)
-        call getvem(mesh, 'MAILLE', option, 'MAILLE', iFactorKeyword, &
-                    0, k8b, nm)
-
-        call getvr8(option, 'ORIG_INER', iocc=iFactorKeyword, nbval=0, nbret=nr)
+! - Mass, center of gravity and inertia of each row
+    call createRows(mesh, option, 1, nbFactorKeyword, ASTER_TRUE, rows)
+    AS_ALLOCATE(vr=vale, size=max(1, nbValeR*rows%nbRow))
+    call pemica(chelem, rows, nbValeR, 0, vale)
+!
+    do iRow = 1, rows%nbRow
+        vr => vale(nbValeR*(iRow-1)+1:nbValeR*iRow)
+! ----- Inertia at point P given by user
+        call getvr8(option, 'ORIG_INER', iocc=rows%iocc(iRow), nbval=3, vect=orig, nbret=nr)
         if (nr .ne. 0) then
-            iorig = 1
-            nre = -nr
-            call getvr8(option, 'ORIG_INER', iocc=iFactorKeyword, nbval=nre, vect=orig, &
-                        nbret=nr)
+            pg = vr(2:4)-orig
+            vr(17:19) = orig
+            vr(20) = vr(5)+vr(1)*(pg(2)*pg(2)+pg(3)*pg(3))
+            vr(21) = vr(6)+vr(1)*(pg(1)*pg(1)+pg(3)*pg(3))
+            vr(22) = vr(7)+vr(1)*(pg(1)*pg(1)+pg(2)*pg(2))
+            vr(23) = vr(8)+vr(1)*pg(1)*pg(2)
+            vr(24) = vr(9)+vr(1)*pg(1)*pg(3)
+            vr(25) = vr(10)+vr(1)*pg(2)*pg(3)
         end if
-        if (nt .ne. 0) then
-            call pemica(chelem, nbValeR, trav1, 0, [ibid], &
-                        orig, iorig, icage)
-            valk(1) = mesh
-            valk(2) = 'TOUT'
-            call tbajli(tablOutZ, nbParaResu, tablParaName, [ibid], trav1, &
-                        [c16b], valk, 0)
-        end if
-        if (ng .ne. 0) then
-            nbgrma = -ng
-            call wkvect('&&PEMAIN_GROUPM', 'V V K24', nbgrma, jgr)
-            call getvem(mesh, 'GROUP_MA', option, 'GROUP_MA', iFactorKeyword, &
-                        nbgrma, zk24(jgr), ng)
-            valk2(2) = 'GROUP_MA'
-            do ig = 1, nbgrma
-                call jeexin(jexnom(mesh//'.GROUPEMA', zk24(jgr+ig-1)), iret)
-                if (iret .eq. 0) then
-                    call utmess('A', 'UTILITAI3_46', sk=zk24(jgr+ig-1))
-                    cycle
-                end if
-                call jelira(jexnom(mesh//'.GROUPEMA', zk24(jgr+ig-1)), 'LONUTI', nbma)
-                if (nbma .eq. 0) then
-                    call utmess('A', 'UTILITAI3_47', sk=zk24(jgr+ig-1))
-                    cycle
-                end if
-                call jeveuo(jexnom(mesh//'.GROUPEMA', zk24(jgr+ig-1)), 'L', jad)
-                call pemica(chelem, nbValeR, trav1, nbma, zi(jad), &
-                            orig, iorig, icage)
-                valk2(1) = zk24(jgr+ig-1)
-                call tbajli(tablOutZ, nbParaResu, tablParaName, [ibid], trav1, &
-                            [c16b], valk2, 0)
-            end do
-!
-!
-! --- UNION
-            if (nbgrma > 1) then
-                call umalma(mesh, zk24(jgr), nbgrma, v_allma, nbtot)
-                ASSERT(nbtot > 0)
-                !
-                call pemica(chelem, nbValeR, trav1, nbtot, v_allma, orig, iorig, icage)
-                valk2(1) = "UNION_GROUP_MA"
-                call tbajli(tablOutZ, nbParaResu, tablParaName, [ibid], trav1, [c16b], valk2, 0)
-                !
-                AS_DEALLOCATE(vi=v_allma)
-            end if
-            call jedetr('&&PEMAIN_GROUPM')
-        end if
-        if (nm .ne. 0) then
-            nbmail = -nm
-            call wkvect('&&PEMAIN_MAILLE', 'V V K8', nbmail, jma)
-            call getvem(mesh, 'MAILLE', option, 'MAILLE', iFactorKeyword, &
-                        nbmail, zk8(jma), nm)
-            valk(2) = 'MAILLE'
-            call jelira(mesh//'.TYPMAIL', 'LONMAX', nbMaiT)
-            do im = 1, nbmail
-                nume = char8_to_int(zk8(jma+im-1))
-                if ((nume .gt. nbMaiT) .or. (nume .le. 0)) then
-                    call utmess('A', 'UTILITAI3_49', sk=zk8(jma+im-1))
-                    cycle
-                end if
-                call pemica(chelem, nbValeR, trav1, 1, [nume], &
-                            orig, iorig, icage)
-                valk(1) = zk8(jma+im-1)
-                call tbajli(tablOutZ, nbParaResu, tablParaName, [ibid], trav1, &
-                            [c16b], valk, 0)
-            end do
-            call jedetr('&&PEMAIN_MAILLE')
-        end if
+        valk(1) = rows%name(iRow)
+        valk(2) = rows%entity(iRow)
+        call tbajli(tablOutZ, nbParaResu, tablParaName, [ibid], vr, [c16b], valk, 0)
     end do
+    call deleteRows(rows)
 
 ! - MENAGE
     call detrsd('CHAM_ELEM', chelem)
     call detrsd('CHAMP_GD', chgeo2)
-    AS_DEALLOCATE(vr=trav1)
+    AS_DEALLOCATE(vr=vale)
 !
 60  continue
 !

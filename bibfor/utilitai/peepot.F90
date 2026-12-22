@@ -20,48 +20,33 @@ subroutine peepot(tablOutZ, &
                   modelZ, materFieldZ, materCodeZ, caraElemZ, &
                   numeHarm, nbFactorKeyword)
 !
+    use postElem_module, only: PostElemRows, addEnergy, createRows, deleteRows, getStores
     implicit none
 !
 #include "asterc/r8vide.h"
 #include "asterf_types.h"
-#include "asterfort/as_allocate.h"
-#include "asterfort/as_deallocate.h"
 #include "asterfort/assert.h"
-#include "asterfort/char8_to_int.h"
 #include "asterfort/chpve2.h"
 #include "asterfort/compEnergyPotential.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/exlim3.h"
 #include "asterfort/gettco.h"
-#include "asterfort/getvem.h"
 #include "asterfort/getvid.h"
 #include "asterfort/getvr8.h"
-#include "asterfort/getvtx.h"
-#include "asterfort/infniv.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jedetr.h"
-#include "asterfort/jeexin.h"
-#include "asterfort/jelira.h"
 #include "asterfort/jemarq.h"
-#include "asterfort/jenonu.h"
 #include "asterfort/jerecu.h"
-#include "asterfort/jeveuo.h"
-#include "asterfort/jexnom.h"
 #include "asterfort/mecham.h"
 #include "asterfort/mechti.h"
 #include "asterfort/meharm.h"
-#include "asterfort/peeloc.h"
-#include "asterfort/peenca.h"
 #include "asterfort/rsadpa.h"
 #include "asterfort/rsexch.h"
-#include "asterfort/rsutnu.h"
-#include "asterfort/tbajli.h"
 #include "asterfort/tbajpa.h"
 #include "asterfort/tbcrsd.h"
 #include "asterfort/utmess.h"
 #include "asterfort/vrcins.h"
 #include "asterfort/vrcref.h"
-#include "asterfort/wkvect.h"
 #include "jeveux.h"
 !
     character(len=*), intent(in) :: tablOutZ, modelZ, materFieldZ, materCodeZ, caraElemZ
@@ -73,35 +58,25 @@ subroutine peepot(tablOutZ, &
 ! --------------------------------------------------------------------------------------------------
 !
     character(len=16), parameter :: option = 'ENER_POT'
-    integer(kind=8) :: iret, np, nc, jad, nbStore, iStore, numeStore, jvPara
-    integer(kind=8) :: ire1, ire2, nt, nm, ng, nbgrma, ig, jgr, nbma, nume, im, nbret
-    integer(kind=8) :: iFactorKeyword, jma, icheml, ier, nbMaiT, jnmo
-    integer(kind=8), parameter :: nbpaep = 2
-    real(kind=8) :: varpep(nbpaep)
-    real(kind=8) :: prec, inst, valer(3), rundf, ztot
+    integer(kind=8) :: iret, nbStore, iStore, numeStore
+    integer(kind=8) :: ire1, ire2, nbret
+    integer(kind=8) :: icheml, ier, jnmo, cellExtra
+    real(kind=8) :: inst, rundf
     character(len=1), parameter :: jvBase = "V"
     character(len=2) :: codret
-    character(len=8) :: k8b, mesh, result, crit, nommai, valk(2)
+    character(len=8) :: mesh, result
     character(len=8) :: physQuanName
     character(len=16) :: resultType, optio2
     character(len=19) :: epotElem, ligrel
     character(len=19) :: field, epotElemUser
     character(len=24) :: chtime, fieldType, chgeom, chtemp, chharm, chdisp
-    character(len=24) :: compor, nomgrm, valk2(2)
+    character(len=24) :: compor
     aster_logical :: l_temp
-    complex(kind=8) :: c16b
     character(len=19), parameter :: chvarc = '&&PEECIN.VARC', chvref = '&&PEEPOT.VARC_REF'
-    character(len=19), parameter :: listStoreJv = '&&PEECIN.NUME_ORDRE'
     integer(kind=8), pointer :: listStore(:) => null()
-    character(len=19), parameter :: listTimeJv = '&&PEECIN.INSTANT'
     real(kind=8), pointer :: listTime(:) => null()
-    integer(kind=8), pointer :: mail_to_loc(:) => null()
-    aster_logical :: lFieldUser, lResultUser, lHasTime
-    integer(kind=8) :: niv, ifm
-    integer(kind=8) :: decalig, decalim, jmntmg, jmigk, jmigi, jmim
-    integer(kind=8) :: ntsum, nmsum, nmmax, ngsum, ngmax
-    character(len=8), parameter :: k8X = 'XXXXXXXX'
-    character(len=24), parameter :: k24X = 'XXXXXXXXXXXXXXXXXXXXXXXX'
+    type(PostElemRows) :: rows
+    aster_logical :: lFieldUser, lResultUser, lHasTime, lTime
     integer(kind=8), parameter :: nbParaResu = 6, nbParaField = 4
     character(len=16) :: tablRParaName(nbParaResu)
     character(len=8), parameter :: tablRParaType(nbParaResu) = &
@@ -117,18 +92,10 @@ subroutine peepot(tablOutZ, &
 ! --------------------------------------------------------------------------------------------------
 !
     call jemarq()
-    call infniv(ifm, niv)
 
 ! - Initialisations
-    c16b = (0.d0, 0.d0)
     rundf = r8vide()
-    lHasTime = ASTER_FALSE
     inst = 0.d0
-    ntsum = 0
-    nmsum = 0
-    ngsum = 0
-    nmmax = 0
-    ngmax = 0
     chtemp = ' '
     chdisp = ' '
     resultType = ' '
@@ -173,133 +140,22 @@ subroutine peepot(tablOutZ, &
     if (iret .ne. 0) goto 90
     mesh = chgeom(1:8)
 !
-    call exlim3(option, 'V', modelZ, ligrel)
+    call exlim3(option, 'V', modelZ, ligrel, cellExtra)
 !
+    if (.not. lResultUser) result = ' '
+    call getStores(result, ' ', 1, inst, nbStore, listStore, listTime, lTime)
+    if (nbStore .eq. 0) goto 90
+    lHasTime = lHasTime .or. lTime
+    call tbcrsd(tablOutZ, 'G')
     if (lFieldUser) then
-        nbStore = 1
-        call wkvect(listStoreJv, 'V V I', nbStore, vi=listStore)
-        listStore(1) = 1
-        call wkvect(listTimeJv, 'V V R', nbStore, vr=listTime)
-        listTime(1) = inst
-        call tbcrsd(tablOutZ, 'G')
         call tbajpa(tablOutZ, nbParaField, tablFParaName, tablFParaType)
     else
         ASSERT(lResultUser)
-
-        call getvr8(' ', 'PRECISION', scal=prec, nbret=np)
-        call getvtx(' ', 'CRITERE', scal=crit, nbret=nc)
-        call rsutnu(result, ' ', 0, listStoreJv, nbStore, prec, crit, iret)
-        if (iret .ne. 0) goto 80
-        call jeveuo(listStoreJv, 'L', vi=listStore)
-
-!        --- ON RECUPERE LES INSTANTS ---
-        call wkvect(listTimeJv, 'V V R', nbStore, vr=listTime)
-        call jenonu(jexnom(result//'           .NOVA', 'INST'), iret)
-        if (iret .ne. 0) then
-            lHasTime = ASTER_TRUE
-            do iStore = 1, nbStore
-                numeStore = listStore(iStore)
-                call rsadpa(result, 'L', 1, 'INST', numeStore, 0, sjv=jvPara)
-                listTime(iStore) = zr(jvPara)
-            end do
-        else
-            call jenonu(jexnom(result//'           .NOVA', 'FREQ'), iret)
-            if (iret .ne. 0) then
-                do iStore = 1, nbStore
-                    numeStore = listStore(iStore)
-                    call rsadpa(result, 'L', 1, 'FREQ', numeStore, 0, sjv=jvPara)
-                    listTime(iStore) = zr(jvPara)
-                end do
-            end if
-        end if
-        call tbcrsd(tablOutZ, 'G')
         call tbajpa(tablOutZ, nbParaResu, tablRParaName, tablRParaType)
     end if
 
-!-----------------------------------------------------------------------------
-! PREPARATION DES GROUPES ET MAILLES DEMANDES
-!-----------------------------------------------------------------------------
-    call wkvect('&&PEEPOT_jmntmg', 'V V I', 3*nbFactorKeyword, jmntmg)
-
-    do iFactorKeyword = 1, nbFactorKeyword
-        call getvtx(option(1:9), 'TOUT', iocc=iFactorKeyword, nbval=0, nbret=nt)
-        call getvem(mesh, 'MAILLE', option(1:9), 'MAILLE', iFactorKeyword, 0, k8b, nm)
-        call getvem(mesh, 'GROUP_MA', option(1:9), 'GROUP_MA', iFactorKeyword, 0, k8b, ng)
-        zi(jmntmg+3*(iFactorKeyword-1)) = nt
-        zi(jmntmg+3*(iFactorKeyword-1)+1) = nm
-        zi(jmntmg+3*(iFactorKeyword-1)+2) = ng
-        ntsum = ntsum+abs(nt)
-        nmsum = nmsum+abs(nm)
-        ngsum = ngsum+abs(ng)
-        nmmax = max(nmmax, abs(nm))
-        ngmax = max(ngmax, abs(ng))
-    end do
-
-    ASSERT((ntsum .ge. 0) .and. (ngsum .ge. 0) .and. (nmsum .ge. 0))
-    ASSERT((ngmax .ge. 0) .and. (ngmax .le. ngsum))
-    ASSERT((nmmax .ge. 0) .and. (nmmax .le. nmsum))
-
-    if (ngsum .gt. 0) then
-        call wkvect('&&PEEPOT_jmigk', 'V V K24', ngsum, jmigk)
-        call wkvect('&&PEEPOT_jmigi', 'V V I', ngsum, jmigi)
-    end if
-    if (nmsum .gt. 0) then
-        call wkvect('&&PEEPOT_jmim', 'V V K8', nmsum, jmim)
-    end if
-
-    decalig = 0
-    decalim = 0
-    do iFactorKeyword = 1, nbFactorKeyword
-        ng = zi(jmntmg+3*(iFactorKeyword-1)+2)
-        if (ng .ne. 0) then
-            nbgrma = -ng
-            call wkvect('&&PEEPOT_GROUPM', 'V V K24', nbgrma, jgr)
-            call getvem(mesh, 'GROUP_MA', option(1:9), 'GROUP_MA', iFactorKeyword, &
-                        nbgrma, zk24(jgr), ng)
-            do ig = 1, nbgrma
-                nomgrm = zk24(jgr+ig-1)
-                zk24(jmigk-1+ig+decalig) = nomgrm
-                call jeexin(jexnom(mesh//'.GROUPEMA', nomgrm), iret)
-                if (iret .eq. 0) then
-                    call utmess('A', 'UTILITAI3_46', sk=nomgrm)
-                    zk24(jmigk-1+ig+decalig) = k24X
-                    zi(jmigi-1+ig+decalig) = -999
-                    goto 140
-                end if
-                call jelira(jexnom(mesh//'.GROUPEMA', nomgrm), 'LONUTI', nbma)
-                if (nbma .eq. 0) then
-                    call utmess('A', 'UTILITAI3_47', sk=nomgrm)
-                    zk24(jmigk-1+ig+decalig) = k24X
-                    zi(jmigi-1+ig+decalig) = -999
-                else
-                    zi(jmigi-1+ig+decalig) = nbma
-                end if
-140             continue
-            end do
-            call jedetr('&&PEEPOT_GROUPM')
-            decalig = decalig+nbgrma
-        end if
-
-        nm = zi(jmntmg+3*(iFactorKeyword-1)+1)
-        if (nm .ne. 0) then
-            nbma = -nm
-            call wkvect('&&PEEPOT_MAILLE', 'V V K8', nbma, jma)
-            call getvem(mesh, 'MAILLE', option(1:9), 'MAILLE', iFactorKeyword, &
-                        nbma, zk8(jma), nm)
-            do im = 1, nbma
-                nommai = zk8(jma+im-1)
-                nume = char8_to_int(nommai)
-                if ((nume .gt. nbMaiT) .or. (nume .le. 0)) then
-                    call utmess('A', 'UTILITAI3_49', sk=nommai)
-                    zk8(jmim-1+im+decalim) = k8X
-                else
-                    zk8(jmim-1+im+decalim) = nommai
-                end if
-            end do
-            call jedetr('&&PEEPOT_MAILLE')
-            decalim = decalim+nbma
-        end if
-    end do
+! - Get rows of the table
+    call createRows(mesh, option, 1, nbFactorKeyword, ASTER_FALSE, rows)
 
 !-----------------------------------------------------------------------------
 ! BOUCLE PRINCIPALE SUR LES PAS DE TEMPS / MODES
@@ -310,7 +166,6 @@ subroutine peepot(tablOutZ, &
         icheml = 0
         numeStore = listStore(iStore)
         inst = listTime(iStore)
-        valer(1) = inst
 
         if (resultType .eq. 'FOURIER_ELAS') then
             call rsadpa(result, 'L', 1, 'NUME_MODE', numeStore, 0, sjv=jnmo)
@@ -384,119 +239,18 @@ subroutine peepot(tablOutZ, &
                                  ligrel, jvBase, epotElem, &
                                  iret)
 30      continue
-
-!-----------------------------------------------------------------------------
-! CALCUL UNIQUE DE L'ENERGIE TOTALE ET DE LA TABLE D'INDIRECTION
-!-----------------------------------------------------------------------------
-        call dismoi('NB_MA_MAILLA', mesh, 'MAILLAGE', repi=nbMaiT)
-        AS_ALLOCATE(vi=mail_to_loc, size=2*nbMaiT)
-        mail_to_loc = 0
-        call peenca(epotElem, ztot, nbMaiT, mail_to_loc)
-
-!-----------------------------------------------------------------------------
-! INTEGRATION ET ECRITURE DES RESULTATS VIA PEELOC
-!-----------------------------------------------------------------------------
-        decalig = 0
-        decalim = 0
-        do iFactorKeyword = 1, nbFactorKeyword
-            nt = zi(jmntmg+3*(iFactorKeyword-1))
-            nm = zi(jmntmg+3*(iFactorKeyword-1)+1)
-            ng = zi(jmntmg+3*(iFactorKeyword-1)+2)
-
-!           1. Option 'TOUT'
-            if (nt .ne. 0) then
-                varpep(1) = ztot
-                varpep(2) = 100.0d0
-                valk(1) = mesh
-                valk(2) = 'TOUT'
-                if (lResultUser) then
-                    valer(2) = varpep(1)
-                    valer(3) = varpep(2)
-                    call tbajli(tablOutZ, nbParaResu, tablRParaName, [numeStore], valer, &
-                                [c16b], valk, 0)
-                else
-                    call tbajli(tablOutZ, nbParaField, tablFParaName, [numeStore], varpep, &
-                                [c16b], valk, 0)
-                end if
-            end if
-
-!           2. Option 'GROUP_MA'
-            if (ng .ne. 0) then
-                nbgrma = -ng
-                valk2(2) = 'GROUP_MA'
-                do ig = 1, nbgrma
-                    nomgrm = zk24(jmigk-1+ig+decalig)
-                    if (nomgrm(1:24) .ne. k24X) then
-                        nbma = zi(jmigi-1+ig+decalig)
-                        if (nbma .gt. 0) then
-                            call jeveuo(jexnom(mesh//'.GROUPEMA', nomgrm), 'L', jad)
-                            call peeloc(epotElem, nbma, zi(jad), ztot, nbMaiT, mail_to_loc, varpep)
-                            valk2(1) = nomgrm
-                            if (lResultUser) then
-                                valer(2) = varpep(1)
-                                valer(3) = varpep(2)
-                                call tbajli(tablOutZ, nbParaResu, tablRParaName, [numeStore], &
-                                            valer, [c16b], valk2, 0)
-                            else
-                                call tbajli(tablOutZ, nbParaField, tablFParaName, [numeStore], &
-                                            varpep, [c16b], valk2, 0)
-                            end if
-                        end if
-                    end if
-                end do
-                decalig = decalig+nbgrma
-            end if
-
-!           3. Option 'MAILLE'
-            if (nm .ne. 0) then
-                nbma = -nm
-                valk(2) = 'MAILLE'
-                do im = 1, nbma
-                    nommai = zk8(jmim-1+im+decalim)
-                    if (nommai .ne. k8X) then
-                        nume = char8_to_int(nommai)
-                        call peeloc(epotElem, 1, [nume], ztot, nbMaiT, mail_to_loc, varpep)
-                        valk(1) = nommai
-                        if (lResultUser) then
-                            valer(2) = varpep(1)
-                            valer(3) = varpep(2)
-                            call tbajli(tablOutZ, nbParaResu, tablRParaName, [numeStore], valer, &
-                                        [c16b], valk, 0)
-                        else
-                            call tbajli(tablOutZ, nbParaField, tablFParaName, [numeStore], varpep, &
-                                        [c16b], valk, 0)
-                        end if
-                    end if
-                end do
-                decalim = decalim+nbma
-            end if
-        end do
-
-!       Libération de la table d'indirection du pas de temps courant
-        AS_DEALLOCATE(vi=mail_to_loc)
-
+!
+! ----- Energy of each row (a field given by the user is on the whole model: nothing to exclude)
+        call addEnergy(tablOutZ, tablRParaName, lResultUser, numeStore, inst, epotElem, rows, &
+                       merge(0, cellExtra, fieldType(1:9) .eq. 'CHAM_ELEM'))
         call jedetr('&&PEEPOT.PAR')
         if (icheml .ne. 0) call jedetr(epotElem)
 72      continue
         call jedema()
     end do
-
-!-----------------------------------------------------------------------------
-! NETTOYAGE DES STRUCTURES JEVEUX
-!-----------------------------------------------------------------------------
-    call jedetr('&&PEEPOT_jmntmg')
-    if (ngsum .gt. 0) then
-        call jedetr('&&PEEPOT_jmigk')
-        call jedetr('&&PEEPOT_jmigi')
-    end if
-    if (nmsum .gt. 0) then
-        call jedetr('&&PEEPOT_jmim')
-    end if
-
-80  continue
-    call jedetr(listStoreJv)
-    call jedetr(listTimeJv)
-
+!
+    call deleteRows(rows)
+!
 90  continue
     call jedema()
 end subroutine peepot

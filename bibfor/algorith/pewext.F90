@@ -18,8 +18,8 @@
 !
 subroutine pewext(resu)
 !
+    use postElem_module, only: getStores
     implicit none
-#include "jeveux.h"
 #include "asterfort/assert.h"
 #include "asterfort/cnocns.h"
 #include "asterfort/cnsdot.h"
@@ -27,15 +27,10 @@ subroutine pewext(resu)
 #include "asterfort/copisd.h"
 #include "asterfort/detrsd.h"
 #include "asterfort/getvid.h"
-#include "asterfort/getvr8.h"
-#include "asterfort/getvtx.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jemarq.h"
 #include "asterfort/jerecu.h"
-#include "asterfort/jeveuo.h"
-#include "asterfort/rsadpa.h"
 #include "asterfort/rsexch.h"
-#include "asterfort/rsutnu.h"
 #include "asterfort/tbajli.h"
 #include "asterfort/tbajpa.h"
 #include "asterfort/tbcrsd.h"
@@ -44,16 +39,17 @@ subroutine pewext(resu)
     character(len=*) :: resu
 ! ----------------------------------------------------------------------
 !
-    integer(kind=8) :: i, iret, jinst
-    integer(kind=8) :: nbord, jord, numord
-    real(kind=8) :: inst, prec, f0u0, f1u0, f0u1, f1u1, w, valer(3)
+    integer(kind=8) :: i, iret
+    integer(kind=8) :: nbord, numord
+    integer(kind=8), pointer :: listStore(:) => null()
+    real(kind=8), pointer :: listTime(:) => null()
+    real(kind=8) :: inst, f0u0, f1u0, f0u1, f1u1, w, valer(3)
     complex(kind=8) :: c16b
-    character(len=8) :: crit, result
+    character(len=8) :: result
     character(len=8) :: k8b, typarr(4)
     character(len=16) :: noparr(4)
     character(len=19) :: depla1, force1
     character(len=19) :: depls0, depls1, forcs0, forcs1
-    character(len=24) :: lisord
     integer(kind=8) :: ier
 !
 !-----------------------------------------------------------------------
@@ -61,7 +57,6 @@ subroutine pewext(resu)
 !
     call jemarq()
     c16b = (0.d0, 0.d0)
-    lisord = '&&PEWEXT.VECTORDR'
     call getvid(' ', 'RESULTAT', scal=result, nbret=iret)
 !
 !
@@ -84,14 +79,10 @@ subroutine pewext(resu)
 !
 ! -- EXTRACTION DES NUMEROS D'ORDRE DU CALCUL
 !
-    call getvr8(' ', 'PRECISION', scal=prec, nbret=iret)
-    call getvtx(' ', 'CRITERE', scal=crit, nbret=iret)
-    call rsutnu(result, ' ', 0, lisord, nbord, &
-                prec, crit, iret)
-    if (iret .ne. 0) then
+    call getStores(result, ' ', 1, 0.d0, nbord, listStore, listTime)
+    if (nbord .eq. 0) then
         call utmess('F', 'POSTELEM_11', sk=result)
     end if
-    call jeveuo(lisord, 'L', jord)
 !
 !
 ! -- CALCUL DU TRAVAIL DES FORCES EXTERIEURES AUX DIFFERENTS INSTANTS
@@ -104,12 +95,10 @@ subroutine pewext(resu)
     do i = 1, nbord
         call jemarq()
         call jerecu('V')
-        numord = zi(jord-1+i)
+        numord = listStore(i)
 !
 !       EXTRACTION DE L'INSTANT DE CALCUL
-        call rsadpa(result, 'L', 1, 'INST', numord, &
-                    0, sjv=jinst, styp=k8b)
-        inst = zr(jinst)
+        inst = listTime(i)
 !
 !       EXTRACTION DU CHAMP DE DEPLCAMENT
         call rsexch('F', result, 'DEPL', numord, depla1, &

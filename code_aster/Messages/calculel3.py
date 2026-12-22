@@ -239,44 +239,9 @@ Erreur utilisateur (EXTR_RESU / RESTREINT) :
  le champ doit être un CHAM_ELEM.
 """
     ),
-    53: _(
-        """
- ne traite qu'un CHAM_ELEM réel
-"""
-    ),
     54: _(
         """
  longueurs des modes locaux incompatibles entre eux.
-"""
-    ),
-    57: _(
-        """
- on ne sait pas moyenner cette composante négative
-"""
-    ),
-    58: _(
-        """
- champs sur des modèles différents
-"""
-    ),
-    59: _(
-        """
-  %(k1)s  doit être un CHAM_ELEM.
-"""
-    ),
-    60: _(
-        """
- longueurs des modes locaux champ1 incompatibles entre eux.
-"""
-    ),
-    61: _(
-        """
- longueurs des modes locaux champ2 incompatibles entre eux.
-"""
-    ),
-    62: _(
-        """
- composante non définie
 """
     ),
     71: _(

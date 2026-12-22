@@ -19,15 +19,11 @@
 !
 !
 interface
-    subroutine pemica(champ, long, vr, nbmail, nummai,&
-                      orig, iorig, icage)
-        character(len=*) :: champ
-        integer(kind=8) :: long
-        real(kind=8) :: vr(*)
-        integer(kind=8) :: nbmail
-        integer(kind=8) :: nummai(*)
-        real(kind=8) :: orig(3)
-        integer(kind=8) :: iorig
-        integer(kind=8) :: icage
+    subroutine pemica(field, rows, nbVale, icage, vale)
+        use postElem_module, only: PostElemRows
+        character(len=19), intent(in) :: field
+        type(PostElemRows), intent(in) :: rows
+        integer(kind=8), intent(in) :: nbVale, icage
+        real(kind=8), intent(out) :: vale(nbVale, rows%nbRow)
     end subroutine pemica
 end interface

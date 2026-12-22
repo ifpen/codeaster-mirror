@@ -15,14 +15,14 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-
-!
+#include "asterf_types.h"
 !
 interface
-    subroutine peeloc(champ, nbmail, nummai, ztot, max_mail, mail_to_loc, vr)
-        character(len=*), intent(in) :: champ
-        integer(kind=8), intent(in) :: nbmail, nummai(*), max_mail, mail_to_loc(2*max_mail)
-        real(kind=8), intent(in) :: ztot
-        real(kind=8), intent(out) :: vr(2)
-    end subroutine peeloc
+    subroutine pegrma(mesh, groupName, nbCell, listCell, lSkip)
+        character(len=8), intent(in) :: mesh
+        character(len=24), intent(in) :: groupName
+        integer(kind=8), intent(out) :: nbCell
+        integer(kind=8), pointer :: listCell(:)
+        aster_logical, intent(out) :: lSkip
+    end subroutine pegrma
 end interface

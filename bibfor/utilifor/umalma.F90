@@ -23,6 +23,7 @@ subroutine umalma(mesh, list_grpma, nb_grpma, list_ma, nb_ma)
 #include "jeveux.h"
 #include "asterfort/as_allocate.h"
 #include "asterfort/as_deallocate.h"
+#include "asterfort/dismoi.h"
 #include "asterfort/jeexin.h"
 #include "asterfort/jelira.h"
 #include "asterfort/jeveuo.h"
@@ -44,10 +45,10 @@ subroutine umalma(mesh, list_grpma, nb_grpma, list_ma, nb_ma)
 ! Out nb_ma      : nombre de mailles
 !     ------------------------------------------------------------------
 !
-    integer(kind=8) :: nbma, nbmatot, igr, iret, ima, jma
+    integer(kind=8) :: nbma, nbmatot, igr, iret, ima
     character(len=24) :: mlggma, grpma
     integer(kind=8), pointer :: v_lma(:) => null(), v_allma(:) => null()
-    aster_logical :: l_keep
+    integer(kind=8), pointer :: v_mark(:) => null()
 !-----------------------------------------------------------------------
     nb_ma = 0
     mlggma = mesh//'.GROUPEMA'
@@ -68,10 +69,12 @@ subroutine umalma(mesh, list_grpma, nb_grpma, list_ma, nb_ma)
             end if
         end do
 !
-! --- Get list of cells
+! --- Get list of cells without duplicate
 !
-        AS_ALLOCATE(vi=v_allma, size=nbmatot)
-        nbmatot = 0
+        AS_ALLOCATE(vi=v_allma, size=max(1, nbmatot))
+        call dismoi('NB_MA_MAILLA', mesh, 'MAILLAGE', repi=nbma)
+        AS_ALLOCATE(vi=v_mark, size=nbma)
+        v_mark(:) = 0
         do igr = 1, nb_grpma
             grpma = list_grpma(igr)
             call jeexin(jexnom(mlggma, grpma), iret)
@@ -80,32 +83,18 @@ subroutine umalma(mesh, list_grpma, nb_grpma, list_ma, nb_ma)
                 if (nbma .ne. 0) then
                     call jeveuo(jexnom(mlggma, grpma), 'L', vi=v_lma)
                     do ima = 1, nbma
-                        v_allma(nbmatot+ima) = v_lma(ima)
+                        if (v_mark(v_lma(ima)) .eq. 0) then
+                            v_mark(v_lma(ima)) = 1
+                            nb_ma = nb_ma+1
+                            v_allma(nb_ma) = v_lma(ima)
+                        end if
                     end do
-                    nbmatot = nbmatot+nbma
                 end if
             end if
         end do
+        AS_DEALLOCATE(vi=v_mark)
 !
-! --- Remove duplicate cell
-!
-        nb_ma = 0
-        do ima = 1, nbmatot
-            l_keep = ASTER_TRUE
-            do jma = 1, ima-1
-                if (v_allma(ima) == v_allma(jma)) then
-                    l_keep = ASTER_FALSE
-                    exit
-                end if
-            end do
-!
-            if (l_keep) then
-                nb_ma = nb_ma+1
-                v_allma(nb_ma) = v_allma(ima)
-            end if
-        end do
-!
-        AS_ALLOCATE(vi=list_ma, size=nb_ma)
+        AS_ALLOCATE(vi=list_ma, size=max(1, nb_ma))
         list_ma(1:nb_ma) = v_allma(1:nb_ma)
 !
         AS_DEALLOCATE(vi=v_allma)

@@ -16,26 +16,23 @@
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
 !
-    interface
-        subroutine peecal(tych,resu,nomcha,lieu,nomlie, list_ma, nbma, modele,lFromResult&
-     &,chpost,nbcmp,nomcmp,nomcp2,nuord,inst,iocc,ligrel,cespoi)
-              integer(kind=8) :: nbcmp
-              character(len=4) :: tych
-              character(len=19) :: resu
-              character(len=24) :: nomcha
-              character(len=8) :: lieu
-              character(len=*) :: nomlie
-              integer(kind=8) :: list_ma(*)
-              integer(kind=8) :: nbma
-              character(len=8) :: modele
-              aster_logical, intent(in) :: lFromResult
-              character(len=19) :: chpost
-              character(len=8) :: nomcmp(nbcmp)
-              character(len=8) :: nomcp2(nbcmp)
-              integer(kind=8) :: nuord
-              real(kind=8) :: inst
-              integer(kind=8) :: iocc
-              character(len=19) :: ligrel
-              character(len=19) :: cespoi
-        end subroutine peecal
-    end interface
+interface
+    subroutine peecal(tych, resu, nomcha, rows, modele, lFromResult, chpost, &
+                      nbcmp, nomcmp, nomcp2, nuord, inst, iocc, ligrel, cespoi)
+        use postElem_module, only: PostElemRows
+        integer(kind=8) :: nbcmp
+        character(len=4) :: tych
+        character(len=19) :: resu
+        character(len=24) :: nomcha
+        type(PostElemRows), intent(in) :: rows
+        character(len=8) :: modele
+        aster_logical, intent(in) :: lFromResult
+        character(len=19) :: chpost
+        character(len=8) :: nomcmp(nbcmp)
+        character(len=8) :: nomcp2(nbcmp)
+        integer(kind=8) :: nuord
+        real(kind=8) :: inst
+        integer(kind=8) :: iocc
+        character(len=19) :: ligrel, cespoi
+    end subroutine peecal
+end interface

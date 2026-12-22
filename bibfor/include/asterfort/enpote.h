@@ -15,18 +15,20 @@
 ! You should have received a copy of the GNU General Public License
 ! along with code_aster.  If not, see <http://www.gnu.org/licenses/>.
 ! --------------------------------------------------------------------
-
-!
 !
 interface
-    subroutine memoy(champa, ncpa, champb, ncpb, vr,&
-                     nbmail, numail)
-        character(len=*) :: champa
-        integer(kind=8) :: ncpa
-        character(len=*) :: champb
-        integer(kind=8) :: ncpb
-        real(kind=8) :: vr(2)
-        integer(kind=8) :: nbmail
-        integer(kind=8) :: numail(*)
-    end subroutine memoy
+    subroutine enpote(materPara, &
+                      nno, ndim, nbsig, npg, &
+                      jvGaussWeight, jvBaseFunc, jvDBaseFunc, &
+                      nodeCoor, nodeDisp, &
+                      time, nharm, &
+                      enerPote)
+        use MaterialPara_type
+        type(Material_Para), intent(inout) :: materPara
+        integer(kind=8), intent(in) :: nno, ndim, nbsig, npg
+        integer(kind=8), intent(in) :: jvGaussWeight, jvBaseFunc, jvDBaseFunc
+        real(kind=8), intent(in) :: nodeCoor(ndim*nno), nodeDisp(ndim*nno)
+        real(kind=8), intent(in) :: time, nharm
+        real(kind=8), intent(out) :: enerPote
+    end subroutine enpote
 end interface

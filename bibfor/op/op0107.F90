@@ -23,14 +23,12 @@ subroutine op0107()
 !
 #include "asterc/getfac.h"
 #include "asterc/getres.h"
-#include "asterfort/assert.h"
 #include "asterfort/chpve2.h"
 #include "asterfort/dismoi.h"
 #include "asterfort/getvid.h"
 #include "asterfort/getvr8.h"
 #include "asterfort/getvtx.h"
 #include "asterfort/infmaj.h"
-#include "asterfort/isParallelMesh.h"
 #include "asterfort/jedema.h"
 #include "asterfort/jemarq.h"
 #include "asterfort/jeveuo.h"
@@ -57,11 +55,16 @@ subroutine op0107()
 #include "jeveux.h"
 !
     integer(kind=8) :: numeHarm, iret, jordr, n1, n2, nbFactorKeyword, nbordr, nc, np, nr, ier
+    integer(kind=8) :: iKeyword
     real(kind=8) :: prec
     character(len=8) :: model, caraElem, deform, result, crit, mesh, k8b
     character(len=16) :: concep, nomcmd
     character(len=19) :: tablOut, knum, tabtyp(3)
     character(len=24) :: materField, materCode, chdef
+    character(len=16), parameter :: enerKeyword(6) = (/ &
+                                    'INDIC_ENER      ', 'INDIC_SEUIL     ', &
+                                    'ENER_ELAS       ', 'ENER_ELTR       ', &
+                                    'ENER_TOTALE     ', 'ENER_DISS       '/)
 !
 ! --------------------------------------------------------------------------------------------------
 !
@@ -87,8 +90,6 @@ subroutine op0107()
     call getfac('CHAR_LIMITE', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, mateco=materCode)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call pechli(tablOut, model, materCode)
     end if
 !
@@ -96,15 +97,12 @@ subroutine op0107()
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model)
         call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call peaire(tablOut, mesh, nbFactorKeyword)
     end if
 !
     call getfac('MASS_INER', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         chdef = ' '
         call getvtx(' ', 'GEOMETRIE', scal=deform, nbret=n1)
         if (deform .eq. 'DEFORMEE') then
@@ -137,8 +135,6 @@ subroutine op0107()
     call getfac('ENER_POT', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call peepot(tablOut, &
                     model, materField, materCode, caraElem, numeHarm, &
                     nbFactorKeyword)
@@ -147,8 +143,6 @@ subroutine op0107()
     call getfac('ENER_CIN', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call peecin(tablOut, &
                     model, materField, materCode, caraElem, numeHarm, &
                     nbFactorKeyword)
@@ -177,8 +171,6 @@ subroutine op0107()
     call getfac('VOLUMOGRAMME', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, carele=caraElem)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call pevolu(tablOut, model, caraElem, nbFactorKeyword)
     end if
 !
@@ -191,16 +183,12 @@ subroutine op0107()
             call getvid('MINMAX', 'RESULTAT', iocc=1, scal=result, nbret=nr)
             call medomp(result, model)
         end if
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ! ASSERT(.not. isParallelMesh(mesh))
         call pemima(n1, chdef, tablOut, model, nbFactorKeyword)
     end if
 !
     call getfac('WEIBULL', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call peweib(tablOut, model, materField, materCode, caraElem, k8b, &
                     numeHarm, nbFactorKeyword, 0, nomcmd)
     end if
@@ -208,81 +196,29 @@ subroutine op0107()
     call getfac('RICE_TRACEY', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, nh=numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call peritr(tablOut, model, numeHarm, nbFactorKeyword)
     end if
 !
     call getfac('CARA_GEOM', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call pecage(tablOut, model, nbFactorKeyword)
     end if
 !
     call getfac('CARA_POUTRE', nbFactorKeyword)
     if (nbFactorKeyword .ne. 0) then
         call medomp(result, model, carele=caraElem, nh=numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
         call pecapo(tablOut, model, numeHarm)
     end if
 !
-    call getfac('INDIC_ENER', nbFactorKeyword)
-    if (nbFactorKeyword .ne. 0) then
-        call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
-        call peingl(tablOut, model, materField, materCode, caraElem, numeHarm, &
-                    nbFactorKeyword, 'INDIC_ENER')
-    end if
-!
-    call getfac('INDIC_SEUIL', nbFactorKeyword)
-    if (nbFactorKeyword .ne. 0) then
-        call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
-        call peingl(tablOut, model, materField, materCode, caraElem, numeHarm, &
-                    nbFactorKeyword, 'INDIC_SEUIL')
-    end if
-!
-    call getfac('ENER_ELAS', nbFactorKeyword)
-    if (nbFactorKeyword .ne. 0) then
-        call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
-        call peingl(tablOut, model, materField, materCode, caraElem, numeHarm, &
-                    nbFactorKeyword, 'ENER_ELAS')
-    end if
-!
-    call getfac('ENER_ELTR', nbFactorKeyword)
-    if (nbFactorKeyword .ne. 0) then
-        call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
-        call peingl(tablOut, model, materField, materCode, caraElem, numeHarm, &
-                    nbFactorKeyword, 'ENER_ELTR')
-    end if
-
-!
-    call getfac('ENER_TOTALE', nbFactorKeyword)
-    if (nbFactorKeyword .ne. 0) then
-        call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
-        call peingl(tablOut, model, materField, materCode, caraElem, numeHarm, &
-                    nbFactorKeyword, 'ENER_TOTALE')
-    end if
-!
-    call getfac('ENER_DISS', nbFactorKeyword)
-    if (nbFactorKeyword .ne. 0) then
-        call medomp(result, model, materField, materCode, caraElem, numeHarm)
-        call dismoi('NOM_MAILLA', model, 'MODELE', repk=mesh)
-        ASSERT(.not. isParallelMesh(mesh))
-        call peingl(tablOut, model, materField, materCode, caraElem, numeHarm, &
-                    nbFactorKeyword, 'ENER_DISS')
-    end if
+    do iKeyword = 1, 6
+        call getfac(enerKeyword(iKeyword), nbFactorKeyword)
+        if (nbFactorKeyword .ne. 0) then
+            call medomp(result, model, materField, materCode, caraElem, numeHarm)
+            call peingl(tablOut, model, materField, materCode, caraElem, numeHarm, &
+                        nbFactorKeyword, enerKeyword(iKeyword))
+        end if
+    end do
 !
 999 continue
     call titre()

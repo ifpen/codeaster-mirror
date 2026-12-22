@@ -19,9 +19,10 @@
 !
 !
 interface
-    subroutine exlim4(motfaz, base, ligrel, ligrelOut)
+    subroutine exlim4(motfaz, base, ligrel, ligrelOut, cellExtra)
         character(len=*) :: motfaz
         character(len=*) :: base
     character(len=19) :: ligrel, ligrelOut
+        integer(kind=8), optional, intent(out) :: cellExtra
     end subroutine exlim4
 end interface
