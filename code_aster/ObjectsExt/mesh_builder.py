@@ -751,3 +751,63 @@ def spline1d(coordlist, groups=False, verbose=1):
         print(repr(timer), flush=True)
 
     return mcmesh
+
+
+def multisplines1d(coords_by_path):
+    """Build the mesh of a multi 1D splines from a set of coordinates.
+    coords_by_path : dict where keys are the group names ; values are the list of coordinate points
+
+    Arguments:
+        coords_by_path dict[str, list[float]] : list of points coordinates for each path
+    """
+
+    nb_cells = nb_nodes = 0
+    for path, coordinates in coords_by_path.items():
+        nb_cells += len(coordinates) // 3 - 1
+        nb_nodes += len(coordinates) // 3
+
+    coords = medc.DataArrayDouble()
+    coords.alloc(nb_nodes, 3)
+    connect = medc.DataArrayInt()
+    connect.alloc(nb_cells, 3)
+    connect[:, 0] = medc.NORM_SEG2
+
+    node_groups = []
+    cell_groups = []
+
+    nb_cells = nb_nodes = 0
+    for i_path, (path, coordinates) in enumerate(coords_by_path.items()):
+        old_nb_cells = nb_cells
+        nb_cells += len(coordinates) // 3 - 1
+        old_nb_nodes = nb_nodes
+        nb_nodes += len(coordinates) // 3
+        connect[old_nb_cells:nb_cells, 1] = list(range(old_nb_nodes, nb_nodes - 1))
+        connect[old_nb_cells:nb_cells, 2] = list(range(old_nb_nodes + 1, nb_nodes))
+        coords[old_nb_nodes:nb_nodes] = coordinates
+
+        node_group = medc.DataArrayInt(list(range(old_nb_nodes, nb_nodes)))
+        node_group.setName(path)
+        cell_group = medc.DataArrayInt(list(range(old_nb_cells, nb_cells)))
+        cell_group.setName(path)
+
+        node_groups.append(node_group)
+        cell_groups.append(cell_group)
+
+    connect.rearrange(1)
+    connectI = medc.DataArrayInt(nb_cells + 1)
+    connectI.iota()
+    connectI *= 3
+
+    meshU = medc.MEDCouplingUMesh.New()
+    meshU.setMeshDimension(1)
+    meshU.setName("SPLINES")
+    meshU.setConnectivity(connect, connectI, True)
+    meshU.setCoords(coords)
+    meshU.checkConsistencyLight()
+
+    mcmesh = medc.MEDFileUMesh()
+    mcmesh[0] = meshU
+    mcmesh.setGroupsAtLevel(1, node_groups)
+    mcmesh.setGroupsAtLevel(0, cell_groups)
+
+    return mcmesh

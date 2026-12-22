@@ -47,13 +47,13 @@ from .Fracture.post_endo_fiss_utils import (
     conv_smoothing_arc,
     crackOpeningStrong,
     crea_mail_lin,
-    crea_sd_mail,
     euler_angles,
     findExtr,
     unitVector,
     versDirMoy,
 )
-from .macr_lign_coupe_ops import crea_mail_lig_coup
+from ..Objects import Mesh
+from .macr_lign_coupe_ops import CuttingSpline
 
 
 def cherche_trajet(
@@ -141,16 +141,22 @@ def cherche_trajet(
     EndoAmo = NP.array([endomax], float)
 
     # Creation of a circle and projection of the field on it
-    lignes = []
-    groups = []
-    arcs = []
     pt2 = (xmax + pas) * dplan1 + ymax * dplan2 + zCoupe * dnor
     pt3 = (xmax - pas) * dplan1 + ymax * dplan2 + zCoupe * dnor
-    arcs.append((pt2, PtMax, nbPoints, 180.0, dnor))
-    arcs.append((pt3, PtMax, nbPoints, 180.0, dnor))
 
-    resu_mail0, arcgma0, angles0, nbno0 = crea_mail_lig_coup(dime, lignes, groups, arcs)
-    __MAI = crea_sd_mail(self, os.linesep.join(resu_mail0))
+    l_coords_1 = []
+    for j in range(nbPoints):
+        l_coords_1.extend(
+            CuttingSpline._get_point_on_arc(pt2, PtMax, j * 180 / (nbPoints - 1), dnor.tolist())
+        )
+    l_coords_2 = []
+    for j in range(nbPoints):
+        l_coords_2.extend(
+            CuttingSpline._get_point_on_arc(pt3, PtMax, j * 180 / (nbPoints - 1), dnor.tolist())
+        )
+
+    coords_by_path = {"ARC1": l_coords_1, "ARC2": l_coords_2}
+    __MAI = Mesh.buildMultiSpline1D(coords_by_path)
 
     motclefs2 = {}
     motclefs2["MAILLAGE_1"] = __mail
@@ -229,15 +235,12 @@ def cherche_trajet(
     PMoin = Ppred - (lort / 2.0) * VersNorm
 
     # Creation of an orthogonal profile and projection on it
-    lignes = []
-    groups = []
-    arcs = []
-    lignes = []
-    lignes.append((PMoin.tolist(), Ppred.tolist(), nbPoints))
-    lignes.append((Ppred.tolist(), PPlus.tolist(), nbPoints))
 
-    resu_mail0, arcgma0, angles0, nbno0 = crea_mail_lig_coup(dime, lignes, groups, arcs)
-    __MAI = crea_sd_mail(self, os.linesep.join(resu_mail0))
+    coords_by_path = {
+        "LINE1": NP.linspace(PMoin, Ppred, nbPoints).flatten().tolist(),
+        "LINE2": NP.linspace(Ppred, PPlus, nbPoints).flatten().tolist(),
+    }
+    __MAI = Mesh.buildMultiSpline1D(coords_by_path)
 
     motclefs2 = {}
     motclefs2["MAILLAGE_1"] = __mail
@@ -351,14 +354,11 @@ def cherche_trajet(
         PMoin = Ppred - (lort / 2.0) * VersNorm
 
         # Creation of the orthogonal profile
-        lignes = []
-        groups = []
-        arcs = []
-        lignes.append((PMoin.tolist(), Ppred.tolist(), nbPoints))
-        lignes.append((Ppred.tolist(), PPlus.tolist(), nbPoints))
-
-        resu_mail0, arcgma0, angles0, nbno0 = crea_mail_lig_coup(dime, lignes, groups, arcs)
-        __MAI = crea_sd_mail(self, os.linesep.join(resu_mail0))
+        coords_by_path = {
+            "LINE1": NP.linspace(PMoin, Ppred, nbPoints).flatten().tolist(),
+            "LINE2": NP.linspace(Ppred, PPlus, nbPoints).flatten().tolist(),
+        }
+        __MAI = Mesh.buildMultiSpline1D(coords_by_path)
 
         motclefs2 = {}
         motclefs2["MAILLAGE_1"] = __mail
@@ -584,14 +584,12 @@ def calcul_ouverture(
         PtCrete = NP.array([CoxCrete[idxPoi], CoyCrete[idxPoi], CozCrete[idxPoi]])
         PGort = PtCrete + (lortOuv / 2.0) * lst_normPoi[idxPoi]
         PDort = PtCrete - (lortOuv / 2.0) * lst_normPoi[idxPoi]
-        lignort = []
-        groups0 = []
-        arcs0 = []
-        lignort.append((PGort, PtCrete, nbPoints))
-        lignort.append((PtCrete, PDort, nbPoints))
 
-        resu_mail0, arcgma0, angles0, nbno0 = crea_mail_lig_coup(dime, lignort, groups0, arcs0)
-        __MAI = crea_sd_mail(self, os.linesep.join(resu_mail0))
+        coords_by_path = {
+            "LINE1": NP.linspace(PGort, PtCrete, nbPoints).flatten().tolist(),
+            "LINE2": NP.linspace(PtCrete, PDort, nbPoints).flatten().tolist(),
+        }
+        __MAI = Mesh.buildMultiSpline1D(coords_by_path)
 
         CoorTotOrtho = __MAI.getCoordinates().getValues()
         XtotOrtho = NP.array(CoorTotOrtho[coorIni1 : len(CoorTotOrtho) : 3])
