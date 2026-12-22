@@ -7,7 +7,7 @@ P testlist submit verification parallel
 
 F comm zzzz216d.comm D 1
 F mmed zzzz215a.22 D 19
-F mmed zzzz215a.23 D 20
+F mmed zzzz216a.mmed D 20
 F libr zzzz216b_flui.py D 21
 F libr zzzz216b_meca.py D 22
 

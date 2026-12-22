@@ -33,6 +33,7 @@ class FakeSaturne(ExternalCoupling):
     def __init__(self, debug=False, use_CFEMDEC=False):
         super().__init__("code_saturne", True, debug)
         self._use_CFEMDEC = use_CFEMDEC
+        self._version = "1.0.0"
 
     def setup(self, interface, **params):
         """Initialize the coupling.
@@ -43,6 +44,15 @@ class FakeSaturne(ExternalCoupling):
         """
 
         self.set_parameters(params)
+
+        coupling_frequency = 1
+        if "coupling_frequency" in params:
+            coupling_frequency = params["coupling_frequency"]
+
+        if "version" in params:
+            self._version = params["version"]
+
+        self.additional_params = {"coupling_frequency": coupling_frequency}
 
         if self._use_CFEMDEC:
             fieldType = "NODES_FE"
@@ -66,6 +76,8 @@ class FakeSaturne(ExternalCoupling):
         self._params.set_values(params)
 
         self.MPI.COUPLING_COMM_WORLD.send(0, "ALGOP", int(self._use_CFEMDEC), self.MPI.INT)
+        # use same verion than code_saturne: _coupling_version in cs_aster_coupling.cpp
+        self.MPI.COUPLING_COMM_WORLD.send(0, "VERSION", "1.0.0", self.MPI.CHAR)
 
         nb_step = (self._params.final_time - self._params.init_time) / self._params.delta_t
 
@@ -90,6 +102,7 @@ class FakeSaturne(ExternalCoupling):
         completed = False
         input_data = None
         istep = 0
+        fluid_step_count = 0
 
         if not self._params.adapt_step:
             self.sync(end_coupling=False)
@@ -101,6 +114,12 @@ class FakeSaturne(ExternalCoupling):
 
             _ = self.MPI.COUPLING_COMM_WORLD.recv(istep, "DTAST", self.MPI.DOUBLE)
             self.MPI.COUPLING_COMM_WORLD.send(istep, "DTCALC", delta_time, self.MPI.DOUBLE)
+
+            fluid_step_count += 1
+            synchro = (
+                first_start or fluid_step_count == self.additional_params["coupling_frequency"]
+            )
+            self.MPI.COUPLING_COMM_WORLD.send(istep, "SOLVESTEP", int(synchro), self.MPI.INT)
 
             print("coupling step #{0:d}, time: {1:f}".format(istep, current_time))
 
@@ -118,17 +137,22 @@ class FakeSaturne(ExternalCoupling):
 
                 has_cvg = solver.run_iteration(i_iter, current_time, delta_time, input_data)
 
-                # send cvg
-                self.MPI.COUPLING_COMM_WORLD.send(istep, "ICVAST", int(has_cvg), self.MPI.INT)
+                if synchro:
+                    # send cvg
+                    self.MPI.COUPLING_COMM_WORLD.send(istep, "ICVAST", int(has_cvg), self.MPI.INT)
 
-                # send results to code_aster
-                self.send_output_fields()
+                    # send results to code_aster
+                    self.send_output_fields()
+                else:
+                    has_cvg = True
 
                 if has_cvg:
                     break
 
             stepper.completed()
-            input_data = self.recv_input_fields()
+            if synchro:
+                input_data = self.recv_input_fields()
+                fluid_step_count = 0
 
             if not self._params.adapt_step:
                 exit_coupling = self.sync(end_coupling=stepper.isFinished())

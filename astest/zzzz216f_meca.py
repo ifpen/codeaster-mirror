@@ -144,6 +144,7 @@ def coupled_mechanics(cpl, UNITE_MA, test_vale):
 
     RESU = mech_solv.result
 
+    # reference: zzzz216a
     TEST_RESU(
         RESU=(
             _F(
@@ -154,7 +155,7 @@ def coupled_mechanics(cpl, UNITE_MA, test_vale):
                 NOM_CMP="DX",
                 VALE_CALC=test_vale[0],
                 REFERENCE="AUTRE_ASTER",
-                VALE_REFE=-5.0739405591730105,
+                VALE_REFE=-5.252141371657442,
                 PRECISION=0.01,
             ),
             _F(
@@ -165,7 +166,7 @@ def coupled_mechanics(cpl, UNITE_MA, test_vale):
                 NOM_CMP="DX",
                 VALE_CALC=test_vale[1],
                 REFERENCE="AUTRE_ASTER",
-                VALE_REFE=-8.003836010765115,
+                VALE_REFE=-8.272420929192087,
                 PRECISION=0.01,
             ),
             _F(
@@ -176,7 +177,7 @@ def coupled_mechanics(cpl, UNITE_MA, test_vale):
                 NOM_CMP="DY",
                 VALE_CALC=test_vale[2],
                 REFERENCE="AUTRE_ASTER",
-                VALE_REFE=-2.560446118368371,
+                VALE_REFE=-2.826266629533211,
                 PRECISION=0.03,
             ),
             _F(
@@ -187,7 +188,7 @@ def coupled_mechanics(cpl, UNITE_MA, test_vale):
                 NOM_CMP="DZ",
                 VALE_CALC=test_vale[3],
                 REFERENCE="AUTRE_ASTER",
-                VALE_REFE=-5.844174410665044,
+                VALE_REFE=-6.112598618170869,
                 PRECISION=0.01,
             ),
         )

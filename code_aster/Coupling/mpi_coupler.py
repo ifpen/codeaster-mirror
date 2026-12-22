@@ -51,7 +51,6 @@ class MPICoupler:
 
     LAND = MPI.LAND
 
-
     class MPIComm:
         def __init__(self, comm, sub_comm, other_root, log):
             self.comm = comm
@@ -60,10 +59,9 @@ class MPICoupler:
             self.log = log
 
             # Buffers persistants
-            self._buf_int = array('i', [0])
-            self._buf_double = array('d', [0.0])
-            self._buf_bool = array('i', [0])
-
+            self._buf_int = array("i", [0])
+            self._buf_double = array("d", [0.0])
+            self._buf_bool = array("i", [0])
 
         def _get_buffer(self, typ):
             if typ == MPICoupler.INT:
@@ -75,7 +73,6 @@ class MPICoupler:
             else:
                 raise RuntimeError(f"Unsupported MPI type {typ}")
 
-
         def recv(self, iteration, name, typ):
             """Receive a scalar parameter.
 
@@ -85,21 +82,36 @@ class MPICoupler:
                 typ (:py:class:`~MPICoupler.INT`|:py:class:`~MPICoupler.DOUBLE`): Type of MPI data.
 
             Returns:
-                int|double: Received value of the parameter.
+                int|double|bool|str: Received value of the parameter.
             """
 
             value = None
 
             if self.sub_comm.rank == 0:
                 self.log(
-                    f"waiting for parameter {name!r} from proc #{self._other_root}...",
-                    verbosity=2,
+                    f"waiting for parameter {name!r} from proc #{self._other_root}...", verbosity=2
                 )
 
                 args = dict(source=self._other_root, tag=iteration)
-                buf = self._get_buffer(typ)
-                self.comm.Recv(buf, **args)
-                value = buf[0]
+                if typ == MPICoupler.CHAR:
+                    # Determine the incoming string length.
+                    status = MPI.Status()
+                    self.comm.Probe(source=self._other_root, tag=iteration, status=status)
+                    count = status.Get_count(MPI.CHAR)
+
+                    # Allocate the receive buffer.
+                    buf = bytearray(count)
+
+                    # Receive the string.
+                    self.comm.Recv([buf, MPI.CHAR], **args)
+
+                    # Convert the C string to a Python string.
+                    value = buf.rstrip(b"\0").decode("utf-8")
+                else:
+                    # Receive a scalar.
+                    buf = self._get_buffer(typ)
+                    self.comm.Recv(buf, **args)
+                    value = buf[0]
 
                 self.log(f"received parameter {name!r}: {value}", verbosity=2)
 
@@ -114,7 +126,7 @@ class MPICoupler:
             Arguments:
                 iteration (int): Iteration number.
                 name (str): Parameter name.
-                value (int|double): Value of the parameter.
+                value (int|double|str): Value of the parameter.
                 typ (:py:class:`~MPICoupler.INT`|:py:class:`~MPICoupler.DOUBLE`): Type of MPI data.
             """
 
@@ -122,9 +134,16 @@ class MPICoupler:
 
             if self.sub_comm.rank == 0:
                 args = dict(dest=self._other_root, tag=iteration)
-                buf = self._get_buffer(typ)
-                buf[0] = value
-                self.comm.Send(buf, **args)
+                if typ == MPICoupler.CHAR:
+                    # Convert Python string to null-terminated C string.
+                    buf = value.encode("utf-8") + b"\0"
+
+                    # Send characters using MPI_CHAR.
+                    self.comm.Send([buf, MPI.CHAR], **args)
+                else:
+                    buf = self._get_buffer(typ)
+                    buf[0] = value
+                    self.comm.Send(buf, **args)
 
             self.sub_comm.Barrier()
 

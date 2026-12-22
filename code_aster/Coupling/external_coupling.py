@@ -344,6 +344,7 @@ class SaturneCoupling(ExternalCoupling):
     """
 
     _use_CFEMDEC = False
+    _version = "0.0.0"
 
     __setattr__ = no_new_attributes(object.__setattr__)
 
@@ -400,6 +401,13 @@ class SaturneCoupling(ExternalCoupling):
         """
 
         self._use_CFEMDEC = bool(self.MPI.COUPLING_COMM_WORLD.recv(0, "ALGOP", self.MPI.INT))
+        # version of coupling in code_saturne: for backward compatibility
+        self._version = self.MPI.COUPLING_COMM_WORLD.recv(0, "VERSION", self.MPI.CHAR)
+
+        if not self.at_least(1, 0, 0):
+            raise RuntimeError(
+                f"Minimal version of coupling supported is 1.0.0: current version is {self._version}"
+            )
 
         self._params.nb_iter = self.MPI.COUPLING_COMM_WORLD.recv(0, "NBSSIT", self.MPI.INT)
         self._params.adapt_step = bool(self.MPI.COUPLING_COMM_WORLD.recv(0, "TADAPT", self.MPI.INT))
@@ -413,6 +421,22 @@ class SaturneCoupling(ExternalCoupling):
             {"init_time": init_time, "final_time": final_time, "delta_t": delta_t, "nb_step": 1}
         )
 
+    def at_least(self, major, minor=0, patch=0):
+        """Check whether the coupling protocol version is at least the given version.
+
+        Arguments:
+            major (int): Major version number.
+            minor (int): Minor version number.
+            patch (int): Patch version number.
+
+        Returns:
+            bool: True if the coupling version is greater than or equal
+                to the requested version.
+        """
+        version = tuple(int(v) for v in self._version.split("."))
+
+        return version >= (major, minor, patch)
+
     def run(self, solver):
         """Execute the coupling loop.
 
@@ -424,8 +448,8 @@ class SaturneCoupling(ExternalCoupling):
             (bool): True if the computation is a success else False.
         """
 
+        previous_time = self._params.init_time
         current_time = self._params.init_time
-        delta_time = self._params.delta_t
         delta_one = self._params.final_time - self._params.init_time
         completed = exit_coupling = False
         istep = 0
@@ -439,31 +463,40 @@ class SaturneCoupling(ExternalCoupling):
             # modify delta one to adapt code_saturne time_step
             self.MPI.COUPLING_COMM_WORLD.send(istep, "DTAST", delta_one, self.MPI.DOUBLE)
             delta_time = self.MPI.COUPLING_COMM_WORLD.recv(istep, "DTCALC", self.MPI.DOUBLE)
+            solve_step = bool(self.MPI.COUPLING_COMM_WORLD.recv(istep, "SOLVESTEP", self.MPI.INT))
             current_time += delta_time
 
-            self.log("coupling step #{0:d}, time: {1:f}".format(istep, current_time))
+            # for time step in mechanics we can have more that one time step for fluid
+            # during fluid sub-step, the displacement is fixed.
+            if solve_step:
+                self.log("coupling step #{0:d}, time: {1:f}".format(istep, current_time))
+                delta_time = current_time - previous_time
 
-            for i_iter in range(self._params.nb_iter):
+                for i_iter in range(self._params.nb_iter):
 
-                self.log("coupling iteration #{0:d}, time: {1:f}".format(i_iter, current_time))
+                    self.log("coupling iteration #{0:d}, time: {1:f}".format(i_iter, current_time))
 
-                # recv data from code_saturne
-                input_data = self.recv_input_fields()
-                assert len(input_data) == 1
+                    # recv data from code_saturne
+                    input_data = self.recv_input_fields()
+                    assert len(input_data) == 1
 
-                solver.run_iteration(i_iter, current_time, delta_time)
+                    solver.run_iteration(i_iter, current_time, delta_time)
 
-                # received cvg
-                converged = bool(self.MPI.COUPLING_COMM_WORLD.recv(istep, "ICVAST", self.MPI.INT))
+                    # received cvg
+                    converged = bool(
+                        self.MPI.COUPLING_COMM_WORLD.recv(istep, "ICVAST", self.MPI.INT)
+                    )
 
-                # send results to code_saturne
-                self.send_output_fields()
+                    # send results to code_saturne
+                    self.send_output_fields()
 
-                if converged:
-                    break
+                    if converged:
+                        break
 
-            if hasattr(solver, "postprocessing_step") and callable(solver.postprocessing_step):
-                solver.postprocessing_step(current_time, delta_time)
+                if hasattr(solver, "postprocessing_step") and callable(solver.postprocessing_step):
+                    solver.postprocessing_step(current_time, delta_time)
+
+                previous_time = current_time
 
             completed = current_time >= self._params.final_time
             if not self._params.adapt_step:
