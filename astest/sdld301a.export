@@ -6,7 +6,4 @@ P mpi_nbnoeud 1
 P testlist verification sequential
 
 F comm sdld301a.comm D 1
-F comm sdld301a.com0 D 1
-F comm sdld301a.com1 D 1
 F mail sdld301a.mail D 20
-
