@@ -555,6 +555,18 @@ subroutine amumpd(actionz, kxmps, rsolu, vcine, nbsol, &
                     kxmps, lquali, type, ietdeb, &
                     ietrat, rctdeb, ldist)
 !
+! --- DESTRUCTION, SI NECESSAIRE, DES OBJETS MUMPS EN RHS SPARSE
+! --- UNIQUEMENT POUR MODE STATIQUE EN REEL DOUBLE PRECISION
+! --- ON DETRUIT LES OBJETS LOCAUX A MUMPS ET NON PAS CEUX CREES DANS
+! --- MODSTAT (&&MUMPS.SPARSE1...) CAR ON PEUT LANCER PLUSIEURS SOLVES CREUX
+! --- PAR BLOCS, DONC CES DERNIERS SONT A GARDER, TANDIS QUE LES PREMIERS
+! --- SONT A RECONSTRUIRE A LA VOLEE
+        if (dmpsk%nz_rhs .gt. 0) then
+            dmpsk%nz_rhs = 0
+            deallocate (dmpsk%rhs_sparse)
+            deallocate (dmpsk%irhs_sparse)
+            deallocate (dmpsk%irhs_ptr)
+        end if
 !     ------------------------------------------------
 !     ------------------------------------------------
     else if (action(1:5) .eq. 'DETR_') then

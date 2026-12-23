@@ -156,6 +156,7 @@ subroutine amumpp(option, nbsol, kxmps, ldist, type, &
         dmpsk => dmps(kxmps)
         rang = dmpsk%myid
         n = dmpsk%n
+        dmpsk%nz_rhs = 0
         dmpsk%nrhs = to_mumps_int(nbsol)
         dmpsk%lrhs = to_mumps_int(n)
         ltypr = .true.

@@ -670,6 +670,8 @@ subroutine amumpi(option, lquali, ldist, kxmps, type, lmhpc, lbloc)
 !
 ! cas particulier des rhs par blocs, denses (nbrhs>1) ou sparses (nbrhs quelconque, meme 1)
 ! pour conserver les post-traitements qualite avec nbrhs=1
+! on repasse en rhs dense standard au cas où.
+            dmpsk%icntl(20) = 0
             if (nbrhs .ne. 1) then
                 if ((nbrhs .lt. 0) .and. ((iret1*iret2*iret3) .ne. 0)) dmpsk%icntl(20) = 3
                 dmpsk%icntl(27) = int(-abs(nbrhs), 4)

@@ -81,7 +81,7 @@ subroutine modsta(motcle, matfac, matpre, solveu, lmatm, &
 !-----------------------------------------------------------------------
     integer(kind=8) :: ib, ic, ie, ila1, ila2, im, imod, in, ila1o, nblag, jlag
     integer(kind=8) :: in2, ind, jddr, iret, nbatch, n_last_batch, batch_size, iaux
-    integer(kind=8) :: coef_sparse, nzrhs_max, js1, js2, js3
+    integer(kind=8) :: coef_sparse, nzrhs_max, js1, js2, js3, iaux1
     integer(kind=8) :: nb_mode_appui
     integer(kind=8), pointer :: position_ddl(:) => null()
     integer(kind=8), pointer :: deeq(:) => null()
@@ -110,8 +110,7 @@ subroutine modsta(motcle, matfac, matpre, solveu, lmatm, &
     if (slvk(1) (1:5) .eq. 'MUMPS') then
 ! si MUMPS: taille de blocs de rhs traites en meme temps, valeur du .comm
         call jeveuo(solveu//'.SLVI', 'L', vi=slvi)
-        if ((slvi(8) .lt. 0) .and. &
-            ((motcle(1:4) .eq. 'DEPL') .or. (motcle(1:4) .eq. 'FORC'))) then
+        if ((slvi(8) .lt. 0) .and. (motcle(1:4) .ne. 'ACCE')) then
             lrhs_sparse = .true.
         end if
 ! au cas ou slvi(8) serait mal renseigne
@@ -119,14 +118,40 @@ subroutine modsta(motcle, matfac, matpre, solveu, lmatm, &
     end if
 !
 ! Pour appel a MUMPS solve en mode sparse
+    coef_sparse = -999
     if (lrhs_sparse) then
-        coef_sparse = 0
+!Pour resolution globale à toutes les options
         if (motcle(1:4) .eq. 'DEPL') then
             coef_sparse = 2
+            nzrhs_max = nbmode*coef_sparse
         else if (motcle(1:4) .eq. 'FORC') then
             coef_sparse = 1
+            nzrhs_max = nbmode*coef_sparse
+        else
+!Pour resolution locale
+!On determine le nbre de termes non nuls: nzrhs_max
+!pour allouer kmumps_sparse
+!Procedure doit rester identique au debut de l'option ACCD
+            nzrhs_max = 0
+            do ie = 1, neq
+                if (iddl(ie) .eq. 1) then
+                    nzrhs_max = nzrhs_max+2
+                end if
+            end do
+            call jeexin('&&MSTGET.NOM.APPUI_CMP', nb_mode_appui)
+            if (nb_mode_appui .ne. 0) then
+                call jelira('&&MSTGET.NOM.APPUI_CMP', 'LONMAX', nb_mode_appui)
+                do im = 1, nb_mode_appui
+                    do ie = 1, neq
+                        if (iddl(ie) .eq. -im) then
+                            nzrhs_max = nzrhs_max+2
+                        end if
+                    end do
+                end do
+            end if
+            if (lverbose) write (6, *) '<modsta entree ACC>=', nb_mode_appui
         end if
-        nzrhs_max = nbmode*coef_sparse
+!
         kmumps_sparse(1) = '&&MUMPS.SPARSE1'
         kmumps_sparse(2) = '&&MUMPS.SPARSE2'
         kmumps_sparse(3) = '&&MUMPS.SPARSE3'
@@ -145,7 +170,7 @@ subroutine modsta(motcle, matfac, matpre, solveu, lmatm, &
         call wkvect(kmumps_sparse(3), 'V V I', nbmode+2, js3)
         zi(js3+1) = 1
     end if
-    if (lverbose) write (6, *) '<modsta entree> motcle/nbmode=', motcle, nbmode, lrhs_sparse
+    if (lverbose) write (6, *) '<modsta entree> motcle...=', motcle, nbmode, lrhs_sparse, nzrhs_max
 !
 !***********************************
 ! Traitements locaux a chaque option
@@ -178,16 +203,15 @@ subroutine modsta(motcle, matfac, matpre, solveu, lmatm, &
         do ie = 1, neq
             if (iddl(ie) .eq. 1) then
                 imod = imod+1
-                call ddllag(nume, ie, neq, ila1, ila2, &
-                            ila1o)
+                call ddllag(nume, ie, neq, ila1, ila2, ila1o)
                 ila1o = ila1
                 if (ila1 .eq. 0 .or. ila2 .eq. 0) call utmess('F', 'ALGELINE2_4')
                 zrmod(ila1, imod) = un
                 zrmod(ila2, imod) = un
                 if (lrhs_sparse) then
 ! Pour appel a MUMPS solve en mode sparse
-                    zi(js2+2*(imod-1)) = ila1
-                    zi(js2+2*(imod-1)+1) = ila2
+                    zi(js2+2*(imod-1)) = min(ila1, ila2)
+                    zi(js2+2*(imod-1)+1) = max(ila1, ila2)
                     zi(js3+1+imod) = 2*imod+1
                 end if
             end if
@@ -209,7 +233,7 @@ subroutine modsta(motcle, matfac, matpre, solveu, lmatm, &
 !
     else
 ! Option ACCD*****************************************************************************
-
+        imod = 0
         do ie = 1, neq
             if (iddl(ie) .eq. 1) then
                 imod = imod+1
@@ -225,25 +249,38 @@ subroutine modsta(motcle, matfac, matpre, solveu, lmatm, &
         do ie = 1, neq
             if (iddl(ie) .eq. 1) then
                 imod = imod+1
-                call ddllag(nume, ie, neq, ila1, ila2, &
-                            ila1o)
+                call ddllag(nume, ie, neq, ila1, ila2, ila1o)
                 ila1o = ila1
                 if (ila1 .eq. 0 .or. ila2 .eq. 0) call utmess('F', 'ALGELINE2_4')
-                !call vecini(neq, zero, zr(jddr))
                 zr(jddr+(imod-1)*neq+ila1-1) = un
                 zr(jddr+(imod-1)*neq+ila2-1) = un
+                if (lrhs_sparse) then
+! Pour appel a MUMPS solve en mode sparse
+                    zi(js2+2*(imod-1)) = min(ila1, ila2)
+                    zi(js2+2*(imod-1)+1) = max(ila1, ila2)
+                    zi(js3+1+imod) = 2*imod+1
+                end if
             end if
         end do
+        iaux1 = 2*imod
+        iaux = 0
         do im = 1, nb_mode_appui
             imod = imod+1
             do ie = 1, neq
                 if (iddl(ie) .eq. -im) then
-                    call ddllag(nume, ie, neq, ila1, ila2, &
-                                ila1o)
+                    call ddllag(nume, ie, neq, ila1, ila2, ila1o)
                     ila1o = ila1
                     if (ila1 .eq. 0 .or. ila2 .eq. 0) call utmess('F', 'ALGELINE2_4')
                     zr(jddr+(imod-1)*neq+ila1-1) = un
                     zr(jddr+(imod-1)*neq+ila2-1) = un
+                    if (lrhs_sparse) then
+! Pour appel a MUMPS solve en mode sparse
+                        iaux = iaux+1
+                        zi(js2+iaux1+iaux-1) = min(ila1, ila2)
+                        iaux = iaux+1
+                        zi(js2+iaux1+iaux-1) = max(ila1, ila2)
+                        zi(js3+1+imod) = iaux1+iaux+1
+                    end if
                 end if
             end do
         end do
@@ -254,13 +291,39 @@ subroutine modsta(motcle, matfac, matpre, solveu, lmatm, &
         else
             nbatch = imod/icmpl27+1
         end if
+!Resolution locale de l'option ACCD (en mode ou sparse avec blocking si MUMPS)
         do ib = 1, nbatch
             if (ib == nbatch) batch_size = n_last_batch
             if (ib /= nbatch) batch_size = icmpl27
+            if (lrhs_sparse) then
+! Pour appel a MUMPS solve en mode sparse: indice du premier rhs du patch
+                zi(js3) = icmpl27*(ib-1)+1
+                if (lverbose) then
+                    write (6, *) '<modsta> ibatch/batch_size=', icmpl27*(ib-1)+1, batch_size
+                    do im = 1, nzrhs_max
+                        write (6, *) im, zr(js1-1+im), zi(js2-1+im)
+                    end do
+                    do im = 1, nbmode+2
+                        write (6, *) im, zi(js3-1+im)
+                    end do
+                end if
+            end if
             call resoud(matfac, matpre, solveu, ' ', batch_size, &
                         ' ', ' ', ' ', zr(jddr+neq*icmpl27*(ib-1)), [cbid], &
                         ' ', .true._1, 0, iret)
         end do
+!Si resolution locale en sparse avec MUMPS, on repasse en dense pour la resolution globale
+!qui ici est en dense (à cause des MRMULT qui suivent)
+        if (lrhs_sparse) then
+            call jedetr(kmumps_sparse(1))
+            call jedetr(kmumps_sparse(2))
+            call jedetr(kmumps_sparse(3))
+            coef_sparse = -999
+        end if
+        if (coef_sparse == -999) then
+            lrhs_sparse = .false.
+        end if
+!
         imod = 0
         do ie = 1, neq
             if (iddl(ie) .eq. 1) then
