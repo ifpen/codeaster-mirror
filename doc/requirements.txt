@@ -3,3 +3,4 @@ docutils>=0.21.2
 sphinx>=7.4.7,<9
 pydata-sphinx-theme>=0.16
 scipy<2
+sphinx-autoapi>=3.8.1
